@@ -30,6 +30,11 @@
   ],
   "supporters": [
     {
+      "name": "John D",
+      "since": "2026-12",
+      "src": "John Dickes"
+    },
+    {
       "name": "hypothesys",
       "since": "2026-12",
       "src": "Dave Rees"
