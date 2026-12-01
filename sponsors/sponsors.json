@@ -30,6 +30,11 @@
   ],
   "supporters": [
     {
+      "name": "hypothesys",
+      "since": "2026-12",
+      "src": "Dave Rees"
+    },
+    {
       "name": "Eric Snyder",
       "since": "2026-12"
     },
