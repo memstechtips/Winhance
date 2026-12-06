@@ -250,6 +250,44 @@ public class InstalledAppsBuilderTests
     }
 
     [Fact]
+    public void Build_WinGetInstalledVersionUnknownAndNoAppVersion_HasNoUpdate()
+    {
+        var apps = Build(
+            programs: [Program("Battle.net", "Battle.net")],
+            winGet: [new WinGetInstalledPackage("Blizzard.BattleNet", "Battle.net", "Unknown", "winget", "2.0.0.4232") { ProductCodes = ["Battle.net"] }]);
+
+        var app = apps.Single();
+        app.HasUpdate.Should().BeFalse();
+        app.AvailableVersion.Should().BeNull();
+        app.Version.Should().BeNull();
+    }
+
+    [Fact]
+    public void Build_WinGetInstalledVersionUnknownAndAppVersionOlder_OffersTheUpdateAgainstTheAppVersion()
+    {
+        var apps = Build(
+            programs: [new UninstallEntry("Nexus", false, "Nexus", "uninstall.exe") { Version = "25.8" }],
+            winGet: [new WinGetInstalledPackage("WinStep.Nexus", "Nexus", "unknown", "winget", "25.9") { ProductCodes = ["Nexus"] }]);
+
+        var app = apps.Single();
+        app.UpdateVia.Should().Be(PackageSources.WinGet);
+        app.AvailableVersion.Should().Be("25.9");
+        app.Version.Should().Be("25.8");
+    }
+
+    [Fact]
+    public void Build_WinGetInstalledVersionUnknownAndAppVersionEqual_HasNoUpdate()
+    {
+        var apps = Build(
+            programs: [new UninstallEntry("Nexus", false, "Nexus", "uninstall.exe") { Version = "25.9" }],
+            winGet: [new WinGetInstalledPackage("WinStep.Nexus", "Nexus", "Unknown", "winget", "25.9") { ProductCodes = ["Nexus"] }]);
+
+        var app = apps.Single();
+        app.HasUpdate.Should().BeFalse();
+        app.Version.Should().Be("25.9");
+    }
+
+    [Fact]
     public void Build_WhenWinGetOffersALowerVersion_IsNeverAnUpdate()
     {
         var apps = Build(

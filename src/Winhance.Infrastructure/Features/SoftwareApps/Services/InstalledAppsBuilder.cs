@@ -103,11 +103,15 @@ internal static class InstalledAppsBuilder
         var msStoreId = winGet?.SourceName == WinGetSources.MsStore ? winGet.Id : definition?.MsStoreId;
         var chocoId = definition?.ChocoPackageId;
         var installedByChocolatey = chocoId is not null && chocoInstalled.Contains(chocoId);
-        var installedVersion = app.Kind == InstalledAppKind.StoreApp && (winGet?.Version is null || PackageVersion.Compare(app.Version, winGet.Version) > 0)
+        // winget names the version "Unknown" when the Uninstall key has no DisplayVersion, and still flags an update. The
+        // winget CLI hides those unless --include-unknown is passed, so an update needs the app's own version to beat.
+        var winGetUnknown = string.Equals(winGet?.Version?.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase);
+        var winGetVersion = winGetUnknown ? app.Version : winGet?.Version;
+        var installedVersion = app.Kind == InstalledAppKind.StoreApp && (winGetVersion is null || PackageVersion.Compare(app.Version, winGetVersion) > 0)
             ? app.Version
-            : winGet?.Version;
+            : winGetVersion;
         var winGetUpdate = !installedByChocolatey && winGet?.AvailableVersion is { } offered
-            && PackageVersion.IsUpdate(offered, installedVersion);
+            && (winGetUnknown ? PackageVersion.Compare(offered, installedVersion) > 0 : PackageVersion.IsUpdate(offered, installedVersion));
         var storeOffer = storeUpdate is not null
             && (winGet?.SourceName != WinGetSources.WinGet || LeadingNumber(storeUpdate.InstalledVersion) == LeadingNumber(storeUpdate.AvailableVersion));
         var (updateVia, availableVersion, version) =
