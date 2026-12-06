@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Таблиця",
   "Setting_explorer-customization-folder-view_Option_7": "Плитка",
   "Setting_explorer-customization-folder-view_Option_8": "Вміст",
+  "Setting_explorer-customization-folder-view_Option_9": "Користувацький",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Скидання вигляду папок",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Зміна вигляду папок також скине вигляд кожної папки, яку ви задали вручну, тому всі вони відкриватимуться в новому вигляді.\nБажаєте продовжити?",
   "Setting_explorer-customization-full-path_Name": "Відображати весь шлях у рядку заголовка",

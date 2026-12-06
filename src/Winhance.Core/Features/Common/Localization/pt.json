@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Detalhes",
   "Setting_explorer-customization-folder-view_Option_7": "Mosaicos",
   "Setting_explorer-customization-folder-view_Option_8": "Conteúdo",
+  "Setting_explorer-customization-folder-view_Option_9": "Personalizado",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Repor vistas de pasta",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Alterar a vista de pasta também repõe a vista de cada pasta que definiu manualmente, por isso todas abrem na nova vista.\nPretende continuar?",
   "Setting_explorer-customization-full-path_Name": "Apresentar o caminho completo na barra de título",

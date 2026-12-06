@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Podrobnosti",
   "Setting_explorer-customization-folder-view_Option_7": "Dlaždice",
   "Setting_explorer-customization-folder-view_Option_8": "Obsah",
+  "Setting_explorer-customization-folder-view_Option_9": "Vlastní",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Obnovit zobrazení složek",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Změna zobrazení složek také obnoví zobrazení každé složky, kterou jste nastavili ručně, takže se všechny otevřou v novém zobrazení.\nChcete pokračovat?",
   "Setting_explorer-customization-full-path_Name": "Zobrazovat úplnou cestu v záhlaví",

@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Szczegóły",
   "Setting_explorer-customization-folder-view_Option_7": "Kafelki",
   "Setting_explorer-customization-folder-view_Option_8": "Zawartość",
+  "Setting_explorer-customization-folder-view_Option_9": "Niestandardowe",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Resetowanie widoków folderów",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Zmiana widoku folderów resetuje też widok każdego folderu ustawiony ręcznie, więc wszystkie otworzą się w nowym widoku.\nCzy chcesz kontynuować?",
   "Setting_explorer-customization-full-path_Name": "Wyświetl pełną ścieżkę na pasku tytułu",

@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Detalhes",
   "Setting_explorer-customization-folder-view_Option_7": "Blocos",
   "Setting_explorer-customization-folder-view_Option_8": "Conteúdo",
+  "Setting_explorer-customization-folder-view_Option_9": "Personalizado",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Redefinir exibições de pasta",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Mudar a exibição de pasta também redefine a exibição de cada pasta que você definiu manualmente, então todas abrem na nova exibição.\nDeseja continuar?",
   "Setting_explorer-customization-full-path_Name": "Exibir o caminho completo na barra de título",

@@ -2911,7 +2911,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
                     ResetToDefault = resetToDefault,
                 },
                 AuthoredEdit = AuthoredEditForValue(value),
-                RequiresConfirmation = SettingRequiresConfirmation,
+                RequiresConfirmation = SettingRequiresConfirmation && !IsNoOpSelection(Setting, value),
             });
 
             if (result.Outcome == SettingWriteOutcome.Rejected)
@@ -2938,7 +2938,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             UpdateStatusBanner(value);
             RefreshTechnicalDetails();
 
-            if (result.Outcome == SettingWriteOutcome.Applied)
+            if (result.Outcome == SettingWriteOutcome.Applied && !IsNoOpSelection(Setting, value))
                 ShowRestartBannerIfNeeded();
             return true;
         }
@@ -2947,6 +2947,12 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             await ProcessPendingValueAsync();
         }
     }
+
+    private static bool IsNoOpSelection(Setting? setting, object? value) =>
+        setting is { Control: ControlKind.Selection }
+        && value is int idx
+        && idx >= 0 && idx < setting.States.Count
+        && setting.States[idx] is { Set.Count: 0, Effects.Count: 0 };
 
     // Null when this input carries a value shape the config format cannot represent - which the authoring strategy
     // reports rather than swallowing.

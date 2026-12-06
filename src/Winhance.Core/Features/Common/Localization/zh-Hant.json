@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "詳細資料",
   "Setting_explorer-customization-folder-view_Option_7": "並排",
   "Setting_explorer-customization-folder-view_Option_8": "內容",
+  "Setting_explorer-customization-folder-view_Option_9": "自訂",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "重設資料夾檢視",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "變更資料夾檢視也會重設你手動設定過檢視的每個資料夾，因此它們都會以新檢視開啟。\n您想要繼續嗎？",
   "Setting_explorer-customization-full-path_Name": "在標題列顯示完整路徑",

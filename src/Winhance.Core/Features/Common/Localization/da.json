@@ -1091,6 +1091,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Detaljer",
   "Setting_explorer-customization-folder-view_Option_7": "Felter",
   "Setting_explorer-customization-folder-view_Option_8": "Indhold",
+  "Setting_explorer-customization-folder-view_Option_9": "Brugerdefineret",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Nulstil mappevisninger",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Når du ændrer mappevisningen, nulstilles visningen også for alle de mapper, du har indstillet manuelt, så de alle åbnes i den nye visning.\nVil du fortsætte?",
   "Setting_explorer-customization-full-path_Name": "Vis den fuldstændige sti på titellinjen",

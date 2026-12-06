@@ -1091,6 +1091,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Details",
   "Setting_explorer-customization-folder-view_Option_7": "Tiles",
   "Setting_explorer-customization-folder-view_Option_8": "Content",
+  "Setting_explorer-customization-folder-view_Option_9": "Custom",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Reset folder views",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Changing the folder view also resets the view of every folder you set by hand, so they all open in the new view.\nDo you want to continue?",
   "Setting_explorer-customization-full-path_Name": "Display the full path in the title bar",

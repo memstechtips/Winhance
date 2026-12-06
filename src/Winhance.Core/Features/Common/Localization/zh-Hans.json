@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "详细信息",
   "Setting_explorer-customization-folder-view_Option_7": "平铺",
   "Setting_explorer-customization-folder-view_Option_8": "内容",
+  "Setting_explorer-customization-folder-view_Option_9": "自定义",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "重置文件夹视图",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "更改文件夹视图也会重置你手动设置过视图的每个文件夹，因此它们都会以新视图打开。\n是否要继续？",
   "Setting_explorer-customization-full-path_Name": "在标题栏中显示完整路径",

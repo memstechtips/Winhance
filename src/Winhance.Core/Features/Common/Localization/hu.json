@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Részletek",
   "Setting_explorer-customization-folder-view_Option_7": "Mozaikok",
   "Setting_explorer-customization-folder-view_Option_8": "Tartalom",
+  "Setting_explorer-customization-folder-view_Option_9": "Egyéni",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Mappanézetek visszaállítása",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "A mappanézet módosítása a kézzel beállított mappák nézetét is visszaállítja, így mindegyik az új nézetben nyílik meg.\nSzeretné folytatni?",
   "Setting_explorer-customization-full-path_Name": "Teljes elérési út megjelenítése a címsorban",

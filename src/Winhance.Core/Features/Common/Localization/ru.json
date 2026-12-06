@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Таблица",
   "Setting_explorer-customization-folder-view_Option_7": "Плитка",
   "Setting_explorer-customization-folder-view_Option_8": "Содержимое",
+  "Setting_explorer-customization-folder-view_Option_9": "Настраиваемый",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Сброс вида папок",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Изменение вида папок также сбросит вид каждой папки, заданный вручную, поэтому все папки будут открываться в новом виде.\nВы хотите продолжить?",
   "Setting_explorer-customization-full-path_Name": "Выводить полный путь в заголовке окна",

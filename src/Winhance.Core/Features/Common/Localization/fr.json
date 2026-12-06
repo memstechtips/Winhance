@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Détails",
   "Setting_explorer-customization-folder-view_Option_7": "Mosaïques",
   "Setting_explorer-customization-folder-view_Option_8": "Contenu",
+  "Setting_explorer-customization-folder-view_Option_9": "Personnalisé",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Réinitialiser les affichages de dossier",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Modifier l'affichage des dossiers réinitialise aussi l'affichage de chaque dossier que vous avez défini à la main, donc tous s'ouvrent dans le nouvel affichage.\nVoulez-vous continuer ?",
   "Setting_explorer-customization-full-path_Name": "Afficher le chemin d'accès complet dans la barre de titre",

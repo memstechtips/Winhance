@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Dettagli",
   "Setting_explorer-customization-folder-view_Option_7": "Riquadri",
   "Setting_explorer-customization-folder-view_Option_8": "Contenuto",
+  "Setting_explorer-customization-folder-view_Option_9": "Personalizzato",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Reimposta visualizzazioni cartelle",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Cambiando la visualizzazione delle cartelle si reimposta anche quella di ogni cartella impostata a mano, quindi tutte si aprono nella nuova visualizzazione.\nVuoi continuare?",
   "Setting_explorer-customization-full-path_Name": "Visualizza il percorso completo nella barra del titolo",

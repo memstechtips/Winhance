@@ -1044,6 +1044,7 @@
   "Setting_explorer-customization-folder-view_Option_6": "Detalles",
   "Setting_explorer-customization-folder-view_Option_7": "Mosaicos",
   "Setting_explorer-customization-folder-view_Option_8": "Contenido",
+  "Setting_explorer-customization-folder-view_Option_9": "Personalizado",
   "Setting_explorer-customization-folder-view_ConfirmTitle": "Restablecer vistas de carpeta",
   "Setting_explorer-customization-folder-view_ConfirmMessage": "Al cambiar la vista de carpetas también se restablece la vista de cada carpeta que definiste a mano, así que todas se abren con la nueva vista.\n¿Deseas continuar?",
   "Setting_explorer-customization-full-path_Name": "Mostrar la ruta completa en la barra de título",
