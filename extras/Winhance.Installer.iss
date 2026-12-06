@@ -158,8 +158,12 @@ begin
     if not HasSetDefaultDir then
     begin
       HasSetDefaultDir := True;
+      // PrevAppDir is the folder of the existing regular install (empty on a fresh
+      // machine). Portable installs are not uninstallable, so they never register one.
       if WizardIsTaskSelected('portableinstall') then
         CustomDirPage.Values[0] := ExpandConstant('{userdesktop}\{#MyAppName}')
+      else if WizardForm.PrevAppDir <> '' then
+        CustomDirPage.Values[0] := WizardForm.PrevAppDir
       else
         CustomDirPage.Values[0] := ExpandConstant('{autopf}\{#MyAppName}');
     end;
@@ -181,7 +185,9 @@ begin
   //     on the custom dir page and it needs to flow back to {app}.
   if (CurPageID = CustomDirPage.ID) and ((not WizardSilent()) or (ExpandConstant('{param:DIR|}') = '')) then
   begin
-    if CompareText(ExtractFileName(RemoveBackslashUnlessRoot(CustomDirPage.Values[0])), '{#MyAppName}') <> 0 then
+    // Never append to the previous install folder, even when it was not named Winhance.
+    if (CompareText(ExtractFileName(RemoveBackslashUnlessRoot(CustomDirPage.Values[0])), '{#MyAppName}') <> 0) and
+       (CompareText(RemoveBackslashUnlessRoot(CustomDirPage.Values[0]), RemoveBackslashUnlessRoot(WizardForm.PrevAppDir)) <> 0) then
       CustomDirPage.Values[0] := CustomDirPage.Values[0] + '\{#MyAppName}';
     WizardForm.DirEdit.Text := CustomDirPage.Values[0];
   end;
