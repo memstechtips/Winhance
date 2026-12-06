@@ -631,9 +631,26 @@ public class AutounattendWritersTests
             "SetupUILanguage", "InputLocale", "SystemLocale", "UILanguage", "UserLocale");
         setup.Element(U + "SetupUILanguage")!.Element(U + "UILanguage")!.Value.Should().Be("en-GB");
         setup.Element(U + "UILanguage")!.Value.Should().Be("en-GB");
-        setup.Element(U + "InputLocale")!.Value.Should().Be("0407:00000407");
+        setup.Element(U + "InputLocale")!.Value.Should().Be("de-DE");
         setup.Element(U + "SystemLocale")!.Value.Should().Be("en-GB");
         setup.Element(U + "UserLocale")!.Value.Should().Be("de-DE");
+    }
+
+    // Windows PE rejects the LCID:KLID pair, so Setup's screen gets the culture name and the installed Windows
+    // keeps the pair with the chosen keyboard.
+    [Fact]
+    public void Write_SetupLanguage_GivesSetupTheCultureNameAndTheInstalledWindowsThePair()
+    {
+        var doc = WriteRegion(
+            new SettingChoice("autounattend-setup-language", new ChoiceValue.Keyed("en-US", "English (United States)")),
+            new SettingChoice("region-format", new ChoiceValue.Keyed("en-ZA", "English (South Africa)")),
+            new SettingChoice("region-system-locale", new ChoiceValue.Keyed("en-ZA", "English (South Africa)")),
+            new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed("00000409", "US")));
+
+        ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-International-Core-WinPE")!
+            .Element(U + "InputLocale")!.Value.Should().Be("en-ZA");
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
+            .Element(U + "InputLocale")!.Value.Should().Be("1C09:00000409");
     }
 
     [Fact]

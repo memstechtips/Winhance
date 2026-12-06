@@ -25,6 +25,8 @@ internal sealed class TimeRegionLanguageWriter : IAutounattendElementWriter
     // windowsPE answers all of them. The setup-language card has already put its own two elements there through the
     // generic writer; the other three are the same choices the installed Windows gets, so they come from the region
     // cards. With no setup language chosen the pass stays empty and Setup asks.
+    // Windows PE on standard media has no input profile for the pair and rejects it, so Setup stops on its first
+    // screen. It accepts the format's culture name instead, and the installed Windows still gets the pair.
     private static void WriteSetupScreen(XDocument doc, AutounattendRenderContext context, string? inputLocale)
     {
         if (context.Key("autounattend-setup-language") is null)
@@ -32,8 +34,8 @@ internal sealed class TimeRegionLanguageWriter : IAutounattendElementWriter
 
         var setup = doc.Pass("windowsPE").Component("Microsoft-Windows-International-Core-WinPE");
 
-        if (inputLocale is not null)
-            setup.Child("InputLocale").Value = inputLocale;
+        if (inputLocale is not null && context.Key("region-format") is { } inputCulture)
+            setup.Child("InputLocale").Value = inputCulture;
 
         if (context.Key("region-system-locale") is { } systemLocale)
             setup.Child("SystemLocale").Value = systemLocale;
