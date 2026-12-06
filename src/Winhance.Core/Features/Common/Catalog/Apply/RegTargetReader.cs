@@ -21,6 +21,9 @@ public static class RegTargetReader
             return TargetReading.Absent;
         }
 
+        if (target.PerNetworkInterface || target.PerMonitor)
+            return ReadPerSubkey(target, ctx);
+
         object? raw = null;
         foreach (var path in OrderHklmFirst(target.Paths))
         {
@@ -98,8 +101,25 @@ public static class RegTargetReader
         // and detects correctly today - flagging it would regress working settings for no gain. Such a
         // target also needs no repair path: the plain apply write already passes RegTarget.Type, and
         // RegistryKey.SetValue overwrites an existing value's type.
-        // PerNetworkInterface / PerMonitor are not handled here yet.
         return TargetReading.Of(raw);
+    }
+
+    // The writer puts the value under every sub-key of the path, never on the parent, so the read looks there. Sub-keys
+    // without the value are skipped (an adapter or monitor added after the apply must not undo it); sub-keys that hold
+    // different values match no state.
+    private static TargetReading ReadPerSubkey(RegTarget target, IDetectionContext ctx)
+    {
+        foreach (var path in OrderHklmFirst(target.Paths))
+        {
+            var values = ctx.GetSubKeyNames(path)
+                .Select(subKey => ctx.GetValue($@"{path}\{subKey}", target.ValueName))
+                .OfType<object>()
+                .ToList();
+            if (values.Count == 0)
+                continue;
+            return values.All(v => Equals(v, values[0])) ? TargetReading.Of(values[0]) : TargetReading.Absent;
+        }
+        return TargetReading.Absent;
     }
 
     public static object? ReadValue(RegTarget target, string path, IDetectionContext ctx) =>
