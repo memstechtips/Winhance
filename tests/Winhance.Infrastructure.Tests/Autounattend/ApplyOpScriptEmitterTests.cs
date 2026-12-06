@@ -966,6 +966,17 @@ public class ApplyOpScriptEmitterTests
     }
 
     [Fact]
+    public void AnswerFileScript_ExcludesWinhanceSelfFromExternalAppIds()
+    {
+        var result = EmitAppIdsScript(
+            new AppChoice("winget-memstechtips.Winhance", "Winhance", null, null, null, "memstechtips.Winhance"),
+            new AppChoice("google-chrome", "Google Chrome", null, null, null, "Google.Chrome"));
+
+        SystemText(result).Should().Contain("$apps = 'google-chrome'").And.NotContain("memstechtips.Winhance");
+        result.Warnings.Should().BeEmpty();
+    }
+
+    [Fact]
     public void AnswerFileOnlySetting_WithOnlyElements_EmitsNothingAndWarnsNothing()
     {
         var setting = new Setting

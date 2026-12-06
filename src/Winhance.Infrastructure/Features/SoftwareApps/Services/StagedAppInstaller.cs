@@ -6,6 +6,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.Infrastructure.Features.Autounattend.Helpers;
 using Winhance.Infrastructure.Features.Common.Utilities;
 using Winhance.Infrastructure.Features.SoftwareApps.Services.WinGet.Utilities;
@@ -62,6 +63,12 @@ internal sealed class StagedAppInstaller(
 
     public async Task<bool> InstallAsync(StagedInstaller installer, IProgress<TaskProgressDetail>? progress = null, CancellationToken cancellationToken = default)
     {
+        if (WinhancePackageIdentity.IsSelf(installer.AppId) || WinhancePackageIdentity.IsSelf(installer.Name))
+        {
+            log.LogInformation($"Skipping staged install of '{installer.Name}' to avoid overwriting the running Winhance process");
+            return true;
+        }
+
         try
         {
             var file = WinGetManifest.InstallerIn(files, installer.Folder);

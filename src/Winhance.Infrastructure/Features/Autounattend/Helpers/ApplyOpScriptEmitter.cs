@@ -6,6 +6,7 @@ using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Helpers;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.Core.Features.WimUtil.Models;
 using Winhance.Infrastructure.Features.Common.Services;
 using static Winhance.Infrastructure.Features.Autounattend.Helpers.PowerShellScriptUtilities;
@@ -140,9 +141,12 @@ internal sealed class ApplyOpScriptEmitter
         var chosenById = new Dictionary<string, ChoiceValue>(StringComparer.Ordinal);
         foreach (var choice in set.Settings)
             chosenById[SettingIdAliases.Normalize(choice.SettingId)] = choice.Value;
-        var externalAppIds = string.Join(",", set.ExternalApps.Select(a => a.Id));
-        var installOptions = set.InstallOptions?.For(set.ExternalApps.Select(a => a.Id))?.ToArgument() ?? string.Empty;
-        var apps = set.ExternalApps.Count > 0 || OwnInstaller.From(set).Count > 0 ? AppsToInstall.Some : AppsToInstall.None;
+        var externalApps = set.ExternalApps
+            .Where(a => !WinhancePackageIdentity.IsSelf(a.Id) && !WinhancePackageIdentity.IsSelf(a.WinGetPackageId))
+            .ToList();
+        var externalAppIds = string.Join(",", externalApps.Select(a => a.Id));
+        var installOptions = set.InstallOptions?.For(externalApps.Select(a => a.Id))?.ToArgument() ?? string.Empty;
+        var apps = externalApps.Count > 0 || OwnInstaller.From(set).Count > 0 ? AppsToInstall.Some : AppsToInstall.None;
         var signIn = new StringBuilder();
         foreach (var (featureId, settings) in byFeature)
         {

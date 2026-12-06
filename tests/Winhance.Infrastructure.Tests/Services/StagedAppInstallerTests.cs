@@ -561,4 +561,17 @@ public class StagedAppInstallerTests
         _registry.Verify(r => r.SetValue(ToolUninstallKey, "WinhanceLinks", Links + @"\tool.exe", RegistryValueKind.String), Times.Once);
         _registry.Verify(r => r.SetValue(ToolUninstallKey, "WinhancePathEntry", Links, RegistryValueKind.String), Times.Once);
     }
+
+    [Fact]
+    public async Task InstallAsync_SkipsWinhanceSelfPackageAndDoesNotExecuteInstaller()
+    {
+        var folder = $@"{AppsFolder}\winget-memstechtips.Winhance\{ArchitectureHelper.GetCurrentArchitecture()}";
+        var installer = new StagedInstaller("memstechtips.Winhance", folder, "winget-memstechtips.Winhance");
+
+        var result = await CreateSut().InstallAsync(installer);
+
+        result.Should().BeTrue();
+        _processExecutor.Verify(p => p.ExecuteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _directDownloads.Verify(d => d.InstallFileAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

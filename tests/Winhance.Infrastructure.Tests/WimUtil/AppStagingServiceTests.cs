@@ -699,4 +699,19 @@ public class AppStagingServiceTests : IDisposable
         Directory.Exists(_apps).Should().BeFalse();
         File.Exists(installer).Should().BeTrue();
     }
+
+    [Fact]
+    public async Task StageAsync_SkipsWinhanceSelfPackageAndDeletesAnyPriorStagedFolder()
+    {
+        Directory.CreateDirectory(Path.Combine(_apps, "winget-memstechtips.Winhance", "x64"));
+        WinGetDownloads(forAllUsers: true, "vlc.msi", WixManifest);
+
+        var outcomes = await _sut.StageAsync(_media, Set(OnlyX64, "winget-memstechtips.Winhance", Vlc));
+
+        _winGet.Verify(
+            w => w.DownloadPackageAsync("memstechtips.Winhance", It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        Directory.Exists(Path.Combine(_apps, "winget-memstechtips.Winhance")).Should().BeFalse();
+        OutcomeOf(outcomes, "VLC media player").Should().Be(StagingOutcome.OnMedia);
+    }
 }

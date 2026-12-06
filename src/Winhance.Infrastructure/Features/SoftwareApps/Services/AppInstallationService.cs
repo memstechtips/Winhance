@@ -5,6 +5,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 
 namespace Winhance.Infrastructure.Features.SoftwareApps.Services;
 
@@ -54,6 +55,12 @@ internal class AppInstallationService(
     // Skips the package-id gate InstallSingleAppCoreAsync applies, so a Chocolatey-only app reaches Chocolatey.
     public async Task<OperationResult<bool>> InstallOnNewPcAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null)
     {
+        if (WinhancePackageIdentity.IsSelf(app))
+        {
+            logService.Log(LogLevel.Info, $"Skipping self-installation of '{app.Id}' during new-PC app installation");
+            return OperationResult<bool>.Succeeded(true);
+        }
+
         var cancellationToken = taskProgressService.GetCurrentCancellationToken();
 
         try

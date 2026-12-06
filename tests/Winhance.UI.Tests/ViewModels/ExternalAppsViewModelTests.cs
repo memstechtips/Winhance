@@ -1708,4 +1708,21 @@ public class ExternalAppsViewModelTests
         ExternalAppsViewModel.CanEditInstallOptions(storeOnly).Should().BeFalse();
         ExternalAppsViewModel.CanEditInstallOptions(null).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task InstallOnNewPcAsync_SkipsWinhanceSelfIdAndInstallsRemainingApps()
+    {
+        GivenCatalogForInstall(CreateTestItem("app1", "Firefox"));
+        GivenNewPcInstall("app1", succeeds: true);
+        var sut = CreateSut();
+
+        await sut.InstallOnNewPcAsync(["winget-memstechtips.Winhance", "app1"], null);
+
+        _appInstallationService.Verify(s => s.InstallOnNewPcAsync(
+            It.Is<ItemDefinition>(d => d.Id == "app1"), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Once);
+        _appInstallationService.Verify(s => s.InstallOnNewPcAsync(
+            It.Is<ItemDefinition>(d => d.Id == "winget-memstechtips.Winhance"), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Never);
+        _dialogService.Verify(d => d.ShowInformationAsync(
+            "ExternalApps_NewPc_Done", "ExternalApps_NewPc_Title", It.IsAny<string>()), Times.Once);
+    }
 }

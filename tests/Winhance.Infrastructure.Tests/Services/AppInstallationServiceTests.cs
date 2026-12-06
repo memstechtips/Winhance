@@ -572,6 +572,25 @@ public class AppInstallationServiceTests
         _windowsAppsService.Verify(x => x.InstallAppAsync(It.IsAny<ItemDefinition>(), It.IsAny<IProgress<TaskProgressDetail>?>()), Times.Never);
     }
 
+    [Fact]
+    public async Task InstallOnNewPcAsync_SkipsWinhanceSelfPackageWithoutRunningStagedOrOnlineInstall()
+    {
+        var sut = CreateSut();
+        var self = new ItemDefinition
+        {
+            Id = "winget-memstechtips.Winhance",
+            Name = "Winhance",
+            Description = "Winhance",
+            WinGetPackageId = ["memstechtips.Winhance"]
+        };
+
+        var result = await sut.InstallOnNewPcAsync(self);
+
+        result.Success.Should().BeTrue();
+        _stagedAppInstaller.Verify(x => x.Find(It.IsAny<ItemDefinition>()), Times.Never);
+        _externalAppsService.Verify(x => x.InstallAppOnNewPcAsync(It.IsAny<ItemDefinition>(), It.IsAny<IProgress<TaskProgressDetail>?>()), Times.Never);
+    }
+
     private void ArrangeServicingSession(bool launched = true)
     {
         _bloatRemovalService
