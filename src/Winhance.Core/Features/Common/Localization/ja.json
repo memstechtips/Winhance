@@ -1591,7 +1591,7 @@
   "Setting_gaming-biometric-service_Description": "Windows Helloを介した指紋および顔認識ログインを有効にします。生体認証ハードウェアのないデスクトップシステムでは安全に無効にできます。",
   "Setting_gaming-touch-keyboard-service_Name": "タッチ キーボードと手書きパネル サービス",
   "Setting_gaming-touch-keyboard-service_Description": "Windows入力エクスペリエンスを管理します：タッチ キーボード、ペンと手書き入力、絵文字パネル（Win+.）、クリップボードの履歴（Win+V）、音声入力、IMEの変換候補ウィンドウ。",
-  "Setting_gaming-touch-keyboard-service_OptionWarning_0": "Windows 11 のインストールメディアを作成する際は、このサービスを自動に設定したままにしてください。Windows の初期セットアップ (OOBE) でユーザーアカウント名を入力するために必要です。 手動または無効に設定すると、アカウント名を入力できなくなることがあります。 無効にするとWindows入力エクスペリエンスのホストが削除されます。これは絵文字パネル（Win+.）、クリップボードの履歴（Win+V）、音声入力、手書き入力も提供しています。タッチスクリーン、ペン、または中国語・日本語・韓国語のIME（入力方式）を使用している場合は無効にしないでください。",
+  "Setting_gaming-touch-keyboard-service_OptionWarning_0": "Windows 11 では、このサービスを無効にすると、スタート メニューと Windows 検索で文字を入力できなくなることがあります。自動 (または手動) に設定して再起動すると、入力できるようになります。Windows 11 のインストールメディアを作成する際は、このサービスを自動に設定したままにしてください。Windows の初期セットアップ (OOBE) でユーザーアカウント名を入力するために必要です。 手動または無効に設定すると、アカウント名を入力できなくなることがあります。 無効にするとWindows入力エクスペリエンスのホストが削除されます。これは絵文字パネル（Win+.）、クリップボードの履歴（Win+V）、音声入力、手書き入力も提供しています。タッチスクリーン、ペン、または中国語・日本語・韓国語のIME（入力方式）を使用している場合は無効にしないでください。",
   "Setting_gaming-sensor-monitoring-service_Name": "センサー監視サービス",
   "Setting_gaming-sensor-monitoring-service_Description": "環境光や向きなどのさまざまなセンサーを監視します。センサーハードウェアのないデスクトップシステムでは安全に無効にできます。",
   "Setting_gaming-sensor-data-service_Name": "センサーデータサービス",
