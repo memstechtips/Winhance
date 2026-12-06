@@ -78,6 +78,14 @@ public class SystemTrayDetectorTests
     }
 
     [Fact]
+    public void Detect_PromotedPlusUnsetSubkeys_ReturnsCustom()
+    {
+        var ctx = new FakeCtx { SubKeys = new[] { "onedrive", "winhance", "security" } };
+        ctx.Values[$@"{Key}\onedrive\IsPromoted"] = 1;
+        Assert.Equal("Custom", Det.Detect(Dummy, ctx));
+    }
+
+    [Fact]
     public void CatalogEntry_AllPromoted_DetectsShowAll()
     {
         var setting = SettingCatalog.All.Single(s => s.Id == "taskbar-system-tray-icons-11");

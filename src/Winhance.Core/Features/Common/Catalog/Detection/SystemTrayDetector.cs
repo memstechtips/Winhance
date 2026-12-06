@@ -25,22 +25,23 @@ public sealed class SystemTrayDetector : IStateDetector
         if (subKeys.Length == 0)
             return _customLabel.Value;
 
-        int total = 0, promoted = 0;
+        // Windows leaves IsPromoted absent on unpromoted icons, so skipping absent subkeys would treat
+        // a single promoted icon (such as OneDrive on a fresh install) as Show all.
+        int explicitZero = 0, promoted = 0;
         foreach (var subKey in subKeys)
         {
             var raw = context.GetValue($@"{KeyPath}\{subKey}", "IsPromoted");
             if (raw == null)
                 continue;
-            total++;
             if (Convert.ToInt32(raw) == 1)
                 promoted++;
+            else
+                explicitZero++;
         }
 
-        if (total == 0)
-            return _customLabel.Value;
-        if (promoted == total)
+        if (promoted == subKeys.Length)
             return _showAllLabel.Value;
-        if (promoted == 0)
+        if (explicitZero == subKeys.Length)
             return _hideAllLabel.Value;
         return _customLabel.Value;
     }
