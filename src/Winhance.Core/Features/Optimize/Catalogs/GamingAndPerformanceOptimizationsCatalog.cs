@@ -128,21 +128,13 @@ public static class GamingAndPerformanceOptimizationsCatalog
                 IsSubjectivePreference = true,
             },
             Targets = new Target[] { new RegTarget("StartupDelayInMSec", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize" }, "StartupDelayInMSec", RegistryValueKind.DWord) },
-            States = new[]
+            Numeric = new()
             {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Set = new Dictionary<string, StateValue> { ["StartupDelayInMSec"] = Of(10000) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["StartupDelayInMSec"] = Of(0).OrAbsent() },
-                    ResetSet = new Dictionary<string, StateValue> { ["StartupDelayInMSec"] = Absent },
-                },
+                Min = 0,
+                Max = 60000,
+                Units = "Milliseconds",
+                Recommended = new[] { new ContextValue(PowerContext.Always, 0) },
+                WindowsDefault = new[] { new ContextValue(PowerContext.Always, 10000) },
             },
         },
         new()
@@ -565,21 +557,13 @@ public static class GamingAndPerformanceOptimizationsCatalog
                 IsSubjectivePreference = true,
             },
             Targets = new Target[] { new RegTarget("MenuShowDelay", new[] { @"HKEY_CURRENT_USER\Control Panel\Desktop" }, "MenuShowDelay", RegistryValueKind.String) },
-            States = new[]
+            Numeric = new()
             {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Set = new Dictionary<string, StateValue> { ["MenuShowDelay"] = Of("400") },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["MenuShowDelay"] = Of("0") },
-                },
+                Min = 0,
+                Max = 4000,
+                Units = "Milliseconds",
+                Recommended = new[] { new ContextValue(PowerContext.Always, 0) },
+                WindowsDefault = new[] { new ContextValue(PowerContext.Always, 400) },
             },
         },
         new()

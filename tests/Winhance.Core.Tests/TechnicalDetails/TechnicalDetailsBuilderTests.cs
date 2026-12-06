@@ -1107,4 +1107,27 @@ public class TechnicalDetailsBuilderTests
         matrix.Options[0].Label.Should().Be("#FF8C00");
         matrix.Options[^1].Label.Should().Be("#000000");
     }
+
+    [Theory]
+    [InlineData("gaming-performance-autostart-delay", "StartupDelayInMSec", "DWord", "10000 Milliseconds")]
+    [InlineData("gaming-performance-explorer-menu-show-delay", "MenuShowDelay", "String", "400 Milliseconds")]
+    public void Build_NumericRegistrySetting_RendersRegistryColumnAndRecommendedDefaultRows(
+        string settingId, string valueName, string regType, string defaultLabel)
+    {
+        var setting = SettingCatalog.Find(settingId)!;
+        var snapshot = new SettingStateSnapshot
+        {
+            InputType = InputType.NumericRange,
+            NumericValue = 0,
+        };
+
+        var matrix = MatrixOf(TechnicalDetailsBuilder.Build(setting, snapshot, FallbackLoc(), Build));
+
+        matrix.Groups.Should().ContainSingle().Which.Kind.Should().Be(MatrixGroupKind.Registry);
+        matrix.Columns.Should().ContainSingle();
+        matrix.Columns[0].Header.Should().Be(valueName);
+        matrix.Columns[0].TypeName.Should().Be(regType);
+        matrix.Options.Single(o => o.IsRecommended).Label.Should().Be("0 Milliseconds");
+        matrix.Options.Single(o => o.IsWindowsDefault).Label.Should().Be(defaultLabel);
+    }
 }

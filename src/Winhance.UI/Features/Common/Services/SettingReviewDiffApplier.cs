@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
@@ -209,10 +210,15 @@ public class SettingReviewDiffApplier(
                 if (configItem.PowerSettings != null)
                 {
                     // Power settings have AC/DC values - show AC for display
-                    if (configItem.PowerSettings.TryGetValue("ACValue", out var acVal) && acVal is int acInt)
+                    if (TryPowerSettingInt(configItem.PowerSettings, "ACValue", out var acInt))
                     {
                         if (currentVal != acInt)
                             return (true, currentVal.ToString(), acInt.ToString());
+                    }
+                    else if (TryPowerSettingInt(configItem.PowerSettings, "Value", out var singleInt))
+                    {
+                        if (currentVal != singleInt)
+                            return (true, currentVal.ToString(), singleInt.ToString());
                     }
                 }
                 return (false, string.Empty, string.Empty);
@@ -220,6 +226,27 @@ public class SettingReviewDiffApplier(
 
             default:
                 return (false, string.Empty, string.Empty);
+        }
+    }
+
+    private static bool TryPowerSettingInt(IReadOnlyDictionary<string, object> dict, string key, out int value)
+    {
+        value = 0;
+        if (!dict.TryGetValue(key, out var raw) || raw is null)
+            return false;
+        switch (raw)
+        {
+            case int i:
+                value = i;
+                return true;
+            case long l:
+                value = (int)l;
+                return true;
+            case JsonElement je when je.ValueKind == JsonValueKind.Number && je.TryGetInt32(out var ji):
+                value = ji;
+                return true;
+            default:
+                return false;
         }
     }
 

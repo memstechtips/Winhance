@@ -1,3 +1,4 @@
+using System.Globalization;
 using Winhance.Core.Features.Common.Interfaces;
 
 namespace Winhance.Core.Features.Common.Catalog;
@@ -151,9 +152,30 @@ public static class CatalogDiscovery
                 continue;
             if (target is PowerCfgTarget power)
                 return context.PowerCfgValue(power.SubgroupGuid, power.SettingGuid, powerContext);
+            if (target is RegTarget reg && !reg.ReadOnly)
+            {
+                var reading = RegTargetReader.Read(reg, context);
+                if (reading.KindMismatch)
+                    return null;
+                if (reading.Present)
+                    return ParseNumericReading(reading.Value);
+                return setting.Numeric?.WindowsDefault
+                    .FirstOrDefault(cv => cv.Context is PowerContext.Always or PowerContext.AC)?.Value;
+            }
         }
         return null;
     }
+
+    private static int? ParseNumericReading(object? value) => value switch
+    {
+        int i => i,
+        long l => (int)l,
+        short s => s,
+        byte b => b,
+        uint ui => (int)ui,
+        string str when int.TryParse(str, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) => parsed,
+        _ => null,
+    };
 
     private sealed class DictReadings : IStateReadings
     {

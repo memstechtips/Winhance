@@ -128,6 +128,8 @@ public class ResolveTotalityAuditTests
                     Check(true, nd, true, "reset-acdc-num");
                     Check(true, new ChoiceValue.AcDcNumber(0, 0), false, "choice-acdc-num");
                     Check(true, new ChoiceValue.Number(0), false, "choice-num");
+                    if (!s.Targets.OfType<PowerCfgTarget>().Any())
+                        Check(true, 0, false, "int-num");
                     break;
 
                 case ControlKind.Action:

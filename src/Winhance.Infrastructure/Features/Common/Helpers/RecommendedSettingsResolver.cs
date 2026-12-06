@@ -74,6 +74,15 @@ internal static class RecommendedSettingsResolver
     // carrying a context-scoped role (Recommended / WindowsDefault, AC / DC); that index equals
     // PowerCfgValues.OptionIndex for the per-mode value. For a NumericRange, the Numeric.Recommended /
     // Numeric.WindowsDefault ContextValues are already in DISPLAY units, so they are handed over directly.
+    internal static int? GetNumericTargetValue(Setting setting, bool useRecommended)
+    {
+        if (setting.Numeric is not { } numeric) return null;
+        var values = useRecommended ? numeric.Recommended : numeric.WindowsDefault;
+        return ContextValueFor(values, PowerContext.Always)
+            ?? ContextValueFor(values, PowerContext.AC)
+            ?? ContextValueFor(values, PowerContext.DC);
+    }
+
     internal static object? BuildPowerCfgApplyValue(Setting setting, bool useRecommended)
     {
         var pcfg = setting.Targets.OfType<PowerCfgTarget>().FirstOrDefault();

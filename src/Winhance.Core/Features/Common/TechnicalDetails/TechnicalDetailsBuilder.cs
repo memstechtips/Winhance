@@ -421,14 +421,13 @@ public static class TechnicalDetailsBuilder
         if (setting.Numeric is not { } numeric)
             return HasDocumentableContent(ctx) ? Matrix(ctx, [], [], []) : null;
 
-        // Only powercfg numerics are documented this way. A numeric registry setting has no group to
-        // hang the row under, and inventing one would say more than we know.
         var pcfg = setting.Targets.OfType<PowerCfgTarget>().FirstOrDefault();
-        if (pcfg is null) return null;
+        var regTargets = setting.Targets.OfType<RegTarget>().ToList();
+        if (pcfg is null && regTargets.Count == 0) return null;
 
         var snap = ctx.Snapshot;
-        var units = numeric.Units ?? pcfg.Units ?? string.Empty;
-        var separate = SeparateContexts(ctx);
+        var units = numeric.Units ?? pcfg?.Units ?? string.Empty;
+        var separate = pcfg is not null && SeparateContexts(ctx);
 
         // Every notable value, tagged with the role and context that make it notable. Grouping by
         // value afterwards is what merges "recommended plugged in" and "recommended on battery" into
@@ -439,17 +438,27 @@ public static class TechnicalDetailsBuilder
             if (value is int number) marks.Add((number, slot, context));
         }
 
-        Mark(ContextValue(numeric.Recommended, PowerContext.AC), RoleSlot.Recommended, PowerContext.AC);
-        Mark(ContextValue(numeric.WindowsDefault, PowerContext.AC), RoleSlot.Default, PowerContext.AC);
-        Mark(snap.SupportsSeparateACDC ? snap.AcNumericValue : snap.NumericValue, RoleSlot.Current, PowerContext.AC);
-        if (separate)
+        if (pcfg is not null)
         {
-            Mark(ContextValue(numeric.Recommended, PowerContext.DC), RoleSlot.Recommended, PowerContext.DC);
-            Mark(ContextValue(numeric.WindowsDefault, PowerContext.DC), RoleSlot.Default, PowerContext.DC);
-            Mark(snap.DcNumericValue, RoleSlot.Current, PowerContext.DC);
+            Mark(ContextValue(numeric.Recommended, PowerContext.AC), RoleSlot.Recommended, PowerContext.AC);
+            Mark(ContextValue(numeric.WindowsDefault, PowerContext.AC), RoleSlot.Default, PowerContext.AC);
+            Mark(snap.SupportsSeparateACDC ? snap.AcNumericValue : snap.NumericValue, RoleSlot.Current, PowerContext.AC);
+            if (separate)
+            {
+                Mark(ContextValue(numeric.Recommended, PowerContext.DC), RoleSlot.Recommended, PowerContext.DC);
+                Mark(ContextValue(numeric.WindowsDefault, PowerContext.DC), RoleSlot.Default, PowerContext.DC);
+                Mark(snap.DcNumericValue, RoleSlot.Current, PowerContext.DC);
+            }
+        }
+        else
+        {
+            Mark(ContextValue(numeric.Recommended, PowerContext.Always) ?? ContextValue(numeric.Recommended, PowerContext.AC), RoleSlot.Recommended, PowerContext.Always);
+            Mark(ContextValue(numeric.WindowsDefault, PowerContext.Always) ?? ContextValue(numeric.WindowsDefault, PowerContext.AC), RoleSlot.Default, PowerContext.Always);
+            Mark(snap.NumericValue, RoleSlot.Current, PowerContext.Always);
         }
         if (marks.Count == 0) return null;
 
+        int columnCount = pcfg is not null ? 1 : regTargets.Count;
         var options = new List<MatrixOption>();
         foreach (var byValue in marks.GroupBy(m => m.Value).OrderBy(g => g.Key))
         {
@@ -457,10 +466,14 @@ public static class TechnicalDetailsBuilder
             var recommended = SlotContext(ctx, byValue, RoleSlot.Recommended, separate);
             var windowsDefault = SlotContext(ctx, byValue, RoleSlot.Default, separate);
 
+            var cells = new List<MatrixCell>(columnCount);
+            for (int i = 0; i < columnCount; i++)
+                cells.Add(new MatrixCell(byValue.Key.ToString()));
+
             options.Add(new MatrixOption
             {
                 Label = units.Length > 0 ? $"{byValue.Key} {units}" : byValue.Key.ToString(),
-                Cells = [new MatrixCell(byValue.Key.ToString())],
+                Cells = cells,
                 IsCurrent = current.Applies,
                 CurrentContext = current.Context,
                 IsRecommended = recommended.Applies,
@@ -470,18 +483,25 @@ public static class TechnicalDetailsBuilder
             });
         }
 
-        var columns = new List<MatrixColumn>
+        if (pcfg is not null)
         {
-            new()
+            var columns = new List<MatrixColumn>
             {
-                Header = ctx.Text(TechnicalDetailKeys.ColumnPowerValue, "Value"),
-                TypeName = units,
-                Kind = MatrixColumnKind.Power,
-                Chips = [.. PowerChips(ctx, pcfg), RangeChip(ctx, numeric, units)],
-            },
-        };
+                new()
+                {
+                    Header = ctx.Text(TechnicalDetailKeys.ColumnPowerValue, "Value"),
+                    TypeName = units,
+                    Kind = MatrixColumnKind.Power,
+                    Chips = [.. PowerChips(ctx, pcfg), RangeChip(ctx, numeric, units)],
+                },
+            };
+            return Matrix(ctx, PowerGroups(ctx, pcfg, columnSpan: 1), columns, options);
+        }
 
-        return Matrix(ctx, PowerGroups(ctx, pcfg, columnSpan: 1), columns, options);
+        var regColumns = new List<MatrixColumn>();
+        var regGroups = new List<MatrixColumnGroup>();
+        AddRegistryColumns(ctx, regTargets, regColumns, regGroups, RangeChip(ctx, numeric, units));
+        return Matrix(ctx, regGroups, regColumns, options);
     }
 
     private static (bool Applies, string Context) SlotContext(

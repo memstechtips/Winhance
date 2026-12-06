@@ -114,7 +114,8 @@ internal class BulkSettingsActionService(
                         // BuildPowerCfgApplyValue. GATED to Slider so power-plan-selection - whose DERIVED Control is
                         // KeyedSelection (Options) - is NOT reset here (no static default), and is likewise
                         // left out of the affected list (HasDefaultValue is false for it).
-                        var valueToApply = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: false);
+                        var valueToApply = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: false)
+                            ?? RecommendedSettingsResolver.GetNumericTargetValue(setting, useRecommended: false);
                         await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
                         {
                             SettingId = setting.Id,

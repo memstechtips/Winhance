@@ -1373,8 +1373,10 @@
           {
             "Id": "gaming-performance-autostart-delay",
             "Name": "Setting_gaming-performance-autostart-delay_Name",
-            "IsSelected": false,
-            "InputType": 0
+            "InputType": 2,
+            "PowerSettings": {
+              "Value": 10000
+            }
           },
           {
             "Id": "gaming-background-apps",
@@ -1433,8 +1435,10 @@
           {
             "Id": "gaming-performance-explorer-menu-show-delay",
             "Name": "Setting_gaming-performance-explorer-menu-show-delay_Name",
-            "IsSelected": true,
-            "InputType": 0
+            "InputType": 2,
+            "PowerSettings": {
+              "Value": 400
+            }
           },
           {
             "Id": "gaming-explorer-alt-tab-filter",

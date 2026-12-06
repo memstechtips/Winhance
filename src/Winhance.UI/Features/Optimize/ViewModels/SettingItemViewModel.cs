@@ -3308,6 +3308,14 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             else { matchesRecommended = false; matchesDefault = false; }
         }
 
+        else if (InputType == InputType.NumericRange && !SupportsSeparateACDC)
+        {
+            if (NumericRecommendedValue is int rec && NumericValue != ConvertFromSystemUnits(rec))
+                matchesRecommended = false;
+            if (NumericDefaultValue is int def && NumericValue != ConvertFromSystemUnits(def))
+                matchesDefault = false;
+        }
+
         // PowerCfg verdict - all powercfg settings are Separate mode. SupportsSeparateACDC encodes a
         // Separate PowerCfgTarget.
         if (SupportsSeparateACDC)
@@ -3447,7 +3455,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         if (isTwoState) return TwoStateRecommended.HasValue;
         if (InputType == InputType.Selection && !IsPowerCfgSetting)
             return Setting.States.Any(st => st.HasRole(RoleKind.Recommended, _build));
-        return AcRecommendedValue.HasValue || AcSelectionRecommendedIndex.HasValue
+        return NumericRecommendedValue.HasValue
+            || AcRecommendedValue.HasValue || AcSelectionRecommendedIndex.HasValue
             || DcRecommendedValue.HasValue || DcSelectionRecommendedIndex.HasValue;
     }
 
@@ -3458,7 +3467,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         if (isTwoState) return TwoStateDefault.HasValue;
         if (InputType == InputType.Selection && !IsPowerCfgSetting)
             return Setting.States.Any(st => st.HasRole(RoleKind.WindowsDefault, _build));
-        return AcDefaultValue.HasValue || AcSelectionDefaultIndex.HasValue
+        return NumericDefaultValue.HasValue
+            || AcDefaultValue.HasValue || AcSelectionDefaultIndex.HasValue
             || DcDefaultValue.HasValue || DcSelectionDefaultIndex.HasValue;
     }
 
@@ -3507,11 +3517,12 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         bool hasTwoStateData = isTwoState && Setting.SeedsFromThisPc != true && (TwoStateRecommended.HasValue || TwoStateDefault.HasValue);
         bool hasSelectionData = InputType == InputType.Selection && !IsPowerCfgSetting
             && Setting.States.Any(st => st.HasRole(RoleKind.Recommended, _build) || st.HasRole(RoleKind.WindowsDefault, _build));
+        bool hasNumericData = NumericRecommendedValue.HasValue || NumericDefaultValue.HasValue;
         bool hasPowerCfgData = AcRecommendedValue.HasValue || AcDefaultValue.HasValue
             || AcSelectionRecommendedIndex.HasValue || AcSelectionDefaultIndex.HasValue
             || DcRecommendedValue.HasValue || DcDefaultValue.HasValue
             || DcSelectionRecommendedIndex.HasValue || DcSelectionDefaultIndex.HasValue;
-        HasBadgeData = hasTwoStateData || hasSelectionData || hasPowerCfgData;
+        HasBadgeData = hasTwoStateData || hasSelectionData || hasNumericData || hasPowerCfgData;
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)

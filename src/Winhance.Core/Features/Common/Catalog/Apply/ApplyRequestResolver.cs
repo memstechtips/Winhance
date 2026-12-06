@@ -179,6 +179,21 @@ public static class ApplyRequestResolver
                 // writer's, so both contexts are emitted here.
                 if (setting.Numeric is null)
                     return null;
+                if (!setting.Targets.OfType<PowerCfgTarget>().Any() && setting.Targets.OfType<RegTarget>().Any(t => !t.ReadOnly))
+                {
+                    int? raw = value switch
+                    {
+                        ChoiceValue.Number num => num.Value,
+                        ChoiceValue.AcDcNumber acDcNum => acDcNum.Ac,
+                        Dictionary<string, object?> dict when dict.TryGetValue("Value", out var valRaw) => TryToInt(valRaw),
+                        Dictionary<string, object?> dict when dict.TryGetValue("ACValue", out var acValRaw) => TryToInt(acValRaw),
+                        _ => TryToInt(value),
+                    };
+                    if (raw is not { } regInt)
+                        return null;
+                    return ApplyPlanBuilder.BuildRegistryNumeric(
+                        setting, Math.Clamp(regInt, setting.Numeric.Min, setting.Numeric.Max), build);
+                }
                 if (value is ChoiceValue.AcDcNumber acDc)
                     return ApplyPlanBuilder.BuildPowerCfgSystemValues(setting, new[]
                     {

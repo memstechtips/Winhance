@@ -81,9 +81,8 @@ internal class RecommendedSettingsApplier(
                     }
                     else
                     {
-                        // else-branch population is powercfg NumericRange only (Actions excluded above),
-                        // so it uses BuildPowerCfgApplyValue.
-                        var valueToApply = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: true);
+                        var valueToApply = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: true)
+                            ?? RecommendedSettingsResolver.GetNumericTargetValue(setting, useRecommended: true);
                         if (valueToApply == null) continue;
                         await apply.ApplySettingAsync(new ApplySettingRequest
                         {

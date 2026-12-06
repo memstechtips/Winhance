@@ -121,4 +121,26 @@ public class CatalogDiscoveryTests
         };
         Assert.Equal("Show all", CatalogDiscovery.Detect(setting, new FakeCtx()).Label);
     }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(0, 0)]
+    [InlineData(null, 10000)]
+    public void DetectValue_AutostartDelayDWord_ReadsValueOrFallsBackToWindowsDefault(object? rawValue, int expected)
+    {
+        var setting = SettingCatalog.Find("gaming-performance-autostart-delay")!;
+        var value = CatalogDiscovery.DetectValue(setting, new FakeCtx((_, _) => rawValue));
+        Assert.Equal(expected, value);
+    }
+
+    [Theory]
+    [InlineData("150", 150)]
+    [InlineData("400", 400)]
+    [InlineData("0", 0)]
+    public void DetectValue_MenuShowDelayString_ParsesIntegerReading(string rawValue, int expected)
+    {
+        var setting = SettingCatalog.Find("gaming-performance-explorer-menu-show-delay")!;
+        var value = CatalogDiscovery.DetectValue(setting, new FakeCtx((_, _) => rawValue));
+        Assert.Equal(expected, value);
+    }
 }
