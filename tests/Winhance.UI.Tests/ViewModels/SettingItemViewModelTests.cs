@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.UI.Dispatching;
 using Moq;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
@@ -6,6 +7,7 @@ using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.Optimize.Catalogs;
 using Winhance.UI.Features.Common.Controls;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
@@ -1951,5 +1953,32 @@ public class SettingItemViewModelTests
         };
 
         sut.OverlayStateTextFor(SettingDetectionOutcome.Custom).Should().NotContain("10.0.0.1");
+    }
+
+    // The SettingAppliedEvent bounce reaches the card while IsApplying is still true, before the new value is
+    // stored. Only a rebuild after the write keeps the Technical Details checkmark on the applied option (#841, #844).
+    [Fact]
+    public void OnCheckBoxChanged_AfterEachApply_MarksTheAppliedOptionCurrent()
+    {
+        _mockLocalizationService.Setup(l => l.GetString(It.IsAny<string>())).Returns((string key) => key);
+        _mockLocalizationService.MirrorTryGetString();
+        _mockDispatcherService
+            .Setup(d => d.RunOnUIThread(It.IsAny<DispatcherQueuePriority>(), It.IsAny<Action>()))
+            .Callback<DispatcherQueuePriority, Action>((_, action) => action());
+        var wpbt = PrivacyOptimizationsCatalog.All.Single(s => s.Id == "security-wpbt-execution");
+        SettingItemViewModel? sut = null;
+        _mockSettingApplicationService
+            .Setup(s => s.ApplySettingAsync(It.IsAny<ApplySettingRequest>()))
+            .Callback<ApplySettingRequest>(r => sut!.UpdateStateFromEvent(r.Enable, r.Value))
+            .ReturnsAsync(OperationResult.Succeeded());
+        sut = CreateSut(ToggleConfig(wpbt) with { IsSelected = true });
+
+        sut.OnCheckBoxChanged(false);
+        var afterOff = sut.TechnicalDetailMatrix!.Options.Select(o => o.IsCurrent).ToList();
+        sut.OnCheckBoxChanged(true);
+        var afterOn = sut.TechnicalDetailMatrix!.Options.Select(o => o.IsCurrent).ToList();
+
+        afterOff.Should().Equal(false, true);
+        afterOn.Should().Equal(true, false);
     }
 }

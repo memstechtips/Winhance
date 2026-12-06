@@ -2450,6 +2450,9 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         }
         MarkChangedThisSession();
         ComputeBadgeState();
+        // The SettingAppliedEvent bounce lands while IsApplying is still true and the new value is not stored yet,
+        // so its rebuild shows the previous state. This one runs after the value is set.
+        RefreshTechnicalDetails();
 
         if (result.Outcome == SettingWriteOutcome.Applied)
             ShowRestartBannerIfNeeded();
@@ -2816,6 +2819,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             MarkChangedThisSession();
             ComputeBadgeState();
             UpdateStatusBanner(SelectedValue);
+            RefreshTechnicalDetails();
         }
         RefreshFieldRows();
     }
@@ -2932,6 +2936,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             MarkChangedThisSession();
             ComputeBadgeState();
             UpdateStatusBanner(value);
+            RefreshTechnicalDetails();
 
             if (result.Outcome == SettingWriteOutcome.Applied)
                 ShowRestartBannerIfNeeded();
@@ -3016,6 +3021,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         UpdateDetectionOutcomeBanner();
         MarkChangedThisSession();
         ComputeBadgeState();
+        RefreshTechnicalDetails();
 
         if (result.Outcome == SettingWriteOutcome.Applied)
             ShowRestartBannerIfNeeded();
