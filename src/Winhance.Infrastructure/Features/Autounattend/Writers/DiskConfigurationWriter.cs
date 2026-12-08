@@ -51,7 +51,7 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
         if (!gpt && !mbr)
             return;
 
-        int diskId = Megabytes(context.Text("autounattend-disk-number"), 0);
+        string diskId = DiskIdentifier(context.Text("autounattend-disk-number"));
         int systemSize = Megabytes(context.Text("autounattend-disk-system-size"), 300);
         int recoverySize = Megabytes(context.Text("autounattend-disk-recovery-size"), 0);
 
@@ -133,6 +133,14 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
     }
 
     // A box the rule rejected still reaches the writer, because a Winhance check reports and never blocks.
+    private static string DiskIdentifier(string? typed)
+    {
+        var trimmed = typed?.Trim();
+        return string.IsNullOrEmpty(trimmed) || trimmed.Any(c => char.IsWhiteSpace(c) || c is '<' or '>')
+            ? "0"
+            : trimmed;
+    }
+
     private static int Megabytes(string? typed, int fallback) =>
         int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : fallback;
 }

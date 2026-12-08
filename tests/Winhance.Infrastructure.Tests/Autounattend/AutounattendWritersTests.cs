@@ -945,18 +945,23 @@ public class AutounattendWritersTests
             (partition.Element(U + "Size") is null).Should().NotBe(partition.Element(U + "Extend") is null);
     }
 
-    [Fact]
-    public void Write_DiskNumber_ReachesTheWipedDiskAndTheInstallTarget()
+    [Theory]
+    [InlineData("0", "0")]
+    [InlineData("2", "2")]
+    [InlineData("$$VT_WINDOWS_DISK_1ST_NONUSB$$", "$$VT_WINDOWS_DISK_1ST_NONUSB$$")]
+    [InlineData("", "0")]
+    [InlineData("   ", "0")]
+    public void Write_DiskNumber_ReachesTheWipedDiskAndTheInstallTarget(string typed, string expected)
     {
         var doc = Write(
             new DiskConfigurationWriter(),
             new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
-            new SettingChoice("autounattend-disk-number", new ChoiceValue.Text("2")));
+            new SettingChoice("autounattend-disk-number", new ChoiceValue.Text(typed)));
 
-        Disk(doc).Element(U + "DiskID")!.Value.Should().Be("2");
+        Disk(doc).Element(U + "DiskID")!.Value.Should().Be(expected);
         ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-Setup")!
             .Element(U + "ImageInstall")!.Element(U + "OSImage")!.Element(U + "InstallTo")!
-            .Element(U + "DiskID")!.Value.Should().Be("2");
+            .Element(U + "DiskID")!.Value.Should().Be(expected);
     }
 
     private static List<string> OsImageChildren(XDocument doc) =>

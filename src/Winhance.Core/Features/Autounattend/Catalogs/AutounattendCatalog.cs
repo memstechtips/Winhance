@@ -626,7 +626,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
                 AddedInVersion = "26.09.22",
             },
             TextBox = new(new TextRule(
-                "^[0-9]{1,2}$",
+                "^[^\\s<>]{1,128}$",
                 UpperCase: false,
                 LocKey.Setting.AutounattendDiskNumber.Error),
                 Default: "0"),

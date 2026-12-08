@@ -379,6 +379,25 @@ $bytes[21] = 34
     }
 
     [Fact]
+    public void DiskNumberCard_Always_AcceptsNumbersAndDeploymentVariablesWithoutWhitespace()
+    {
+        var setting = S("autounattend-disk-number");
+        var rule = setting.TextBox!.Rule;
+
+        setting.TextBox.Default.Should().Be("0");
+        rule.UpperCase.Should().BeFalse();
+        rule.Matches("0").Should().BeTrue();
+        rule.Matches("2").Should().BeTrue();
+        rule.Matches("$$VT_WINDOWS_DISK_1ST_NONUSB$$").Should().BeTrue();
+        rule.Matches("%DISK%").Should().BeTrue();
+        rule.Matches("${DISK}").Should().BeTrue();
+        rule.Matches("").Should().BeFalse();
+        rule.Matches("   ").Should().BeFalse();
+        rule.Matches("disk 0").Should().BeFalse();
+        rule.Matches("<0>").Should().BeFalse();
+    }
+
+    [Fact]
     public void AccountsCard_Always_EnablesOnlyWhenSetupCreatesAccounts()
     {
         var setting = S("autounattend-accounts");
