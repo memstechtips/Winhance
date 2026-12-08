@@ -7,6 +7,11 @@ namespace Winhance.Infrastructure.Features.Autounattend.Writers;
 // Setup takes InputLocale as a pair, so no single setting can name it.
 internal sealed class TimeRegionLanguageWriter : IAutounattendElementWriter
 {
+    private static readonly Lazy<HashSet<string>> SpecificCultureNames = new(
+        () => CultureInfo.GetCultures(CultureTypes.SpecificCultures)
+            .Select(c => c.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase));
+
     public IReadOnlyCollection<string> Handles => ["region-keyboard-layout"];
 
     public void Write(XDocument doc, AutounattendRenderContext context)
@@ -47,20 +52,54 @@ internal sealed class TimeRegionLanguageWriter : IAutounattendElementWriter
     // Microsoft documents the pair as the regional format's LCID in four hex digits, a colon, and the layout id.
     private static string? InputLocale(string? formatCulture, string? klid)
     {
-        if (formatCulture is null || klid is null)
+        if (string.IsNullOrWhiteSpace(formatCulture) || string.IsNullOrWhiteSpace(klid))
             return null;
 
         try
         {
-            var lcid = CultureInfo.GetCultureInfo(formatCulture).LCID;
+            var culture = CultureInfo.GetCultureInfo(formatCulture);
             // A culture this Windows does not know throws or reports NoLcid, depending on the globalization backend.
-            return lcid == TimeRegionLanguageService.NoLcid
-                ? null
-                : lcid.ToString("X4", CultureInfo.InvariantCulture) + ":" + klid;
+            if (culture.LCID == TimeRegionLanguageService.NoLcid
+                && !SpecificCultureNames.Value.Contains(culture.Name))
+            {
+                return null;
+            }
+
+            return ResolveInputLcid(culture, klid) is { } lcid
+                ? lcid.ToString("X4", CultureInfo.InvariantCulture) + ":" + klid
+                : null;
         }
         catch (CultureNotFoundException)
         {
             return null;
         }
+    }
+
+    private static int? ResolveInputLcid(CultureInfo culture, string klid)
+    {
+        if (culture.LCID != TimeRegionLanguageService.NoLcid)
+            return culture.LCID;
+
+        try
+        {
+            // Valid NoLcid formats like en-150 still need a 16-bit LCID prefix in oobeSystem.
+            var languageLcid = CultureInfo.CreateSpecificCulture(culture.TwoLetterISOLanguageName).LCID;
+            if (languageLcid != TimeRegionLanguageService.NoLcid)
+                return languageLcid;
+        }
+        catch (CultureNotFoundException)
+        {
+        }
+
+        if (klid.Length == 8
+            && klid.All(char.IsAsciiHexDigit)
+            && int.TryParse(klid.AsSpan(4, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var klidLcid)
+            && klidLcid != 0
+            && klidLcid != TimeRegionLanguageService.NoLcid)
+        {
+            return klidLcid;
+        }
+
+        return null;
     }
 }

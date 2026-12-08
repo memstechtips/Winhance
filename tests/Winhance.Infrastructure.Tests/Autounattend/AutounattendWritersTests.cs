@@ -689,8 +689,27 @@ public class AutounattendWritersTests
             .Elements().Select(e => (e.Name.LocalName, e.Value)).Should().Equal(("UILanguage", "nl-NL"));
     }
 
+    [Theory]
+    [InlineData("00000409", "US", "0409:00000409")]
+    [InlineData("0000040C", "French", "0409:0000040C")]
+    public void Write_EnglishEuropeWithSetupLanguage_EmitsInputLocaleInBothPasses(
+        string klid,
+        string keyboardName,
+        string expectedPair)
+    {
+        var doc = WriteRegion(
+            new SettingChoice("autounattend-setup-language", new ChoiceValue.Keyed("en-US", "English (United States)")),
+            new SettingChoice("region-format", new ChoiceValue.Keyed("en-150", "English (Europe)")),
+            new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed(klid, keyboardName)));
+
+        ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-International-Core-WinPE")!
+            .Element(U + "InputLocale")!.Value.Should().Be("en-150");
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
+            .Element(U + "InputLocale")!.Value.Should().Be(expectedPair);
+    }
+
     [Fact]
-    public void Write_CultureWithNoLcid_DropsThePairAndKeepsTheLocale()
+    public void Write_CultureWithNoLcid_EmitsFallbackInputLocale()
     {
         // ICU and NLS disagree on which cultures have no LCID, so the culture is found at run time, not named.
         var culture = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
@@ -699,8 +718,35 @@ public class AutounattendWritersTests
             new SettingChoice("region-format", new ChoiceValue.Keyed(culture.Name, culture.EnglishName)),
             new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed("00000407", "German")));
 
+        var expectedLcid = 0x0407;
+        try
+        {
+            var languageLcid = CultureInfo.CreateSpecificCulture(culture.TwoLetterISOLanguageName).LCID;
+            if (languageLcid != TimeRegionLanguageService.NoLcid)
+                expectedLcid = languageLcid;
+        }
+        catch (CultureNotFoundException)
+        {
+        }
+
         ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
-            .Elements().Select(e => (e.Name.LocalName, e.Value)).Should().Equal(("UserLocale", culture.Name));
+            .Elements().Select(e => (e.Name.LocalName, e.Value)).Should().Equal(
+                ("InputLocale", $"{expectedLcid:X4}:00000407"),
+                ("UserLocale", culture.Name));
+    }
+
+    [Fact]
+    public void Write_UnknownRegionalFormat_OmitsInputLocale()
+    {
+        var doc = WriteRegion(
+            new SettingChoice("autounattend-setup-language", new ChoiceValue.Keyed("en-US", "English (United States)")),
+            new SettingChoice("region-format", new ChoiceValue.Keyed("xx-NotACulture", "Unknown")),
+            new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed("00000409", "US")));
+
+        ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-International-Core-WinPE")!
+            .Element(U + "InputLocale").Should().BeNull();
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
+            .Element(U + "InputLocale").Should().BeNull();
     }
 
     [Fact]
