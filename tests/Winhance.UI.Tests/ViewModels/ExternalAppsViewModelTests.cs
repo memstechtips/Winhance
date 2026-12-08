@@ -801,6 +801,23 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
+    public async Task InstallOnNewPcAsync_WhenAppFailsWithReason_IncludesReasonInWarningDialog()
+    {
+        GivenCatalogForInstall(CreateTestItem("app1", "WhatsApp"));
+        _appInstallationService
+            .Setup(s => s.InstallOnNewPcAsync(It.Is<ItemDefinition>(d => d.Id == "app1"), It.IsAny<IProgress<TaskProgressDetail>?>()))
+            .ReturnsAsync(OperationResult<bool>.Failed("Microsoft Store install timed out"));
+        var sut = CreateSut();
+
+        await sut.InstallOnNewPcAsync(["app1"], null);
+
+        _dialogService.Verify(d => d.ShowWarningAsync(
+            It.Is<string>(m => m.Contains("WhatsApp (Microsoft Store install timed out)")),
+            "ExternalApps_NewPc_Title",
+            It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
     public async Task SearchPackagesAsync_ShowsEachManagersResultsInTheirOwnCategoryAfterTheCatalog()
     {
         GivenCatalogForInstall(CreateTestItem("app1", "Firefox", "Browsers"));

@@ -34,7 +34,7 @@ public static partial class ExternalAppDefinitions
                         Description = "Meta's instant messaging app with end-to-end encryption",
                         GroupName = "Messaging, Email & Calendar",
                         AppxPackageName = ["5319275A.WhatsAppDesktop"],
-                        ChocoPackageId = "whatsapp",
+                        // Chocolatey's whatsapp package (2.2326.8) is deprecated with dead Electron download URLs; Meta distributes Windows WhatsApp via Microsoft Store only.
                         MsStoreId = "9NKSQGP7F2NH",
                         WebsiteUrl = "https://www.whatsapp.com/",
                     },

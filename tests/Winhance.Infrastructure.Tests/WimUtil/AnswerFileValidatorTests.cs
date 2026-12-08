@@ -785,4 +785,25 @@ public class AnswerFileValidatorTests
         new AnswerFileReport([error]).Verdict.Should().Be(AnswerFileVerdict.WillFail);
         new AnswerFileReport([warning, error]).Verdict.Should().Be(AnswerFileVerdict.WillFail);
     }
+
+    [Fact]
+    public async Task StoreOnlyAppWithDisabledUpdatesOrRemovedStore_EmitsAdvisoryWarning()
+    {
+        var script = "$apps = 'external-app-whatsapp'\n# Applying Windows Update Disabled mode hardening...\n$remove = @('Microsoft.WindowsStore')";
+        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried(WinhanceScript, script))));
+
+        var finding = Single(report, AnswerFileRule.StoreAppsBlockedByConfig);
+        finding.Severity.Should().Be(AnswerFileSeverity.Warning);
+        finding.Detail.Should().Contain("WhatsApp").And.Contain("removes Microsoft Store").And.Contain("disables Windows Update");
+        report.Verdict.Should().Be(AnswerFileVerdict.MayFail);
+    }
+
+    [Fact]
+    public async Task StoreOnlyAppWithoutBlockers_EmitsNoStoreConflictWarning()
+    {
+        var script = "$apps = 'external-app-whatsapp'\nWrite-Host 'ok'";
+        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried(WinhanceScript, script))));
+
+        report.Findings.Should().NotContain(f => f.Rule == AnswerFileRule.StoreAppsBlockedByConfig);
+    }
 }

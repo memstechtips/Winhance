@@ -120,6 +120,52 @@ public class WinGetCliRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_Ots_StallTimeoutTerminatesHungProcessAsStallTimeout()
+    {
+        var helper = OtsHelper((_, ct) => ExitMinusOneWhenCancelledAsync(ct));
+
+        var result = await WinGetCliRunner.RunAsync(
+            "install 9NKSQGP7F2NH --source msstore",
+            exePathOverride: "winget.exe",
+            interactiveUserService: helper.Object,
+            timeoutMs: 0,
+            stallTimeoutMs: 120);
+
+        result.ExitCode.Should().Be(-1);
+        result.Termination.Should().Be(WinGetCliRunner.TerminationReason.StallTimeout);
+        WinGetCliRunner.DescribeTermination(result, null).Should().Contain("timed out");
+    }
+
+    [Theory]
+    [InlineData(unchecked((int)0x80190193), 403)]
+    [InlineData(unchecked((int)0x80190194), 404)]
+    [InlineData(unchecked((int)0x801901F7), 503)]
+    public void MapExitCode_FacilityHttpHResult_DecodesStatusCodeAndMapsToDownloadError(int exitCode, int expectedStatus)
+    {
+        WinGetExitCodes.TryGetHttpStatusCode(exitCode, out var status).Should().BeTrue();
+        status.Should().Be(expectedStatus);
+        WinGetExitCodes.MapExitCode(exitCode).Should().Be(Winhance.Core.Features.SoftwareApps.Models.InstallFailureReason.DownloadError);
+        WinGetExitCodes.DescribeFailure(exitCode, null, null).Should().Contain($"HTTP {expectedStatus}");
+    }
+
+    [Fact]
+    public void DescribeFailure_PrefersWinGetErrorLineOverExitCodeAndIgnoresSpinners()
+    {
+        var stdout = "Downloading reshacker_setup.exe...\r\nUnexpected error\r\nDownload request status is not success.\r\nError: Forbidden (403).\r\n   \\ \r\n";
+
+        WinGetExitCodes.DescribeFailure(unchecked((int)0x80190193), stdout, null)
+            .Should().Be("Error: Forbidden (403).");
+    }
+
+    [Fact]
+    public void DescribeFailure_UnknownCodeWithoutOutput_UsesHexNeverNegativeDecimal()
+    {
+        var message = WinGetExitCodes.DescribeFailure(unchecked((int)0x8A150099), "", "");
+
+        message.Should().Contain("0x8A150099").And.NotContain("-");
+    }
+
+    [Fact]
     public async Task RunAsync_Ots_WallClockTimeoutEndsTheRunEvenWhileOutputKeepsArriving()
     {
         var helper = OtsHelper(async (onOutputLine, ct) =>

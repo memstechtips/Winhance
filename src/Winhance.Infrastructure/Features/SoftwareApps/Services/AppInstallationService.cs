@@ -77,8 +77,9 @@ internal class AppInstallationService(
             {
                 result = await externalAppsService.InstallAppOnNewPcAsync(app, progress).ConfigureAwait(false);
 
-                // The Store route installs for the signed-in user only, so it is the last resort for an app that also ships as a Store package.
-                if (!result.Success && app.AppxPackageName?.Length > 0)
+                // The Store route installs for the signed-in user only, so it is the last resort for an app that also ships as a Store package,
+                // unless ExternalAppsService already tried its MsStoreId.
+                if (!result.Success && app.AppxPackageName?.Length > 0 && string.IsNullOrEmpty(app.MsStoreId))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     result = await windowsAppsService.InstallAppAsync(app, progress).ConfigureAwait(false);

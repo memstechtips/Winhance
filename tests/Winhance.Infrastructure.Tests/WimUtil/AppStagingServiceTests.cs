@@ -714,4 +714,13 @@ public class AppStagingServiceTests : IDisposable
         Directory.Exists(Path.Combine(_apps, "winget-memstechtips.Winhance")).Should().BeFalse();
         OutcomeOf(outcomes, "VLC media player").Should().Be(StagingOutcome.OnMedia);
     }
+
+    [Fact]
+    public async Task StageAsync_StoreOnlyApp_ReportsStoreOnlyOutcomeAndLeavesNoEmptyFolder()
+    {
+        var outcomes = await _sut.StageAsync(_media, Set(OnlyX64, "external-app-whatsapp"));
+
+        outcomes.Should().Contain(o => o.Name == "WhatsApp" && o.Outcome == StagingOutcome.StoreOnly && !o.Staged);
+        Directory.Exists(Path.Combine(_apps, "external-app-whatsapp")).Should().BeFalse();
+    }
 }

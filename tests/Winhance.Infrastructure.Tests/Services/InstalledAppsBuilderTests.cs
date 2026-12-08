@@ -160,6 +160,28 @@ public class InstalledAppsBuilderTests
     }
 
     [Fact]
+    public void Build_ProgramMatchedByMsStoreId_MapsToCatalogDefinitionInsteadOfDuplicateStoreEntry()
+    {
+        var teraCopy = new ItemDefinition
+        {
+            Id = "external-app-teracopy",
+            Name = "TeraCopy",
+            Description = "",
+            WinGetPackageId = ["CodeSector.TeraCopy"],
+            MsStoreId = "XPDCCPPSK2XPQW",
+        };
+        var apps = Build(
+            programs: [Program("{12345}", "TeraCopy RC 2")],
+            winGet: [new WinGetInstalledPackage("XPDCCPPSK2XPQW", "TeraCopy", "4.0.3.2", "msstore", null) { ProductCodes = ["{12345}"] }],
+            catalog: [teraCopy]);
+
+        var app = apps.Should().ContainSingle().Subject;
+        app.CatalogId.Should().Be("external-app-teracopy");
+        app.WinGetId.Should().Be("CodeSector.TeraCopy");
+        app.MsStoreId.Should().Be("XPDCCPPSK2XPQW");
+    }
+
+    [Fact]
     public void StoreCatalogApps_ListsInstalledStoreAppsTheCatalogGivesAStoreId()
     {
         var packages = new List<StorePackage>

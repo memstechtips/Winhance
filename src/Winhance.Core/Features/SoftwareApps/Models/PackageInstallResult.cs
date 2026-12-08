@@ -12,6 +12,7 @@ public enum InstallFailureReason
     AgreementsNotAccepted,
     WinGetNotAvailable,
     UserCancelled,
+    TimedOut,
     Other
 }
 

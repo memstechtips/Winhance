@@ -52,13 +52,13 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
     }
 
     public Task<PackageInstallResult> InstallPackageAsync(string packageId, string? source, string? displayName, string? installerOverride, InstallOptions options, CancellationToken cancellationToken)
-        => InstallCoreAsync(packageId, InstallArguments(packageId, source, installerOverride, options), displayName, WinGetOperation.Install, cancellationToken);
+        => InstallCoreAsync(packageId, source, InstallArguments(packageId, source, installerOverride, options), displayName, WinGetOperation.Install, cancellationToken);
 
     public async Task<PackageInstallResult> UpgradePackageAsync(string packageId, string? source, string? displayName, CancellationToken cancellationToken)
     {
         if (IsAppInstaller(packageId))
             await ReleaseWinGetServerAsync(cancellationToken).ConfigureAwait(false);
-        return await InstallCoreAsync(packageId, UpgradeArguments(packageId, source), displayName, WinGetOperation.Upgrade, cancellationToken).ConfigureAwait(false);
+        return await InstallCoreAsync(packageId, source, UpgradeArguments(packageId, source), displayName, WinGetOperation.Upgrade, cancellationToken).ConfigureAwait(false);
     }
 
     // winget's upgrade verb never finds a Store app's update, so this runs a forced install and reports it as an update.
@@ -66,7 +66,7 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
     {
         if (IsAppInstaller(storeId))
             await ReleaseWinGetServerAsync(cancellationToken).ConfigureAwait(false);
-        return await InstallCoreAsync(storeId, InstallArguments(storeId, WinGetSources.MsStore, null, InstallOptions.Default), displayName, WinGetOperation.Upgrade, cancellationToken).ConfigureAwait(false);
+        return await InstallCoreAsync(storeId, WinGetSources.MsStore, InstallArguments(storeId, WinGetSources.MsStore, null, InstallOptions.Default), displayName, WinGetOperation.Upgrade, cancellationToken).ConfigureAwait(false);
     }
 
     internal static bool IsAppInstaller(string packageId)
@@ -199,7 +199,7 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
         }
     }
 
-    private async Task<PackageInstallResult> InstallCoreAsync(string packageId, string arguments, string? displayName, WinGetOperation operation, CancellationToken cancellationToken)
+    private async Task<PackageInstallResult> InstallCoreAsync(string packageId, string? source, string arguments, string? displayName, WinGetOperation operation, CancellationToken cancellationToken)
     {
         var isUpgrade = operation == WinGetOperation.Upgrade;
         if (string.IsNullOrWhiteSpace(packageId))
@@ -224,6 +224,7 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
                 operation, displayName, _taskProgressService, _localization, _logService);
             output.WriteHeader(wingetExe, arguments);
 
+            var isMsStore = string.Equals(source, WinGetSources.MsStore, StringComparison.OrdinalIgnoreCase);
             var result = await WinGetCliRunner.RunAsync(
                 arguments,
                 onOutputLine: output.HandleOutputLine,
@@ -232,7 +233,8 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
                 timeoutMs: 0,
                 interactiveUserService: _interactiveUserService,
                 onProgressLine: output.ForwardProgressLine,
-                onStall: output.ReportStall).ConfigureAwait(false);
+                onStall: output.ReportStall,
+                stallTimeoutMs: isMsStore ? WinGetCliRunner.StoreStallTimeoutMs : 0).ConfigureAwait(false);
 
             output.WriteFooter(result);
 
@@ -254,9 +256,17 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
                 return PackageInstallResult.Succeeded();
             }
 
+            if (result.Termination == WinGetCliRunner.TerminationReason.StallTimeout)
+            {
+                var timeoutMessage = _localization.GetString("Progress_WinGet_Error_StoreTimedOut", displayName);
+                _logService?.LogError($"Installation timed out with no progress for {packageId}: {timeoutMessage}");
+                _taskProgressService?.UpdateProgress(0, timeoutMessage);
+                return PackageInstallResult.Failed(InstallFailureReason.TimedOut, timeoutMessage);
+            }
+
             var failureReason = WinGetExitCodes.MapExitCode(result.ExitCode);
-            var errorMessage = GetInstallErrorMessageCli(packageId, failureReason, result.ExitCode);
-            _logService?.LogError($"Installation failed for {packageId}: {errorMessage} (exit code: {result.ExitCode})");
+            var errorMessage = GetInstallErrorMessageCli(packageId, failureReason, result.ExitCode, result.StandardOutput, result.StandardError);
+            _logService?.LogError($"Installation failed for {packageId}: {errorMessage} (exit code: 0x{result.ExitCode:X8})");
             _taskProgressService?.UpdateProgress(0, errorMessage);
             return PackageInstallResult.Failed(failureReason, errorMessage);
         }
@@ -462,18 +472,17 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
         }
     }
 
-    private string GetInstallErrorMessageCli(string packageId, InstallFailureReason reason, int exitCode)
+    private string GetInstallErrorMessageCli(string packageId, InstallFailureReason reason, int exitCode, string? standardOutput = null, string? standardError = null)
     {
         return reason switch
         {
             InstallFailureReason.PackageNotFound => _localization.GetString("Progress_WinGet_PackageNotFound", packageId),
             InstallFailureReason.BlockedByPolicy => _localization.GetString("Progress_WinGet_Error_BlockedByPolicy", packageId),
-            InstallFailureReason.DownloadError => _localization.GetString("Progress_WinGet_Error_DownloadError", packageId),
-            InstallFailureReason.HashMismatchOrInstallError => _localization.GetString("Progress_WinGet_Error_InstallError", packageId, exitCode),
             InstallFailureReason.NoApplicableInstallers => _localization.GetString("Progress_WinGet_Error_NoApplicableInstallers", packageId),
             InstallFailureReason.AgreementsNotAccepted => _localization.GetString("Progress_WinGet_Error_AgreementsNotAccepted", packageId),
             InstallFailureReason.NetworkError => _localization.GetString("Progress_WinGet_NetworkError", packageId),
-            _ => _localization.GetString("Progress_WinGet_Error_InstallFailed", packageId, exitCode)
+            InstallFailureReason.TimedOut => _localization.GetString("Progress_WinGet_Error_StoreTimedOut", packageId),
+            _ => WinGetExitCodes.DescribeFailure(exitCode, standardOutput, standardError),
         };
     }
 

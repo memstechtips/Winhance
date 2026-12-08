@@ -1,3 +1,4 @@
+using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
@@ -21,7 +22,10 @@ internal class ExternalAppsService(
     IFileSystemService fileSystemService,
     IProcessExecutor processExecutor,
     IChangeHistoryService changeHistory,
-    IInstallOptionsService installOptions) : IExternalAppsService
+    IInstallOptionsService installOptions,
+    IInstallConsent? installConsent = null,
+    ISettingApplicationService? settingApplicationService = null,
+    ICatalogSettingStateProvider? settingStateProvider = null) : IExternalAppsService
 {
     public Task<IEnumerable<ItemDefinition>> GetAppsAsync()
     {
@@ -119,6 +123,7 @@ internal class ExternalAppsService(
                 sources.Add((item.MsStoreId, WinGetSources.MsStore));
 
             PackageInstallResult? lastResult = null;
+            string? failedStoreId = null;
 
             foreach (var (pkgId, src) in sources)
             {
@@ -150,6 +155,8 @@ internal class ExternalAppsService(
                         return OperationResult<bool>.Succeeded(true);
                     }
 
+                    if (src == WinGetSources.MsStore)
+                        failedStoreId = pkgId;
                     logService.LogWarning($"Install failed for '{item.Name}' via {src}/{pkgId}: {lastResult.FailureReason}");
                 }
                 catch (OperationCanceledException)
@@ -222,6 +229,39 @@ internal class ExternalAppsService(
                 }
             }
 
+            if (failedStoreId is not null && await IsUpdatePolicyDisabledAsync().ConfigureAwait(false))
+            {
+                logService.LogWarning($"Windows Update is Disabled while installing Store app '{item.Name}'. Offering to switch to Paused...");
+                if (installConsent is not null
+                    && settingApplicationService is not null
+                    && await installConsent.AllowUpdatePolicyChangeAsync(item.Name).ConfigureAwait(false))
+                {
+                    try
+                    {
+                        await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
+                        {
+                            SettingId = "updates-policy-mode",
+                            Enable = true,
+                            Value = 2,
+                        }).ConfigureAwait(false);
+                        logService.LogInformation($"Update policy changed to Paused. Retrying Store install for '{item.Name}'...");
+                        var retryResult = await winGetPackageInstaller.InstallPackageAsync(
+                            failedStoreId, WinGetSources.MsStore, item.Name, item.WinGetInstallerOverride, InstallOptions.Default, cancellationToken).ConfigureAwait(false);
+                        if (retryResult.Success)
+                            return OperationResult<bool>.Succeeded(true);
+                        lastResult = retryResult;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        logService.LogError($"Failed to change update policy or retry Store install for '{item.Name}': {ex.Message}");
+                    }
+                }
+            }
+
             return OperationResult<bool>.Failed(lastResult?.ErrorMessage ?? "Installation failed");
         }
         catch (OperationCanceledException)
@@ -233,6 +273,30 @@ internal class ExternalAppsService(
         {
             logService.LogError($"Failed to install {item.Name}: {ex.Message}");
             return OperationResult<bool>.Failed(ex.Message);
+        }
+    }
+
+    private async Task<bool> IsUpdatePolicyDisabledAsync()
+    {
+        if (settingStateProvider is null)
+            return false;
+
+        try
+        {
+            var policySetting = SettingCatalog.Find("updates-policy-mode");
+            if (policySetting is null)
+                return false;
+
+            var states = await settingStateProvider.GetStatesAsync(new[] { policySetting }).ConfigureAwait(false);
+            return states.TryGetValue("updates-policy-mode", out var state)
+                && state.Success
+                && state.CurrentValue is int index
+                && index == 3;
+        }
+        catch (Exception ex)
+        {
+            logService.LogError($"Failed to check update policy state: {ex.Message}");
+            return false;
         }
     }
 

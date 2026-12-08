@@ -149,6 +149,7 @@ public sealed class SelectionSaveService(
     {
         StagingOutcome.OnMedia => "WIMUtil_Generate_Result_AppStaged",
         StagingOutcome.NeedsWinGet => "WIMUtil_Generate_Result_AppNeedsWinGet",
+        StagingOutcome.StoreOnly => "WIMUtil_Generate_Result_AppStoreOnly",
         StagingOutcome.DownloadFailed => "WIMUtil_Generate_Result_AppDownloadFailed",
         StagingOutcome.NoInstallerForArchitecture => "WIMUtil_Generate_Result_AppNoInstaller",
         StagingOutcome.NotFound => "WIMUtil_Generate_Result_AppNotFound",

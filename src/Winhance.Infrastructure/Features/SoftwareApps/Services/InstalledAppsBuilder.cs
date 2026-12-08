@@ -54,7 +54,7 @@ internal static class InstalledAppsBuilder
                 continue;
 
             var winGet = byFamilyName.GetValueOrDefault(package.FamilyName);
-            var definition = FindDefinition(package, catalog);
+            var definition = FindDefinition(package, catalog, winGet);
             apps.Add(WithSources(new InstalledApp($"{StoreKeyPrefix}{package.FamilyName}", package.DisplayName, InstalledAppKind.StoreApp)
             {
                 Publisher = package.Publisher,
@@ -77,11 +77,17 @@ internal static class InstalledAppsBuilder
             .Select(x => new StoreCatalogApp(x.StoreId!, x.FamilyName))
             .ToList();
 
-    private static ItemDefinition? FindDefinition(StorePackage package, IReadOnlyList<ItemDefinition> catalog) =>
-        catalog.FirstOrDefault(d => d.AppxPackageName?.Contains(package.Name, StringComparer.OrdinalIgnoreCase) == true);
+    private static ItemDefinition? FindDefinition(StorePackage package, IReadOnlyList<ItemDefinition> catalog, WinGetInstalledPackage? winGet = null) =>
+        catalog.FirstOrDefault(d =>
+            d.AppxPackageName?.Contains(package.Name, StringComparer.OrdinalIgnoreCase) == true
+            || (winGet?.SourceName == WinGetSources.MsStore
+                && string.Equals(d.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase)));
 
     private static bool MatchesProgram(ItemDefinition definition, UninstallEntry entry, WinGetInstalledPackage? winGet) =>
-        (winGet?.SourceName is not null && definition.WinGetPackageId?.Contains(winGet.Id, StringComparer.OrdinalIgnoreCase) == true)
+        (winGet?.SourceName is not null
+            && (definition.WinGetPackageId?.Contains(winGet.Id, StringComparer.OrdinalIgnoreCase) == true
+                || (winGet.SourceName == WinGetSources.MsStore
+                    && string.Equals(definition.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase))))
         || InstalledStatus.MatchesUninstallEntry(definition, entry);
 
     // An app Chocolatey installed takes its update from Chocolatey: winget updating it behind Chocolatey's back leaves

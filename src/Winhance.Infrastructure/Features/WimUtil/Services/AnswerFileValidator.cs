@@ -8,6 +8,8 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.WimUtil.Interfaces;
 using Winhance.Core.Features.WimUtil.Models;
 using Winhance.Core.Features.Common.Constants;
+using Winhance.Core.Features.SoftwareApps.Catalogs;
+using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.Infrastructure.Features.Autounattend;
 
 namespace Winhance.Infrastructure.Features.WimUtil.Services;
@@ -78,6 +80,10 @@ internal sealed class AnswerFileValidator(IFileSystemService files, IPowerShellR
     // The accounts card's name rule, without TextRule.Matches' trim: a Name element is checked as the file spells it.
     private static readonly Regex AccountName = new(
         "^(?![. ]+$)[^\"/\\\\\\[\\]:;|=,+*?<>]{1,20}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex InstallAppsList = new(
+        @"\$apps\s*=\s*'(?<ids>[^']+)'",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex RegValueLine = new(
@@ -157,6 +163,8 @@ internal sealed class AnswerFileValidator(IFileSystemService files, IPowerShellR
             }
         }
 
+        CheckStoreAppConflicts(scripts, findings);
+
         if (scripts.Count > 0)
         {
             using var parseWindow = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -230,6 +238,63 @@ internal sealed class AnswerFileValidator(IFileSystemService files, IPowerShellR
 
     // Setup rejects an empty key in either place one can appear (Setup/UserData and Shell-Setup). A ProductKey
     // carrying only WillShowUI is the firmware-key shape and asks for no key.
+    // Store-only apps (like WhatsApp or msstore-* selections) depend on Microsoft Store and Windows Update
+    // services after setup. Warn at authoring time when the same answer file disables Windows Update or removes Store.
+    private static void CheckStoreAppConflicts(Dictionary<string, string> scripts, Findings findings)
+    {
+        if (scripts.Count == 0)
+            return;
+
+        var appIds = new List<string>();
+        foreach (var script in scripts.Values)
+        {
+            foreach (Match match in InstallAppsList.Matches(script))
+            {
+                foreach (var raw in match.Groups["ids"].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    appIds.Add(raw);
+            }
+        }
+
+        if (appIds.Count == 0)
+            return;
+
+        var catalogById = ExternalAppDefinitions.GetExternalApps().Items
+            .ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
+        var storeOnlyApps = new List<string>();
+        foreach (var id in appIds.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (MsStorePackageItem.FromId(id) is { } storeItem)
+            {
+                storeOnlyApps.Add(storeItem.Name);
+            }
+            else if (catalogById.TryGetValue(id, out var item)
+                && !string.IsNullOrEmpty(item.MsStoreId)
+                && item.WinGetPackageId is not { Length: > 0 }
+                && string.IsNullOrEmpty(item.ChocoPackageId)
+                && item.ExternalApp?.DownloadUrl is null)
+            {
+                storeOnlyApps.Add(item.Name);
+            }
+        }
+
+        if (storeOnlyApps.Count == 0)
+            return;
+
+        bool removesStore = scripts.Values.Any(s => s.Contains("Microsoft.WindowsStore", StringComparison.OrdinalIgnoreCase));
+        bool disablesUpdates = scripts.Values.Any(s => s.Contains("Applying Windows Update Disabled mode hardening", StringComparison.OrdinalIgnoreCase));
+        if (!removesStore && !disablesUpdates)
+            return;
+
+        var blockers = new List<string>();
+        if (removesStore) blockers.Add("removes Microsoft Store");
+        if (disablesUpdates) blockers.Add("disables Windows Update");
+
+        findings.Warning(
+            AnswerFileRule.StoreAppsBlockedByConfig,
+            ScriptPaths.AutounattendScriptPath,
+            $"{string.Join(", ", storeOnlyApps)} ({string.Join(" and ", blockers)})");
+    }
+
     private static void CheckProductKeys(XElement root, Findings findings)
     {
         foreach (var productKey in root.Descendants(Unattend + "ProductKey"))

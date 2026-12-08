@@ -143,6 +143,8 @@ internal sealed class AppStagingService(
             // goes first and the msix is fetched again only when that fails.
             var packageId = app.WinGetPackageId is [var id, ..] ? id : null;
             var hasDownload = app.ExternalApp is not null;
+            if (packageId is null && !hasDownload && !string.IsNullOrEmpty(app.MsStoreId))
+                outcome = StagingOutcome.StoreOnly;
             string? packagedArchitecture = null;
             if (packageId != null)
             {

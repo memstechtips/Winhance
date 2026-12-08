@@ -13,6 +13,11 @@ internal static class WinGetCliRunner
     // this long without a line of output, the caller is told so the task dialog can say it is still waiting.
     public const int StallNoticeMs = 180_000;
 
+    // Microsoft Store installs can wedge indefinitely at InstallFlowStartingPackageInstall when Store or Windows Update
+    // services are disabled or blocked after setup. Kill only after this long with zero new output/progress so active
+    // downloads are never interrupted while a wedged Store install cannot freeze the whole install queue.
+    public const int StoreStallTimeoutMs = 300_000;
+
     // A killed process reports exit code -1 (0xFFFFFFFF), meaningless as a winget code - callers use this to tell
     // the user what really happened.
     public enum TerminationReason
@@ -20,6 +25,7 @@ internal static class WinGetCliRunner
         None,
         Cancelled,
         WallClockTimeout,
+        StallTimeout,
     }
 
     public record WinGetCliResult(
@@ -29,14 +35,16 @@ internal static class WinGetCliRunner
         TerminationReason Termination = TerminationReason.None);
 
     // For the terminal output dialog, so users and support transcripts don't see a bare -1 (0xFFFFFFFF).
-    public static string? DescribeTermination(WinGetCliResult result, ILocalizationService? localization)
+    public static string? DescribeTermination(WinGetCliResult result, ILocalizationService? localization) => result.Termination switch
     {
-        return result.Termination == TerminationReason.Cancelled
-            ? localization.GetStringOrDefault(
-                "WinGet_TerminatedCancelled",
-                "winget was terminated because the operation was cancelled.")
-            : null;
-    }
+        TerminationReason.Cancelled => localization.GetStringOrDefault(
+            "WinGet_TerminatedCancelled",
+            "winget was terminated because the operation was cancelled."),
+        TerminationReason.StallTimeout => localization.GetStringOrDefault(
+            "WinGet_TerminatedStalled",
+            "winget stopped responding with no progress and was timed out."),
+        _ => null,
+    };
 
     // Bundled copy first (version-locked); system winget only when the bundled one is missing. System winget can be
     // arbitrarily stale on machines with Store updates blocked, and newer flags (--disable-interactivity, winget
@@ -128,13 +136,16 @@ internal static class WinGetCliRunner
         Action<string>? onProgressLine = null,
         Action? onStall = null,
         int stallAfterMs = StallNoticeMs,
-        bool asShellUser = false)
+        bool asShellUser = false,
+        int stallTimeoutMs = 0)
     {
         var exePath = exePathOverride ?? GetWinGetExePath(interactiveUserService)
             ?? throw new FileNotFoundException("winget.exe not found. Bundled CLI may be missing.");
 
         CancellationTokenSource? wallClockCts = null;
+        CancellationTokenSource? stallTimeoutCts = null;
         Timer? stallTimer = null;
+        Timer? stallKillTimer = null;
         CancellationTokenSource? linkedCts = null;
         try
         {
@@ -143,6 +154,16 @@ internal static class WinGetCliRunner
             {
                 wallClockCts = new CancellationTokenSource(timeoutMs);
                 tokens.Add(wallClockCts.Token);
+            }
+            if (stallTimeoutMs > 0)
+            {
+                stallTimeoutCts = new CancellationTokenSource();
+                tokens.Add(stallTimeoutCts.Token);
+                var capturedStallCts = stallTimeoutCts;
+                stallKillTimer = new Timer(_ =>
+                {
+                    try { capturedStallCts.Cancel(); } catch (ObjectDisposedException) { }
+                }, null, stallTimeoutMs, Timeout.Infinite);
             }
             if (onStall != null)
                 stallTimer = new Timer(_ => onStall(), null, stallAfterMs, Timeout.Infinite);
@@ -157,33 +178,43 @@ internal static class WinGetCliRunner
                     return TerminationReason.None;
                 if (cancellationToken.IsCancellationRequested)
                     return TerminationReason.Cancelled;
+                if (stallTimeoutCts?.IsCancellationRequested == true)
+                    return TerminationReason.StallTimeout;
                 if (wallClockCts?.IsCancellationRequested == true)
                     return TerminationReason.WallClockTimeout;
                 return TerminationReason.None;
             }
 
-            // Output and error lines re-arm the stall notice. Progress lines re-arm it only when they changed:
-            // winget prints a spinner frame every ~5 s whether or not it is working, so counting those would
-            // hide a real wedge.
+            // Output and error lines re-arm the stall notice and stall timeout. Progress lines re-arm them only
+            // when they changed: winget prints a spinner frame every ~5 s whether or not it is working, so counting
+            // those would hide a real wedge.
             var capturedStallTimer = stallTimer;
-            Action<string>? wrapOutput = (onOutputLine == null && capturedStallTimer == null) ? null : line =>
+            var capturedStallKillTimer = stallKillTimer;
+            bool hasStallTracking = capturedStallTimer != null || capturedStallKillTimer != null;
+            void RearmAllStalls()
             {
                 RearmStall(capturedStallTimer, stallAfterMs);
+                RearmStall(capturedStallKillTimer, stallTimeoutMs);
+            }
+
+            Action<string>? wrapOutput = (onOutputLine == null && !hasStallTracking) ? null : line =>
+            {
+                RearmAllStalls();
                 onOutputLine?.Invoke(line);
             };
-            Action<string>? wrapError = (onErrorLine == null && capturedStallTimer == null) ? null : line =>
+            Action<string>? wrapError = (onErrorLine == null && !hasStallTracking) ? null : line =>
             {
-                RearmStall(capturedStallTimer, stallAfterMs);
+                RearmAllStalls();
                 onErrorLine?.Invoke(line);
             };
             var lastProgressKey = "";
-            Action<string>? wrapProgress = (onProgressLine == null && capturedStallTimer == null) ? null : line =>
+            Action<string>? wrapProgress = (onProgressLine == null && !hasStallTracking) ? null : line =>
             {
                 var key = ProgressKey(line);
                 if (key != lastProgressKey)
                 {
                     lastProgressKey = key;
-                    RearmStall(capturedStallTimer, stallAfterMs);
+                    RearmAllStalls();
                 }
                 onProgressLine?.Invoke(line);
             };
@@ -293,7 +324,9 @@ internal static class WinGetCliRunner
         {
             linkedCts?.Dispose();
             wallClockCts?.Dispose();
+            stallTimeoutCts?.Dispose();
             stallTimer?.Dispose();
+            stallKillTimer?.Dispose();
         }
     }
 
