@@ -49,7 +49,11 @@ public sealed class CoverageSummaryService(
                 1 => loc.GetString("Config_Import_RestartOne_Message"),
                 _ => loc.GetString("Config_Import_RestartCount_Message", needsRestart.Count),
             },
-            Verdict = coverage.IsComplete ? null : new SummaryVerdict(SummaryTone.Warning, loc.GetString("Config_Import_OutOfDate_Title"), OutOfDateMessage(coverage)),
+            Verdict = coverage.IsComplete
+                ? null
+                : coverage.IsFromOlderVersion
+                    ? new SummaryVerdict(SummaryTone.Warning, loc.GetString("Config_Import_OutOfDate_Title"), OutOfDateMessage(coverage))
+                    : new SummaryVerdict(SummaryTone.Warning, loc.GetString("Config_Import_Partial_Title"), loc.GetString("Config_Import_Partial_Message")),
             Sections = sections,
             CopyText = coverage.Missing.Count > 0 ? CopyText(coverage.Missing) : null,
             ConfirmButtonText = coverage.CanUpdate ? loc.GetString("Config_Import_SaveUpdatedCopy") : string.Empty,
@@ -95,7 +99,7 @@ public sealed class CoverageSummaryService(
             return [];
         try
         {
-            return ConfigCoverage.Measure(config, await SavableAsync()).Missing;
+            return ConfigCoverage.Measure(config, await SavableAsync(), CurrentVersion).Missing;
         }
         catch (Exception ex)
         {
@@ -114,7 +118,7 @@ public sealed class CoverageSummaryService(
     {
         try
         {
-            return ConfigCoverage.Measure(await ReadUnmigratedAsync(path), await SavableAsync());
+            return ConfigCoverage.Measure(await ReadUnmigratedAsync(path), await SavableAsync(), CurrentVersion);
         }
         catch (Exception ex)
         {
@@ -139,7 +143,7 @@ public sealed class CoverageSummaryService(
         try
         {
             var config = await configLoad.ReadConfigurationAsync(path) ?? throw new InvalidDataException(path);
-            var updated = ConfigCoverage.Updated(config);
+            var updated = ConfigCoverage.Updated(config, CurrentVersion);
             var target = CopyPathFor(path);
             await files.WriteAllTextAsync(target, JsonSerializer.Serialize(updated, ConfigFileConstants.JsonOptions));
             log.Log(LogLevel.Info, $"Updated copy of {path} saved to {target}");

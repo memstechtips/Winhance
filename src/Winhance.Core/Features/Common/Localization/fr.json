@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "N’existe plus dans Winhance ({0})",
   "Config_Import_Missing_Heading": "Absent de ce fichier ({0})",
   "Config_Import_Missing_Message": "Winhance propose des réglages que ce fichier ne contient pas. Ils sont listés ci-dessous et sont restés tels quels. Réglez-les comme vous voulez, puis enregistrez un nouveau fichier de configuration pour qu’il couvre tout dans cette version.",
+  "Config_Import_Partial_Title": "Certains paramètres ne figurent pas dans ce fichier",
+  "Config_Import_Partial_Message": "Ce fichier omet certains paramètres. Ils sont listés ci-dessous et sont restés tels quels. Si vous les avez laissés décochés volontairement, vous pouvez ignorer ce message ; sinon, enregistrez un nouveau fichier de configuration dans cette version.",
   "Config_Import_UpdateCopy_Message": "Enregistrez une copie mise à jour pour actualiser les noms des réglages du fichier et retirer ceux que Winhance n’a plus. Votre fichier d’origine reste intact.",
   "Config_Import_SaveUpdatedCopy": "Enregistrer la copie mise à jour",
   "Config_Import_UpdatedCopySaved": "La copie mise à jour a été enregistrée dans {0}",

@@ -486,6 +486,8 @@
   "Config_Import_Retired_Heading": "Findes ikke længere i Winhance ({0})",
   "Config_Import_Missing_Heading": "Ikke i denne fil ({0})",
   "Config_Import_Missing_Message": "Winhance har indstillinger, som denne fil ikke indeholder. De er angivet nedenfor og blev ikke ændret. Indstil dem, som du ønsker, og gem derefter en ny konfigurationsfil, så den dækker alt i denne version.",
+  "Config_Import_Partial_Title": "Nogle indstillinger findes ikke i denne fil",
+  "Config_Import_Partial_Message": "Denne fil udelader nogle indstillinger. De er angivet nedenfor og blev efterladt som de var. Hvis du har ladet dem være uafkrydset med vilje, kan du ignorere dette; gem ellers en ny konfigurationsfil i denne version.",
   "Config_Import_UpdateCopy_Message": "Gem en opdateret kopi for at bringe indstillingsnavnene i filen up to date og fjerne dem, Winhance ikke længere har. Din oprindelige fil forbliver uændret.",
   "Config_Import_SaveUpdatedCopy": "Gem opdateret kopi",
   "Config_Import_UpdatedCopySaved": "Den opdaterede kopi blev gemt i {0}",

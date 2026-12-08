@@ -11,12 +11,14 @@ internal sealed class ConfigFileWriter : IConfigFileWriter
 {
     private readonly ICatalogSettingsRegistry _registry;
     private readonly IFileSystemService _files;
+    private readonly IVersionService _version;
     private readonly ILogService _log;
 
-    public ConfigFileWriter(ICatalogSettingsRegistry registry, IFileSystemService files, ILogService log)
+    public ConfigFileWriter(ICatalogSettingsRegistry registry, IFileSystemService files, IVersionService version, ILogService log)
     {
         _registry = registry;
         _files = files;
+        _version = version;
         _log = log;
     }
 
@@ -24,6 +26,7 @@ internal sealed class ConfigFileWriter : IConfigFileWriter
     {
         await _registry.InitializeAsync().ConfigureAwait(false);
         var file = ConfigFileMapper.ToFile(set, _registry.GetAll(scope));
+        file.WinhanceVersion = _version.GetCurrentVersion().Version.TrimStart('v');
         file.ComputerName = Environment.MachineName;
         file.TargetBuild = scope.TargetBuild?.Build;
         var bytes = JsonSerializer.SerializeToUtf8Bytes(file, ConfigFileConstants.JsonOptions);

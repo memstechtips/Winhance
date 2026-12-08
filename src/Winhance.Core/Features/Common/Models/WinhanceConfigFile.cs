@@ -7,6 +7,9 @@ namespace Winhance.Core.Features.Common.Models;
 public class WinhanceConfigFile
 {
     public string Version { get; set; } = "2.0";
+
+    // Winhance app version that saved the file (e.g. "26.12.08"); absent in files saved before 26.12.
+    public string? WinhanceVersion { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // Saved configs only, so a user with several PCs can tell them apart; an answer file leaves it out.

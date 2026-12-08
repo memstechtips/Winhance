@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Niet meer in Winhance ({0})",
   "Config_Import_Missing_Heading": "Niet in dit bestand ({0})",
   "Config_Import_Missing_Message": "Winhance heeft instellingen die dit bestand niet bevat. Ze staan hieronder en zijn gelaten zoals ze waren. Stel ze in zoals je wilt en sla daarna een nieuw config-bestand op, zodat het alles in deze versie dekt.",
+  "Config_Import_Partial_Title": "Sommige instellingen staan niet in dit bestand",
+  "Config_Import_Partial_Message": "Dit bestand laat sommige instellingen weg. Ze staan hieronder en zijn gelaten zoals ze waren. Als je ze bewust niet hebt aangevinkt, kun je dit negeren; sla anders een nieuw configuratiebestand op in deze versie.",
   "Config_Import_UpdateCopy_Message": "Sla een bijgewerkte kopie op om de namen van de instellingen in het bestand bij te werken en de instellingen weg te laten die Winhance niet meer heeft. Je oorspronkelijke bestand blijft ongewijzigd.",
   "Config_Import_SaveUpdatedCopy": "Bijgewerkte kopie opslaan",
   "Config_Import_UpdatedCopySaved": "De bijgewerkte kopie is opgeslagen in {0}",

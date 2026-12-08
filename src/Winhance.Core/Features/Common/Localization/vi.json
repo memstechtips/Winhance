@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Không còn trong Winhance ({0})",
   "Config_Import_Missing_Heading": "Không có trong tệp này ({0})",
   "Config_Import_Missing_Message": "Winhance có những thiết lập mà tệp này không có. Chúng được liệt kê bên dưới và được giữ nguyên. Hãy đặt chúng theo ý bạn, rồi lưu một tệp cấu hình mới để nó bao gồm mọi thứ trong phiên bản này.",
+  "Config_Import_Partial_Title": "Một số cài đặt không có trong tệp này",
+  "Config_Import_Partial_Message": "Tệp này bỏ qua một số cài đặt. Chúng được liệt kê bên dưới và được giữ nguyên như cũ. Nếu bạn cố ý để trống chúng, bạn có thể bỏ qua thông báo này; nếu không, hãy lưu một tệp cấu hình mới trong phiên bản này.",
   "Config_Import_UpdateCopy_Message": "Lưu bản sao đã cập nhật để cập nhật tên các thiết lập trong tệp và bỏ những thiết lập Winhance không còn có. Tệp gốc của bạn được giữ nguyên.",
   "Config_Import_SaveUpdatedCopy": "Lưu bản sao đã cập nhật",
   "Config_Import_UpdatedCopySaved": "Đã lưu bản sao đã cập nhật vào {0}",

@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Ve Winhance už nejsou ({0})",
   "Config_Import_Missing_Heading": "V tomto souboru nejsou ({0})",
   "Config_Import_Missing_Message": "Winhance obsahuje nastavení, která tento soubor neobsahuje. Jsou uvedena níže a zůstala beze změny. Nastavte je podle sebe a pak uložte nový soubor konfigurace, aby pokrýval vše v této verzi.",
+  "Config_Import_Partial_Title": "Některá nastavení v tomto souboru nejsou",
+  "Config_Import_Partial_Message": "Tento soubor vynechává některá nastavení. Jsou uvedena níže a zůstala beze změny. Pokud jste je ponechali nezaškrtnutá záměrně, můžete to ignorovat; v opačném případě uložte nový soubor konfigurace v této verzi.",
   "Config_Import_UpdateCopy_Message": "Uložte aktualizovanou kopii, aby se názvy nastavení v souboru aktualizovaly a odstranila se ta, která Winhance už nemá. Původní soubor zůstane beze změny.",
   "Config_Import_SaveUpdatedCopy": "Uložit aktualizovanou kopii",
   "Config_Import_UpdatedCopySaved": "Aktualizovaná kopie byla uložena do {0}",

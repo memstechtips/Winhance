@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Winhance 中已不存在（{0}）",
   "Config_Import_Missing_Heading": "此檔案中沒有（{0}）",
   "Config_Import_Missing_Message": "Winhance 有一些此檔案未包含的設定。它們列在下方，維持原樣未動。請依你的需要設定它們，然後儲存一個新的組態檔，使其涵蓋此版本中的全部設定。",
+  "Config_Import_Partial_Title": "部分設定不在此檔案中",
+  "Config_Import_Partial_Message": "此檔案略過了部分設定。它們列於下方並保持原樣。如果您是有意保留未勾選狀態，可以忽略此訊息；否則，請在此版本中儲存新的組態檔案。",
   "Config_Import_UpdateCopy_Message": "儲存更新後的複本，可將檔案中的設定名稱更新，並移除 Winhance 已不再有的設定。你的原始檔案維持不變。",
   "Config_Import_SaveUpdatedCopy": "儲存更新後的複本",
   "Config_Import_UpdatedCopySaved": "更新後的複本已儲存到 {0}",

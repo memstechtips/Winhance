@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "„Winhance“ nebeturi ({0})",
   "Config_Import_Missing_Heading": "Nėra šiame faile ({0})",
   "Config_Import_Missing_Message": "„Winhance“ turi parametrų, kurių šiame faile nėra. Jie išvardyti žemiau ir palikti kaip buvo. Nustatykite juos, kaip norite, tada įrašykite naują konfigūracijos failą, kad jis apimtų viską šioje versijoje.",
+  "Config_Import_Partial_Title": "Kai kurių nustatymų šiame faile nėra",
+  "Config_Import_Partial_Message": "Šiame faile praleisti kai kurie nustatymai. Jie išvardyti žemiau ir buvo palikti tokie, kokie buvo. Jei palikote juos nepažymėtus tyčia, galite į tai nekreipti dėmesio; kitu atveju išsaugokite naują konfigūracijos failą šioje versijoje.",
   "Config_Import_UpdateCopy_Message": "Įrašykite atnaujintą kopiją, kad failo parametrų pavadinimai būtų atnaujinti, o „Winhance“ nebeturimi parametrai pašalinti. Originalus failas nepasikeis.",
   "Config_Import_SaveUpdatedCopy": "Įrašyti atnaujintą kopiją",
   "Config_Import_UpdatedCopySaved": "Atnaujinta kopija įrašyta čia: {0}",

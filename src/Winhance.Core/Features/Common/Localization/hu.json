@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Már nincs a Winhance-ben ({0})",
   "Config_Import_Missing_Heading": "Nincs ebben a fájlban ({0})",
   "Config_Import_Missing_Message": "A Winhance-ben vannak olyan beállítások, amelyeket ez a fájl nem tartalmaz. Alább láthatók, és változatlanok maradtak. Állítsa be őket kedve szerint, majd mentsen új konfigurációs fájlt, hogy az ebben a verzióban mindent lefedjen.",
+  "Config_Import_Partial_Title": "Néhány beállítás nem szerepel ebben a fájlban",
+  "Config_Import_Partial_Message": "Ez a fájl kihagy néhány beállítást. Ezek alább találhatók, és változatlanok maradtak. Ha szándékosan hagyta őket bejelöletlenül, figyelmen kívül hagyhatja ezt; ellenkező esetben mentsen egy új konfigurációs fájlt ebben a verzióban.",
   "Config_Import_UpdateCopy_Message": "Mentsen frissített másolatot, hogy a fájlban lévő beállításnevek naprakészek legyenek, és kikerüljenek azok, amelyeket a Winhance már nem tartalmaz. Az eredeti fájl változatlan marad.",
   "Config_Import_SaveUpdatedCopy": "Frissített másolat mentése",
   "Config_Import_UpdatedCopySaved": "A frissített másolat mentve ide: {0}",

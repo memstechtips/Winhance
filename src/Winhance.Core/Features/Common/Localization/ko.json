@@ -527,6 +527,8 @@
   "Config_Import_Retired_Heading": "Winhance에서 더 이상 없음 ({0})",
   "Config_Import_Missing_Heading": "이 파일에 없음 ({0})",
   "Config_Import_Missing_Message": "Winhance에는 이 파일에 없는 설정이 있습니다. 아래에 나열되어 있으며 그대로 두었습니다. 원하는 대로 설정한 다음 새 구성 파일을 저장하면 이 버전의 모든 설정이 포함됩니다.",
+  "Config_Import_Partial_Title": "일부 설정이 이 파일에 없습니다",
+  "Config_Import_Partial_Message": "이 파일에는 일부 설정이 빠져 있습니다. 아래에 나열되어 있으며 기존 상태 그대로 유지되었습니다. 의도적으로 선택 해제해 둔 경우 무시하셔도 되며, 그렇지 않다면 이 버전에서 새 구성 파일을 저장하세요.",
   "Config_Import_UpdateCopy_Message": "업데이트한 사본을 저장하면 파일의 설정 이름이 최신으로 바뀌고 Winhance에 더 이상 없는 설정은 빠집니다. 원본 파일은 그대로 유지됩니다.",
   "Config_Import_SaveUpdatedCopy": "업데이트한 사본 저장",
   "Config_Import_UpdatedCopySaved": "업데이트한 사본을 {0}에 저장했습니다",

@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Winhance vairs nav ({0})",
   "Config_Import_Missing_Heading": "Nav šajā failā ({0})",
   "Config_Import_Missing_Message": "Winhance ir iestatījumi, kuru šajā failā nav. Tie ir uzskaitīti zemāk un palikuši nemainīti. Iestatiet tos, kā vēlaties, pēc tam saglabājiet jaunu konfigurācijas failu, lai tas aptvertu visu šajā versijā.",
+  "Config_Import_Partial_Title": "Daži iestatījumi šajā failā nav iekļauti",
+  "Config_Import_Partial_Message": "Šajā failā daži iestatījumi ir izlaisti. Tie ir uzskaitīti zemāk un netika mainīti. Ja atstājāt tos neatzīmētus apzināti, varat šo ignorēt; pretējā gadījumā saglabājiet jaunu konfigurācijas failu šajā versijā.",
   "Config_Import_UpdateCopy_Message": "Saglabājiet atjauninātu kopiju, lai faila iestatījumu nosaukumi tiktu atjaunināti un iestatījumi, kuru Winhance vairs nav, tiktu izņemti. Oriģinālais fails paliks nemainīts.",
   "Config_Import_SaveUpdatedCopy": "Saglabāt atjaunināto kopiju",
   "Config_Import_UpdatedCopySaved": "Atjauninātā kopija ir saglabāta šeit: {0}",

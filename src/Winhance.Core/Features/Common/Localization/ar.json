@@ -436,6 +436,8 @@
   "Config_Import_Retired_Heading": "لم يعد موجودًا في Winhance ({0})",
   "Config_Import_Missing_Heading": "غير موجود في هذا الملف ({0})",
   "Config_Import_Missing_Message": "يحتوي Winhance على إعدادات لا يتضمنها هذا الملف. وهي مدرجة أدناه وتُركت كما كانت. اضبطها كما تريد، ثم احفظ ملف تكوين جديدًا ليشمل كل شيء في هذا الإصدار.",
+  "Config_Import_Partial_Title": "بعض الإعدادات غير موجودة في هذا الملف",
+  "Config_Import_Partial_Message": "يترك هذا الملف بعض الإعدادات خارجاً. وهي مدرجة أدناه وتُركت كما هي. إذا تركتها غير محددة عن قصد، يمكنك تجاهل هذا التنبيه؛ وإلا فاحفظ ملف تكوين جديداً في هذا الإصدار.",
   "Config_Import_UpdateCopy_Message": "احفظ نسخة محدّثة لتحديث أسماء الإعدادات في الملف وإزالة ما لم يعد موجودًا في Winhance. يبقى ملفك الأصلي كما هو.",
   "Config_Import_SaveUpdatedCopy": "حفظ نسخة محدّثة",
   "Config_Import_UpdatedCopySaved": "تم حفظ النسخة المحدّثة في {0}",

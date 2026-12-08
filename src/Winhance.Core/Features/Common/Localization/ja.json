@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Winhance にはなくなった設定 ({0})",
   "Config_Import_Missing_Heading": "このファイルにない設定 ({0})",
   "Config_Import_Missing_Message": "Winhance には、このファイルに含まれていない設定があります。以下に一覧表示しています。これらは変更されていません。好みに合わせて設定してから、新しい構成ファイルを保存すると、このバージョンのすべてを含められます。",
+  "Config_Import_Partial_Title": "一部の設定がこのファイルに含まれていません",
+  "Config_Import_Partial_Message": "このファイルには一部の設定が含まれていません。以下に一覧表示しており、元のまま変更されていません。意図的にチェックを外したままにした場合は無視して構いません。そうでない場合は、このバージョンで新しい構成ファイルを保存してください。",
   "Config_Import_UpdateCopy_Message": "更新したコピーを保存すると、ファイル内の設定名が最新になり、Winhance にない設定が取り除かれます。元のファイルはそのまま残ります。",
   "Config_Import_SaveUpdatedCopy": "更新したコピーを保存",
   "Config_Import_UpdatedCopySaved": "更新したコピーを {0} に保存しました",

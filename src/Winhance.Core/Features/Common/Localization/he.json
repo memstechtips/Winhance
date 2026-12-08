@@ -486,6 +486,8 @@
   "Config_Import_Retired_Heading": "כבר לא ב-Winhance ({0})",
   "Config_Import_Missing_Heading": "לא בקובץ זה ({0})",
   "Config_Import_Missing_Message": "ב-Winhance יש הגדרות שהקובץ הזה לא כולל. הן מפורטות להלן ונשארו כפי שהיו. הגדר אותן כרצונך ואז שמור קובץ תצורה חדש, כך שיכסה את כל מה שבגרסה זו.",
+  "Config_Import_Partial_Title": "חלק מההגדרות אינן בקובץ זה",
+  "Config_Import_Partial_Message": "קובץ זה משמיט חלק מההגדרות. הן מפורטות להלן ונשארו כפי שהיו. אם השארת אותן לא מסומנות בכוונה, תוכל להתעלם מכך; אחרת, שמור קובץ תצורה חדש בגרסה זו.",
   "Config_Import_UpdateCopy_Message": "שמור עותק מעודכן כדי לעדכן את שמות ההגדרות בקובץ ולהסיר את אלה שכבר אינן ב-Winhance. הקובץ המקורי נשאר כפי שהוא.",
   "Config_Import_SaveUpdatedCopy": "שמור עותק מעודכן",
   "Config_Import_UpdatedCopySaved": "העותק המעודכן נשמר ב-{0}",

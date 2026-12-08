@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Nie ma już w Winhance ({0})",
   "Config_Import_Missing_Heading": "Brak w tym pliku ({0})",
   "Config_Import_Missing_Message": "Winhance ma ustawienia, których ten plik nie zawiera. Są wymienione poniżej i pozostały bez zmian. Ustaw je według uznania, a potem zapisz nowy plik konfiguracji, aby obejmował wszystko w tej wersji.",
+  "Config_Import_Partial_Title": "Niektórych ustawień nie ma w tym pliku",
+  "Config_Import_Partial_Message": "Ten plik pomija niektóre ustawienia. Są wymienione poniżej i pozostały bez zmian. Jeśli celowo pozostawiłeś je odznaczone, możesz to zignorować; w przeciwnym razie zapisz nowy plik konfiguracji w tej wersji.",
   "Config_Import_UpdateCopy_Message": "Zapisz zaktualizowaną kopię, aby zaktualizować nazwy ustawień w pliku i usunąć te, których Winhance już nie ma. Oryginalny plik pozostanie bez zmian.",
   "Config_Import_SaveUpdatedCopy": "Zapisz zaktualizowaną kopię",
   "Config_Import_UpdatedCopySaved": "Zaktualizowaną kopię zapisano w: {0}",

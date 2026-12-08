@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Já não existem no Winhance ({0})",
   "Config_Import_Missing_Heading": "Não estão neste ficheiro ({0})",
   "Config_Import_Missing_Message": "O Winhance tem definições que este ficheiro não inclui. Estão listadas abaixo e foram deixadas como estavam. Defina-as como quiser e depois guarde um novo ficheiro de configuração para que cubra tudo nesta versão.",
+  "Config_Import_Partial_Title": "Algumas definições não estão neste ficheiro",
+  "Config_Import_Partial_Message": "Este ficheiro omite algumas definições. Estão listadas abaixo e foram deixadas como estavam. Se as deixou desmarcadas de propósito, pode ignorar isto; caso contrário, guarde um novo ficheiro de configuração nesta versão.",
   "Config_Import_UpdateCopy_Message": "Guarde uma cópia atualizada para atualizar os nomes das definições no ficheiro e remover as que o Winhance já não tem. O seu ficheiro original fica como está.",
   "Config_Import_SaveUpdatedCopy": "Guardar cópia atualizada",
   "Config_Import_UpdatedCopySaved": "A cópia atualizada foi guardada em {0}",

@@ -365,6 +365,7 @@ public class ConfigLoadService : IConfigLoadService
         return new WinhanceConfigFile
         {
             Version = config.Version,
+            WinhanceVersion = config.WinhanceVersion,
             Optimize = Filtered("Optimize", config.Optimize),
             Customize = Filtered("Customize", config.Customize),
             WindowsApps = config.WindowsApps,

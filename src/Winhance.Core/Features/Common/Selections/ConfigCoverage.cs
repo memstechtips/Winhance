@@ -9,16 +9,23 @@ namespace Winhance.Core.Features.Common.Selections;
 // Retired: items no Winhance setting answers to any more, even through an old id.
 // Missing: settings this PC would save that the file says nothing about.
 // Moved: items filed under an old id or an old feature, which an updated copy rewrites.
-public sealed record ConfigCoverage(IReadOnlyList<ConfigurationItem> Retired, IReadOnlyList<Setting> Missing, int Moved)
+public sealed record ConfigCoverage(
+    IReadOnlyList<ConfigurationItem> Retired,
+    IReadOnlyList<Setting> Missing,
+    int Moved,
+    bool IsFromOlderVersion = true)
 {
-    public static ConfigCoverage Empty { get; } = new([], [], 0);
+    public static ConfigCoverage Empty { get; } = new([], [], 0, false);
 
     public bool IsComplete => Retired.Count == 0 && Missing.Count == 0 && Moved == 0;
 
     public bool CanUpdate => Retired.Count > 0 || Moved > 0;
 
     // An Action has no state to save, so a file that leaves one out has not fallen behind.
-    public static ConfigCoverage Measure(WinhanceConfigFile config, IReadOnlyDictionary<string, IReadOnlyList<Setting>> shownByFeature)
+    public static ConfigCoverage Measure(
+        WinhanceConfigFile config,
+        IReadOnlyDictionary<string, IReadOnlyList<Setting>> shownByFeature,
+        string? currentVersion = null)
     {
         var retired = new List<ConfigurationItem>();
         var known = new HashSet<string>(StringComparer.Ordinal);
@@ -40,24 +47,100 @@ public sealed record ConfigCoverage(IReadOnlyList<ConfigurationItem> Retired, IR
             }
         }
 
-        var missing = shownByFeature
+        var missingCandidates = shownByFeature
             .Where(feature => FeatureDefinitions.IsSettingsFeature(feature.Key))
             .SelectMany(feature => feature.Value)
-            .Where(s => s.Control != ControlKind.Action && !known.Contains(s.Id))
-            .ToList();
+            .Where(s => s.Control != ControlKind.Action && !known.Contains(s.Id));
 
-        return new ConfigCoverage(retired, missing, moved);
+        IReadOnlyList<Setting> missing;
+        bool isFromOlderVersion;
+        if (TryParseVersion(config.WinhanceVersion, out var configVersion)
+            && TryParseVersion(currentVersion, out var runningVersion))
+        {
+            if (CompareVersions(configVersion, runningVersion) >= 0)
+            {
+                missing = [];
+                isFromOlderVersion = retired.Count > 0 || moved > 0;
+            }
+            else
+            {
+                missing = missingCandidates
+                    .Where(s => TryParseVersion(s.Display.AddedInVersion, out var addedVersion)
+                                && CompareVersions(addedVersion, configVersion) > 0)
+                    .ToList();
+                isFromOlderVersion = retired.Count > 0 || moved > 0 || missing.Count > 0;
+            }
+        }
+        else
+        {
+            missing = missingCandidates.ToList();
+            isFromOlderVersion = retired.Count > 0 || moved > 0;
+        }
+
+        return new ConfigCoverage(retired, missing, moved, isFromOlderVersion);
     }
 
     // A round trip through the whole catalog, not this PC's slice of it, so a setting this PC hides keeps its
     // choice. Old ids come back under their new feature and retired items fall out; the apps are copied as they were.
-    public static WinhanceConfigFile Updated(WinhanceConfigFile config)
+    public static WinhanceConfigFile Updated(WinhanceConfigFile config, string? currentVersion = null)
     {
         var updated = ConfigFileMapper.ToFile(ConfigFileMapper.FromFile(config, SettingCatalog.ByFeature), SettingCatalog.ByFeature);
+        updated.WinhanceVersion = string.IsNullOrWhiteSpace(currentVersion)
+            ? config.WinhanceVersion
+            : currentVersion.TrimStart('v', 'V');
         updated.ComputerName = config.ComputerName;
         updated.TargetBuild = config.TargetBuild;
         updated.WindowsApps = config.WindowsApps;
         updated.ExternalApps = config.ExternalApps;
         return updated;
+    }
+
+    private static bool TryParseVersion(string? raw, out int[] segments)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            segments = [];
+            return false;
+        }
+
+        var trimmed = raw.Trim().TrimStart('v', 'V');
+        var plusIndex = trimmed.IndexOf('+');
+        if (plusIndex >= 0)
+            trimmed = trimmed[..plusIndex];
+
+        var parts = trimmed.Split('.');
+        if (parts.Length == 0)
+        {
+            segments = [];
+            return false;
+        }
+
+        segments = new int[parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], out var value) || value < 0)
+            {
+                segments = [];
+                return false;
+            }
+
+            segments[i] = value;
+        }
+
+        return true;
+    }
+
+    private static int CompareVersions(int[] a, int[] b)
+    {
+        var len = Math.Max(a.Length, b.Length);
+        for (var i = 0; i < len; i++)
+        {
+            var left = i < a.Length ? a[i] : 0;
+            var right = i < b.Length ? b[i] : 0;
+            if (left != right)
+                return left.CompareTo(right);
+        }
+
+        return 0;
     }
 }

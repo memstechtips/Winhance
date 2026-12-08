@@ -4,6 +4,7 @@ using Winhance.Core.Features.Autounattend;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Interfaces;
+using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
 using Winhance.Infrastructure.Features.Common.Services;
 using Xunit;
@@ -16,6 +17,7 @@ public class ConfigFileWriterTests
 
     private readonly Mock<ICatalogSettingsRegistry> _registry = new();
     private readonly Mock<IFileSystemService> _files = new();
+    private readonly Mock<IVersionService> _version = new();
     private readonly Mock<ILogService> _log = new();
     private byte[] _bytes = [];
     private string _written = string.Empty;
@@ -28,6 +30,8 @@ public class ConfigFileWriterTests
             [FeatureIds.Explorer] = new[] { ParityFixtures.Selection("s") },
         });
 
+        _version.Setup(v => v.GetCurrentVersion()).Returns(new VersionInfo { Version = "v26.12.08" });
+
         _files
             .Setup(f => f.WriteAllBytesAsync(It.IsAny<string>(), It.IsAny<byte[]>(), default))
             .Callback<string, byte[], CancellationToken>((_, bytes, _) =>
@@ -38,7 +42,7 @@ public class ConfigFileWriterTests
             .Returns(Task.CompletedTask);
     }
 
-    private ConfigFileWriter Sut() => new(_registry.Object, _files.Object, _log.Object);
+    private ConfigFileWriter Sut() => new(_registry.Object, _files.Object, _version.Object, _log.Object);
 
     private static SelectionSet Selections() => new(
         [new SettingChoice("t", new ChoiceValue.Toggle(true)), new SettingChoice("s", new ChoiceValue.Option(1))],
@@ -187,5 +191,13 @@ public class ConfigFileWriterTests
         _written.Should().Contain("\"SelectedKeyLabel\": \"Balanced\"");
         _written.Should().Contain("\"PowerPlanGuid\": \"381b4222-f694-41f0-9685-ff5bb260df2e\"");
         _written.Should().NotContain("SelectedIndex");
+    }
+
+    [Fact]
+    public async Task WriteAsync_RecordsWinhanceVersionWithoutLeadingV()
+    {
+        await Sut().WriteAsync(Selections(), CatalogScope.CurrentMachine, OutputPath);
+
+        _written.Should().Contain("\"WinhanceVersion\": \"26.12.08\"");
     }
 }

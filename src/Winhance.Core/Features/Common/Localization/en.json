@@ -486,6 +486,8 @@
   "Config_Import_Retired_Heading": "No longer in Winhance ({0})",
   "Config_Import_Missing_Heading": "Not in this file ({0})",
   "Config_Import_Missing_Message": "Winhance has settings this file does not include. They are listed below and were left as they were. Set them the way you want, then save a new config file so it covers everything in this version.",
+  "Config_Import_Partial_Title": "Some settings are not in this file",
+  "Config_Import_Partial_Message": "This file leaves some settings out. They are listed below and were left as they were. If you left them unchecked on purpose, you can ignore this; otherwise, save a new config file in this version.",
   "Config_Import_UpdateCopy_Message": "Save an updated copy to bring the setting names in the file up to date and drop the ones Winhance no longer has. Your original file stays as it is.",
   "Config_Import_SaveUpdatedCopy": "Save updated copy",
   "Config_Import_UpdatedCopySaved": "The updated copy was saved to {0}",

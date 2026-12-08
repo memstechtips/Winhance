@@ -520,6 +520,8 @@
   "Config_Import_Retired_Heading": "Nie meer in Winhance nie ({0})",
   "Config_Import_Missing_Heading": "Nie in hierdie lêer nie ({0})",
   "Config_Import_Missing_Message": "Winhance het instellings wat hierdie lêer nie insluit nie. Hulle word hieronder gelys en is gelaat soos hulle was. Stel hulle soos jy wil, en stoor dan 'n nuwe konfigurasielêer sodat dit alles in hierdie weergawe dek.",
+  "Config_Import_Partial_Title": "Sommige instellings is nie in hierdie lêer nie",
+  "Config_Import_Partial_Message": "Hierdie lêer laat sommige instellings uit. Hulle word hieronder gelys en is gelaat soos hulle was. As jy hulle doelbewus ongemerk gelaat het, kan jy dit ignoreer; anders, stoor 'n nuwe konfigurasielêer in hierdie weergawe.",
   "Config_Import_UpdateCopy_Message": "Stoor 'n opgedateerde kopie om die instellingsname in die lêer op datum te bring en dié te laat val wat Winhance nie meer het nie. Jou oorspronklike lêer bly soos dit is.",
   "Config_Import_SaveUpdatedCopy": "Stoor opgedateerde kopie",
   "Config_Import_UpdatedCopySaved": "Die opgedateerde kopie is gestoor in {0}",

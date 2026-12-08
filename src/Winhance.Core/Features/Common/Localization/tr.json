@@ -527,6 +527,8 @@
   "Config_Import_Retired_Heading": "Artık Winhance'te yok ({0})",
   "Config_Import_Missing_Heading": "Bu dosyada yok ({0})",
   "Config_Import_Missing_Message": "Winhance'te bu dosyada bulunmayan ayarlar var. Aşağıda listelenmiştir ve olduğu gibi bırakıldı. Bunları istediğiniz gibi ayarlayın, ardından bu sürümdeki her şeyi kapsaması için yeni bir yapılandırma dosyası kaydedin.",
+  "Config_Import_Partial_Title": "Bazı ayarlar bu dosyada yok",
+  "Config_Import_Partial_Message": "Bu dosya bazı ayarları dışarıda bırakıyor. Aşağıda listelenmişlerdir ve oldukları gibi bırakıldılar. Bunları bilerek işaretsiz bıraktıysanız bunu görmezden gelebilirsiniz; aksi halde bu sürümde yeni bir yapılandırma dosyası kaydedin.",
   "Config_Import_UpdateCopy_Message": "Dosyadaki ayar adlarını güncellemek ve Winhance'te artık olmayanları çıkarmak için güncellenmiş bir kopya kaydedin. Özgün dosyanız olduğu gibi kalır.",
   "Config_Import_SaveUpdatedCopy": "Güncellenmiş kopyayı kaydet",
   "Config_Import_UpdatedCopySaved": "Güncellenmiş kopya şuraya kaydedildi: {0}",
