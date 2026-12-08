@@ -3,10 +3,12 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.Windows.AppLifecycle;
+using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Services;
+using Winhance.Infrastructure.Extensions.DI;
 using Winhance.UI.Features.Common.Services;
 using Winhance.UI.Helpers;
 using Windows.ApplicationModel.Activation;
@@ -21,7 +23,7 @@ public static class Program
     internal const string AppKey = "Winhance-SingleInstance-Key";
 
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
         try
         {
@@ -30,28 +32,57 @@ public static class Program
             StartupLogger.Log($"CurrentDirectory: {Environment.CurrentDirectory}");
             StartupLogger.Log($"BaseDirectory: {AppContext.BaseDirectory}");
 
+            if (LaunchCommandLine.IsHelpOrVersion(args))
+            {
+                PInvoke.AttachConsole(uint.MaxValue);
+                return LaunchCommandLine.InvokeHelpOrVersion(args, Console.Out, Console.Error);
+            }
+
+            var parseErrors = new List<string>();
+            var launch = LaunchCommandLine.Parse(args, parseErrors.Add);
+
+            if (parseErrors.Count > 0 && args.Any(a => a is "--headless" or "--generate-autounattend"))
+            {
+                PInvoke.AttachConsole(uint.MaxValue);
+                foreach (var error in parseErrors)
+                    Console.Error.WriteLine(error);
+                return 2;
+            }
+
+            if (launch.Headless && !launch.RunsHeadlessCli)
+            {
+                PInvoke.AttachConsole(uint.MaxValue);
+                Console.Error.WriteLine("--headless requires --config <path>.");
+                return 2;
+            }
+
+            if (launch.RunsHeadlessCli)
+            {
+                StartupLogger.Log("Running headless CLI");
+                return RunHeadlessCli(launch);
+            }
+
             // Runs beside a user's open Winhance, so it takes no instance key either.
-            if (LaunchCommandLine.Parse(args, _ => { }).MaintainsAlone)
+            if (launch.MaintainsAlone)
             {
                 StartupLogger.Log("Starting the keep-removed job");
                 TrayHost.RunMaintenance();
-                return;
+                return 0;
             }
 
             // Takes no instance key, so a full app started later runs as the main instance and tells the host to leave.
-            var launch = LaunchCommandLine.Parse(args, _ => { });
             if (launch.RunsTrayHost && !MainInstanceRunning())
             {
                 StartupLogger.Log("Starting the tray host");
                 TrayHost.Run(MainInstanceRunning, launch.Maintain);
-                return;
+                return 0;
             }
 
             StartupLogger.Log("Checking single instance...");
             if (!HandleSingleInstance())
             {
                 StartupLogger.Log("Another instance detected - exiting");
-                return;
+                return 0;
             }
             StartupLogger.Log("Single instance check passed");
 
@@ -70,12 +101,40 @@ public static class Program
                 StartupLogger.Log("App instance created");
             });
             StartupLogger.Log("Application.Start completed (app closed)");
+            return 0;
         }
         catch (Exception ex)
         {
             StartupLogger.Log($"FATAL EXCEPTION: {ex}");
             throw;
         }
+    }
+
+    private static int RunHeadlessCli(LaunchOptions launch)
+    {
+        PInvoke.AttachConsole(uint.MaxValue);
+        using var services = new ServiceCollection().AddInfrastructureServices().BuildServiceProvider();
+        var logService = services.GetRequiredService<ILogService>();
+        logService.StartLog();
+        var preferences = services.GetRequiredService<IUserPreferencesService>();
+        var localization = services.GetRequiredService<ILocalizationService>();
+        localization.SetLanguage(preferences.GetPreference(UserPreferenceKeys.Language, "en"));
+
+        var cli = services.GetRequiredService<IHeadlessCliService>();
+        if (launch.GenerateAutounattend is { } outputPath)
+        {
+            var request = new HeadlessAutounattendRequest(
+                outputPath,
+                launch.ConfigFile,
+                launch.SystemScripts,
+                launch.UserScripts,
+                launch.SettingOverrides,
+                launch.TargetBuild,
+                launch.Validate);
+            return cli.GenerateAutounattendAsync(request, Console.Out, Console.Error).GetAwaiter().GetResult();
+        }
+
+        return cli.ApplyConfigAsync(launch.ConfigFile!, Console.Out, Console.Error).GetAwaiter().GetResult();
     }
 
     private static bool MainInstanceRunning() => AppInstance.GetInstances().Any(instance => instance.Key == AppKey);

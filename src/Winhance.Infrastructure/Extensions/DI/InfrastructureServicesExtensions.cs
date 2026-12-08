@@ -131,6 +131,8 @@ public static class InfrastructureServicesExtensions
         services.AddSingleton<IPolicyCleanupService, PolicyCleanupService>();
 
         services.AddSingleton<IConfigMigrationService, ConfigMigrationService>();
+        services.TryAddSingleton<IInstallConsent, NonInteractiveInstallConsent>();
+        services.AddSingleton<IHeadlessCliService, HeadlessCliService>();
 
         services.AddSingleton<IDismProcessRunner, DismProcessRunner>();
 

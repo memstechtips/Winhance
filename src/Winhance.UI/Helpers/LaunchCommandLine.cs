@@ -44,8 +44,24 @@ public sealed record LaunchOptions(IReadOnlyList<string> InstallApps, string? In
 
     public bool StartsHidden => StartInTray || RunsInBackground;
 
+    public bool Headless { get; init; }
+
+    public string? GenerateAutounattend { get; init; }
+
+    public IReadOnlyList<string> SystemScripts { get; init; } = [];
+
+    public IReadOnlyList<string> UserScripts { get; init; } = [];
+
+    public IReadOnlyList<string> SettingOverrides { get; init; } = [];
+
+    public int? TargetBuild { get; init; }
+
+    public bool Validate { get; init; }
+
+    public bool RunsHeadlessCli => GenerateAutounattend is not null || (Headless && ConfigFile is not null);
+
     // --tray on its own starts the light tray host instead of the app.
-    public bool RunsTrayHost => StartInTray && !RunsInBackground && !InstallsApps && ConfigFile is null;
+    public bool RunsTrayHost => StartInTray && !RunsInBackground && !InstallsApps && ConfigFile is null && !Headless && GenerateAutounattend is null;
 
     public InstallOptionsStore? InstallOptions { get; init; }
 
@@ -110,7 +126,75 @@ internal static class LaunchCommandLine
         Description = "Check for app updates in the background, then exit unless --tray is also given. The tray passes it.",
     };
 
-    private static readonly RootCommand Root = new("Winhance") { Options = { InstallApps, InstallFolder, InstallOptionsArgument, ConfigFile, Tray, Diagnostics, ExitFromTray, Maintain, SwitchProfile, Reapply, CheckAppUpdates } };
+    private static readonly Option<bool> Headless = new("--headless")
+    {
+        Description = "Apply --config headlessly with no GUI window, then exit.",
+    };
+
+    private static readonly Option<string?> GenerateAutounattend = new("--generate-autounattend")
+    {
+        Description = "Generate an autounattend.xml file at this path headlessly, then exit.",
+    };
+
+    private static readonly Option<string[]> SystemScript = new("--system-script")
+    {
+        Description = "Repeatable script file path (.ps1, .cmd, .bat, .reg) to run as SYSTEM in autounattend.xml.",
+        AllowMultipleArgumentsPerToken = false,
+    };
+
+    private static readonly Option<string[]> UserScript = new("--user-script")
+    {
+        Description = "Repeatable script file path (.ps1, .cmd, .bat, .reg) to run per-user in autounattend.xml.",
+        AllowMultipleArgumentsPerToken = false,
+    };
+
+    private static readonly Option<string[]> SetOverride = new("--set")
+    {
+        Description = "Repeatable setting-id=value override applied before generating autounattend.xml.",
+        AllowMultipleArgumentsPerToken = false,
+    };
+
+    private static readonly Option<int?> TargetBuild = new("--target-build")
+    {
+        Description = "Target Windows build number (e.g. 26100, 19045) for autounattend.xml generation.",
+    };
+
+    private static readonly Option<bool> Validate = new("--validate")
+    {
+        Description = "Validate the generated autounattend.xml and exit non-zero on errors.",
+    };
+
+    private static readonly RootCommand Root = new("Winhance - Windows optimization, customization, and autounattend tool.")
+    {
+        Options =
+        {
+            InstallApps, InstallFolder, InstallOptionsArgument, ConfigFile, Tray, Diagnostics,
+            ExitFromTray, Maintain, SwitchProfile, Reapply, CheckAppUpdates,
+            Headless, GenerateAutounattend, SystemScript, UserScript, SetOverride, TargetBuild, Validate
+        }
+    };
+
+    // Help (-h, -?, /h, /?, --help, ?) and --version run without starting WinUI or touching the single-instance lock.
+    internal static bool IsHelpOrVersion(string[] args)
+    {
+        if (args.Length == 0)
+            return false;
+        var result = Root.Parse(NormalizeHelpArgs(args));
+        return result.Errors.Count == 0 && result.Action is not null;
+    }
+
+    internal static int InvokeHelpOrVersion(string[] args, TextWriter output, TextWriter error)
+    {
+        var result = Root.Parse(NormalizeHelpArgs(args));
+        return result.Invoke(new InvocationConfiguration
+        {
+            Output = output,
+            Error = error,
+        });
+    }
+
+    private static string[] NormalizeHelpArgs(string[] args) =>
+        args is ["?"] ? ["--help"] : args;
 
     // A second launch hands its command line to the running instance as one string, starting with the exe.
     internal static LaunchOptions ParseRedirected(string commandLine, Action<string> logError)
@@ -146,6 +230,13 @@ internal static class LaunchCommandLine
             ReapplyProfile = result.GetValue(Reapply),
             CheckAppUpdates = result.GetValue(CheckAppUpdates),
             InstallOptions = InstallOptionsStore.FromArgument(result.GetValue(InstallOptionsArgument)),
+            Headless = result.GetValue(Headless),
+            GenerateAutounattend = result.GetValue(GenerateAutounattend),
+            SystemScripts = result.GetValue(SystemScript) ?? [],
+            UserScripts = result.GetValue(UserScript) ?? [],
+            SettingOverrides = result.GetValue(SetOverride) ?? [],
+            TargetBuild = result.GetValue(TargetBuild),
+            Validate = result.GetValue(Validate),
         };
     }
 }

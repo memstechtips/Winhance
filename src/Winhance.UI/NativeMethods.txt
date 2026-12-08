@@ -78,3 +78,6 @@ IDXGIAdapter3
 HeapSetInformation
 HEAP_OPTIMIZE_RESOURCES_INFORMATION
 HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION
+
+// Headless CLI console attachment
+AttachConsole
