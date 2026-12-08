@@ -720,6 +720,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
     {
         Step3.PickUpMedia();
         Step4.ShowUpdateState();
+        ImageFormat.DetectImageFormatAsync().FireAndForget(_logService);
     }
 
     private void OnImageFormatChanged(object? sender, EventArgs e) => ImageFormat.DetectImageFormatAsync().FireAndForget(_logService);

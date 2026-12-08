@@ -1697,6 +1697,35 @@ public class WimStep5IsoViewModelTests
     }
 
     [Fact]
+    public async Task CreateMediaCommand_DuringSetupKeepTicked_RaisesImageFormatChanged()
+    {
+        ArrangeDuringSetupEditions(KeepOption(LocKey.Setting.AutounattendMediaEditions.Option2),
+            new ChoiceValue.Keys(["Windows 11 Home", "Windows 11 Pro"]), 4);
+        var formatChanged = false;
+        _sut.ImageFormatChanged += (_, _) => formatChanged = true;
+
+        await _sut.CreateMediaCommand.ExecuteAsync(null);
+
+        formatChanged.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CreateMediaCommand_DuringSetupExportFails_DoesNotRaiseImageFormatChanged()
+    {
+        ArrangeDuringSetupEditions(KeepOption(LocKey.Setting.AutounattendMediaEditions.Option1), null, 4);
+        _mockWimImageService
+            .Setup(w => w.KeepEditionsAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EditionRemovalResult(false));
+        var formatChanged = false;
+        _sut.ImageFormatChanged += (_, _) => formatChanged = true;
+
+        await _sut.CreateMediaCommand.ExecuteAsync(null);
+
+        formatChanged.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task CreateMediaCommand_DuringSetupKeepOnlyTheChosen_ExportsTheEditionTheEditionCardNames()
     {
         ArrangeDuringSetupEditions(KeepOption(LocKey.Setting.AutounattendMediaEditions.Option1), null, 4);

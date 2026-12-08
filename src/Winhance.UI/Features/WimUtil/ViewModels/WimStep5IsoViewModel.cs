@@ -997,6 +997,7 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
             }
 
             _session.Editions = (await _wimImageService.DetectImageFormatAsync(WorkingDirectory))?.Editions ?? editions.Kept;
+            ImageFormatChanged?.Invoke(this, EventArgs.Empty);
             if (result.LeftoverImage is { } leftover)
                 _phaseCards[ServicingPhase.Export].Description = _localizationService.GetString("WIMUtil_Generate_Summary_OldImageLeft", leftover);
             SetPhase(ServicingPhase.Export, ServicingPhaseState.Done);
