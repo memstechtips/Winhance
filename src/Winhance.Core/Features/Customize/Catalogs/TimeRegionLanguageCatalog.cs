@@ -263,6 +263,52 @@ public static class TimeRegionLanguageCatalog
         },
         new()
         {
+            Id = "region-unicode-utf8",
+            Display = new()
+            {
+                Name = LocKey.Setting.RegionUnicodeUtf8.Name,
+                Description = LocKey.Setting.RegionUnicodeUtf8.Description,
+                GroupName = LocKey.SettingGroup.LanguageAndKeyboard,
+                Icon = FluentIcons.LocalLanguageGlobe,
+                AddedInVersion = "26.12.08",
+                IsSubjectivePreference = true,
+            },
+            Apply = new() { RequiresReboot = true },
+            Targets = new Target[]
+            {
+                new RegTarget("ACP", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Nls\CodePage" }, "ACP", RegistryValueKind.String),
+                new RegTarget("OEMCP", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Nls\CodePage" }, "OEMCP", RegistryValueKind.String),
+                new RegTarget("MACCP", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Nls\CodePage" }, "MACCP", RegistryValueKind.String),
+            },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.Common.Enabled,
+                    Set = new Dictionary<string, StateValue>
+                    {
+                        ["ACP"] = Of("65001"),
+                        ["OEMCP"] = Of("65001"),
+                        ["MACCP"] = Of("65001"),
+                    },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Common.Disabled,
+                    Roles = new[] { StateRole.WindowsDefault },
+                    IsFallback = true,
+                    // Restores the active system locale's code pages so turning UTF-8 off matches Windows Settings on every locale.
+                    Effects = new Effect[]
+                    {
+                        new ScriptEffect(
+                            @"$lcid = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\Language' -Name Default -ErrorAction SilentlyContinue).Default; if ($lcid -match '^[0-9a-fA-F]+$') { $ti = [System.Globalization.CultureInfo]::GetCultureInfo([Convert]::ToInt32($lcid, 16)).TextInfo; $acp = if ($ti.ANSICodePage -gt 3) { $ti.ANSICodePage } else { 1252 }; $oem = if ($ti.OEMCodePage -gt 3) { $ti.OEMCodePage } else { 437 }; $mac = if ($ti.MacCodePage -gt 3) { $ti.MacCodePage } else { 10000 }; Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name ACP -Value ([string]$acp) -Type String; Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name OEMCP -Value ([string]$oem) -Type String; Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name MACCP -Value ([string]$mac) -Type String }",
+                            RunContext.System),
+                    },
+                },
+            },
+        },
+        new()
+        {
             Id = "region-short-date",
             Display = new()
             {

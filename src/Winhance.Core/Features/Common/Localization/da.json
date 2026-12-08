@@ -634,6 +634,8 @@
   "Setting_region-keyboard-layout_Description": "Det layout, Windows starter med. Træder i kraft, næste gang du logger på.",
   "Setting_region-system-locale_Name": "Sprog for de programmer, der ikke understøtter Unicode",
   "Setting_region-system-locale_Description": "Den tegntabel, Windows bruger til programmer, der ikke understøtter Unicode. Træder i kraft efter en genstart.",
+  "Setting_region-unicode-utf8_Name": "Beta: Brug Unicode UTF-8 til verdensomspændende sprogunderstøttelse",
+  "Setting_region-unicode-utf8_Description": "Indstiller systemets tegntabeller (ACP, OEMCP, MACCP) til UTF-8 (65001) for programmer uden Unicode-understøttelse og moderne terminaler. Træder i kraft efter en genstart.",
   "Setting_region-display-language_Name": "Sprog i Windows",
   "Setting_region-display-language_Description": "Det sprog, menuer, dialogbokse og Indstillinger vises på. Træder i kraft, næste gang du logger på.",
   "Setting_region-display-language_Warning": "Der er kun installeret ét visningssprog på denne pc. Winhance skifter mellem sprog, som Windows allerede har, og downloader ikke nye. Tilføj først et under Indstillinger > Klokkeslæt og sprog > Sprog og område.",

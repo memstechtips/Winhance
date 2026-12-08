@@ -654,6 +654,33 @@ public class AutounattendWritersTests
     }
 
     [Fact]
+    public void Write_UnicodeUtf8WithSystemLocale_AddsFirstLogonCommandToRestore65001()
+    {
+        var doc = WriteRegion(
+            new SettingChoice("region-system-locale", new ChoiceValue.Keyed("en-US", "English (United States)")),
+            new SettingChoice("region-unicode-utf8", new ChoiceValue.Toggle(true)));
+
+        var commands = ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-Shell-Setup")!
+            .Element(U + "FirstLogonCommands")!
+            .Elements(U + "SynchronousCommand")
+            .Select(e => e.Element(U + "CommandLine")!.Value)
+            .ToList();
+
+        commands.Should().Contain(c => c.Contains("ACP") && c.Contains("OEMCP") && c.Contains("MACCP") && c.Contains("65001"));
+    }
+
+    [Fact]
+    public void Write_UnicodeUtf8WithoutSystemLocale_DoesNotEmitFirstLogonCommand()
+    {
+        var doc = WriteRegion(
+            new SettingChoice("region-unicode-utf8", new ChoiceValue.Toggle(true)));
+
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-Shell-Setup")?
+            .Element(U + "FirstLogonCommands")
+            .Should().BeNull();
+    }
+
+    [Fact]
     public void Write_AskMeOption_CarriesAnEmptyKeyAndWritesNoWindowsPeComponent()
     {
         var doc = WriteRegion(

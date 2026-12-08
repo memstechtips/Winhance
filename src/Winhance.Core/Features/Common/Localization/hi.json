@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "वह लेआउट जिससे Windows शुरू होता है। आपके अगले साइन-इन पर लागू होता है।",
   "Setting_region-system-locale_Name": "गैर-Unicode प्रोग्राम के लिए भाषा",
   "Setting_region-system-locale_Description": "वह कोड पेज जिसका उपयोग Windows उन प्रोग्रामों के लिए करता है जो Unicode को नहीं समझते। पुनरारंभ के बाद लागू होता है।",
+  "Setting_region-unicode-utf8_Name": "बीटा: विश्वव्यापी भाषा समर्थन के लिए यूनिकोड UTF-8 का उपयोग करें",
+  "Setting_region-unicode-utf8_Description": "गैर-यूनिकोड प्रोग्राम और आधुनिक टर्मिनलों के लिए सिस्टम कोड पेज (ACP, OEMCP, MACCP) को UTF-8 (65001) पर सेट करता है। रीस्टार्ट के बाद लागू होता है।",
   "Setting_region-display-language_Name": "Windows डिस्प्ले भाषा",
   "Setting_region-display-language_Description": "वह भाषा जिसमें मेन्यू, डायलॉग और सेटिंग्स दिखाई देते हैं। आपके अगले साइन-इन पर लागू होता है।",
   "Setting_region-display-language_Warning": "इस PC पर केवल एक डिस्प्ले भाषा इंस्टॉल है। Winhance उन्हीं भाषाओं के बीच बदलता है जो Windows में पहले से मौजूद हैं, नई भाषाएं डाउनलोड नहीं करता। पहले सेटिंग्स > समय और भाषा > भाषा और क्षेत्र में जाकर एक भाषा जोड़ें।",

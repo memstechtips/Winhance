@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Layouten som Windows startar med. Tillämpas vid nästa inloggning.",
   "Setting_region-system-locale_Name": "Språk för program som inte stöder Unicode",
   "Setting_region-system-locale_Description": "Teckentabellen som Windows använder för program som inte stöder Unicode. Tillämpas efter en omstart.",
+  "Setting_region-unicode-utf8_Name": "Beta: Använd Unicode UTF-8 för globalt språkstöd",
+  "Setting_region-unicode-utf8_Description": "Ställer in systemets teckentabeller (ACP, OEMCP, MACCP) till UTF-8 (65001) för icke-Unicode-program och moderna terminaler. Börjar gälla efter omstart.",
   "Setting_region-display-language_Name": "Visningsspråk för Windows",
   "Setting_region-display-language_Description": "Språket som menyer, dialogrutor och Inställningar visas på. Tillämpas vid nästa inloggning.",
   "Setting_region-display-language_Warning": "Bara ett visningsspråk är installerat på den här datorn. Winhance växlar mellan de språk Windows redan har och laddar inte ned några nya. Lägg först till ett under Inställningar > Tid och språk > Språk och region.",

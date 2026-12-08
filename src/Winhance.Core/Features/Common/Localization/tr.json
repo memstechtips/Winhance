@@ -634,6 +634,8 @@
   "Setting_region-keyboard-layout_Description": "Windows'un başlangıçta kullandığı düzen. Bir sonraki oturum açışınızda uygulanır.",
   "Setting_region-system-locale_Name": "Unicode olmayan programların dili",
   "Setting_region-system-locale_Description": "Windows'un Unicode desteklemeyen programlar için kullandığı kod sayfası. Yeniden başlatmadan sonra uygulanır.",
+  "Setting_region-unicode-utf8_Name": "Beta: Dünya çapında dil desteği için Unicode UTF-8 kullan",
+  "Setting_region-unicode-utf8_Description": "Unicode olmayan programlar ve modern terminaller için sistem kod sayfalarını (ACP, OEMCP, MACCP) UTF-8 (65001) olarak ayarlar. Yeniden başlatma sonrasında uygulanır.",
   "Setting_region-display-language_Name": "Windows Görüntüleme Dili",
   "Setting_region-display-language_Description": "Menülerin, iletişim kutularının ve Ayarlar'ın göründüğü dil. Bir sonraki oturum açışınızda uygulanır.",
   "Setting_region-display-language_Warning": "Bu bilgisayarda yalnızca bir görüntüleme dili yüklü. Winhance, Windows'ta zaten bulunan diller arasında geçiş yapar ve yeni dil indirmez. Önce Ayarlar > Zaman ve dil > Dil ve bölge yolundan bir dil ekleyin.",

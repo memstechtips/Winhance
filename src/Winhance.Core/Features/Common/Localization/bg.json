@@ -634,6 +634,8 @@
   "Setting_region-keyboard-layout_Description": "Оформлението, с което Windows започва. Прилага се при следващото ви влизане.",
   "Setting_region-system-locale_Name": "Език за програми, които не са Unicode",
   "Setting_region-system-locale_Description": "Кодовата страница, която Windows използва за програми, които не поддържат Unicode. Прилага се след рестартиране.",
+  "Setting_region-unicode-utf8_Name": "Бета: Използване на Unicode UTF-8 за поддръжка на езици от цял свят",
+  "Setting_region-unicode-utf8_Description": "Задава системните кодови страници (ACP, OEMCP, MACCP) на UTF-8 (65001) за програми без поддръжка на Unicode и съвременни терминали. Прилага се след рестартиране.",
   "Setting_region-display-language_Name": "Език на показване на Windows",
   "Setting_region-display-language_Description": "Езиковите менюта, диалоговите прозорци и настройките се показват в. Важи при следващото ви влизане.",
   "Setting_region-display-language_Warning": "На този компютър е инсталиран само един език за показване. Winhance превключва между езици, които Windows вече има, и не изтегля нови. Първо добавете такъв в Настройки > Време и език > Език и регион.",

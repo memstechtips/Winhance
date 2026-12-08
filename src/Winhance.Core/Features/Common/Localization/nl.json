@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "De indeling waarmee Windows opstart. Wordt toegepast bij de volgende aanmelding.",
   "Setting_region-system-locale_Name": "Taal voor programma's die niet met Unicode compatibel zijn",
   "Setting_region-system-locale_Description": "De codepagina die Windows gebruikt voor programma's die geen Unicode ondersteunen. Wordt toegepast na een systeemherstart.",
+  "Setting_region-unicode-utf8_Name": "Bèta: Unicode UTF-8 gebruiken voor wereldwijde taalondersteuning",
+  "Setting_region-unicode-utf8_Description": "Stelt de systeemcodepagina's (ACP, OEMCP, MACCP) in op UTF-8 (65001) voor niet-Unicode-programma's en moderne terminals. Wordt toegepast na een herstart.",
   "Setting_region-display-language_Name": "Windows-weergavetaal",
   "Setting_region-display-language_Description": "De taal waarin menu's, dialoogvensters en Instellingen worden weergegeven. Wordt toegepast bij de volgende aanmelding.",
   "Setting_region-display-language_Warning": "Op deze pc is maar één weergavetaal geïnstalleerd. Winhance wisselt tussen de talen die Windows al heeft en downloadt er geen nieuwe. Voeg er eerst een toe via Instellingen > Tijd en taal > Taal en regio.",

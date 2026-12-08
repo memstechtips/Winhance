@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Rozložení, se kterým se Windows spustí. Použije se při vašem příštím přihlášení.",
   "Setting_region-system-locale_Name": "Jazyk pro programy nepodporující kód Unicode",
   "Setting_region-system-locale_Description": "Kódová stránka, kterou Windows používá pro programy nepodporující Unicode. Použije se po restartu.",
+  "Setting_region-unicode-utf8_Name": "Beta: Používat kódování Unicode UTF-8 pro podporu jazyků po celém světě",
+  "Setting_region-unicode-utf8_Description": "Nastaví systémové znakové stránky (ACP, OEMCP, MACCP) na UTF-8 (65001) pro programy nepodporující Unicode a moderní terminály. Projeví se po restartování.",
   "Setting_region-display-language_Name": "Jazyk zobrazení Windows",
   "Setting_region-display-language_Description": "Jazyk, ve kterém se zobrazují nabídky, dialogová okna a Nastavení. Použije se při vašem příštím přihlášení.",
   "Setting_region-display-language_Warning": "V tomto počítači je nainstalován jen jeden jazyk zobrazení. Winhance přepíná mezi jazyky, které Windows už má, a nové nestahuje. Nejprve nějaký přidejte v Nastavení > Čas a jazyk > Jazyk a oblast.",

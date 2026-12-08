@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
+using Winhance.Core.Features.Common.Localization;
 using Winhance.Infrastructure.Features.Customize.Services;
 
 namespace Winhance.Infrastructure.Features.Autounattend.Writers;
@@ -24,6 +25,16 @@ internal sealed class TimeRegionLanguageWriter : IAutounattendElementWriter
         }
 
         WriteSetupScreen(doc, context, inputLocale);
+
+        // oobeSystem's <SystemLocale> runs after specialize Winhancements.ps1 and resets Nls\CodePage to the
+        // locale's legacy ANSI/OEM/MAC code pages, so re-apply UTF-8 (65001) on first logon when both are chosen.
+        if (context.Key("region-system-locale") is not null
+            && context.StateOf("region-unicode-utf8")?.Label == LocKey.Common.Enabled)
+        {
+            doc.Pass("oobeSystem").Component("Microsoft-Windows-Shell-Setup").AddFirstLogonCommand(
+                @"cmd.exe /c ""reg add HKLM\SYSTEM\CurrentControlSet\Control\Nls\CodePage /v ACP /t REG_SZ /d 65001 /f & reg add HKLM\SYSTEM\CurrentControlSet\Control\Nls\CodePage /v OEMCP /t REG_SZ /d 65001 /f & reg add HKLM\SYSTEM\CurrentControlSet\Control\Nls\CodePage /v MACCP /t REG_SZ /d 65001 /f""",
+                "Apply Unicode UTF-8 system code pages");
+        }
     }
 
     // Setup's first screen asks for the language, the regional format and the keyboard, and skips itself only when

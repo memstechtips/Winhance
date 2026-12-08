@@ -1138,6 +1138,12 @@
             "Name": "Setting_region-set-time-zone-automatically_Name",
             "IsSelected": false,
             "InputType": 0
+          },
+          {
+            "Id": "region-unicode-utf8",
+            "Name": "Setting_region-unicode-utf8_Name",
+            "IsSelected": false,
+            "InputType": 0
           }
         ]
       },

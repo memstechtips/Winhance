@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Die uitleg waarmee Windows begin. Word by jou volgende aanmelding toegepas.",
   "Setting_region-system-locale_Name": "Taal vir nie-Unicode-programme",
   "Setting_region-system-locale_Description": "Die kodeblad wat Windows gebruik vir programme wat nie Unicode ondersteun nie. Word ná 'n herbegin toegepas.",
+  "Setting_region-unicode-utf8_Name": "Beta: Gebruik Unicode UTF-8 vir wêreldwye taalondersteuning",
+  "Setting_region-unicode-utf8_Description": "Stel die stelselkodebladsye (ACP, OEMCP, MACCP) op UTF-8 (65001) vir nie-Unicode-programme en moderne terminale. Tree in werking na 'n herbegin.",
   "Setting_region-display-language_Name": "Windows-vertoontaal",
   "Setting_region-display-language_Description": "Die taal waarin kieslyste, dialoogvensters en Instellings verskyn. Word by jou volgende aanmelding toegepas.",
   "Setting_region-display-language_Warning": "Net een vertoontaal is op hierdie rekenaar geïnstalleer. Winhance skakel tussen tale wat Windows reeds het en laai nie nuwes af nie. Voeg eers een by onder Settings > Time & language > Language & region.",

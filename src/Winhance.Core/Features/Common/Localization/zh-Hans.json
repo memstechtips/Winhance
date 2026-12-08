@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Windows 启动时使用的布局。下次登录时生效。",
   "Setting_region-system-locale_Name": "非 Unicode 程序的语言",
   "Setting_region-system-locale_Description": "Windows 为不支持 Unicode 的程序使用的代码页。重新启动后生效。",
+  "Setting_region-unicode-utf8_Name": "Beta 版：使用 Unicode UTF-8 提供全球语言支持",
+  "Setting_region-unicode-utf8_Description": "将系统代码页（ACP、OEMCP、MACCP）设为 UTF-8（65001），用于非 Unicode 程序和现代终端。重启后生效。",
   "Setting_region-display-language_Name": "Windows 显示语言",
   "Setting_region-display-language_Description": "菜单、对话框和设置显示时使用的语言。下次登录时生效。",
   "Setting_region-display-language_Warning": "这台电脑上只安装了一种显示语言。Winhance 只在 Windows 已有的语言之间切换，不会下载新的语言。请先在 设置 > 时间和语言 > 语言和区域 中添加一种语言。",

@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "O layout com que o Windows inicia. Aplicado no próximo login.",
   "Setting_region-system-locale_Name": "Idioma para programas não-Unicode",
   "Setting_region-system-locale_Description": "A página de código que o Windows usa para programas que não reconhecem Unicode. Aplicada após a reinicialização do sistema.",
+  "Setting_region-unicode-utf8_Name": "Beta: Usar Unicode UTF-8 para suporte de idioma mundial",
+  "Setting_region-unicode-utf8_Description": "Define as páginas de código do sistema (ACP, OEMCP, MACCP) como UTF-8 (65001) para programas não Unicode e terminais modernos. Aplica-se após reiniciar.",
   "Setting_region-display-language_Name": "Idioma de Exibição do Windows",
   "Setting_region-display-language_Description": "O idioma em que aparecem os menus, as caixas de diálogo e as Configurações. Aplicado no próximo login.",
   "Setting_region-display-language_Warning": "Só há um idioma de exibição instalado neste PC. O Winhance alterna entre os idiomas que o Windows já tem e não baixa novos. Adicione um primeiro em Configurações > Hora e idioma > Idioma e região.",

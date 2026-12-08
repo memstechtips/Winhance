@@ -634,6 +634,8 @@
   "Setting_region-keyboard-layout_Description": "Windows가 시작될 때 사용하는 레이아웃입니다. 다음 로그인 시 적용됩니다.",
   "Setting_region-system-locale_Name": "유니코드를 지원하지 않는 프로그램용 언어",
   "Setting_region-system-locale_Description": "유니코드를 인식하지 못하는 프로그램에 Windows가 사용하는 코드 페이지입니다. 다시 시작한 후에 적용됩니다.",
+  "Setting_region-unicode-utf8_Name": "Beta: 세계 언어 지원을 위해 Unicode UTF-8 사용",
+  "Setting_region-unicode-utf8_Description": "유니코드를 지원하지 않는 프로그램과 최신 터미널을 위해 시스템 코드 페이지(ACP, OEMCP, MACCP)를 UTF-8(65001)로 설정합니다. 다시 시작한 후 적용됩니다.",
   "Setting_region-display-language_Name": "Windows 표시 언어",
   "Setting_region-display-language_Description": "메뉴, 대화 상자, 설정이 표시되는 언어입니다. 다음 로그인 시 적용됩니다.",
   "Setting_region-display-language_Warning": "이 PC에는 표시 언어가 하나만 설치되어 있습니다. Winhance는 Windows에 이미 있는 언어 사이에서만 전환하며 새 언어를 다운로드하지 않습니다. 먼저 설정 > 시간 및 언어 > 언어 및 지역에서 언어를 추가하세요.",

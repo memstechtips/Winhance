@@ -634,6 +634,8 @@
   "Setting_region-keyboard-layout_Description": "הפריסה ש-Windows מתחיל איתה. חל בכניסה הבאה שלך.",
   "Setting_region-system-locale_Name": "שפה עבור תוכניות שאינן תוכניות Unicode",
   "Setting_region-system-locale_Description": "דף הקודים ש-Windows משתמש בו עבור תוכניות שאינן תומכות ב-Unicode. חל לאחר הפעלה מחדש.",
+  "Setting_region-unicode-utf8_Name": "בטא: השתמש ב-Unicode UTF-8 לתמיכה בשפות מרחבי העולם",
+  "Setting_region-unicode-utf8_Description": "מגדיר את דפי הקוד של המערכת (ACP, OEMCP, MACCP) ל-UTF-8 (65001) עבור תוכניות שאינן תומכות ב-Unicode ומסופים מודרניים. חל לאחר הפעלה מחדש.",
   "Setting_region-display-language_Name": "שפת התצוגה של Windows",
   "Setting_region-display-language_Description": "השפה שבה מופיעים התפריטים, תיבות הדו-שיח וההגדרות. חל בכניסה הבאה שלך.",
   "Setting_region-display-language_Warning": "רק שפת תצוגה אחת מותקנת במחשב זה. Winhance מחליף בין שפות ש-Windows כבר כולל ואינו מוריד שפות חדשות. הוסף שפה תחילה דרך הגדרות > זמן ושפה > שפה ואזור.",

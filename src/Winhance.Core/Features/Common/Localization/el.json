@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Η διάταξη με την οποία ξεκινούν τα Windows. Εφαρμόζεται στην επόμενη σύνδεσή σας.",
   "Setting_region-system-locale_Name": "Γλώσσα για τα προγράμματα που δεν υποστηρίζουν Unicode",
   "Setting_region-system-locale_Description": "Η κωδικοσελίδα που χρησιμοποιούν τα Windows για προγράμματα που δεν υποστηρίζουν Unicode. Εφαρμόζεται μετά από επανεκκίνηση.",
+  "Setting_region-unicode-utf8_Name": "Beta: Χρήση Unicode UTF-8 για παγκόσμια υποστήριξη γλωσσών",
+  "Setting_region-unicode-utf8_Description": "Ορίζει τις κωδικοσελίδες συστήματος (ACP, OEMCP, MACCP) σε UTF-8 (65001) για προγράμματα που δεν υποστηρίζουν Unicode και σύγχρονα τερματικά. Εφαρμόζεται μετά από επανεκκίνηση.",
   "Setting_region-display-language_Name": "Γλώσσα εμφάνισης των Windows",
   "Setting_region-display-language_Description": "Η γλώσσα στην οποία εμφανίζονται τα μενού, τα παράθυρα διαλόγου και οι Ρυθμίσεις. Εφαρμόζεται στην επόμενη σύνδεσή σας.",
   "Setting_region-display-language_Warning": "Σε αυτόν τον υπολογιστή είναι εγκατεστημένη μόνο μία γλώσσα εμφάνισης. Το Winhance εναλλάσσεται μεταξύ των γλωσσών που έχουν ήδη τα Windows και δεν κατεβάζει νέες. Προσθέστε πρώτα μία από τις Ρυθμίσεις > Ώρα και γλώσσα > Γλώσσα και περιοχή.",

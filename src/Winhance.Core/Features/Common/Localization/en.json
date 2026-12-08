@@ -634,6 +634,8 @@
   "Setting_region-keyboard-layout_Description": "The layout Windows starts with. Applies at your next sign-in.",
   "Setting_region-system-locale_Name": "Language for Non-Unicode Programs",
   "Setting_region-system-locale_Description": "The code page Windows uses for programs that are not Unicode aware. Applies after a restart.",
+  "Setting_region-unicode-utf8_Name": "Beta: Use Unicode UTF-8 for worldwide language support",
+  "Setting_region-unicode-utf8_Description": "Sets the system code pages (ACP, OEMCP, MACCP) to UTF-8 (65001) for non-Unicode programs and modern terminals. Applies after a restart.",
   "Setting_region-display-language_Name": "Windows Display Language",
   "Setting_region-display-language_Description": "The language menus, dialogs and Settings appear in. Applies at your next sign-in.",
   "Setting_region-display-language_Warning": "Only one display language is installed on this PC. Winhance switches between languages Windows already has and does not download new ones. Add one under Settings > Time & language > Language & region first.",

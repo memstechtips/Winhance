@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Das Layout, mit dem Windows startet. Wird bei Ihrer nächsten Anmeldung übernommen.",
   "Setting_region-system-locale_Name": "Sprache für Unicode-inkompatible Programme",
   "Setting_region-system-locale_Description": "Die Codepage, die Windows für Programme verwendet, die Unicode nicht unterstützen. Wird nach einem Neustart übernommen.",
+  "Setting_region-unicode-utf8_Name": "Beta: Unicode UTF-8 für die Unterstützung weltweiter Sprachen verwenden",
+  "Setting_region-unicode-utf8_Description": "Legt die Systemcodepages (ACP, OEMCP, MACCP) auf UTF-8 (65001) für Nicht-Unicode-Programme und moderne Terminals fest. Wird nach einem Neustart wirksam.",
   "Setting_region-display-language_Name": "Windows-Anzeigesprache",
   "Setting_region-display-language_Description": "Die Sprache, in der Menüs, Dialoge und die Einstellungen erscheinen. Wird bei Ihrer nächsten Anmeldung übernommen.",
   "Setting_region-display-language_Warning": "Auf diesem PC ist nur eine Anzeigesprache installiert. Winhance wechselt zwischen Sprachen, die Windows bereits hat, und lädt keine neuen herunter. Fügen Sie zuerst eine unter Einstellungen > Zeit und Sprache > Sprache und Region hinzu.",

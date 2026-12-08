@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Az a kiosztás, amellyel a Windows elindul. A következő bejelentkezéskor lép érvénybe.",
   "Setting_region-system-locale_Name": "A Unicode szabványt nem támogató programok nyelve",
   "Setting_region-system-locale_Description": "Az a kódlap, amelyet a Windows a Unicode-ot nem ismerő programokhoz használ. Újraindítás után lép érvénybe.",
+  "Setting_region-unicode-utf8_Name": "Béta: Unicode UTF-8 használata a nyelvek világszintű támogatásához",
+  "Setting_region-unicode-utf8_Description": "A rendszer kódlapjait (ACP, OEMCP, MACCP) UTF-8-ra (65001) állítja a nem Unicode programokhoz és modern terminálokhoz. Újraindítás után lép életbe.",
   "Setting_region-display-language_Name": "A Windows megjelenítési nyelve",
   "Setting_region-display-language_Description": "Az a nyelv, amelyen a menük, a párbeszédpanelek és a Beállítások megjelennek. A következő bejelentkezéskor lép érvénybe.",
   "Setting_region-display-language_Warning": "Ezen a PC-n csak egy megjelenítési nyelv van telepítve. A Winhance a Windowsban már meglévő nyelvek között vált, és nem tölt le újakat. Előbb adjon hozzá egyet a Beállítások > Idő és nyelv > Nyelv és régió lapon.",

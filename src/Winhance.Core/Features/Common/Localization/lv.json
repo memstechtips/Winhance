@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Izkārtojums, ar kuru startē Windows. Tiek lietots nākamajā pierakstīšanās reizē.",
   "Setting_region-system-locale_Name": "Valoda programmām, kas neizmanto Unikodu",
   "Setting_region-system-locale_Description": "Kodu lapa, ko Windows izmanto programmām, kuras neizmanto Unikodu. Tiek lietota pēc sistēmas restartēšanas.",
+  "Setting_region-unicode-utf8_Name": "Beta versija: izmantot Unikoda UTF-8 vispasaules valodu atbalstam",
+  "Setting_region-unicode-utf8_Description": "Iestata sistēmas kodu lapas (ACP, OEMCP, MACCP) uz UTF-8 (65001) programmām bez Unikoda atbalsta un mūsdienīgiem termināļiem. Stājas spēkā pēc restartēšanas.",
   "Setting_region-display-language_Name": "Windows displeja valoda",
   "Setting_region-display-language_Description": "Valoda, kādā tiek rādītas izvēlnes, dialoglodziņi un Iestatījumi. Tiek lietota nākamajā pierakstīšanās reizē.",
   "Setting_region-display-language_Warning": "Šajā datorā ir instalēta tikai viena displeja valoda. Winhance pārslēdzas starp valodām, kas Windows jau ir, un nelejupielādē jaunas. Vispirms pievienojiet valodu sadaļā Iestatījumi > Laiks un valoda > Valoda un reģions.",

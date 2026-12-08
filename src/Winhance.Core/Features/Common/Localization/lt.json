@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Išdėstymas, su kuriuo paleidžiamas Windows. Taikoma kitą kartą prisijungus.",
   "Setting_region-system-locale_Name": "Kalba unikodo nepalaikančioms programoms",
   "Setting_region-system-locale_Description": "Kodų puslapis, kurį Windows naudoja Unicode nepalaikančioms programoms. Taikoma paleidus sistemą iš naujo.",
+  "Setting_region-unicode-utf8_Name": "Beta: naudoti Unikodo UTF-8 kalbų palaikymui visame pasaulyje",
+  "Setting_region-unicode-utf8_Description": "Nustato sistemos kodų puslapius (ACP, OEMCP, MACCP) į UTF-8 (65001) unikodo nepalaikančioms programoms ir šiuolaikiniams terminalams. Taikoma paleidus iš naujo.",
   "Setting_region-display-language_Name": "Windows rodymo kalba",
   "Setting_region-display-language_Description": "Kalba, kuria rodomi meniu, dialogo langai ir Parametrai. Taikoma kitą kartą prisijungus.",
   "Setting_region-display-language_Warning": "Šiame kompiuteryje įdiegta tik viena rodymo kalba. Winhance perjungia tik tas kalbas, kurias Windows jau turi, ir naujų neatsisiunčia. Pirmiausia pridėkite kalbą čia: Parametrai > Laikas ir kalba > Kalba ir regionas.",

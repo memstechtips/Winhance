@@ -101,7 +101,13 @@ internal sealed class ApplyOpScriptEmitter
             return text;
         }
 
-        foreach (var choice in set.Settings)
+        var orderedSettings = set.Settings
+            .Select((choice, index) => (choice, index, rank: SettingIdAliases.Normalize(choice.SettingId) == "region-unicode-utf8" ? 1 : 0))
+            .OrderBy(x => x.rank)
+            .ThenBy(x => x.index)
+            .Select(x => x.choice);
+
+        foreach (var choice in orderedSettings)
         {
             if (!byId.TryGetValue(SettingIdAliases.Normalize(choice.SettingId), out var setting))
             {

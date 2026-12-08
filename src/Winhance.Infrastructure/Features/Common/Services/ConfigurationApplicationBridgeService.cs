@@ -199,11 +199,14 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
         {
             var currentWave = new List<(ConfigurationItem, Setting)>();
 
+            var remainingIds = remainingItems.Select(x => x.setting.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var (item, setting) in remainingItems.ToList())
             {
                 var dependencies = GetWaveDependencyIds(setting);
 
-                bool canProcess = dependencies.All(depId => processedIds.Contains(depId));
+                bool waitsForSystemLocale = setting.Id == "region-unicode-utf8"
+                    && remainingIds.Contains("region-system-locale");
+                bool canProcess = !waitsForSystemLocale && dependencies.All(depId => processedIds.Contains(depId));
 
                 if (canProcess)
                 {

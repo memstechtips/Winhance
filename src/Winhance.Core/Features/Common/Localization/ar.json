@@ -502,6 +502,8 @@
   "Setting_region-keyboard-layout_Description": "التخطيط الذي يبدأ به Windows. يُطبَّق عند تسجيل الدخول التالي.",
   "Setting_region-system-locale_Name": "لغة البرامج التي لا تدعم Unicode",
   "Setting_region-system-locale_Description": "صفحة الرموز التي يستخدمها Windows للبرامج غير المتوافقة مع Unicode. تُطبَّق بعد إعادة التشغيل.",
+  "Setting_region-unicode-utf8_Name": "إصدار تجريبي: استخدام Unicode UTF-8 لدعم اللغات العالمية",
+  "Setting_region-unicode-utf8_Description": "يضبط صفحات ترميز النظام (ACP وOEMCP وMACCP) على UTF-8 (65001) للبرامج التي لا تدعم Unicode والطرفيات الحديثة. يُطبَّق بعد إعادة التشغيل.",
   "Setting_region-display-language_Name": "لغة العرض في Windows",
   "Setting_region-display-language_Description": "اللغة التي تظهر بها القوائم ومربعات الحوار والإعدادات. تُطبَّق عند تسجيل الدخول التالي.",
   "Setting_region-display-language_Warning": "لغة عرض واحدة فقط مثبَّتة على هذا الكمبيوتر. يبدّل Winhance بين اللغات الموجودة بالفعل في Windows ولا ينزّل لغات جديدة. أضف لغة أولاً من الإعدادات > الوقت واللغة > اللغة والمنطقة.",

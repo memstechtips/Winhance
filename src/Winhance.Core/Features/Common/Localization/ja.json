@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Windowsが起動時に使用するレイアウトです。次回のサインイン時に適用されます。",
   "Setting_region-system-locale_Name": "Unicode 対応ではないプログラムの言語",
   "Setting_region-system-locale_Description": "Unicodeに対応していないプログラムに対してWindowsが使用するコードページです。再起動後に適用されます。",
+  "Setting_region-unicode-utf8_Name": "ベータ: ワールドワイド言語サポートで Unicode UTF-8 を使用",
+  "Setting_region-unicode-utf8_Description": "Unicode 対応ではないプログラムや最新のターミナル向けに、システム コード ページ (ACP、OEMCP、MACCP) を UTF-8 (65001) に設定します。再起動後に適用されます。",
   "Setting_region-display-language_Name": "Windows の表示言語",
   "Setting_region-display-language_Description": "メニュー、ダイアログ、設定が表示される言語です。次回のサインイン時に適用されます。",
   "Setting_region-display-language_Warning": "このPCには表示言語が1つしかインストールされていません。WinhanceはWindowsに既にある言語を切り替えるだけで、新しい言語をダウンロードすることはありません。まず設定 > 時刻と言語 > 言語と地域で言語を追加してください。",

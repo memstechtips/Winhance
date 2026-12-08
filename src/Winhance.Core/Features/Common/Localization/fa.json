@@ -634,6 +634,8 @@
   "Setting_region-keyboard-layout_Description": "چیدمانی که Windows با آن شروع می‌شود. در ورود بعدی شما اعمال می‌شود.",
   "Setting_region-system-locale_Name": "زبان برنامه‌های غیر یونیکد",
   "Setting_region-system-locale_Description": "صفحه کدی که Windows برای برنامه‌هایی که از Unicode پشتیبانی نمی‌کنند استفاده می‌کند. پس از راه‌اندازی مجدد اعمال می‌شود.",
+  "Setting_region-unicode-utf8_Name": "بتا: استفاده از Unicode UTF-8 برای پشتیبانی از زبان‌های سراسر جهان",
+  "Setting_region-unicode-utf8_Description": "صفحات کد سیستم (ACP، OEMCP، MACCP) را برای برنامه‌های غیر Unicode و ترمینال‌های مدرن روی UTF-8 (65001) تنظیم می‌کند. پس از راه‌اندازی مجدد اعمال می‌شود.",
   "Setting_region-display-language_Name": "زبان نمایش Windows",
   "Setting_region-display-language_Description": "زبانی که منوها، کادرهای گفتگو و تنظیمات با آن نمایش داده می‌شوند. در ورود بعدی شما اعمال می‌شود.",
   "Setting_region-display-language_Warning": "فقط یک زبان نمایش روی این رایانه نصب شده است. Winhance بین زبان‌هایی که Windows از قبل دارد جابه‌جا می‌شود و زبان جدیدی دانلود نمی‌کند. ابتدا از مسیر Settings > Time & language > Language & region یکی اضافه کنید.",

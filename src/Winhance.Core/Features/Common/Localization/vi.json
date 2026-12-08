@@ -587,6 +587,8 @@
   "Setting_region-keyboard-layout_Description": "Bố cục mà Windows khởi động cùng. Áp dụng ở lần đăng nhập tiếp theo.",
   "Setting_region-system-locale_Name": "Ngôn ngữ cho chương trình phi-Unicode",
   "Setting_region-system-locale_Description": "Trang mã mà Windows dùng cho các chương trình không hỗ trợ Unicode. Áp dụng sau khi khởi động lại.",
+  "Setting_region-unicode-utf8_Name": "Beta: Sử dụng Unicode UTF-8 để hỗ trợ ngôn ngữ toàn cầu",
+  "Setting_region-unicode-utf8_Description": "Đặt các trang mã hệ thống (ACP, OEMCP, MACCP) thành UTF-8 (65001) cho các chương trình không dùng Unicode và terminal hiện đại. Áp dụng sau khi khởi động lại.",
   "Setting_region-display-language_Name": "Ngôn ngữ hiển thị trong Windows",
   "Setting_region-display-language_Description": "Ngôn ngữ mà menu, hộp thoại và Cài đặt hiển thị. Áp dụng ở lần đăng nhập tiếp theo.",
   "Setting_region-display-language_Warning": "PC này chỉ có một ngôn ngữ hiển thị được cài đặt. Winhance chuyển đổi giữa các ngôn ngữ mà Windows đã có và không tải về ngôn ngữ mới. Trước tiên hãy thêm một ngôn ngữ trong Cài đặt > Thời gian và ngôn ngữ > Ngôn ngữ và khu vực.",
