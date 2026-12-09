@@ -52,14 +52,14 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
             return;
 
         string diskId = DiskIdentifier(context.Text("autounattend-disk-number"));
-        int systemSize = Megabytes(context.Text("autounattend-disk-system-size"), 300);
-        int recoverySize = Megabytes(context.Text("autounattend-disk-recovery-size"), 0);
+        string systemSize = PartitionSize(context.Text("autounattend-disk-system-size"), "300");
+        string? recoverySize = OptionalPartitionSize(context.Text("autounattend-disk-recovery-size"));
 
         var creates = new List<XElement>();
         var modifies = new List<XElement>();
         int partition = 0;
 
-        if (recoverySize > 0)
+        if (recoverySize is not null)
         {
             creates.Add(CreatePartition(creates.Count + 1, "Primary", recoverySize));
             modifies.Add(ModifyPartition(modifies.Count + 1, ++partition, "Recovery", "NTFS",
@@ -72,7 +72,7 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
             modifies.Add(ModifyPartition(modifies.Count + 1, ++partition, "System", "FAT32"));
             // The MSR is required on a GPT disk and cannot be formatted, labelled or lettered, so it takes a
             // partition number and no ModifyPartition entry.
-            creates.Add(CreatePartition(creates.Count + 1, "MSR", MsrSizeMb));
+            creates.Add(CreatePartition(creates.Count + 1, "MSR", MsrSizeMb.ToString(CultureInfo.InvariantCulture)));
             partition++;
         }
         else
@@ -103,13 +103,13 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
     }
 
     // An omitted Size is what makes a partition take the rest of the disk; Extend and Size are exclusive.
-    private static XElement CreatePartition(int order, string type, int? size) =>
+    private static XElement CreatePartition(int order, string type, string? size) =>
         new(U + "CreatePartition",
             new XAttribute(AutounattendDocument.Wcm + "action", "add"),
             new XElement(U + "Order", order),
             new XElement(U + "Type", type),
-            size is { } megabytes
-                ? new XElement(U + "Size", megabytes)
+            size is not null
+                ? new XElement(U + "Size", size)
                 : new XElement(U + "Extend", "true"));
 
     private static XElement ModifyPartition(
@@ -141,6 +141,23 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
             : trimmed;
     }
 
-    private static int Megabytes(string? typed, int fallback) =>
-        int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : fallback;
+    private static string PartitionSize(string? typed, string fallback)
+    {
+        if (TextRule.IsVariable(typed))
+            return typed!.Trim();
+
+        return int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0
+            ? value.ToString(CultureInfo.InvariantCulture)
+            : fallback;
+    }
+
+    private static string? OptionalPartitionSize(string? typed)
+    {
+        if (TextRule.IsVariable(typed))
+            return typed!.Trim();
+
+        return int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0
+            ? value.ToString(CultureInfo.InvariantCulture)
+            : null;
+    }
 }

@@ -182,6 +182,14 @@ public class AnswerFileValidatorTests
     }
 
     [Fact]
+    public async Task AnAccountNameWithDeploymentVariable_IsValid()
+    {
+        var report = await ValidateAsync(Doc(ShellSetup(Accounts(Account("$$VT_ADMIN_USERNAME$$", "Administrators")))));
+
+        report.Findings.Should().NotContain(f => f.Rule == AnswerFileRule.AccountNameInvalid);
+    }
+
+    [Fact]
     public async Task TwoAccountsWithTheSameName_AreAnError()
     {
         var report = await ValidateAsync(Doc(ShellSetup(Accounts(

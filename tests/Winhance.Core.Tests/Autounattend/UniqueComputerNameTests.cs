@@ -17,6 +17,10 @@ public class UniqueComputerNameTests
     [InlineData("WORKSTATION-01", "WORKSTATIO")]
     [InlineData("ABCDEFGHI-XYZ", "ABCDEFGHI")]
     [InlineData("ABCDEFGHIJKLMNO", "ABCDEFGHIJ")]
+    [InlineData("$$Prefix$$", "$$Prefix$$")]
+    [InlineData("  $$Prefix$$  ", "$$Prefix$$")]
+    [InlineData("PC-$$Tag$$", "PC-$$Tag$$")]
+    [InlineData("$$Prefix's$$", "$$Prefixs$$")]
     public void Prefix_WithTypedName_KeepsNameCharactersAndLeavesRoomForTheEnding(string? typed, string expected) =>
         UniqueComputerName.Prefix(typed).Should().Be(expected);
 

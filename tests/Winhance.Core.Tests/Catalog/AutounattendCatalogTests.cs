@@ -910,4 +910,49 @@ $bytes[21] = 34
         if (setting.UiParentId is { } parent)
             yield return parent;
     }
+
+    [Fact]
+    public void DeploymentVariables_AllowedFields_AcceptVariablesWithoutBreakingLiteralValidation()
+    {
+        var computerName = S("autounattend-computer-name").TextBox!.Rule;
+        computerName.Matches("$$ComputerName$$").Should().BeTrue();
+        computerName.Matches("PC-$$Asset$$").Should().BeTrue();
+        computerName.Matches("WORKSTATION-01").Should().BeTrue();
+        computerName.Matches("bad name").Should().BeFalse();
+        computerName.Matches("$$bad space$$").Should().BeFalse();
+        computerName.Matches("$$<xml>$$").Should().BeFalse();
+        computerName.Matches("12345").Should().BeFalse();
+        computerName.Matches("$$$$").Should().BeFalse();
+
+        var systemSize = S("autounattend-disk-system-size").TextBox!.Rule;
+        systemSize.Matches("$$SystemSize$$").Should().BeTrue();
+        systemSize.Matches("300").Should().BeTrue();
+        systemSize.Matches("PC-$$SystemSize$$").Should().BeFalse();
+        systemSize.Matches("50").Should().BeFalse();
+
+        var recoverySize = S("autounattend-disk-recovery-size").TextBox!.Rule;
+        recoverySize.Matches("$$RecoverySize$$").Should().BeTrue();
+        recoverySize.Matches("1000").Should().BeTrue();
+        recoverySize.Matches("").Should().BeTrue();
+        recoverySize.Matches("$$bad space$$").Should().BeFalse();
+
+        var productKey = S("autounattend-product-key").TextBox!.Rule;
+        productKey.Matches("$$ProductKey$$").Should().BeTrue();
+        productKey.Normalize("$$ProductKey$$").Should().Be("$$ProductKey$$");
+        productKey.Normalize("abcde-fghij-klmno-pqrst-uvwxy").Should().Be("ABCDE-FGHIJ-KLMNO-PQRST-UVWXY");
+        productKey.Matches("abcde-fghij-klmno-pqrst-uvwxy").Should().BeTrue();
+        productKey.Matches("not-a-key").Should().BeFalse();
+
+        var accountName = S("autounattend-accounts").List!.Fields.Single(f => f.Key == "name").Rule!;
+        accountName.Matches("$$VT_ADMIN_USERNAME$$").Should().BeTrue();
+        accountName.Matches("user-$$TAG$$").Should().BeTrue();
+        accountName.Matches("$$<bad>$$").Should().BeFalse();
+
+        var folderLabel = S("autounattend-user-folders-label-typed").TextBox!.Rule;
+        folderLabel.Matches("$$LongDeploymentVolumeLabelOver32Chars$$").Should().BeTrue();
+
+        var minSize = S("autounattend-user-folders-min-size").TextBox!.Rule;
+        minSize.Matches("$$MinSize$$").Should().BeTrue();
+        minSize.Matches("0").Should().BeFalse();
+    }
 }

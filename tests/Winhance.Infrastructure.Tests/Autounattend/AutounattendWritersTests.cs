@@ -998,6 +998,62 @@ public class AutounattendWritersTests
             .Element(U + "DiskID")!.Value.Should().Be(expected);
     }
 
+    [Fact]
+    public void Write_DiskPartitionSizesWithVariables_EmitsVariablesVerbatim()
+    {
+        var doc = Write(
+            new DiskConfigurationWriter(),
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
+            new SettingChoice("autounattend-disk-system-size", new ChoiceValue.Text("$$SystemSize$$")),
+            new SettingChoice("autounattend-disk-recovery-size", new ChoiceValue.Text("$$RecoverySize$$")));
+
+        Creates(doc).Should().Equal("Primary $$RecoverySize$$", "EFI $$SystemSize$$", "MSR 16", "Primary extend");
+        Modifies(doc).Should().Equal("1 Recovery NTFS", "2 System FAT32", "4 Windows NTFS");
+    }
+
+    [Fact]
+    public void Write_ProductKeyWithVariable_PreservesVariableCase()
+    {
+        var doc = Write(
+            new ProductKeyWriter(),
+            new SettingChoice("autounattend-edition", new ChoiceValue.Option(14)),
+            new SettingChoice("autounattend-product-key", new ChoiceValue.Text("$$ProductKey$$")));
+
+        ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-Setup")!
+            .Element(U + "UserData")!.Element(U + "ProductKey")!.Element(U + "Key")!
+            .Value.Should().Be("$$ProductKey$$");
+        ComponentOrNull(doc, "specialize", "Microsoft-Windows-Shell-Setup")!
+            .Element(U + "ProductKey")!.Value.Should().Be("$$ProductKey$$");
+    }
+
+    [Fact]
+    public void Write_ComputerNameAndAccountNameWithVariables_EmitVariablesVerbatim()
+    {
+        var computerDoc = Write(
+            new AutounattendElementWriter(new HashSet<string>()),
+            new SettingChoice("autounattend-computer-name", new ChoiceValue.Text("$$ComputerName$$")));
+
+        ComponentOrNull(computerDoc, "specialize", "Microsoft-Windows-Shell-Setup")!
+            .Element(U + "ComputerName")!.Value.Should().Be("$$ComputerName$$");
+
+        var accountDoc = Write(
+            new AccountWriter(),
+            CreateNow([new ChoiceValue.ListRow(new Dictionary<string, string>
+            {
+                ["name"] = "$$VT_ADMIN_USERNAME$$",
+                ["display-name"] = "Admin",
+                ["group"] = "0",
+                ["password"] = "",
+                ["obscure"] = "true",
+                ["auto-logon"] = "false",
+                ["change-password"] = "false",
+            })]));
+
+        ComponentOrNull(accountDoc, "oobeSystem", "Microsoft-Windows-Shell-Setup")!
+            .Element(U + "UserAccounts")!.Element(U + "LocalAccounts")!.Element(U + "LocalAccount")!
+            .Element(U + "Name")!.Value.Should().Be("$$VT_ADMIN_USERNAME$$");
+    }
+
     private static List<string> OsImageChildren(XDocument doc) =>
         ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-Setup")!
             .Element(U + "ImageInstall")!.Element(U + "OSImage")!.Elements().Select(e => e.Name.LocalName).ToList();

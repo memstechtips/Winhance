@@ -1,4 +1,5 @@
 using System.Globalization;
+using Winhance.Core.Features.Common.Catalog;
 
 namespace Winhance.Core.Features.Autounattend;
 
@@ -27,7 +28,14 @@ public static class UniqueComputerName
 
     public static string Prefix(string? typed)
     {
-        var kept = new string((typed ?? "").Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').ToArray()).TrimStart('-');
+        var trimmed = (typed ?? "").Trim();
+        if (TextRule.ContainsVariable(trimmed))
+        {
+            var sanitized = new string(trimmed.Where(c => !char.IsWhiteSpace(c) && c is not ('<' or '>' or '\'')).ToArray()).Trim('-');
+            return sanitized.Length == 0 ? DefaultPrefix : sanitized;
+        }
+
+        var kept = new string(trimmed.Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').ToArray()).TrimStart('-');
         if (kept.Length == 0)
             return DefaultPrefix;
 

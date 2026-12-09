@@ -514,7 +514,8 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
             TextBox = new(new TextRule(
                 "^([A-Z0-9]{5}-){4}[A-Z0-9]{5}$",
                 UpperCase: true,
-                LocKey.Setting.AutounattendProductKey.Error)),
+                LocKey.Setting.AutounattendProductKey.Error,
+                AllowVariables: true)),
             Targets =
             [
                 new AutounattendElement("key", "windowsPE", "Microsoft-Windows-Setup", "UserData/ProductKey/Key"),
@@ -648,7 +649,8 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
             TextBox = new(new TextRule(
                 "^[1-9][0-9]{2,3}$",
                 UpperCase: false,
-                LocKey.Setting.AutounattendDiskSystemSize.Error),
+                LocKey.Setting.AutounattendDiskSystemSize.Error,
+                AllowVariables: true),
                 Default: "300"),
             Targets = [new AutounattendElement("system-size", "windowsPE", "Microsoft-Windows-Setup", "DiskConfiguration/Disk/CreatePartitions")],
             UiParentId = "autounattend-disk",
@@ -669,7 +671,8 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
             TextBox = new(new TextRule(
                 "^(?:[1-9][0-9]{2,4})?$",
                 UpperCase: false,
-                LocKey.Setting.AutounattendDiskRecoverySize.Error),
+                LocKey.Setting.AutounattendDiskRecoverySize.Error,
+                AllowVariables: true),
                 Default: "1000"),
             Targets = [new AutounattendElement("recovery-size", "windowsPE", "Microsoft-Windows-Setup", "DiskConfiguration/Disk/CreatePartitions")],
             UiParentId = "autounattend-disk",
@@ -753,7 +756,9 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
                     new Field("name", FieldKind.Text, LocKey.AutounattendAccounts.Name, Rule: new TextRule(
                         "^(?![. ]+$)[^\"/\\\\\\[\\]:;|=,+*?<>]{1,20}$",
                         UpperCase: false,
-                        LocKey.Setting.AutounattendAccounts.Error)),
+                        LocKey.Setting.AutounattendAccounts.Error,
+                        AllowVariables: true,
+                        AllowEmbeddedVariables: true)),
                     new Field("display-name", FieldKind.Text, LocKey.AutounattendAccounts.DisplayName),
                     new Field("group", FieldKind.Selection, LocKey.AutounattendAccounts.Group,
                         Options: [LocKey.AutounattendAccounts.GroupAdministrators, LocKey.AutounattendAccounts.GroupUsers],
@@ -870,7 +875,12 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
                 Icon = FluentIcons.HardDrive,
                 AddedInVersion = "26.10.02",
             },
-            TextBox = new(new TextRule("^.{1,32}$", UpperCase: false, LocKey.Setting.AutounattendUserFoldersLabelTyped.Error)),
+            TextBox = new(new TextRule(
+                "^.{1,32}$",
+                UpperCase: false,
+                LocKey.Setting.AutounattendUserFoldersLabelTyped.Error,
+                AllowVariables: true,
+                AllowEmbeddedVariables: true)),
             CustomStateScripts = [new ScriptEffect(@"[Microsoft.Win32.Registry]::SetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Winhance\UserFolders', 'Label', '{{value}}')", RunContext.System) { LogsOwnOutcome = true }],
             UiParentId = "autounattend-user-folders",
             VisibleWhen = new("autounattend-user-folders", [LocKey.Setting.AutounattendUserFolders.Option3]),
@@ -887,7 +897,11 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
                 AddedInVersion = "26.10.02",
             },
             // An empty box sets no minimum.
-            TextBox = new(new TextRule("^(?:[1-9][0-9]{0,5})?$", UpperCase: false, LocKey.Setting.AutounattendUserFoldersMinSize.Error)),
+            TextBox = new(new TextRule(
+                "^(?:[1-9][0-9]{0,5})?$",
+                UpperCase: false,
+                LocKey.Setting.AutounattendUserFoldersMinSize.Error,
+                AllowVariables: true)),
             CustomStateScripts = [new ScriptEffect(@"[Microsoft.Win32.Registry]::SetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Winhance\UserFolders', 'MinSizeGB', '{{value}}')", RunContext.System) { LogsOwnOutcome = true }],
             UiParentId = "autounattend-user-folders",
             VisibleWhen = new("autounattend-user-folders", [LocKey.Setting.AutounattendUserFolders.Option1]),
@@ -1190,7 +1204,9 @@ if (-not $root) {
             TextBox = new(new TextRule(
                 "^(?!\\d+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$",
                 UpperCase: false,
-                LocKey.Setting.AutounattendComputerName.Error),
+                LocKey.Setting.AutounattendComputerName.Error,
+                AllowVariables: true,
+                AllowEmbeddedVariables: true),
                 SeedKey: "this-pc"),
             Targets =
             [

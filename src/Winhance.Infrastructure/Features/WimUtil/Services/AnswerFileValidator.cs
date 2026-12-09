@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using Winhance.Infrastructure.Features.Autounattend.Helpers;
+using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.WimUtil.Interfaces;
 using Winhance.Core.Features.WimUtil.Models;
@@ -328,7 +329,7 @@ internal sealed class AnswerFileValidator(IFileSystemService files, IPowerShellR
             foreach (var account in accounts)
             {
                 var name = (string?)account.Element(Unattend + "Name") ?? string.Empty;
-                if (!AccountName.IsMatch(name))
+                if (!IsValidAccountName(name))
                     findings.Error(AnswerFileRule.AccountNameInvalid, Location(account), name.Length == 0 ? "(none)" : name);
                 else if (!seen.Add(name))
                     findings.Error(AnswerFileRule.DuplicateAccountName, Location(account), name);
@@ -357,6 +358,10 @@ internal sealed class AnswerFileValidator(IFileSystemService files, IPowerShellR
         if (named is not null && !IsAdministrator(named))
             findings.Warning(AnswerFileRule.AutoLogonNotAdministrator, Location(autoLogon), username);
     }
+
+    private static bool IsValidAccountName(string name) =>
+        AccountName.IsMatch(name) ||
+        (TextRule.ContainsVariable(name) && !name.Any(c => char.IsWhiteSpace(c) || c is '<' or '>'));
 
     private static bool IsAdministrator(XElement account) =>
         string.Equals((string?)account.Element(Unattend + "Group"), "Administrators", StringComparison.OrdinalIgnoreCase);
