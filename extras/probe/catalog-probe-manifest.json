@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogHash": "f1395fb7c13357c367c634ab90748fed3930325174c4dce074ba612ff00d836d",
-  "settingCount": 492,
+  "catalogHash": "6f9293d6a6ca7380b2fcb002b12564c7aff247549d005135861a04666d8fd6da",
+  "settingCount": 493,
   "settings": [
     {
       "id": "theme-mode-windows",
@@ -5498,7 +5498,7 @@
       "contexts": [
         "Always"
       ],
-      "detector": null,
+      "detector": "FolderViewDetector",
       "optionSource": null,
       "availability": {
         "builds": [],
@@ -5994,6 +5994,13 @@
               "writePayload": 8
             }
           },
+          "resetSet": null
+        },
+        {
+          "label": "Setting_explorer-customization-folder-view_Option_9",
+          "isFallback": false,
+          "roles": [],
+          "set": {},
           "resetSet": null
         }
       ]
@@ -20107,6 +20114,144 @@
       "states": []
     },
     {
+      "id": "region-unicode-utf8",
+      "feature": "TimeRegionLanguage",
+      "control": "Toggle",
+      "contexts": [
+        "Always"
+      ],
+      "detector": null,
+      "optionSource": null,
+      "availability": {
+        "builds": [],
+        "hardware": [],
+        "validatesExistence": false,
+        "requiresAdvancedUnlock": false
+      },
+      "numeric": null,
+      "targets": [
+        {
+          "key": "ACP",
+          "joinKey": "ACP",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage"
+          ],
+          "valueName": "ACP",
+          "keyExistenceOnly": false,
+          "type": "String",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        },
+        {
+          "key": "OEMCP",
+          "joinKey": "OEMCP",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage"
+          ],
+          "valueName": "OEMCP",
+          "keyExistenceOnly": false,
+          "type": "String",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        },
+        {
+          "key": "MACCP",
+          "joinKey": "MACCP",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage"
+          ],
+          "valueName": "MACCP",
+          "keyExistenceOnly": false,
+          "type": "String",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        }
+      ],
+      "states": [
+        {
+          "label": "Common_Enabled",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "ACP": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                "65001"
+              ],
+              "writePayload": "65001"
+            },
+            "MACCP": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                "65001"
+              ],
+              "writePayload": "65001"
+            },
+            "OEMCP": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                "65001"
+              ],
+              "writePayload": "65001"
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "Common_Disabled",
+          "isFallback": true,
+          "roles": [
+            {
+              "kind": "WindowsDefault",
+              "context": "Always",
+              "appliesTo": []
+            }
+          ],
+          "set": {},
+          "resetSet": null
+        }
+      ]
+    },
+    {
       "id": "region-short-date",
       "feature": "TimeRegionLanguage",
       "control": "KeyedSelection",
@@ -26021,7 +26166,7 @@
     {
       "id": "gaming-performance-autostart-delay",
       "feature": "GamingPerformance",
-      "control": "Toggle",
+      "control": "Slider",
       "contexts": [
         "Always"
       ],
@@ -26033,7 +26178,23 @@
         "validatesExistence": false,
         "requiresAdvancedUnlock": false
       },
-      "numeric": null,
+      "numeric": {
+        "min": 0,
+        "max": 60000,
+        "units": "Milliseconds",
+        "recommended": [
+          {
+            "context": "Always",
+            "value": 0
+          }
+        ],
+        "windowsDefault": [
+          {
+            "context": "Always",
+            "value": 10000
+          }
+        ]
+      },
       "targets": [
         {
           "key": "StartupDelayInMSec",
@@ -26059,61 +26220,7 @@
           "perMonitor": false
         }
       ],
-      "states": [
-        {
-          "label": "Common_Enabled",
-          "isFallback": false,
-          "roles": [],
-          "set": {
-            "StartupDelayInMSec": {
-              "acceptsAbsent": false,
-              "acceptsAnyPresent": false,
-              "deleteOnWrite": false,
-              "values": [
-                10000
-              ],
-              "writePayload": 10000
-            }
-          },
-          "resetSet": null
-        },
-        {
-          "label": "Common_Disabled",
-          "isFallback": true,
-          "roles": [
-            {
-              "kind": "Recommended",
-              "context": "Always",
-              "appliesTo": []
-            },
-            {
-              "kind": "WindowsDefault",
-              "context": "Always",
-              "appliesTo": []
-            }
-          ],
-          "set": {
-            "StartupDelayInMSec": {
-              "acceptsAbsent": true,
-              "acceptsAnyPresent": false,
-              "deleteOnWrite": false,
-              "values": [
-                0
-              ],
-              "writePayload": 0
-            }
-          },
-          "resetSet": {
-            "StartupDelayInMSec": {
-              "acceptsAbsent": true,
-              "acceptsAnyPresent": false,
-              "deleteOnWrite": true,
-              "values": [],
-              "writePayload": null
-            }
-          }
-        }
-      ]
+      "states": []
     },
     {
       "id": "gaming-background-apps",
@@ -27454,7 +27561,7 @@
     {
       "id": "gaming-performance-explorer-menu-show-delay",
       "feature": "GamingPerformance",
-      "control": "Toggle",
+      "control": "Slider",
       "contexts": [
         "Always"
       ],
@@ -27466,7 +27573,23 @@
         "validatesExistence": false,
         "requiresAdvancedUnlock": false
       },
-      "numeric": null,
+      "numeric": {
+        "min": 0,
+        "max": 4000,
+        "units": "Milliseconds",
+        "recommended": [
+          {
+            "context": "Always",
+            "value": 0
+          }
+        ],
+        "windowsDefault": [
+          {
+            "context": "Always",
+            "value": 400
+          }
+        ]
+      },
       "targets": [
         {
           "key": "MenuShowDelay",
@@ -27492,54 +27615,7 @@
           "perMonitor": false
         }
       ],
-      "states": [
-        {
-          "label": "Common_Enabled",
-          "isFallback": false,
-          "roles": [
-            {
-              "kind": "WindowsDefault",
-              "context": "Always",
-              "appliesTo": []
-            }
-          ],
-          "set": {
-            "MenuShowDelay": {
-              "acceptsAbsent": false,
-              "acceptsAnyPresent": false,
-              "deleteOnWrite": false,
-              "values": [
-                "400"
-              ],
-              "writePayload": "400"
-            }
-          },
-          "resetSet": null
-        },
-        {
-          "label": "Common_Disabled",
-          "isFallback": true,
-          "roles": [
-            {
-              "kind": "Recommended",
-              "context": "Always",
-              "appliesTo": []
-            }
-          ],
-          "set": {
-            "MenuShowDelay": {
-              "acceptsAbsent": false,
-              "acceptsAnyPresent": false,
-              "deleteOnWrite": false,
-              "values": [
-                "0"
-              ],
-              "writePayload": "0"
-            }
-          },
-          "resetSet": null
-        }
-      ]
+      "states": []
     },
     {
       "id": "gaming-explorer-alt-tab-filter",
