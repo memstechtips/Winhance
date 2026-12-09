@@ -187,6 +187,12 @@ public class LocalizationUntranslatedValueTests
 
         // Named by the product alone; the two Windows 11 pictures carry a theme word every locale translates.
         "Setting_theme-wallpaper-picture_Option_windows-10",
+
+        // Windows filesystem names passed verbatim to Format-Volume.
+        "AutounattendExtraPartitions_Format_Ntfs",
+        "AutounattendExtraPartitions_Format_Refs",
+        "AutounattendExtraPartitions_Format_ExFat",
+        "AutounattendExtraPartitions_Format_Fat32",
     ];
 
     // Every option label of this setting is a date pattern ("M/d/yyyy") mirroring the literal it writes to

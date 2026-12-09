@@ -1,9 +1,13 @@
 using System.Globalization;
+using System.Text;
 using System.Xml.Linq;
 using FluentAssertions;
+using Moq;
 using Winhance.Core.Features.Autounattend;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Constants;
+using Winhance.Core.Features.Common.Interfaces;
+using Winhance.Infrastructure.Features.WimUtil.Services;
 using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Selections;
 using Winhance.Infrastructure.Features.Autounattend;
@@ -1433,5 +1437,129 @@ public class AutounattendWritersTests
         var userScriptFile = parsed.Extensions().Elements(X + "File")
             .Single(f => f.Attribute("path")!.Value == ScriptPaths.UnattendUserScriptsDirectory + @"\System-1.ps1");
         userScriptFile.Value.Should().Be(scriptContent);
+    }
+
+    [Fact]
+    public void Build_DefaultDiskWithNoExtras_OmitsExtraPartitionsScriptAndExtendsWindows()
+    {
+        var doc = AutounattendDocumentBuilder.Build(ContextWith(
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1))));
+
+        Creates(doc).Should().Equal("Primary 1000", "EFI 300", "MSR 16", "Primary extend");
+        doc.Extensions().Elements(X + "File")
+            .Where(f => (string?)f.Attribute("path") == ScriptPaths.UnattendExtraPartitionsScriptPath)
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Build_FixedWindowsAndExtraPartitions_EmitsStaticSizeAndScriptBeforeWinhancements()
+    {
+        var rows = new List<ChoiceValue.ListRow>
+        {
+            new(new Dictionary<string, string>
+            {
+                ["label"] = "$$DEV_LABEL$$",
+                ["format"] = "1",
+                ["size"] = "50%",
+                ["min-size"] = "50GB",
+                ["letter"] = "1",
+                ["letter-conflict"] = "0",
+            }),
+            new(new Dictionary<string, string>
+            {
+                ["label"] = "Data's",
+                ["format"] = "0",
+                ["size"] = "",
+                ["min-size"] = "",
+                ["letter"] = "2",
+                ["letter-conflict"] = "1",
+            }),
+        };
+
+        var doc = AutounattendDocumentBuilder.Build(ContextWith(
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
+            new SettingChoice("autounattend-disk-windows-size", new ChoiceValue.Text("256GB")),
+            new SettingChoice("autounattend-disk-extra-partitions", new ChoiceValue.List(rows))));
+
+        Creates(doc).Should().Equal("Primary 1000", "EFI 300", "MSR 16", "Primary 262144");
+
+        var commands = doc.Pass("specialize").Component("Microsoft-Windows-Deployment")
+            .Element(U + "RunSynchronous")!.Elements(U + "RunSynchronousCommand")
+            .Select(c => c.Element(U + "Path")!.Value)
+            .ToList();
+        int extraIdx = commands.FindIndex(c => c.Contains("ExtraPartitions.ps1", StringComparison.Ordinal));
+        int winhanceIdx = commands.FindIndex(c => c.Contains("Winhancements.ps1", StringComparison.Ordinal));
+        extraIdx.Should().BeGreaterThan(0);
+        winhanceIdx.Should().BeGreaterThan(extraIdx);
+
+        var file = doc.Extensions().Elements(X + "File")
+            .Single(f => (string?)f.Attribute("path") == ScriptPaths.UnattendExtraPartitionsScriptPath);
+        file.Value.Should().Contain("$WindowsSizeSpec = '256GB'");
+        file.Value.Should().Contain("Label = '$$DEV_LABEL$$'; Format = 'DevDrive'");
+        file.Value.Should().Contain("Label = 'Data''s'; Format = 'NTFS'");
+        file.Value.Should().Contain("PreferredLetter = 'D'; OnConflict = 'next'");
+        file.Value.Should().Contain("PreferredLetter = 'E'; OnConflict = 'fail'");
+    }
+
+    [Fact]
+    public void Build_PercentageWindowsAndExtraPartition_ExtendsInXmlAndPassesPercentToScript()
+    {
+        var rows = new List<ChoiceValue.ListRow>
+        {
+            new(new Dictionary<string, string>
+            {
+                ["label"] = "Data",
+                ["format"] = "0",
+                ["size"] = "",
+                ["min-size"] = "",
+                ["letter"] = "0",
+                ["letter-conflict"] = "0",
+            }),
+        };
+
+        var doc = AutounattendDocumentBuilder.Build(ContextWith(
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
+            new SettingChoice("autounattend-disk-windows-size", new ChoiceValue.Text("50%")),
+            new SettingChoice("autounattend-disk-extra-partitions", new ChoiceValue.List(rows))));
+
+        Creates(doc).Should().Equal("Primary 1000", "EFI 300", "MSR 16", "Primary extend");
+
+        var file = doc.Extensions().Elements(X + "File")
+            .Single(f => (string?)f.Attribute("path") == ScriptPaths.UnattendExtraPartitionsScriptPath);
+        file.Value.Should().Contain("$WindowsSizeSpec = '50%'");
+    }
+
+    [Fact]
+    public async Task Build_WithExtraPartitions_PassesAnswerFileValidatorWithZeroErrors()
+    {
+        var rows = new List<ChoiceValue.ListRow>
+        {
+            new(new Dictionary<string, string>
+            {
+                ["label"] = "DevDrive",
+                ["format"] = "1",
+                ["size"] = "50%",
+                ["min-size"] = "50GB",
+                ["letter"] = "1",
+                ["letter-conflict"] = "0",
+            }),
+        };
+
+        var doc = AutounattendDocumentBuilder.Build(ContextWith(
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
+            new SettingChoice("autounattend-disk-windows-size", new ChoiceValue.Text("256GB")),
+            new SettingChoice("autounattend-disk-extra-partitions", new ChoiceValue.List(rows))));
+
+        string xml = AutounattendDocumentBuilder.Serialize(doc);
+        var files = new Mock<IFileSystemService>();
+        files.Setup(f => f.ReadAllBytesAsync(@"C:\work\autounattend.xml", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Encoding.UTF8.GetBytes(xml));
+        var ps = new Mock<IPowerShellRunner>();
+        ps.Setup(p => p.FindParseErrorsAsync(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, string>());
+
+        var report = await new AnswerFileValidator(files.Object, ps.Object).ValidateAsync(@"C:\work\autounattend.xml");
+
+        report.Findings.Should().BeEmpty();
     }
 }

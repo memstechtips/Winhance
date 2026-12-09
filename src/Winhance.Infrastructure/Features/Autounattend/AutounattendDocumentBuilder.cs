@@ -3,6 +3,8 @@ using System.Xml;
 using System.Xml.Linq;
 using Winhance.Core.Features.Autounattend;
 using Winhance.Core.Features.Common.Constants;
+using Winhance.Core.Features.Common.Localization;
+using Winhance.Core.Features.Common.Selections;
 using Winhance.Infrastructure.Features.Autounattend.Helpers;
 using Winhance.Infrastructure.Features.Autounattend.Writers;
 
@@ -31,6 +33,7 @@ internal static class AutounattendDocumentBuilder
         ProductKey.Write(doc, context);
         Disk.Write(doc, context);
         WriteScriptExtractor(doc);
+        WriteExtraPartitionsScript(doc, context);
         Account.Write(doc, context);
         Elements.Write(doc, context);
         WriteComputerNameScript(doc, context);
@@ -54,6 +57,31 @@ internal static class AutounattendDocumentBuilder
         doc.Pass("specialize").Component("Microsoft-Windows-Deployment")
             .AddRunSynchronousCommand(AutounattendScripts.ExtractCommand, AutounattendScripts.ExtractDescription);
         doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "ExtractScript", AutounattendScripts.ExtractScript));
+    }
+
+    private static void WriteExtraPartitionsScript(XDocument doc, AutounattendRenderContext context)
+    {
+        var diskChoice = context.StateOf("autounattend-disk")?.Label;
+        if (diskChoice != LocKey.Setting.AutounattendDisk.Option1 && diskChoice != LocKey.Setting.AutounattendDisk.Option2)
+            return;
+
+        string? windowsSize = context.Text("autounattend-disk-windows-size")?.Trim();
+        var extras = DiskConfigurationWriter.ReadExtraPartitions(
+            context.Value("autounattend-disk-extra-partitions") as ChoiceValue.List);
+
+        bool hasStaticWindowsSize = ExtraPartitionLayout.TryParseFixedMegabytes(windowsSize, out var winMb)
+            && winMb >= ExtraPartitionLayout.MinStaticWindowsMegabytes;
+        bool needsWindowsResize = !string.IsNullOrEmpty(windowsSize) && !hasStaticWindowsSize;
+
+        if (extras.Count == 0 && !needsWindowsResize)
+            return;
+
+        doc.Pass("specialize").Component("Microsoft-Windows-Deployment").AddRunSynchronousCommand(
+            $"powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{ScriptPaths.UnattendExtraPartitionsScriptPath}\"",
+            "Configures Windows and Extra Partitions");
+        doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "File",
+            new XAttribute("path", ScriptPaths.UnattendExtraPartitionsScriptPath),
+            new XCData(AutounattendScripts.ExtraPartitions(windowsSize, extras))));
     }
 
     // The toggle names the PC TEMPNAME; this script runs detached and keeps writing the real name until the restart, the

@@ -678,6 +678,114 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
             UiParentId = "autounattend-disk",
             EnabledWhen = new("autounattend-disk", [LocKey.Setting.AutounattendDisk.Option1, LocKey.Setting.AutounattendDisk.Option2]),
         },
+        new()
+        {
+            Id = "autounattend-disk-windows-size",
+            Display = new()
+            {
+                Name = LocKey.Setting.AutounattendDiskWindowsSize.Name,
+                Description = LocKey.Setting.AutounattendDiskWindowsSize.Description,
+                GroupName = LocKey.SettingGroup.DiskAndPartitions,
+                Icon = FluentIcons.HardDrive,
+                AddedInVersion = "26.12.09",
+            },
+            TextBox = new(new TextRule(
+                "(?i)^(?:[1-9][0-9]*(?:\\.[0-9]+)?(?:%|GB|MB)?)?$",
+                UpperCase: false,
+                LocKey.Setting.AutounattendDiskWindowsSize.Error,
+                AllowVariables: true)),
+            Targets = [new AutounattendElement("windows-size", "windowsPE", "Microsoft-Windows-Setup", "DiskConfiguration/Disk/CreatePartitions")],
+            UiParentId = "autounattend-disk",
+            EnabledWhen = new("autounattend-disk", [LocKey.Setting.AutounattendDisk.Option1, LocKey.Setting.AutounattendDisk.Option2]),
+        },
+        new()
+        {
+            Id = "autounattend-disk-extra-partitions",
+            Display = new()
+            {
+                Name = LocKey.Setting.AutounattendDiskExtraPartitions.Name,
+                Description = LocKey.Setting.AutounattendDiskExtraPartitions.Description,
+                GroupName = LocKey.SettingGroup.DiskAndPartitions,
+                Icon = FluentIcons.HardDrive,
+                AddedInVersion = "26.12.09",
+            },
+            List = new(
+                [
+                    new Field("label", FieldKind.Text, LocKey.AutounattendExtraPartitions.Label, Rule: new TextRule(
+                        "^.{1,32}$",
+                        UpperCase: false,
+                        LocKey.AutounattendExtraPartitions.LabelError,
+                        AllowVariables: true,
+                        AllowEmbeddedVariables: true)),
+                    new Field("format", FieldKind.Selection, LocKey.AutounattendExtraPartitions.Format,
+                        Options:
+                        [
+                            LocKey.AutounattendExtraPartitions.FormatNtfs,
+                            LocKey.AutounattendExtraPartitions.FormatDevDrive,
+                            LocKey.AutounattendExtraPartitions.FormatRefs,
+                            LocKey.AutounattendExtraPartitions.FormatExFat,
+                            LocKey.AutounattendExtraPartitions.FormatFat32,
+                        ],
+                        Default: "0"),
+                    new Field("size", FieldKind.Text, LocKey.AutounattendExtraPartitions.Size,
+                        Tooltip: LocKey.AutounattendExtraPartitions.SizeTooltip,
+                        Rule: new TextRule(
+                            "(?i)^(?:[1-9][0-9]*(?:\\.[0-9]+)?(?:%|GB|MB)?)?$",
+                            UpperCase: false,
+                            LocKey.AutounattendExtraPartitions.SizeError,
+                            AllowVariables: true)),
+                    new Field("min-size", FieldKind.Text, LocKey.AutounattendExtraPartitions.MinSize,
+                        Tooltip: LocKey.AutounattendExtraPartitions.MinSizeTooltip,
+                        Rule: new TextRule(
+                            "(?i)^(?:[1-9][0-9]*(?:\\.[0-9]+)?(?:GB|MB)?)?$",
+                            UpperCase: false,
+                            LocKey.AutounattendExtraPartitions.MinSizeError,
+                            AllowVariables: true)),
+                    new Field("letter", FieldKind.Selection, LocKey.AutounattendExtraPartitions.Letter,
+                        Options:
+                        [
+                            LocKey.AutounattendExtraPartitions.LetterAuto,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option0,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option1,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option2,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option3,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option4,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option5,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option6,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option7,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option8,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option9,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option10,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option11,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option12,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option13,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option14,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option15,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option16,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option17,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option18,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option19,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option20,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option21,
+                            LocKey.Setting.AutounattendUserFoldersLetter.Option22,
+                        ],
+                        Default: "0"),
+                    new Field("letter-conflict", FieldKind.Selection, LocKey.AutounattendExtraPartitions.LetterConflict,
+                        Options:
+                        [
+                            LocKey.AutounattendExtraPartitions.LetterConflictNext,
+                            LocKey.AutounattendExtraPartitions.LetterConflictFail,
+                        ],
+                        Default: "0",
+                        OnlyWhen: new FieldCondition("letter", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23)),
+                ],
+                Add: LocKey.AutounattendExtraPartitions.Add,
+                Remove: LocKey.AutounattendExtraPartitions.Remove,
+                CanBeEmpty: true),
+            Targets = [new AutounattendElement("extra-partitions", "windowsPE", "Microsoft-Windows-Setup", "DiskConfiguration/Disk/CreatePartitions")],
+            UiParentId = "autounattend-disk",
+            EnabledWhen = new("autounattend-disk", [LocKey.Setting.AutounattendDisk.Option1, LocKey.Setting.AutounattendDisk.Option2]),
+        },
         // Compact goes last in OSImage, after InstallTo when the disk card wrote one. Setup compresses the install
         // only when the element says true; leaving it out is Setup's own choice.
         new()

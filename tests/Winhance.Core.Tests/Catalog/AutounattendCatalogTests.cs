@@ -41,6 +41,8 @@ public class AutounattendCatalogTests
         "autounattend-disk-number",
         "autounattend-disk-system-size",
         "autounattend-disk-recovery-size",
+        "autounattend-disk-windows-size",
+        "autounattend-disk-extra-partitions",
         "autounattend-compact",
         "autounattend-account",
         "autounattend-accounts",
@@ -91,6 +93,8 @@ public class AutounattendCatalogTests
         ControlKind.TextBox,
         ControlKind.TextBox,
         ControlKind.TextBox,
+        ControlKind.TextBox,
+        ControlKind.List,
         ControlKind.Toggle,
         ControlKind.Selection,
         ControlKind.List,
@@ -954,5 +958,19 @@ $bytes[21] = 34
         var minSize = S("autounattend-user-folders-min-size").TextBox!.Rule;
         minSize.Matches("$$MinSize$$").Should().BeTrue();
         minSize.Matches("0").Should().BeFalse();
+
+        var winSize = S("autounattend-disk-windows-size").TextBox!.Rule;
+        winSize.Matches("").Should().BeTrue();
+        winSize.Matches("256GB").Should().BeTrue();
+        winSize.Matches("51200MB").Should().BeTrue();
+        winSize.Matches("50%").Should().BeTrue();
+        winSize.Matches("$$WinSize$$").Should().BeTrue();
+        winSize.Matches("0GB").Should().BeFalse();
+
+        var extraFields = S("autounattend-disk-extra-partitions").List!.Fields;
+        extraFields.Single(f => f.Key == "label").Rule!.Matches("Dev-$$TAG$$").Should().BeTrue();
+        extraFields.Single(f => f.Key == "size").Rule!.Matches("$$PartSize$$").Should().BeTrue();
+        extraFields.Single(f => f.Key == "min-size").Rule!.Matches("$$MinSize$$").Should().BeTrue();
+        extraFields.Single(f => f.Key == "min-size").Rule!.Matches("50%").Should().BeFalse();
     }
 }

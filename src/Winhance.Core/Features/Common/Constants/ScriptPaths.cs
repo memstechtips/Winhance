@@ -38,6 +38,8 @@ public static class ScriptPaths
 
     public const string UnattendComputerNameScriptPath = @"C:\ProgramData\Winhance\Unattend\Scripts\SetComputerName.ps1";
 
+    public const string UnattendExtraPartitionsScriptPath = @"C:\ProgramData\Winhance\Unattend\Scripts\ExtraPartitions.ps1";
+
     // The answer file sets KeepStagedInstallers=1 here when the user chose to keep the installers after they run.
     public const string UnattendSettingsKey = @"HKEY_LOCAL_MACHINE\SOFTWARE\Winhance";
 

@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Xml.Linq;
+using Winhance.Core.Features.Autounattend;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Localization;
+using Winhance.Core.Features.Common.Selections;
 
 namespace Winhance.Infrastructure.Features.Autounattend.Writers;
 
@@ -36,6 +38,8 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
         "autounattend-disk-number",
         "autounattend-disk-system-size",
         "autounattend-disk-recovery-size",
+        "autounattend-disk-windows-size",
+        "autounattend-disk-extra-partitions",
     ];
 
     public void Write(XDocument doc, AutounattendRenderContext context)
@@ -81,7 +85,12 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
             modifies.Add(ModifyPartition(modifies.Count + 1, ++partition, "System", "NTFS", active: true));
         }
 
-        creates.Add(CreatePartition(creates.Count + 1, "Primary", size: null));
+        string? windowsStaticSize = ExtraPartitionLayout.TryParseFixedMegabytes(
+            context.Text("autounattend-disk-windows-size"), out var winMb)
+            && winMb >= ExtraPartitionLayout.MinStaticWindowsMegabytes
+            ? winMb.ToString(CultureInfo.InvariantCulture)
+            : null;
+        creates.Add(CreatePartition(creates.Count + 1, "Primary", size: windowsStaticSize));
         int windows = ++partition;
         modifies.Add(ModifyPartition(modifies.Count + 1, windows, "Windows", "NTFS", letter: "C"));
 
@@ -159,5 +168,42 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
         return int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0
             ? value.ToString(CultureInfo.InvariantCulture)
             : null;
+    }
+
+    internal static IReadOnlyList<ExtraPartitionSpec> ReadExtraPartitions(ChoiceValue.List? list)
+    {
+        if (list is null || list.Rows.Count == 0)
+            return [];
+
+        var result = new List<ExtraPartitionSpec>(list.Rows.Count);
+        foreach (var row in list.Rows)
+        {
+            string label = row.Values.TryGetValue("label", out var l) ? l.Trim() : string.Empty;
+            var format = (row.Values.TryGetValue("format", out var f) ? f : "0") switch
+            {
+                "1" => ExtraPartitionFormat.DevDrive,
+                "2" => ExtraPartitionFormat.Refs,
+                "3" => ExtraPartitionFormat.ExFat,
+                "4" => ExtraPartitionFormat.Fat32,
+                _ => ExtraPartitionFormat.Ntfs,
+            };
+            string sizeExpr = row.Values.TryGetValue("size", out var s) ? s.Trim() : string.Empty;
+            string minSizeExpr = row.Values.TryGetValue("min-size", out var ms) ? ms.Trim() : string.Empty;
+            string preferredLetter = string.Empty;
+            if (row.Values.TryGetValue("letter", out var let)
+                && int.TryParse(let, NumberStyles.None, CultureInfo.InvariantCulture, out var letIdx)
+                && letIdx is >= 1 and <= 23)
+            {
+                preferredLetter = ((char)('D' + letIdx - 1)).ToString();
+            }
+
+            var onConflict = row.Values.TryGetValue("letter-conflict", out var lc) && lc == "1"
+                ? ExtraPartitionConflictBehavior.Fail
+                : ExtraPartitionConflictBehavior.Next;
+
+            result.Add(new ExtraPartitionSpec(label, format, sizeExpr, minSizeExpr, preferredLetter, onConflict));
+        }
+
+        return result;
     }
 }

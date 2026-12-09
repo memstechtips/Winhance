@@ -52,6 +52,9 @@
     <EmbeddedResource Include="Features\Autounattend\Resources\SetComputerName.ps1">
       <LogicalName>Winhance.Infrastructure.Resources.Autounattend.SetComputerName.ps1</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Features\Autounattend\Resources\ExtraPartitions.ps1">
+      <LogicalName>Winhance.Infrastructure.Resources.Autounattend.ExtraPartitions.ps1</LogicalName>
+    </EmbeddedResource>
     <!-- Compiled as source AND embedded as text: the answer file hands this same file to Add-Type. -->
     <EmbeddedResource Include="Features\Common\Native\DesktopBackgroundInterop.cs">
       <LogicalName>Winhance.Infrastructure.Resources.Native.DesktopBackgroundInterop.cs</LogicalName>
