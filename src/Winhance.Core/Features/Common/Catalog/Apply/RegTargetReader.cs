@@ -105,8 +105,8 @@ public static class RegTargetReader
     }
 
     // The writer puts the value under every sub-key of the path, never on the parent, so the read looks there. Sub-keys
-    // without the value are skipped (an adapter or monitor added after the apply must not undo it); sub-keys that hold
-    // different values match no state.
+    // without the value are skipped (an adapter or monitor added after the apply must not undo it); sub-keys holding
+    // disagreeing values return TargetReading.Absent, which resolves through the setting's absent or fallback state.
     private static TargetReading ReadPerSubkey(RegTarget target, IDetectionContext ctx)
     {
         foreach (var path in OrderHklmFirst(target.Paths))

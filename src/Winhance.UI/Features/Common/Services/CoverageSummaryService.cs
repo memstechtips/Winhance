@@ -35,7 +35,7 @@ public sealed class CoverageSummaryService(
             sections.Add(new(loc.GetString("Config_Import_NotApplied_Heading"), notApplied.Select(line => new SummaryRow(SummaryIcon.Status, line, Tone: SummaryTone.Error)).ToList()));
         if (setAside.Count > 0)
             sections.Add(new(loc.GetString("Config_SetAside_Format", setAside.Count), setAside.Select(name => new SummaryRow(SummaryIcon.Status, name)).ToList()));
-        if (coverage.Retired.Count > 0)
+        if (!coverage.IsFromNewerVersion && coverage.Retired.Count > 0)
             sections.Add(new(loc.GetString("Config_Import_Retired_Heading", coverage.Retired.Count), coverage.Retired.Select(RetiredRow).ToList()));
         if (coverage.Missing.Count > 0)
             sections.Add(MissingSection(coverage.Missing));
@@ -49,7 +49,7 @@ public sealed class CoverageSummaryService(
                 1 => loc.GetString("Config_Import_RestartOne_Message"),
                 _ => loc.GetString("Config_Import_RestartCount_Message", needsRestart.Count),
             },
-            Verdict = coverage.IsComplete
+            Verdict = coverage.IsComplete || coverage.IsFromNewerVersion
                 ? null
                 : coverage.IsFromOlderVersion
                     ? new SummaryVerdict(SummaryTone.Warning, loc.GetString("Config_Import_OutOfDate_Title"), OutOfDateMessage(coverage))

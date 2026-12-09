@@ -971,4 +971,43 @@ public class ConfigurationApplicationBridgeServiceTests
         captured.Should().NotBeNull();
         captured!.Value.Should().Be(typed);
     }
+
+    [Fact]
+    public async Task ApplyConfigurationSectionAsync_UnicodeUtf8BeforeSystemLocale_AppliesSystemLocaleInEarlierWave()
+    {
+        SetupRegistryWithSettings(
+            SettingCatalog.ById["region-unicode-utf8"],
+            SettingCatalog.ById["region-system-locale"]);
+
+        var section = new ConfigSection
+        {
+            Items = new List<ConfigurationItem>
+            {
+                CreateItem("region-unicode-utf8", isSelected: true),
+                new()
+                {
+                    Id = "region-system-locale",
+                    Name = "System locale",
+                    IsSelected = true,
+                    InputType = InputType.Selection,
+                    SelectedKey = "en-US",
+                    SelectedKeyLabel = "English (United States)",
+                },
+            }
+        };
+
+        var applyOrder = new List<string>();
+        _mockSettingApp
+            .Setup(x => x.ApplySettingAsync(It.IsAny<ApplySettingRequest>()))
+            .Callback<ApplySettingRequest>(r => applyOrder.Add(r.SettingId))
+            .ReturnsAsync(OperationResult.Succeeded());
+
+        var result = await _service.ApplyConfigurationSectionAsync(section, "TimeRegionLanguage");
+
+        result.Should().BeTrue();
+        applyOrder.Should().ContainInOrder("region-system-locale", "region-unicode-utf8");
+        _mockLog.Verify(
+            x => x.Log(LogLevel.Info, It.Is<string>(m => m.Contains("2 parallel wave(s)")), null, It.IsAny<string>()),
+            Times.Once);
+    }
 }

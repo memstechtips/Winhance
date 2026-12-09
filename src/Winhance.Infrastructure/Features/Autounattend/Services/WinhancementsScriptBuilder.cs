@@ -17,6 +17,8 @@ namespace Winhance.Infrastructure.Features.Autounattend.Services;
 
 internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
 {
+    internal const string WindowsUpdateDisabledHardeningMarker = "Applying Windows Update Disabled mode hardening";
+
     private readonly ILogService _logService;
     private readonly IWindowsVersionService _windowsVersionService;
     private readonly ILocalizationService _localizationService;
@@ -505,7 +507,7 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
         sb.AppendLine($"{indent}# WINDOWS UPDATE DISABLED MODE - ADDITIONAL HARDENING - Based on work by Chris Titus: https://github.com/ChrisTitusTech/winutil/blob/main/functions/public/Invoke-WPFUpdatesdisable.ps1");
         sb.AppendLine($"{indent}# ============================================================================");
         sb.AppendLine();
-        sb.AppendLine($"{indent}Write-Log \"Applying Windows Update Disabled mode hardening...\" \"INFO\"");
+        sb.AppendLine($"{indent}Write-Log \"{WindowsUpdateDisabledHardeningMarker}...\" \"INFO\"");
         sb.AppendLine();
 
         sb.AppendLine($"{indent}# Disable Windows Update services");

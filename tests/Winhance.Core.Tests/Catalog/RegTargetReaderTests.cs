@@ -230,7 +230,7 @@ public class RegTargetReaderTests
     }
 
     [Fact]
-    public void Read_PerNetworkInterface_NoSubkeyHoldsTheValue_IsAbsent()
+    public void Read_PerNetworkInterfaceNoSubkeyValue_IsAbsent()
     {
         var t = Reg(Interfaces) with { PerNetworkInterface = true };
         Assert.False(RegTargetReader.Read(t, InterfaceCtx(("{A}", null), ("{B}", null))).Present);
@@ -247,7 +247,7 @@ public class RegTargetReaderTests
     }
 
     [Fact]
-    public void Read_PerNetworkInterface_SubkeysHoldingDifferentValues_IsAbsent()
+    public void Read_PerNetworkInterfaceDisagreeingValues_IsAbsent()
     {
         var t = Reg(Interfaces) with { PerNetworkInterface = true };
         Assert.False(RegTargetReader.Read(t, InterfaceCtx(("{A}", 1), ("{B}", 0))).Present);

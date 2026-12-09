@@ -1,3 +1,4 @@
+using System.Globalization;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Models;
@@ -13,13 +14,14 @@ public sealed record ConfigCoverage(
     IReadOnlyList<ConfigurationItem> Retired,
     IReadOnlyList<Setting> Missing,
     int Moved,
-    bool IsFromOlderVersion = true)
+    bool IsFromOlderVersion = true,
+    bool IsFromNewerVersion = false)
 {
-    public static ConfigCoverage Empty { get; } = new([], [], 0, false);
+    public static ConfigCoverage Empty { get; } = new([], [], 0, false, false);
 
     public bool IsComplete => Retired.Count == 0 && Missing.Count == 0 && Moved == 0;
 
-    public bool CanUpdate => Retired.Count > 0 || Moved > 0;
+    public bool CanUpdate => !IsFromNewerVersion && (Retired.Count > 0 || Moved > 0);
 
     // An Action has no state to save, so a file that leaves one out has not fallen behind.
     public static ConfigCoverage Measure(
@@ -27,6 +29,12 @@ public sealed record ConfigCoverage(
         IReadOnlyDictionary<string, IReadOnlyList<Setting>> shownByFeature,
         string? currentVersion = null)
     {
+        int[] runningVersion = [];
+        var hasVersions = TryParseVersion(config.WinhanceVersion, out var configVersion)
+            && TryParseVersion(currentVersion, out runningVersion);
+        var versionComparison = hasVersions ? CompareVersions(configVersion, runningVersion) : 0;
+        var isFromNewerVersion = hasVersions && versionComparison > 0;
+
         var retired = new List<ConfigurationItem>();
         var known = new HashSet<string>(StringComparer.Ordinal);
         var moved = 0;
@@ -35,9 +43,11 @@ public sealed record ConfigCoverage(
             foreach (var item in items)
             {
                 // A hand-edited file can carry an item with no id at all; nothing answers to it.
+                // When the file comes from a newer Winhance version, unknown ids are future settings, not retired ones.
                 if ((string.IsNullOrEmpty(item.Id) ? null : SettingCatalog.Find(item.Id)) is not { } setting)
                 {
-                    retired.Add(item);
+                    if (!isFromNewerVersion)
+                        retired.Add(item);
                     continue;
                 }
 
@@ -54,10 +64,14 @@ public sealed record ConfigCoverage(
 
         IReadOnlyList<Setting> missing;
         bool isFromOlderVersion;
-        if (TryParseVersion(config.WinhanceVersion, out var configVersion)
-            && TryParseVersion(currentVersion, out var runningVersion))
+        if (isFromNewerVersion)
         {
-            if (CompareVersions(configVersion, runningVersion) >= 0)
+            missing = [];
+            isFromOlderVersion = false;
+        }
+        else if (hasVersions)
+        {
+            if (versionComparison == 0)
             {
                 missing = [];
                 isFromOlderVersion = retired.Count > 0 || moved > 0;
@@ -77,7 +91,7 @@ public sealed record ConfigCoverage(
             isFromOlderVersion = retired.Count > 0 || moved > 0;
         }
 
-        return new ConfigCoverage(retired, missing, moved, isFromOlderVersion);
+        return new ConfigCoverage(retired, missing, moved, isFromOlderVersion, isFromNewerVersion);
     }
 
     // A round trip through the whole catalog, not this PC's slice of it, so a setting this PC hides keeps its
@@ -104,21 +118,15 @@ public sealed record ConfigCoverage(
         }
 
         var trimmed = raw.Trim().TrimStart('v', 'V');
-        var plusIndex = trimmed.IndexOf('+');
-        if (plusIndex >= 0)
-            trimmed = trimmed[..plusIndex];
+        var suffixIndex = trimmed.IndexOfAny(['-', '+']);
+        if (suffixIndex >= 0)
+            trimmed = trimmed[..suffixIndex];
 
         var parts = trimmed.Split('.');
-        if (parts.Length == 0)
-        {
-            segments = [];
-            return false;
-        }
-
         segments = new int[parts.Length];
         for (var i = 0; i < parts.Length; i++)
         {
-            if (!int.TryParse(parts[i], out var value) || value < 0)
+            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out var value))
             {
                 segments = [];
                 return false;

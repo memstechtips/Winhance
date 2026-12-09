@@ -1,4 +1,5 @@
 using Winhance.Core.Features.Common.Catalog;
+using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
 using Xunit;
@@ -97,6 +98,23 @@ public class FolderViewDetectorTests
         var detected = CatalogDiscovery.Detect(setting, ctx);
 
         Assert.Equal(LocKey.Setting.ExplorerCustomizationFolderView.Option9.Value, detected.Label);
+    }
+
+    [Fact]
+    public void Detect_KindMismatchOnRegTarget_ReturnsMalformedNotCustom()
+    {
+        var baseSetting = FolderViewSetting();
+        var targets = baseSetting.Targets
+            .Select(t => t is RegTarget { Key: "FolderType" } reg ? reg with { ListItem = "NotSpecified" } : t)
+            .ToArray();
+        var setting = baseSetting with { Targets = targets };
+        var ctx = new FakeCtx();
+        ctx.Values[(AllFoldersShellPath, "FolderType")] = 1;
+
+        var detected = CatalogDiscovery.Detect(setting, ctx);
+
+        Assert.Equal(SettingDetectionOutcome.Malformed, detected.Outcome);
+        Assert.Null(detected.Label);
     }
 
     [Fact]

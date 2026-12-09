@@ -261,4 +261,25 @@ public class CoverageSummaryServiceTests
         _shown.Verdict!.Title.Should().Be("Config_Import_OutOfDate_Title");
         _shown.Sections.Should().ContainSingle();
     }
+
+    [Fact]
+    public async Task ImportSummary_NewerVersionFileWithUnknownSetting_ShowsNoOutOfDateWarningOrUpdateButton()
+    {
+        const string path = @"C:\Configs\newer.winhance";
+        var newer = WithMusicOnly();
+        newer.WinhanceVersion = "99.0.0";
+        newer.Customize.Features[FeatureIds.Explorer].Items =
+        [
+            .. newer.Customize.Features[FeatureIds.Explorer].Items,
+            new ConfigurationItem { Id = "future-setting-from-newer-version", Name = "Future Setting", IsSelected = true },
+        ];
+        _files.Setup(f => f.ReadAllTextAsync(path, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(JsonSerializer.Serialize(newer, ConfigFileConstants.JsonOptions));
+
+        await CreateService().ShowImportSummaryAsync(newer, path, [], []);
+
+        _shown!.Verdict.Should().BeNull();
+        _shown.Sections.Should().BeEmpty();
+        _shown.ConfirmButtonText.Should().BeEmpty();
+    }
 }

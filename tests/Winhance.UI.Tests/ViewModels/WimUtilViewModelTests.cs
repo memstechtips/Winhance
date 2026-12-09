@@ -992,7 +992,7 @@ public class WimUtilViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task ImageServiced_RefreshesImageFormatAndEditionChoices()
+    public async Task ImageServiced_WhenEditionsRemoved_RefreshesImageFormatAndEditionChoices()
     {
         const string workDir = "C:\\WorkDir";
         _sut.Step1.WorkingDirectory = workDir;
@@ -1044,7 +1044,7 @@ public class WimUtilViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task KeepEditions_RaisesImageFormatChangedAndRefreshesEditionChoices()
+    public async Task KeepEditions_WhenEditionsRemoved_RaisesImageFormatChangedAndRefreshesEditionChoices()
     {
         const string workDir = "C:\\WorkDir";
         _sut.Step1.WorkingDirectory = workDir;
@@ -1112,5 +1112,48 @@ public class WimUtilViewModelTests : IDisposable
         detectedBeforeIso.Should().BeTrue();
         _sut.ImageFormat.EditionChoices.Select(e => e.Name).Should().Equal("Windows 11 Pro");
         _sut.ImageFormat.SelectedEdition!.Name.Should().Be("Windows 11 Pro");
+    }
+
+    [Fact]
+    public async Task DeleteWimCommand_AfterDeletingImage_SyncsSessionEditions()
+    {
+        const string workDir = "C:\\WorkDir";
+        _sut.Step1.WorkingDirectory = workDir;
+        var initialEditions = new List<ImageEdition>
+        {
+            new(1, "Windows 11 Home", "Core"),
+            new(2, "Windows 11 Pro", "Professional"),
+        };
+        _sut.ImageFormat.CurrentImageFormat = new ImageFormatInfo
+        {
+            Format = ImageFormat.Wim,
+            FileSizeBytes = 5_000_000_000L,
+            Editions = initialEditions,
+        };
+        _session.Editions.Should().Equal(initialEditions);
+
+        var esdEditions = new List<ImageEdition> { new(1, "Windows 11 Pro", "Professional") };
+        _mockDialogService
+            .Setup(d => d.ShowConfirmationAsync(It.IsAny<ConfirmationRequest>()))
+            .ReturnsAsync(new ConfirmationResponse { Confirmed = true });
+        _mockWimImageService
+            .Setup(w => w.DeleteImageFileAsync(workDir, ImageFormat.Wim,
+                It.IsAny<IProgress<TaskProgressDetail>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _mockWimImageService
+            .Setup(w => w.DetectAllImageFormatsAsync(workDir))
+            .ReturnsAsync(new ImageDetectionResult
+            {
+                EsdInfo = new ImageFormatInfo
+                {
+                    Format = ImageFormat.Esd,
+                    FileSizeBytes = 3_500_000_000L,
+                    Editions = esdEditions,
+                },
+            });
+
+        await _sut.ImageFormat.DeleteWimCommand.ExecuteAsync(null);
+
+        _session.Editions.Should().Equal(esdEditions);
     }
 }

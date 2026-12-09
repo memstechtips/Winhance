@@ -1727,7 +1727,7 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
-    public async Task InstallOnNewPcAsync_SkipsWinhanceSelfIdAndInstallsRemainingApps()
+    public async Task InstallOnNewPcAsync_WinhanceSelfIdPresent_SkipsSelfAndInstallsRemainingApps()
     {
         GivenCatalogForInstall(CreateTestItem("app1", "Firefox"));
         GivenNewPcInstall("app1", succeeds: true);

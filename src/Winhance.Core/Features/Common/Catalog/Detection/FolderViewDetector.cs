@@ -21,15 +21,13 @@ public sealed class FolderViewDetector : IStateDetector
 
     public string? Detect(Setting setting, IDetectionContext context)
     {
-        var readings = new Dictionary<string, TargetReading>();
+        var readings = new CatalogDiscovery.DictReadings();
         bool anyPresent = false;
 
         foreach (var target in setting.Targets.OfType<RegTarget>())
         {
             var reading = RegTargetReader.Read(target, context);
-            if (reading.KindMismatch)
-                return _customLabel.Value;
-            readings[target.Key] = reading;
+            readings.Set(target.Key, reading.Value, reading.Present);
             if (reading.Present)
                 anyPresent = true;
         }
@@ -43,25 +41,6 @@ public sealed class FolderViewDetector : IStateDetector
                 : _automaticLabel.Value;
         }
 
-        foreach (var state in setting.States)
-        {
-            if (state.Label == _automaticLabel || state.Label == _customLabel || state.Set.Count == 0)
-                continue;
-
-            bool matched = true;
-            foreach (var (key, expected) in state.Set)
-            {
-                if (!readings.TryGetValue(key, out var reading) || !expected.Matches(reading.Value, reading.Present))
-                {
-                    matched = false;
-                    break;
-                }
-            }
-
-            if (matched)
-                return state.Label.Value;
-        }
-
-        return _customLabel.Value;
+        return StateDetectionEngine.Detect(setting.States, readings) ?? _customLabel.Value;
     }
 }

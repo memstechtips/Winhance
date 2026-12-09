@@ -563,7 +563,7 @@ public class StagedAppInstallerTests
     }
 
     [Fact]
-    public async Task InstallAsync_SkipsWinhanceSelfPackageAndDoesNotExecuteInstaller()
+    public async Task InstallAsync_WinhanceSelfPackage_SkipsExecution()
     {
         var folder = $@"{AppsFolder}\winget-memstechtips.Winhance\{ArchitectureHelper.GetCurrentArchitecture()}";
         var installer = new StagedInstaller("memstechtips.Winhance", folder, "winget-memstechtips.Winhance");

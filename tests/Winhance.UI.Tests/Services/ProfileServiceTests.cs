@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Win32;
 using Moq;
@@ -652,5 +653,58 @@ public class ProfileServiceTests
         await Task.WhenAll(Task.Run(() => service.LoadAsync(focus)), Task.Run(() => service.LoadAsync(focus)));
 
         overlapped.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LoadAsync_ProfileWithWinhanceVersion_PreservesWinhanceVersion()
+    {
+        GivenTheProfileParsesTo(() =>
+        {
+            var config = Config("a");
+            config.WinhanceVersion = "26.10.22";
+            return config;
+        });
+
+        var loaded = await CreateService().LoadAsync(Gaming);
+
+        loaded.Should().NotBeNull();
+        loaded!.WinhanceVersion.Should().Be("26.10.22");
+    }
+
+    [Fact]
+    public async Task AddFromFileAsync_SourceWithWinhanceVersion_PreservesWinhanceVersion()
+    {
+        const string sourcePath = @"C:\source\imported.winhance";
+        var source = Config("a");
+        source.WinhanceVersion = "26.10.22";
+        _configLoad.Setup(c => c.ReadConfigurationAsync(sourcePath)).ReturnsAsync(source);
+        byte[]? written = null;
+        _fileSystem
+            .Setup(f => f.WriteAllBytesAsync(It.Is<string>(p => p.EndsWith(@"\Imported.winhance", StringComparison.Ordinal)), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, byte[] bytes, CancellationToken _) => written = bytes)
+            .Returns(Task.CompletedTask);
+
+        await CreateService().AddFromFileAsync(sourcePath, "Imported");
+
+        written.Should().NotBeNull();
+        var saved = JsonSerializer.Deserialize<WinhanceConfigFile>(written!, ConfigFileConstants.JsonOptions);
+        saved!.WinhanceVersion.Should().Be("26.10.22");
+    }
+
+    [Fact]
+    public async Task SwitchAsync_ProfileWithWinhanceVersion_PreservesWinhanceVersionInAppliedSubset()
+    {
+        GivenTheProfileParsesTo(() =>
+        {
+            var config = Config("a");
+            config.WinhanceVersion = "26.10.22";
+            return config;
+        });
+        GivenTheMachineReads(("a", SettingMatch.Differs));
+
+        await CreateService().SwitchAsync(Gaming);
+
+        _applied.Should().NotBeNull();
+        _applied!.WinhanceVersion.Should().Be("26.10.22");
     }
 }

@@ -925,25 +925,28 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
     private async Task<bool> RunImageBuildAsync(BuildPlan plan, IProgress<TaskProgressDetail> progress, CancellationToken token)
     {
         var answerFileChanged = false;
+        var editionsRemoved = false;
         if (plan.Request is { } request)
         {
             answerFileChanged = await ServiceImageAsync(request, progress, token);
         }
         else
         {
-            await KeepEditionsAsync(plan, progress, token);
+            editionsRemoved = await KeepEditionsAsync(plan, progress, token);
             RemoveDotNetSourceFolder(plan);
         }
 
-        await ConvertFormatAsync(progress, token);
+        var converted = await ConvertFormatAsync(progress, token);
+        if (editionsRemoved || converted)
+            ImageFormatChanged?.Invoke(this, EventArgs.Empty);
         return answerFileChanged;
     }
 
     // Image mode has already exported in this format, which makes the call a no-op there; during setup it does the work.
-    private async Task ConvertFormatAsync(IProgress<TaskProgressDetail> progress, CancellationToken token)
+    private async Task<bool> ConvertFormatAsync(IProgress<TaskProgressDetail> progress, CancellationToken token)
     {
         if (!CanChooseFormat)
-            return;
+            return false;
 
         var converting = NeedsFormatConversion;
         _formatCard.IsProcessing = converting;
@@ -954,8 +957,7 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
         _formatCard.IsProcessing = false;
         _formatCard.IsComplete = converting;
         _mediaFormat = OutputFormat;
-        if (converting)
-            ImageFormatChanged?.Invoke(this, EventArgs.Empty);
+        return converting;
     }
 
     private async Task<bool> ServiceImageAsync(OfflineBuildRequest request, IProgress<TaskProgressDetail> progress, CancellationToken token)
@@ -978,10 +980,10 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
 
     // The answer file is already on the media, so a failed removal still leaves media that installs, with every
     // edition on it. Cancelling is the user stopping the whole run, so it is not caught here.
-    private async Task KeepEditionsAsync(BuildPlan plan, IProgress<TaskProgressDetail> progress, CancellationToken token)
+    private async Task<bool> KeepEditionsAsync(BuildPlan plan, IProgress<TaskProgressDetail> progress, CancellationToken token)
     {
         if (plan.Editions is not { Removed.Count: > 0 } editions)
-            return;
+            return false;
 
         SetPhase(ServicingPhase.Export, ServicingPhaseState.Running);
         try
@@ -993,20 +995,21 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
             {
                 _phaseCards[ServicingPhase.Export].Description = _localizationService.GetString("WIMUtil_Msg_RemoveEditionsFailed");
                 SetPhase(ServicingPhase.Export, ServicingPhaseState.Failed);
-                return;
+                return false;
             }
 
             _session.Editions = (await _wimImageService.DetectImageFormatAsync(WorkingDirectory))?.Editions ?? editions.Kept;
-            ImageFormatChanged?.Invoke(this, EventArgs.Empty);
             if (result.LeftoverImage is { } leftover)
                 _phaseCards[ServicingPhase.Export].Description = _localizationService.GetString("WIMUtil_Generate_Summary_OldImageLeft", leftover);
             SetPhase(ServicingPhase.Export, ServicingPhaseState.Done);
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logService.LogError($"Error removing editions: {ex.Message}", ex);
             _phaseCards[ServicingPhase.Export].Description = _localizationService.GetString("WIMUtil_Msg_RemoveEditionsFailed");
             SetPhase(ServicingPhase.Export, ServicingPhaseState.Failed);
+            return false;
         }
     }
 

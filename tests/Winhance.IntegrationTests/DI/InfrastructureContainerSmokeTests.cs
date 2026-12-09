@@ -1,6 +1,5 @@
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Moq;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Events;
 using Winhance.Core.Features.WimUtil.Interfaces;
@@ -131,9 +130,8 @@ public class InfrastructureContainerSmokeTests
         var services = new ServiceCollection();
         services.AddInfrastructureServices();
 
-        // The one contract the host must supply: WindowsAppsService needs a human's answer mid-install, and
-        // only the UI has one. Everything else must resolve from Infrastructure alone.
-        services.AddSingleton(Mock.Of<IInstallConsent>());
+        // Everything must resolve from Infrastructure alone (IInstallConsent defaults to
+        // NonInteractiveInstallConsent via TryAddSingleton; the UI overrides it with DialogInstallConsent).
 
         var action = () => services.BuildServiceProvider(new ServiceProviderOptions
         {

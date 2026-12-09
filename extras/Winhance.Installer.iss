@@ -185,9 +185,10 @@ begin
   //     on the custom dir page and it needs to flow back to {app}.
   if (CurPageID = CustomDirPage.ID) and ((not WizardSilent()) or (ExpandConstant('{param:DIR|}') = '')) then
   begin
-    // Never append to the previous install folder, even when it was not named Winhance.
+    // Never append to an existing regular install folder, even when it was not named Winhance.
     if (CompareText(ExtractFileName(RemoveBackslashUnlessRoot(CustomDirPage.Values[0])), '{#MyAppName}') <> 0) and
-       (CompareText(RemoveBackslashUnlessRoot(CustomDirPage.Values[0]), RemoveBackslashUnlessRoot(WizardForm.PrevAppDir)) <> 0) then
+       (WizardIsTaskSelected('portableinstall') or
+        (CompareText(RemoveBackslashUnlessRoot(CustomDirPage.Values[0]), RemoveBackslashUnlessRoot(WizardForm.PrevAppDir)) <> 0)) then
       CustomDirPage.Values[0] := CustomDirPage.Values[0] + '\{#MyAppName}';
     WizardForm.DirEdit.Text := CustomDirPage.Values[0];
   end;

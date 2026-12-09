@@ -1981,4 +1981,46 @@ public class SettingItemViewModelTests
         afterOff.Should().Equal(false, true);
         afterOn.Should().Equal(true, false);
     }
+
+    [Fact]
+    public void AcDcNumericInputChanged_InBuilderMode_UpdatesTechnicalDetailsCurrentImmediately()
+    {
+        _mockLocalizationService.Setup(l => l.GetString(It.IsAny<string>())).Returns((string key) => key);
+        _mockLocalizationService.MirrorTryGetString();
+        _mockDispatcherService
+            .Setup(d => d.RunOnUIThread(It.IsAny<DispatcherQueuePriority>(), It.IsAny<Action>()))
+            .Callback<DispatcherQueuePriority, Action>((_, action) => action());
+
+        var modeService = new Mock<IApplicationModeService>();
+        modeService.SetupGet(m => m.CurrentMode).Returns(WinhanceMode.Builder);
+        modeService.Setup(m => m.IsIncluded(It.IsAny<string>())).Returns(true);
+
+        var setting = PowerCfgSeparateNumericSetting("acdc-builder-td", recAc: 50, recDc: 25, defAc: 0, defDc: 0);
+        var sut = new SettingItemViewModel(
+            NumericConfig(setting),
+            SettingWriteStrategies.Selector(
+                _mockSettingApplicationService.Object, _mockDialogService.Object,
+                _mockLocalizationService.Object, _mockLogService.Object, modeService.Object),
+            _mockLogService.Object,
+            _mockDispatcherService.Object,
+            _mockDialogService.Object,
+            _mockLocalizationService.Object,
+            _mockUserPreferencesService.Object,
+            _mockRegeditLauncher.Object,
+            applicationModeService: modeService.Object);
+        sut.HasBattery = true;
+        sut.AcNumericValue = 10;
+        sut.DcNumericValue = 20;
+        sut.RefreshTechnicalDetails();
+
+        sut.AcNumericInputChanged(35);
+        sut.TechnicalDetailMatrix!.Options.Where(o => o.IsCurrent).Select(o => o.Label)
+            .Should().BeEquivalentTo(["20", "35"]);
+
+        sut.DcNumericInputChanged(40);
+        sut.TechnicalDetailMatrix!.Options.Where(o => o.IsCurrent).Select(o => o.Label)
+            .Should().BeEquivalentTo(["35", "40"]);
+
+        _mockSettingApplicationService.Verify(s => s.ApplySettingAsync(It.IsAny<ApplySettingRequest>()), Times.Never);
+    }
 }

@@ -124,8 +124,11 @@ internal static class WinGetExitCodes
     private static bool IsNoiseLine(string line)
     {
         if (line.All(c => char.IsWhiteSpace(c)
-            || c is '-' or '\\' or '|' or '/' or '.' or '\u2588' or '\u2591' or '\u2592' or '\u2593'
+            || c is '-' or '\\' or '|' or '/' or '.' or '\u2591' or '\u2592' or '\u2593'
             || (c >= '\u2588' && c <= '\u258F')))
+            return true;
+
+        if (WinGetProgressParser.ParseLine(line) is { Phase: not WinGetProgressParser.WinGetPhase.Error })
             return true;
 
         return line.StartsWith("Downloading ", StringComparison.OrdinalIgnoreCase)

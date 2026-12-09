@@ -101,13 +101,7 @@ internal sealed class ApplyOpScriptEmitter
             return text;
         }
 
-        var orderedSettings = set.Settings
-            .Select((choice, index) => (choice, index, rank: SettingIdAliases.Normalize(choice.SettingId) == "region-unicode-utf8" ? 1 : 0))
-            .OrderBy(x => x.rank)
-            .ThenBy(x => x.index)
-            .Select(x => x.choice);
-
-        foreach (var choice in orderedSettings)
+        foreach (var choice in OrderForApply(set.Settings))
         {
             if (!byId.TryGetValue(SettingIdAliases.Normalize(choice.SettingId), out var setting))
             {
@@ -632,6 +626,15 @@ internal sealed class ApplyOpScriptEmitter
 
     internal static string UnresolvedMessage(Setting setting, ChoiceValue value) =>
         $"Setting '{setting.Id}' with value {value} did not resolve to an apply plan";
+
+    // region-system-locale resets Nls\CodePage to legacy ANSI/OEM/MAC values, so region-unicode-utf8 (65001)
+    // must always apply after it regardless of selection order.
+    internal static IEnumerable<SettingChoice> OrderForApply(IEnumerable<SettingChoice> settings) =>
+        settings
+            .Select((choice, index) => (choice, index, rank: SettingIdAliases.Normalize(choice.SettingId) == "region-unicode-utf8" ? 1 : 0))
+            .OrderBy(x => x.rank)
+            .ThenBy(x => x.index)
+            .Select(x => x.choice);
 
     // An Action expresses no "disabled" semantic, so an unselected one emits nothing at all.
     internal static bool IsUnselectedAction(Setting setting, ChoiceValue value) =>

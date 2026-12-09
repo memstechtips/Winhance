@@ -36,9 +36,7 @@ internal static class RecommendedSettingsResolver
 
     // Deliberately no OS-compatibility helper here: the catalog registry gates OS membership via
     // CatalogMembershipFilter.IsAvailable, and a by-id consumer that still needs the check reads
-    // Setting.Availability.Allows(build) directly. Deliberately no recommended/default VALUE helper either:
-    // Actions are excluded from Apply-Recommended and bulk reset, which leaves NumericRange only (all
-    // powercfg), where such a helper would always return null.
+    // Setting.Availability.Allows(build) directly.
 
     // True when a setting has a recommended value, unioning three signals: a recommended toggle state (the
     // build-aware TwoState.GetRecommended), a powercfg slider's recommended (Numeric.Recommended),
@@ -70,10 +68,12 @@ internal static class RecommendedSettingsResolver
         return false;
     }
 
-    // Builds the powercfg apply value. For a powercfg Selection, the recommended/default option is the state
-    // carrying a context-scoped role (Recommended / WindowsDefault, AC / DC); that index equals
-    // PowerCfgValues.OptionIndex for the per-mode value. For a NumericRange, the Numeric.Recommended /
-    // Numeric.WindowsDefault ContextValues are already in DISPLAY units, so they are handed over directly.
+    // Resolves the apply value for a numeric setting: powercfg AC/DC dictionary or value first,
+    // falling back to the plain display target value for non-powercfg numeric settings.
+    internal static object? BuildNumericApplyValue(Setting setting, bool useRecommended) =>
+        BuildPowerCfgApplyValue(setting, useRecommended) ?? GetNumericTargetValue(setting, useRecommended);
+
+    // Returns the single display-unit recommended or default value for a NumericRange setting.
     internal static int? GetNumericTargetValue(Setting setting, bool useRecommended)
     {
         if (setting.Numeric is not { } numeric) return null;
@@ -83,6 +83,10 @@ internal static class RecommendedSettingsResolver
             ?? ContextValueFor(values, PowerContext.DC);
     }
 
+    // Builds the powercfg apply value. For a powercfg Selection, the recommended/default option is the state
+    // carrying a context-scoped role (Recommended / WindowsDefault, AC / DC); that index equals
+    // PowerCfgValues.OptionIndex for the per-mode value. For a NumericRange, the Numeric.Recommended /
+    // Numeric.WindowsDefault ContextValues are already in DISPLAY units, so they are handed over directly.
     internal static object? BuildPowerCfgApplyValue(Setting setting, bool useRecommended)
     {
         var pcfg = setting.Targets.OfType<PowerCfgTarget>().FirstOrDefault();

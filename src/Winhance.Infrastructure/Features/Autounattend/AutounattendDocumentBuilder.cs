@@ -68,7 +68,7 @@ internal static class AutounattendDocumentBuilder
             "Gives Each PC Its Own Computer Name");
         doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "File",
             new XAttribute("path", ScriptPaths.UnattendComputerNameScriptPath),
-            new XCData(AutounattendScripts.SetComputerName(context.Text(UniqueComputerName.NameSettingId)))));
+            SafeCData(AutounattendScripts.SetComputerName(context.Text(UniqueComputerName.NameSettingId)))));
     }
 
     private static void WriteWinhancementsScript(XDocument doc, AutounattendRenderContext context)
@@ -78,7 +78,7 @@ internal static class AutounattendDocumentBuilder
             "Runs Winhance Script System Wide Operations like App Uninstalls, HKLM Registry entries etc.");
         doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "File",
             new XAttribute("path", ScriptPaths.AutounattendScriptPath),
-            new XCData(context.WinhancementsScript)));
+            SafeCData(context.WinhancementsScript)));
     }
 
     private static void WriteUserScripts(XDocument doc, AutounattendRenderContext context)
@@ -87,8 +87,23 @@ internal static class AutounattendDocumentBuilder
         {
             doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "File",
                 new XAttribute("path", script.Path),
-                new XCData(script.Content)));
+                SafeCData(script.Content)));
         }
+    }
+
+    // An XML CDATA section cannot contain "]]>"; splitting across adjacent CDATA nodes keeps the XML
+    // well-formed and preserves the exact text on parse (XElement.Value / XmlElement.InnerText).
+    private static IEnumerable<XCData> SafeCData(string content)
+    {
+        const string marker = "]]>";
+        int start = 0;
+        int index;
+        while ((index = content.IndexOf(marker, start, StringComparison.Ordinal)) >= 0)
+        {
+            yield return new XCData(content[start..(index + 2)]);
+            start = index + 2;
+        }
+        yield return new XCData(content[start..]);
     }
 
     private static void WriteEmbeddedPictures(XDocument doc, AutounattendRenderContext context)

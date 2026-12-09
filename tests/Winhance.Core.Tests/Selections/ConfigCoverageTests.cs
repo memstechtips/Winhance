@@ -165,6 +165,38 @@ public class ConfigCoverageTests
     }
 
     [Fact]
+    public void Measure_PreReleaseVersionSuffix_MatchesSameReleaseVersion()
+    {
+        var file = FileWith((FeatureIds.Explorer, Music));
+        file.WinhanceVersion = "26.12.08-beta";
+
+        var coverage = ConfigCoverage.Measure(file, Shown(Music, Documents), "26.12.08");
+
+        coverage.IsComplete.Should().BeTrue();
+        coverage.Missing.Should().BeEmpty();
+        coverage.IsFromOlderVersion.Should().BeFalse();
+        coverage.IsFromNewerVersion.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Measure_NewerVersionConfig_FlagsNewerVersionAndDoesNotRetireUnknownSettings()
+    {
+        var file = FileWith(
+            (FeatureIds.Explorer, Music),
+            (FeatureIds.Explorer, "explorer-future-setting-27"));
+        file.WinhanceVersion = "27.01.01";
+
+        var coverage = ConfigCoverage.Measure(file, Shown(Music, Documents), "26.12.08");
+
+        coverage.IsFromNewerVersion.Should().BeTrue();
+        coverage.IsFromOlderVersion.Should().BeFalse();
+        coverage.Retired.Should().BeEmpty();
+        coverage.Missing.Should().BeEmpty();
+        coverage.CanUpdate.Should().BeFalse();
+        coverage.IsComplete.Should().BeTrue();
+    }
+
+    [Fact]
     public void Updated_StampsCurrentVersion_WhenProvided()
     {
         var file = FileWith((FeatureIds.Explorer, Music));

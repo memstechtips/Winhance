@@ -389,6 +389,7 @@ public class ConfigReviewOrchestrationService : IConfigReviewOrchestrationServic
         var filtered = new WinhanceConfigFile
         {
             Version = original.Version,
+            WinhanceVersion = original.WinhanceVersion,
             CreatedAt = original.CreatedAt,
             WindowsApps = original.WindowsApps,   // Apps are filtered by checkbox selection, not diffs
             ExternalApps = original.ExternalApps,

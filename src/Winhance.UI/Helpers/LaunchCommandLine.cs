@@ -174,6 +174,23 @@ internal static class LaunchCommandLine
         }
     };
 
+    public static bool HasHeadlessCliFlag(string[] args)
+    {
+        foreach (var arg in args)
+        {
+            if (arg is "--headless" or "--generate-autounattend"
+                || arg.StartsWith("--headless=", StringComparison.Ordinal)
+                || arg.StartsWith("--headless:", StringComparison.Ordinal)
+                || arg.StartsWith("--generate-autounattend=", StringComparison.Ordinal)
+                || arg.StartsWith("--generate-autounattend:", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // Help (-h, -?, /h, /?, --help, ?) and --version run without starting WinUI or touching the single-instance lock.
     internal static bool IsHelpOrVersion(string[] args)
     {

@@ -41,7 +41,7 @@ public static class Program
             var parseErrors = new List<string>();
             var launch = LaunchCommandLine.Parse(args, parseErrors.Add);
 
-            if (parseErrors.Count > 0 && args.Any(a => a is "--headless" or "--generate-autounattend"))
+            if (parseErrors.Count > 0 && LaunchCommandLine.HasHeadlessCliFlag(args))
             {
                 PInvoke.AttachConsole(uint.MaxValue);
                 foreach (var error in parseErrors)

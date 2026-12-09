@@ -422,4 +422,27 @@ public class WimImageFormatViewModelTests : IDisposable
         _sut.ShowMountFolderWarning.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task DetectImageFormatAsync_WhenSupersededByNewerCall_IgnoresStaleResult()
+    {
+        _sut.WorkingDirectory = "C:\\WorkDir";
+        var firstTcs = new TaskCompletionSource<ImageDetectionResult>();
+        var secondTcs = new TaskCompletionSource<ImageDetectionResult>();
+        _mockWimImageService
+            .SetupSequence(w => w.DetectAllImageFormatsAsync("C:\\WorkDir"))
+            .Returns(firstTcs.Task)
+            .Returns(secondTcs.Task);
+
+        var firstDetect = _sut.DetectImageFormatAsync();
+        var secondDetect = _sut.DetectImageFormatAsync();
+
+        secondTcs.SetResult(new ImageDetectionResult { WimInfo = Wim("Windows 11 Pro") });
+        await secondDetect;
+
+        firstTcs.SetResult(new ImageDetectionResult { WimInfo = Wim("Windows 11 Home", "Windows 11 Pro") });
+        await firstDetect;
+
+        _sut.EditionChoices.Select(e => e.Name).Should().Equal("Windows 11 Pro");
+        _sut.SelectedEdition!.Name.Should().Be("Windows 11 Pro");
+    }
 }

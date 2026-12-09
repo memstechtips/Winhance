@@ -266,7 +266,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
             bool isNoOpSelection = setting.Control == ControlKind.Selection
                 && selectionValue is int idx
                 && idx >= 0 && idx < setting.States.Count
-                && setting.States[idx] is { Set.Count: 0, Effects.Count: 0 };
+                && setting.States[idx].WritesNothing;
             bool requiresConfirmation = setting.Apply.RequiresConfirmation && !isNoOpSelection;
             bool isNumericRange = setting.Control == ControlKind.Slider;
             bool isAction = setting.Control == ControlKind.Action;

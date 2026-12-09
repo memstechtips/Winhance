@@ -701,7 +701,7 @@ public class AppStagingServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task StageAsync_SkipsWinhanceSelfPackageAndDeletesAnyPriorStagedFolder()
+    public async Task StageAsync_WinhanceSelfPackage_SkipsAndDeletesPriorStagedFolder()
     {
         Directory.CreateDirectory(Path.Combine(_apps, "winget-memstechtips.Winhance", "x64"));
         WinGetDownloads(forAllUsers: true, "vlc.msi", WixManifest);

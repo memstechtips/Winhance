@@ -596,7 +596,7 @@ public class AppInstallationServiceTests
     }
 
     [Fact]
-    public async Task InstallOnNewPcAsync_SkipsWinhanceSelfPackageWithoutRunningStagedOrOnlineInstall()
+    public async Task InstallOnNewPcAsync_WinhanceSelfPackage_SkipsStagedAndOnlineInstall()
     {
         var sut = CreateSut();
         var self = new ItemDefinition

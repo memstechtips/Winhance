@@ -8,6 +8,7 @@ using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.Core.Features.WimUtil.Interfaces;
 using Winhance.Core.Features.WimUtil.Models;
 using Winhance.Infrastructure.Features.Autounattend.Helpers;
@@ -18,6 +19,7 @@ internal sealed class HeadlessCliService(
     ICatalogSettingsRegistry registry,
     IConfigMigrationService migration,
     IFileSystemService files,
+    IFileStore fileStore,
     IAutounattendReader autounattendReader,
     IAutounattendWriter autounattendWriter,
     IAnswerFileValidator validator,
@@ -26,7 +28,12 @@ internal sealed class HeadlessCliService(
     IWindowsAppsService windowsAppsService,
     IWindowsAppUninstallService windowsAppUninstallService,
     IExternalAppsService externalAppsService,
+    IInstallOptionsService installOptionsService,
     IAppInstallationService appInstallationService,
+    IWindowsUIManagementService uiManagement,
+    IExplorerRestartService explorerRestartService,
+    IPendingRestartService pendingRestartService,
+    IProcessRestartManager processRestartManager,
     ILogService log) : IHeadlessCliService
 {
     private const string SystemUserScriptSettingId = "autounattend-user-script-system";
@@ -117,34 +124,51 @@ internal sealed class HeadlessCliService(
             return 1;
         }
 
-        set = withAllScripts;
+        set = (await fileStore.LoadAsync(withAllScripts).ConfigureAwait(false)).WithOnlySelectedPicture();
 
         var fullOutput = Path.GetFullPath(request.OutputPath);
         if (Path.GetDirectoryName(fullOutput) is { Length: > 0 } outputDir)
             files.CreateDirectory(outputDir);
 
-        await autounattendWriter.WriteAsync(set, scope, request.OutputPath).ConfigureAwait(false);
-
         if (request.Validate)
         {
-            var report = await validator.ValidateAsync(request.OutputPath, ct).ConfigureAwait(false);
-            bool hasErrors = false;
-            foreach (var finding in report.Findings)
+            string tempPath = request.OutputPath + ".tmp-" + Guid.NewGuid().ToString("N");
+            try
             {
-                string line = $"[{finding.Severity}] {finding.Rule} ({finding.Location}): {finding.Detail}";
-                if (finding.Severity == AnswerFileSeverity.Error)
-                {
-                    hasErrors = true;
-                    await error.WriteLineAsync(line).ConfigureAwait(false);
-                }
-                else
-                {
-                    await output.WriteLineAsync(line).ConfigureAwait(false);
-                }
-            }
+                await autounattendWriter.WriteAsync(set, scope, tempPath).ConfigureAwait(false);
 
-            if (hasErrors)
-                return 1;
+                var report = await validator.ValidateAsync(tempPath, ct).ConfigureAwait(false);
+                bool hasErrors = false;
+                foreach (var finding in report.Findings)
+                {
+                    string line = $"[{finding.Severity}] {finding.Rule} ({finding.Location}): {finding.Detail}";
+                    if (finding.Severity == AnswerFileSeverity.Error)
+                    {
+                        hasErrors = true;
+                        await error.WriteLineAsync(line).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await output.WriteLineAsync(line).ConfigureAwait(false);
+                    }
+                }
+
+                if (hasErrors)
+                    return 1;
+
+                if (files.FileExists(request.OutputPath))
+                    files.SetFileAttributes(request.OutputPath, FileAttributes.Normal);
+                files.MoveFileReplacing(tempPath, request.OutputPath);
+            }
+            finally
+            {
+                if (files.FileExists(tempPath))
+                    files.DeleteFile(tempPath);
+            }
+        }
+        else
+        {
+            await autounattendWriter.WriteAsync(set, scope, request.OutputPath).ConfigureAwait(false);
         }
 
         await output.WriteLineAsync($"Generated autounattend.xml: {request.OutputPath}").ConfigureAwait(false);
@@ -170,41 +194,93 @@ internal sealed class HeadlessCliService(
 
         await registry.InitializeAsync().ConfigureAwait(false);
 
-        using var _ = configImportState.Begin();
         // Non-interactive: confirm gated settings without opting into the "also apply recommended" pass.
         static Task<(bool confirmed, bool checkboxResult)> ConfirmAsync(string settingId, object? value) =>
             Task.FromResult((true, false));
 
         bool allSucceeded = true;
         int sectionsApplied = 0;
+        IReadOnlyList<string> notApplied;
 
-        foreach (var (group, feature, section, _) in config.SettingSections())
+        var importScope = configImportState.Begin();
+        configImportState.SourceName = Path.GetFileName(configPath);
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            if (!section.IsIncluded || section.Items.Count == 0)
-                continue;
-
-            bool sectionOk = await applicationBridge
-                .ApplyConfigurationSectionAsync(section, $"{group}.{feature}", ConfirmAsync)
-                .ConfigureAwait(false);
-            sectionsApplied++;
-            if (!sectionOk)
+            using (processRestartManager.CoalesceBroadcasts())
             {
-                allSucceeded = false;
-                await error.WriteLineAsync($"Failed to apply one or more settings in {group}.{feature}.").ConfigureAwait(false);
+                foreach (var (group, feature, section, items) in config.SettingSections())
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (section is null || items.Count == 0)
+                        continue;
+
+                    var sectionToApply = section.Items is null || section.Items.Count != items.Count
+                        ? new ConfigSection { IsIncluded = section.IsIncluded, Items = items }
+                        : section;
+
+                    bool sectionOk = await applicationBridge
+                        .ApplyConfigurationSectionAsync(sectionToApply, $"{group}.{feature}", ConfirmAsync)
+                        .ConfigureAwait(false);
+                    sectionsApplied++;
+                    if (!sectionOk)
+                    {
+                        allSucceeded = false;
+                        await error.WriteLineAsync($"Failed to apply one or more settings in {group}.{feature}.").ConfigureAwait(false);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            notApplied = configImportState.TakeNotApplied();
+            importScope.Dispose();
+        }
+
+        foreach (var item in notApplied)
+            await output.WriteLineAsync($"Not applied: {item}").ConfigureAwait(false);
+
+        if (sectionsApplied > 0)
+        {
+            uiManagement.BroadcastRegionalSettingChange();
+            if (processRestartManager is ProcessRestartManager restartManager)
+                await restartManager.LastBroadcastTask.ConfigureAwait(false);
+        }
+
+        if (sectionsApplied > 0 || pendingRestartService.IsPending)
+        {
+            if (uiManagement.IsProcessRunning("explorer"))
+            {
+                var restartResult = await explorerRestartService.RestartAsync().ConfigureAwait(false);
+                if (restartResult?.Success == true)
+                {
+                    await output.WriteLineAsync("Restarted Explorer.").ConfigureAwait(false);
+                }
+                else
+                {
+                    await output.WriteLineAsync(
+                        $"Warning: Explorer restart did not complete ({restartResult?.ErrorMessage ?? "unknown error"}); restart Explorer or sign out for shell changes to take effect.")
+                        .ConfigureAwait(false);
+                }
+            }
+            else
+            {
+                await output.WriteLineAsync(
+                    "Explorer is not running; skipped Explorer restart. Shell changes will take effect when Explorer starts.")
+                    .ConfigureAwait(false);
             }
         }
 
-        if (config.WindowsApps.IsIncluded && config.WindowsApps.Items.Count > 0)
+        if (config.WindowsApps?.Items is { Count: > 0 } windowsAppItems)
         {
-            var selectedIds = config.WindowsApps.Items
-                .Where(item => item.IsSelected == true && !string.IsNullOrEmpty(item.Id))
-                .Select(item => item.Id)
+            var selectedIds = windowsAppItems
+                .Where(item => item is not null && item.IsSelected != false && !string.IsNullOrEmpty(item.Id))
+                .Select(item => item.Id!)
                 .ToList();
 
             var toRemove = new List<ItemDefinition>();
             foreach (var appId in selectedIds)
             {
+                ct.ThrowIfCancellationRequested();
                 var app = await windowsAppsService.GetAppByIdAsync(appId).ConfigureAwait(false);
                 if (app is not null)
                     toRemove.Add(app);
@@ -229,43 +305,70 @@ internal sealed class HeadlessCliService(
             }
         }
 
-        if (config.ExternalApps.IsIncluded && config.ExternalApps.Items.Count > 0)
+        if (config.ExternalApps?.Items is { Count: > 0 } externalAppItems)
         {
-            var catalog = (await externalAppsService.GetAppsAsync().ConfigureAwait(false)).ToList();
-            var selectedIds = config.ExternalApps.Items
-                .Where(item => item.IsSelected == true && !string.IsNullOrEmpty(item.Id))
-                .Select(item => item.Id)
+            var selectedIds = externalAppItems
+                .Where(item => item is not null && item.IsSelected != false && !string.IsNullOrEmpty(item.Id))
+                .Select(item => item.Id!)
                 .ToList();
 
-            int installedCount = 0;
-            foreach (var appId in selectedIds)
+            if (selectedIds.Count > 0)
             {
-                ct.ThrowIfCancellationRequested();
-                var app = catalog.FirstOrDefault(item => string.Equals(item.Id, appId, StringComparison.Ordinal))
-                    ?? PackageSearchItem.FromId(appId);
-                if (app is null)
-                {
-                    allSucceeded = false;
-                    await error.WriteLineAsync($"External app '{appId}' was not found in catalog.").ConfigureAwait(false);
-                    continue;
-                }
+                var catalog = (await externalAppsService.GetAppsAsync().ConfigureAwait(false)).ToList();
 
-                var installResult = await appInstallationService
-                    .InstallAppAsync(app, shouldRemoveFromBloatScript: false)
-                    .ConfigureAwait(false);
-                if (!installResult.Success)
+                if (config.AppInstallOptions is { } carriedInstallOptions)
+                    installOptionsService.BeginSession(carriedInstallOptions);
+
+                try
                 {
-                    allSucceeded = false;
-                    await error.WriteLineAsync($"Failed to install '{app.Name}': {installResult.ErrorMessage}").ConfigureAwait(false);
+                    int installedCount = 0;
+                    foreach (var appId in selectedIds)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if (WinhancePackageIdentity.IsSelf(appId))
+                        {
+                            await output.WriteLineAsync($"Skipping self-installation for '{appId}'.").ConfigureAwait(false);
+                            continue;
+                        }
+
+                        var app = catalog.FirstOrDefault(item => string.Equals(item.Id, appId, StringComparison.Ordinal))
+                            ?? PackageSearchItem.FromId(appId);
+                        if (app is null)
+                        {
+                            allSucceeded = false;
+                            await error.WriteLineAsync($"External app '{appId}' was not found in catalog.").ConfigureAwait(false);
+                            continue;
+                        }
+
+                        if (WinhancePackageIdentity.IsSelf(app))
+                        {
+                            await output.WriteLineAsync($"Skipping self-installation for '{app.Name}' ({app.Id}).").ConfigureAwait(false);
+                            continue;
+                        }
+
+                        var installResult = await appInstallationService
+                            .InstallAppAsync(app, shouldRemoveFromBloatScript: false)
+                            .ConfigureAwait(false);
+                        if (!installResult.Success)
+                        {
+                            allSucceeded = false;
+                            await error.WriteLineAsync($"Failed to install '{app.Name}': {installResult.ErrorMessage}").ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            installedCount++;
+                        }
+                    }
+
+                    if (installedCount > 0)
+                        await output.WriteLineAsync($"Installed {installedCount} external app(s).").ConfigureAwait(false);
                 }
-                else
+                finally
                 {
-                    installedCount++;
+                    if (config.AppInstallOptions is not null)
+                        installOptionsService.EndSession();
                 }
             }
-
-            if (installedCount > 0)
-                await output.WriteLineAsync($"Installed {installedCount} external app(s).").ConfigureAwait(false);
         }
 
         await output.WriteLineAsync($"Applied config '{configPath}' ({sectionsApplied} setting section(s)).").ConfigureAwait(false);
@@ -281,6 +384,15 @@ internal sealed class HeadlessCliService(
             if (config is null)
             {
                 await error.WriteLineAsync($"Config file '{configPath}' is empty or invalid.").ConfigureAwait(false);
+                return null;
+            }
+
+            if (!string.Equals(config.Version, "2.0", StringComparison.Ordinal))
+            {
+                string versionText = string.IsNullOrWhiteSpace(config.Version) ? "unknown" : config.Version;
+                await error.WriteLineAsync(
+                    $"Unsupported configuration file version ({versionText}) in '{configPath}'. Expected version 2.0.")
+                    .ConfigureAwait(false);
                 return null;
             }
 

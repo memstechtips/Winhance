@@ -966,7 +966,7 @@ public class ApplyOpScriptEmitterTests
     }
 
     [Fact]
-    public void AnswerFileScript_ExcludesWinhanceSelfFromExternalAppIds()
+    public void Emit_WinhanceSelfInExternalApps_ExcludesSelfFromExternalAppIds()
     {
         var result = EmitAppIdsScript(
             new AppChoice("winget-memstechtips.Winhance", "Winhance", null, null, null, "memstechtips.Winhance"),
@@ -1125,5 +1125,46 @@ public class ApplyOpScriptEmitterTests
 
         UserText(r).Should().NotContain("calc");
         r.Warnings.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void Emit_UnicodeUtf8BeforeSystemLocale_EmitsUtf8CodePagesAfterSystemLocale()
+    {
+        var provider = new Mock<IOptionProvider>();
+        provider.Setup(p => p.Accepts(It.IsAny<Setting>(), "en-US")).Returns(true);
+        provider.Setup(p => p.ValueFor(OptionValue.SystemLocaleId, "en-US")).Returns("0409");
+        provider.Setup(p => p.ValueFor(OptionValue.AnsiCodePage, "en-US")).Returns("1252");
+        provider.Setup(p => p.ValueFor(OptionValue.OemCodePage, "en-US")).Returns("437");
+        provider.Setup(p => p.ValueFor(OptionValue.MacCodePage, "en-US")).Returns("10000");
+
+        var byFeature = new Dictionary<string, IReadOnlyList<Setting>>
+        {
+            [ParityCatalog.FeatureId] =
+            [
+                SettingCatalog.ById["region-unicode-utf8"],
+                SettingCatalog.ById["region-system-locale"],
+            ],
+        };
+        var emitter = new ApplyOpScriptEmitter(_log.Object, new FakeOptionProviderRegistry(provider.Object));
+
+        var result = emitter.Emit(
+            new SelectionSet(
+                [
+                    new SettingChoice("region-unicode-utf8", new ChoiceValue.Toggle(true)),
+                    new SettingChoice("region-system-locale", new ChoiceValue.Keyed("en-US", "English (United States)")),
+                ],
+                NoApps,
+                NoApps),
+            byFeature,
+            ParityCatalog.Build,
+            SystemIndent,
+            UserIndent);
+
+        var text = SystemText(result);
+        var legacyAcp = text.IndexOf("-Name 'ACP' -Type 'String' -Value '1252'", StringComparison.Ordinal);
+        var utf8Acp = text.IndexOf("-Name 'ACP' -Type 'String' -Value '65001'", StringComparison.Ordinal);
+        legacyAcp.Should().BeGreaterThanOrEqualTo(0);
+        utf8Acp.Should().BeGreaterThan(legacyAcp);
+        result.Warnings.Should().BeEmpty();
     }
 }

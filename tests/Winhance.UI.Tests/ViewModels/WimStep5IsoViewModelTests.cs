@@ -1710,6 +1710,25 @@ public class WimStep5IsoViewModelTests
     }
 
     [Fact]
+    public async Task CreateMediaCommand_DuringSetupKeepTickedAndConvertFormat_RaisesImageFormatChangedOnce()
+    {
+        ArrangeDuringSetupEditions(KeepOption(LocKey.Setting.AutounattendMediaEditions.Option2),
+            new ChoiceValue.Keys(["Windows 11 Home", "Windows 11 Pro"]), 4);
+        _sut.ShowMediaFormat(ImageFormat.Wim, bothExist: false);
+        _sut.SelectEsdFormatCommand.Execute(null);
+        _mockWimImageService
+            .Setup(w => w.ConvertImageAsync("C:\\WorkDir", ImageFormat.Esd,
+                It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var formatChangedCount = 0;
+        _sut.ImageFormatChanged += (_, _) => formatChangedCount++;
+
+        await _sut.CreateMediaCommand.ExecuteAsync(null);
+
+        formatChangedCount.Should().Be(1);
+    }
+
+    [Fact]
     public async Task CreateMediaCommand_DuringSetupExportFails_DoesNotRaiseImageFormatChanged()
     {
         ArrangeDuringSetupEditions(KeepOption(LocKey.Setting.AutounattendMediaEditions.Option1), null, 4);

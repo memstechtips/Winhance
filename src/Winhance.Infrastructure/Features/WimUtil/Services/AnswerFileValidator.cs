@@ -11,6 +11,7 @@ using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.SoftwareApps.Catalogs;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.Infrastructure.Features.Autounattend;
+using Winhance.Infrastructure.Features.Autounattend.Services;
 
 namespace Winhance.Infrastructure.Features.WimUtil.Services;
 
@@ -281,7 +282,7 @@ internal sealed class AnswerFileValidator(IFileSystemService files, IPowerShellR
             return;
 
         bool removesStore = scripts.Values.Any(s => s.Contains("Microsoft.WindowsStore", StringComparison.OrdinalIgnoreCase));
-        bool disablesUpdates = scripts.Values.Any(s => s.Contains("Applying Windows Update Disabled mode hardening", StringComparison.OrdinalIgnoreCase));
+        bool disablesUpdates = scripts.Values.Any(s => s.Contains(WinhancementsScriptBuilder.WindowsUpdateDisabledHardeningMarker, StringComparison.OrdinalIgnoreCase));
         if (!removesStore && !disablesUpdates)
             return;
 

@@ -459,6 +459,43 @@ public class CatalogValidatorTests
         Assert.Empty(CatalogValidator.Validate(s));
     }
 
+    [Theory]
+    [InlineData("Minutes")]
+    [InlineData("Hours")]
+    public void Validate_RegistryNumericWithScaledUnit_ReturnsError(string units)
+    {
+        var s = Make(new[] { Reg("Delay", "Delay") }, Array.Empty<SettingState>()) with
+        {
+            Numeric = new Numeric { Min = 0, Max = 60, Units = units },
+        };
+        Assert.Contains(CatalogValidator.Validate(s), e => e.Message.Contains("scaled unit"));
+    }
+
+    [Theory]
+    [InlineData("Milliseconds")]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Validate_RegistryNumericWithIdentityUnit_IsValid(string? units)
+    {
+        var s = Make(new[] { Reg("Delay", "Delay") }, Array.Empty<SettingState>()) with
+        {
+            Numeric = new Numeric { Min = 0, Max = 60000, Units = units },
+        };
+        Assert.Empty(CatalogValidator.Validate(s));
+    }
+
+    [Fact]
+    public void Validate_PowerCfgNumericWithScaledUnit_IsValid()
+    {
+        var s = Make(
+            new[] { new PowerCfgTarget("Power", "0012ee47-9041-4b5d-9b77-535fba8b1442", "6738e2c4-e8a5-4a42-b16a-e040e769756e", PowerModeSupport.Separate) { Units = "Seconds" } },
+            Array.Empty<SettingState>()) with
+        {
+            Numeric = new Numeric { Min = 0, Max = 60, Units = "Minutes" },
+        };
+        Assert.Empty(CatalogValidator.Validate(s));
+    }
+
     private static Setting WithId(string id, IReadOnlyList<SettingState> states) =>
         new()
         {

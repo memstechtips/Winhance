@@ -2952,7 +2952,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         setting is { Control: ControlKind.Selection }
         && value is int idx
         && idx >= 0 && idx < setting.States.Count
-        && setting.States[idx] is { Set.Count: 0, Effects.Count: 0 };
+        && setting.States[idx].WritesNothing;
 
     // Null when this input carries a value shape the config format cannot represent - which the authoring strategy
     // reports rather than swallowing.
@@ -3064,6 +3064,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
         MarkChangedThisSession();
         ComputeBadgeState();
+        RefreshTechnicalDetails();
 
         if (result.Outcome == SettingWriteOutcome.Applied)
             ShowRestartBannerIfNeeded();

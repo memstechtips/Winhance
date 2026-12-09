@@ -56,6 +56,7 @@ internal class BulkSettingsActionService(
                         IsActive = true
                     });
 
+                    bool wroteNothing = false;
                     if (TwoState.Is(setting.Control))
                     {
                         // The build-aware reset engine (ApplyRequestResolver) resolves the per-OS default from its
@@ -95,6 +96,7 @@ internal class BulkSettingsActionService(
                             var defaultIndex = RecommendedSettingsResolver.GetDefaultIndex(setting, currentBuild);
                             if (defaultIndex is int idx)
                             {
+                                wroteNothing = idx >= 0 && idx < setting.States.Count && setting.States[idx].WritesNothing && setting.States.Any(s => !s.WritesNothing);
                                 await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
                                 {
                                     SettingId = setting.Id,
@@ -114,8 +116,7 @@ internal class BulkSettingsActionService(
                         // BuildPowerCfgApplyValue. GATED to Slider so power-plan-selection - whose DERIVED Control is
                         // KeyedSelection (Options) - is NOT reset here (no static default), and is likewise
                         // left out of the affected list (HasDefaultValue is false for it).
-                        var valueToApply = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: false)
-                            ?? RecommendedSettingsResolver.GetNumericTargetValue(setting, useRecommended: false);
+                        var valueToApply = RecommendedSettingsResolver.BuildNumericApplyValue(setting, useRecommended: false);
                         await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
                         {
                             SettingId = setting.Id,
@@ -127,7 +128,8 @@ internal class BulkSettingsActionService(
                     }
 
                     applied++;
-                    appliedForRestart.Add(setting);
+                    if (!wroteNothing)
+                        appliedForRestart.Add(setting);
                     logService.Log(LogLevel.Debug, $"Reset to default for '{setting.Id}'");
                 }
                 catch (Exception ex)

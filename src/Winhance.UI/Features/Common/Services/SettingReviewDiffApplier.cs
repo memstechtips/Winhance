@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
@@ -206,47 +205,23 @@ public class SettingReviewDiffApplier(
 
             case InputType.NumericRange:
             {
+                if (viewModel.Setting is null)
+                    return (false, string.Empty, string.Empty);
+
                 var currentVal = currentState.CurrentValue is int cv ? cv : viewModel.NumericValue;
-                if (configItem.PowerSettings != null)
+                int? targetVal = ConfigFileMapper.DecodeValue(viewModel.Setting, configItem) switch
                 {
-                    // Power settings have AC/DC values - show AC for display
-                    if (TryPowerSettingInt(configItem.PowerSettings, "ACValue", out var acInt))
-                    {
-                        if (currentVal != acInt)
-                            return (true, currentVal.ToString(), acInt.ToString());
-                    }
-                    else if (TryPowerSettingInt(configItem.PowerSettings, "Value", out var singleInt))
-                    {
-                        if (currentVal != singleInt)
-                            return (true, currentVal.ToString(), singleInt.ToString());
-                    }
-                }
+                    ChoiceValue.AcDcNumber acDc => acDc.Ac,
+                    ChoiceValue.Number num => num.Value,
+                    _ => null,
+                };
+                if (targetVal is int tv && currentVal != tv)
+                    return (true, currentVal.ToString(), tv.ToString());
                 return (false, string.Empty, string.Empty);
             }
 
             default:
                 return (false, string.Empty, string.Empty);
-        }
-    }
-
-    private static bool TryPowerSettingInt(IReadOnlyDictionary<string, object> dict, string key, out int value)
-    {
-        value = 0;
-        if (!dict.TryGetValue(key, out var raw) || raw is null)
-            return false;
-        switch (raw)
-        {
-            case int i:
-                value = i;
-                return true;
-            case long l:
-                value = (int)l;
-                return true;
-            case JsonElement je when je.ValueKind == JsonValueKind.Number && je.TryGetInt32(out var ji):
-                value = ji;
-                return true;
-            default:
-                return false;
         }
     }
 

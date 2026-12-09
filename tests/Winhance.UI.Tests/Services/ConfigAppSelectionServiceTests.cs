@@ -4,6 +4,7 @@ using Moq;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Services;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
@@ -357,6 +358,36 @@ public class ConfigAppSelectionServiceTests
         notInstalled.IsSelected.Should().BeFalse();
         withPackage.IsSelected.Should().BeTrue();
         withoutPackage.IsSelected.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SelectInstalledStateAsync_WinhanceInstalled_NeverSelectsWinhance()
+    {
+        var winhanceByDefinition = CreateAppItemViewModel(
+            "winhance", "Winhance", winGetPackageId: [WinhancePackageIdentity.WinGetPackageId]);
+        winhanceByDefinition.IsInstalled = true;
+        winhanceByDefinition.IsSelected = true;
+
+        var winhanceOther = OtherInstalledApp(
+            new InstalledApp("reg:machine:Winhance", "Winhance", InstalledAppKind.Program)
+            {
+                WinGetId = WinhancePackageIdentity.WinGetPackageId,
+            });
+
+        var otherApp = CreateAppItemViewModel("other", "Other App");
+        otherApp.IsInstalled = true;
+
+        _mockWindowsAppsVM.Setup(v => v.IsInitialized).Returns(true);
+        _mockWindowsAppsVM.Setup(v => v.Items).Returns(new ObservableCollection<AppItemViewModel>());
+        _mockExternalAppsVM.Setup(v => v.IsInitialized).Returns(true);
+        _mockExternalAppsVM.Setup(v => v.Items).Returns(
+            new ObservableCollection<AppItemViewModel> { winhanceByDefinition, winhanceOther, otherApp });
+
+        await CreateService().SelectInstalledStateAsync();
+
+        winhanceByDefinition.IsSelected.Should().BeFalse();
+        winhanceOther.IsSelected.Should().BeFalse();
+        otherApp.IsSelected.Should().BeTrue();
     }
 
     private AppItemViewModel OtherInstalledApp(InstalledApp app) =>

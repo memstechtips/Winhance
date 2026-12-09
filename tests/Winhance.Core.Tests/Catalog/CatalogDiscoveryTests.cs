@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using Winhance.Core.Features.Common.Catalog;
+using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Xunit;
 using Winhance.TestSupport;
@@ -120,6 +121,25 @@ public class CatalogDiscoveryTests
             // targets/states are ignored when a detector is present
         };
         Assert.Equal("Show all", CatalogDiscovery.Detect(setting, new FakeCtx()).Label);
+    }
+
+    [Fact]
+    public void Detect_CustomDetectorWithMalformedRegTarget_ReportsMalformedBeforeDetectorRuns()
+    {
+        var setting = new Setting
+        {
+            Id = "s", Display = new() { Name = TestKeys.Of("s"), Description = TestKeys.Of("s") },
+            Targets = new Target[]
+            {
+                new RegTarget("FolderType", TestPaths, "FolderType", RegistryValueKind.String) { CompositeStringKey = "Type" },
+            },
+            Detector = new FixedDetector("Custom"),
+        };
+
+        var detection = CatalogDiscovery.Detect(setting, new FakeCtx((_, _) => 1));
+
+        Assert.Equal(SettingDetectionOutcome.Malformed, detection.Outcome);
+        Assert.Null(detection.Label);
     }
 
     [Theory]

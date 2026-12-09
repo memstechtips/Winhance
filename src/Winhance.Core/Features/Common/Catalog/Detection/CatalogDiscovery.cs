@@ -9,7 +9,16 @@ public static class CatalogDiscovery
     public static SettingDetection Detect(Setting setting, IDetectionContext context, PowerContext powerContext = PowerContext.AC)
     {
         if (setting.Detector is { } detector)
+        {
+            foreach (var target in setting.Targets)
+            {
+                if (target.AppliesTo.Count > 0 && !target.AppliesTo.Any(r => r.Contains(context.CurrentBuild)))
+                    continue;
+                if (target is RegTarget reg && !reg.ApplyOnly && RegTargetReader.Read(reg, context).KindMismatch)
+                    return SettingDetection.Malformed(DescribeKindMismatch(reg, context));
+            }
             return SettingDetection.FromLabel(detector.Detect(setting, context));
+        }
 
         var readings = new DictReadings();
         var activeKeys = new HashSet<string>();
@@ -177,7 +186,7 @@ public static class CatalogDiscovery
         _ => null,
     };
 
-    private sealed class DictReadings : IStateReadings
+    internal sealed class DictReadings : IStateReadings
     {
         private readonly Dictionary<string, (object? Value, bool Present)> _readings = new();
 

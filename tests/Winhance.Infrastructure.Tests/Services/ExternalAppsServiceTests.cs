@@ -194,6 +194,58 @@ public class ExternalAppsServiceTests
     }
 
     [Fact]
+    public async Task InstallAppAsync_StoreFailsAndPolicyChangeFails_DoesNotRetryInstall()
+    {
+        var consent = new Mock<IInstallConsent>();
+        var settingApp = new Mock<ISettingApplicationService>();
+        var stateProvider = new Mock<ICatalogSettingStateProvider>();
+
+        consent.Setup(c => c.AllowUpdatePolicyChangeAsync("WhatsApp")).ReturnsAsync(true);
+        stateProvider.Setup(s => s.GetStatesAsync(It.IsAny<IReadOnlyList<Winhance.Core.Features.Common.Catalog.Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>
+            {
+                ["updates-policy-mode"] = new SettingStateResult { Success = true, CurrentValue = 3 },
+            });
+        settingApp.Setup(s => s.ApplySettingAsync(It.IsAny<ApplySettingRequest>()))
+            .ReturnsAsync(OperationResult.Failed("Access denied"));
+
+        var sut = new ExternalAppsService(
+            _logService.Object,
+            _winGetPackageInstaller.Object,
+            _winGetDetectionService.Object,
+            _externalAppUninstallService.Object,
+            _directDownloadService.Object,
+            _taskProgressService.Object,
+            _chocolateyService.Object,
+            _interactiveUserService.Object,
+            _fileSystemService.Object,
+            _processExecutor.Object,
+            _changeHistoryService.Object,
+            _installOptions.Object,
+            consent.Object,
+            settingApp.Object,
+            stateProvider.Object);
+
+        var item = new ItemDefinition
+        {
+            Id = "external-app-whatsapp",
+            Name = "WhatsApp",
+            Description = "WhatsApp",
+            MsStoreId = "9NKSQGP7F2NH",
+        };
+        _winGetPackageInstaller.Setup(x => x.InstallPackageAsync(
+                "9NKSQGP7F2NH", "msstore", "WhatsApp", It.IsAny<string?>(), It.IsAny<InstallOptions>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PackageInstallResult.Failed(InstallFailureReason.TimedOut, "Store timed out"));
+
+        var result = await sut.InstallAppAsync(item);
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Be("Store timed out");
+        _winGetPackageInstaller.Verify(x => x.InstallPackageAsync(
+            "9NKSQGP7F2NH", "msstore", "WhatsApp", It.IsAny<string?>(), It.IsAny<InstallOptions>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task InstallAppAsync_RequiresDirectDownload_UsesDirectDownloadService()
     {
         var sut = CreateSut();

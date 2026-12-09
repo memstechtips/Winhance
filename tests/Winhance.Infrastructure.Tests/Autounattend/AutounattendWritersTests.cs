@@ -736,29 +736,34 @@ public class AutounattendWritersTests
     }
 
     [Fact]
-    public void Write_CultureWithNoLcid_EmitsFallbackInputLocale()
+    public void Write_NoLcidCultureWithKnownLanguage_FallsBackToLanguageSpecificLcid()
     {
-        // ICU and NLS disagree on which cultures have no LCID, so the culture is found at run time, not named.
+        var doc = WriteRegion(
+            new SettingChoice("region-format", new ChoiceValue.Keyed("en-150", "English (Europe)")),
+            new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed("0000040C", "French")));
+
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
+            .Elements().Select(e => (e.Name.LocalName, e.Value)).Should().Equal(
+                ("InputLocale", "0409:0000040C"),
+                ("UserLocale", "en-150"));
+    }
+
+    [Fact]
+    public void Write_NoLcidCultureWithoutLanguageLcid_FallsBackToKlidLcid()
+    {
+        // Pick a specific culture whose neutral parent also has no LCID so language-specific fallback
+        // yields NoLcid and the writer must fall back to the keyboard layout's LCID (0407).
         var culture = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
-            .First(c => c.LCID == TimeRegionLanguageService.NoLcid);
+            .First(c => c.LCID == TimeRegionLanguageService.NoLcid
+                && c.Parent.LCID == TimeRegionLanguageService.NoLcid);
+
         var doc = WriteRegion(
             new SettingChoice("region-format", new ChoiceValue.Keyed(culture.Name, culture.EnglishName)),
             new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed("00000407", "German")));
 
-        var expectedLcid = 0x0407;
-        try
-        {
-            var languageLcid = CultureInfo.CreateSpecificCulture(culture.TwoLetterISOLanguageName).LCID;
-            if (languageLcid != TimeRegionLanguageService.NoLcid)
-                expectedLcid = languageLcid;
-        }
-        catch (CultureNotFoundException)
-        {
-        }
-
         ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
             .Elements().Select(e => (e.Name.LocalName, e.Value)).Should().Equal(
-                ("InputLocale", $"{expectedLcid:X4}:00000407"),
+                ("InputLocale", "0407:00000407"),
                 ("UserLocale", culture.Name));
     }
 
@@ -978,6 +983,8 @@ public class AutounattendWritersTests
     [InlineData("$$VT_WINDOWS_DISK_1ST_NONUSB$$", "$$VT_WINDOWS_DISK_1ST_NONUSB$$")]
     [InlineData("", "0")]
     [InlineData("   ", "0")]
+    [InlineData("<0>", "0")]
+    [InlineData("disk 0", "0")]
     public void Write_DiskNumber_ReachesTheWipedDiskAndTheInstallTarget(string typed, string expected)
     {
         var doc = Write(
@@ -1345,5 +1352,30 @@ public class AutounattendWritersTests
         xml.Should().Contain("\r\n    <component ");
         var act = () => XDocument.Parse(xml);
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void Serialize_UserScriptContainingCdataTerminator_SplitsCdataAndRoundTripsIdentically()
+    {
+        const string scriptContent = "$xml = '<root><![CDATA[hello]]></root>'\nWrite-Host 'done'";
+        var set = SetWith(new SettingChoice(
+            "autounattend-user-script-system",
+            new ChoiceValue.List(
+            [
+                new ChoiceValue.ListRow(new Dictionary<string, string>
+                {
+                    ["type"] = "0",
+                    ["script"] = scriptContent,
+                }),
+            ])));
+
+        var doc = AutounattendDocumentBuilder.Build(new AutounattendRenderContext("Write-Host 'carried'", "0.0.0", set));
+        var xml = AutounattendDocumentBuilder.Serialize(doc);
+
+        xml.Should().Contain("]]]]><![CDATA[>");
+        var parsed = XDocument.Parse(xml);
+        var userScriptFile = parsed.Extensions().Elements(X + "File")
+            .Single(f => f.Attribute("path")!.Value == ScriptPaths.UnattendUserScriptsDirectory + @"\System-1.ps1");
+        userScriptFile.Value.Should().Be(scriptContent);
     }
 }

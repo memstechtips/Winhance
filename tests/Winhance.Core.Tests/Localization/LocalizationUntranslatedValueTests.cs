@@ -20,13 +20,13 @@ public class LocalizationUntranslatedValueTests
 
     public LocalizationUntranslatedValueTests(ITestOutputHelper output) => _output = output;
 
-    // The 11 shipped languages not written in Latin script. Sharing vocabulary with English is what makes an
+    // The 12 shipped languages not written in Latin script. Sharing vocabulary with English is what makes an
     // identical value defensible, and none of these can do it: an Arabic, Greek, Hebrew, Devanagari, CJK or
     // Cyrillic value that matches English byte for byte was copied, not written. A brand name or a number
     // still can, which is what UntranslatableKeys is for.
     private static readonly HashSet<string> NonLatinLocales = new(StringComparer.Ordinal)
     {
-        "ar", "el", "fa", "he", "hi", "ja", "ko", "ru", "uk", "zh-Hans", "zh-Hant",
+        "ar", "bg", "el", "fa", "he", "hi", "ja", "ko", "ru", "uk", "zh-Hans", "zh-Hant",
     };
 
     // Rule 1's bar. Measured over the current files: 15 keys are echoed by exactly one non-Latin locale, and
@@ -43,7 +43,7 @@ public class LocalizationUntranslatedValueTests
     private const int StragglerThreshold = 5;
 
     // The all-28 rule this file used to carry is gone rather than kept beside these two. Key parity means a
-    // key copied into every file is also copied into all 11 non-Latin ones, so rule 1 fails it first; measured
+    // key copied into every file is also copied into all 12 non-Latin ones, so rule 1 fails it first; measured
     // against the current files it added no key of its own.
 
     // A key earns a place here only when the English string has no target-language form at all: a brand or

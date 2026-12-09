@@ -434,8 +434,8 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
             }
 
             var failureReason = WinGetExitCodes.MapExitCode(result.ExitCode);
-            var errorMessage = GetUninstallErrorMessageCli(packageId, failureReason, result.ExitCode);
-            _logService?.LogError($"Uninstallation failed for {packageId}: {errorMessage} (exit code: {result.ExitCode})");
+            var errorMessage = GetUninstallErrorMessageCli(packageId, failureReason, result.ExitCode, result.StandardOutput, result.StandardError);
+            _logService?.LogError($"Uninstallation failed for {packageId}: {errorMessage} (exit code: 0x{result.ExitCode:X8})");
             _taskProgressService?.UpdateProgress(0, errorMessage);
             return false;
         }
@@ -472,7 +472,7 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
         }
     }
 
-    private string GetInstallErrorMessageCli(string packageId, InstallFailureReason reason, int exitCode, string? standardOutput = null, string? standardError = null)
+    private string GetInstallErrorMessageCli(string packageId, InstallFailureReason reason, int exitCode, string? standardOutput, string? standardError)
     {
         return reason switch
         {
@@ -481,18 +481,17 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
             InstallFailureReason.NoApplicableInstallers => _localization.GetString("Progress_WinGet_Error_NoApplicableInstallers", packageId),
             InstallFailureReason.AgreementsNotAccepted => _localization.GetString("Progress_WinGet_Error_AgreementsNotAccepted", packageId),
             InstallFailureReason.NetworkError => _localization.GetString("Progress_WinGet_NetworkError", packageId),
-            InstallFailureReason.TimedOut => _localization.GetString("Progress_WinGet_Error_StoreTimedOut", packageId),
             _ => WinGetExitCodes.DescribeFailure(exitCode, standardOutput, standardError),
         };
     }
 
-    private string GetUninstallErrorMessageCli(string packageId, InstallFailureReason reason, int exitCode)
+    private string GetUninstallErrorMessageCli(string packageId, InstallFailureReason reason, int exitCode, string? standardOutput, string? standardError)
     {
         return reason switch
         {
             InstallFailureReason.PackageNotFound => _localization.GetString("Progress_WinGet_PackageNotInstalled", packageId),
             InstallFailureReason.BlockedByPolicy => _localization.GetString("Progress_WinGet_Error_UninstallBlockedByPolicy", packageId),
-            _ => _localization.GetString("Progress_WinGet_Error_UninstallFailed", packageId, exitCode)
+            _ => _localization.GetString("Progress_WinGet_Error_UninstallFailed", packageId, WinGetExitCodes.DescribeFailure(exitCode, standardOutput, standardError))
         };
     }
 }

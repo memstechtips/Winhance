@@ -194,7 +194,7 @@ public class ConfigFileWriterTests
     }
 
     [Fact]
-    public async Task WriteAsync_RecordsWinhanceVersionWithoutLeadingV()
+    public async Task WriteAsync_VersionWithLeadingV_RecordsWinhanceVersionWithoutLeadingV()
     {
         await Sut().WriteAsync(Selections(), CatalogScope.CurrentMachine, OutputPath);
 

@@ -220,7 +220,7 @@ public class TimeRegionLanguageCatalogTests
     }
 
     [Fact]
-    public void RegionUnicodeUtf8_ToggleSetsAllThreeCodePagesAndFollowsSystemLocale()
+    public void RegionUnicodeUtf8_CatalogDefinition_SetsAllThreeCodePagesAndFollowsSystemLocale()
     {
         var ids = SettingCatalog.ByFeature[FeatureIds.TimeRegionLanguage].Select(s => s.Id).ToList();
         ids.IndexOf("region-unicode-utf8").Should().BeGreaterThan(ids.IndexOf("region-system-locale"));
@@ -240,6 +240,17 @@ public class TimeRegionLanguageCatalogTests
         var disabled = setting.States.Single(s => s.Label == LocKey.Common.Disabled);
         disabled.IsFallback.Should().BeTrue();
         disabled.Roles.Should().Contain(r => r.Kind == RoleKind.WindowsDefault);
-        disabled.Effects.OfType<ScriptEffect>().Should().ContainSingle();
+        var script = disabled.Effects.OfType<ScriptEffect>().Should().ContainSingle().Subject.Script;
+        script.Should().Contain("$acp = 1252; $oem = 437; $mac = 10000");
+        script.Should().Contain("try {");
+        script.Should().Contain("GetCultureInfo");
+        script.Should().Contain("catch {}");
+        var catchIndex = script.IndexOf("catch {}", StringComparison.Ordinal);
+        script.IndexOf(@"Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name ACP", StringComparison.Ordinal)
+            .Should().BeGreaterThan(catchIndex);
+        script.IndexOf(@"Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name OEMCP", StringComparison.Ordinal)
+            .Should().BeGreaterThan(catchIndex);
+        script.IndexOf(@"Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name MACCP", StringComparison.Ordinal)
+            .Should().BeGreaterThan(catchIndex);
     }
 }
