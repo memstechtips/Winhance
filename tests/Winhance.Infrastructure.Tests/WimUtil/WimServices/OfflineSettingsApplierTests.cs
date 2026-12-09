@@ -331,4 +331,47 @@ public class OfflineSettingsApplierTests
         _powerWrites.Should().Contain($"{Schemes}|ActivePowerScheme={HighPerformance}");
         _powerWrites.Where(w => w.Contains(DisplayTimeout)).Should().OnlyContain(w => w.Contains(HighPerformance));
     }
+
+    [Fact]
+    public async Task ApplyAsync_UnicodeUtf8BeforeSystemLocale_WritesUtf8CodePagesAfterSystemLocale()
+    {
+        var provider = new Mock<IOptionProvider>();
+        provider.Setup(p => p.Accepts(It.IsAny<Setting>(), "en-US")).Returns(true);
+        provider.Setup(p => p.ValueFor(OptionValue.SystemLocaleId, "en-US")).Returns("0409");
+        provider.Setup(p => p.ValueFor(OptionValue.AnsiCodePage, "en-US")).Returns("1252");
+        provider.Setup(p => p.ValueFor(OptionValue.OemCodePage, "en-US")).Returns("437");
+        provider.Setup(p => p.ValueFor(OptionValue.MacCodePage, "en-US")).Returns("10000");
+
+        var optionProviders = new Mock<IOptionProviderRegistry>();
+        optionProviders.Setup(r => r.For(OptionSource.SystemLocales)).Returns(provider.Object);
+
+        var codePageWrites = new List<string>();
+        _live
+            .Setup(r => r.SetValue(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<object>(), It.IsAny<RegistryValueKind>()))
+            .Callback((string path, string name, object value, RegistryValueKind _) =>
+            {
+                _written.Add(path);
+                if (path.EndsWith(@"\Control\Nls\CodePage", StringComparison.OrdinalIgnoreCase))
+                    codePageWrites.Add($"{name}={value}");
+            })
+            .Returns(true);
+
+        var applier = new OfflineSettingsApplier(
+            _hives.Object, _native.Object, _live.Object, optionProviders.Object, _tasks.Object, Mock.Of<IPowerCfgApplier>(),
+            Mock.Of<IPowerPlanActivationService>(), Mock.Of<IWindowsThemeService>(), Mock.Of<IDnsSettingsService>(),
+            Mock.Of<ISystemParametersService>(), Mock.Of<ILogService>());
+
+        var outcome = await applier.ApplyAsync(
+            @"D:\mount",
+            Chosen(
+                new SettingChoice("region-unicode-utf8", new ChoiceValue.Toggle(true)),
+                new SettingChoice("region-system-locale", new ChoiceValue.Keyed("en-US", "English (United States)"))),
+            null,
+            CancellationToken.None);
+
+        outcome.Succeeded.Should().BeTrue();
+        codePageWrites.Should().ContainInOrder("ACP=1252", "ACP=65001");
+        codePageWrites.Should().ContainInOrder("OEMCP=437", "OEMCP=65001");
+        codePageWrites.Should().ContainInOrder("MACCP=10000", "MACCP=65001");
+    }
 }

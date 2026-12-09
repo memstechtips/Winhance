@@ -122,10 +122,18 @@ public class RecommendedConfigConformanceTests
             case ControlKind.Slider:
             {
                 var expected = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: true);
-                if (expected is null)
+                if (expected is not null)
+                {
+                    var units = RecommendedSettingsResolver.GetPowerCfgDisplayUnits(setting);
+                    return (true, CompareSlider(expected, item, units));
+                }
+                var regExpected = RecommendedSettingsResolver.GetNumericTargetValue(setting, useRecommended: true);
+                if (regExpected is null)
                     return (false, null);
-                var units = RecommendedSettingsResolver.GetPowerCfgDisplayUnits(setting);
-                return (true, CompareSlider(expected, item, units));
+                int? act = AsInt(item.PowerSettings?.GetValueOrDefault("Value"));
+                if (regExpected != act)
+                    return (true, $"recommended value={FmtInt(regExpected)}, config has {FmtInt(act)}.");
+                return (true, null);
             }
 
             case ControlKind.Selection:

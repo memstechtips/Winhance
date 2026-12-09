@@ -5,6 +5,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 
 namespace Winhance.Infrastructure.Features.SoftwareApps.Services;
 
@@ -54,6 +55,12 @@ internal class AppInstallationService(
     // Skips the package-id gate InstallSingleAppCoreAsync applies, so a Chocolatey-only app reaches Chocolatey.
     public async Task<OperationResult<bool>> InstallOnNewPcAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null)
     {
+        if (WinhancePackageIdentity.IsSelf(app))
+        {
+            logService.Log(LogLevel.Info, $"Skipping self-installation of '{app.Id}' during new-PC app installation");
+            return OperationResult<bool>.Succeeded(true);
+        }
+
         var cancellationToken = taskProgressService.GetCurrentCancellationToken();
 
         try
@@ -70,8 +77,9 @@ internal class AppInstallationService(
             {
                 result = await externalAppsService.InstallAppOnNewPcAsync(app, progress).ConfigureAwait(false);
 
-                // The Store route installs for the signed-in user only, so it is the last resort for an app that also ships as a Store package.
-                if (!result.Success && app.AppxPackageName?.Length > 0)
+                // The Store route installs for the signed-in user only, so it is the last resort for an app that also ships as a Store package,
+                // unless ExternalAppsService already tried its MsStoreId.
+                if (!result.Success && app.AppxPackageName?.Length > 0 && string.IsNullOrEmpty(app.MsStoreId))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     result = await windowsAppsService.InstallAppAsync(app, progress).ConfigureAwait(false);

@@ -21,7 +21,10 @@ internal class ExternalAppsService(
     IFileSystemService fileSystemService,
     IProcessExecutor processExecutor,
     IChangeHistoryService changeHistory,
-    IInstallOptionsService installOptions) : IExternalAppsService
+    IInstallOptionsService installOptions,
+    IInstallConsent? installConsent = null,
+    ISettingApplicationService? settingApplicationService = null,
+    ICatalogSettingStateProvider? settingStateProvider = null) : IExternalAppsService
 {
     public Task<IEnumerable<ItemDefinition>> GetAppsAsync()
     {
@@ -119,6 +122,7 @@ internal class ExternalAppsService(
                 sources.Add((item.MsStoreId, WinGetSources.MsStore));
 
             PackageInstallResult? lastResult = null;
+            string? failedStoreId = null;
 
             foreach (var (pkgId, src) in sources)
             {
@@ -150,6 +154,8 @@ internal class ExternalAppsService(
                         return OperationResult<bool>.Succeeded(true);
                     }
 
+                    if (src == WinGetSources.MsStore)
+                        failedStoreId = pkgId;
                     logService.LogWarning($"Install failed for '{item.Name}' via {src}/{pkgId}: {lastResult.FailureReason}");
                 }
                 catch (OperationCanceledException)
@@ -219,6 +225,24 @@ internal class ExternalAppsService(
                 catch (Exception ex)
                 {
                     logService.LogWarning($"Direct download fallback failed for '{item.Name}': {ex.Message}");
+                }
+            }
+
+            if (failedStoreId is not null)
+            {
+                var retryResult = await StoreUpdatePolicyRecovery.TryRecoverAndRetryAsync(
+                    item.Name,
+                    settingStateProvider,
+                    installConsent,
+                    settingApplicationService,
+                    logService,
+                    () => winGetPackageInstaller.InstallPackageAsync(
+                        failedStoreId, WinGetSources.MsStore, item.Name, item.WinGetInstallerOverride, InstallOptions.Default, cancellationToken)).ConfigureAwait(false);
+                if (retryResult is not null)
+                {
+                    if (retryResult.Success)
+                        return OperationResult<bool>.Succeeded(true);
+                    lastResult = retryResult;
                 }
             }
 

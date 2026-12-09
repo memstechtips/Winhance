@@ -1454,7 +1454,12 @@ $shell = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell
 Get-ChildItem ""$shell\Bags"" -ErrorAction SilentlyContinue | Where-Object PSChildName -ne 'AllFolders' | Remove-Item -Recurse -Force
 Remove-Item ""$shell\BagMRU"" -Recurse -Force -ErrorAction SilentlyContinue", RunContext.User) },
                 },
+                new SettingState
+                {
+                    Label = LocKey.Setting.ExplorerCustomizationFolderView.Option9,
+                },
             },
+            Detector = new FolderViewDetector(LocKey.Setting.ExplorerCustomizationFolderView.Option0, LocKey.Setting.ExplorerCustomizationFolderView.Option9),
         },
         new()
         {

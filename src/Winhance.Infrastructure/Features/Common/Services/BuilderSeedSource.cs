@@ -68,7 +68,7 @@ internal sealed class BuilderSeedSource : IBuilderSeedSource
             case ControlKind.Slider:
                 // Numeric.Recommended / .WindowsDefault are DISPLAY units (power-harddisk-timeout is a Minutes
                 // slider over a Seconds powercfg value); a ChoiceValue number is the SYSTEM value.
-                object? numericValue = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended);
+                object? numericValue = RecommendedSettingsResolver.BuildNumericApplyValue(setting, useRecommended);
                 if (AcDcOf(numericValue) is { } contexts)
                     return new ChoiceValue.AcDcNumber(ToSystemUnits(contexts.Ac, setting), ToSystemUnits(contexts.Dc, setting));
                 return numericValue is int display ? new ChoiceValue.Number(ToSystemUnits(display, setting)) : null;

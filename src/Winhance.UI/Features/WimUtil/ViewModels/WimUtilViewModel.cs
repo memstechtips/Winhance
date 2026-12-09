@@ -638,6 +638,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
             switch (e.PropertyName)
             {
                 case nameof(WimImageFormatViewModel.CurrentImageFormat):
+                    _session.Editions = ImageFormat.CurrentImageFormat?.Editions ?? [];
                     OnPropertyChanged(nameof(FormatCardDescription));
                     Step4.SetMediaAsync(ImageFormat.CurrentImageFormat).FireAndForget(_logService);
                     PushMediaFormat();
@@ -720,6 +721,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
     {
         Step3.PickUpMedia();
         Step4.ShowUpdateState();
+        ImageFormat.DetectImageFormatAsync().FireAndForget(_logService);
     }
 
     private void OnImageFormatChanged(object? sender, EventArgs e) => ImageFormat.DetectImageFormatAsync().FireAndForget(_logService);

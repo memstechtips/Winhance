@@ -131,9 +131,20 @@ internal sealed class CatalogDetectionService : ICatalogDetectionService
 
             foreach (var (target, path) in reads)
             {
-                object? value = target.ValueName is null
-                    ? context.KeyExists(path)
-                    : Reduce(target, RegTargetReader.ReadValue(target, path, context));
+                object? value;
+                if (target.ValueName is null)
+                {
+                    value = context.KeyExists(path);
+                }
+                else if (target.PerNetworkInterface || target.PerMonitor)
+                {
+                    var reading = RegTargetReader.Read(target, context);
+                    value = reading.Present ? reading.Value : null;
+                }
+                else
+                {
+                    value = Reduce(target, RegTargetReader.ReadValue(target, path, context));
+                }
 
                 if (value != null || !found)
                 {

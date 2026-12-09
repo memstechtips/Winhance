@@ -1,9 +1,13 @@
 using System.Globalization;
+using System.Text;
 using System.Xml.Linq;
 using FluentAssertions;
+using Moq;
 using Winhance.Core.Features.Autounattend;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Constants;
+using Winhance.Core.Features.Common.Interfaces;
+using Winhance.Infrastructure.Features.WimUtil.Services;
 using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Selections;
 using Winhance.Infrastructure.Features.Autounattend;
@@ -631,9 +635,53 @@ public class AutounattendWritersTests
             "SetupUILanguage", "InputLocale", "SystemLocale", "UILanguage", "UserLocale");
         setup.Element(U + "SetupUILanguage")!.Element(U + "UILanguage")!.Value.Should().Be("en-GB");
         setup.Element(U + "UILanguage")!.Value.Should().Be("en-GB");
-        setup.Element(U + "InputLocale")!.Value.Should().Be("0407:00000407");
+        setup.Element(U + "InputLocale")!.Value.Should().Be("de-DE");
         setup.Element(U + "SystemLocale")!.Value.Should().Be("en-GB");
         setup.Element(U + "UserLocale")!.Value.Should().Be("de-DE");
+    }
+
+    // Windows PE rejects the LCID:KLID pair, so Setup's screen gets the culture name and the installed Windows
+    // keeps the pair with the chosen keyboard.
+    [Fact]
+    public void Write_SetupLanguage_GivesSetupTheCultureNameAndTheInstalledWindowsThePair()
+    {
+        var doc = WriteRegion(
+            new SettingChoice("autounattend-setup-language", new ChoiceValue.Keyed("en-US", "English (United States)")),
+            new SettingChoice("region-format", new ChoiceValue.Keyed("en-ZA", "English (South Africa)")),
+            new SettingChoice("region-system-locale", new ChoiceValue.Keyed("en-ZA", "English (South Africa)")),
+            new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed("00000409", "US")));
+
+        ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-International-Core-WinPE")!
+            .Element(U + "InputLocale")!.Value.Should().Be("en-ZA");
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
+            .Element(U + "InputLocale")!.Value.Should().Be("1C09:00000409");
+    }
+
+    [Fact]
+    public void Write_UnicodeUtf8WithSystemLocale_AddsFirstLogonCommandToRestore65001()
+    {
+        var doc = WriteRegion(
+            new SettingChoice("region-system-locale", new ChoiceValue.Keyed("en-US", "English (United States)")),
+            new SettingChoice("region-unicode-utf8", new ChoiceValue.Toggle(true)));
+
+        var commands = ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-Shell-Setup")!
+            .Element(U + "FirstLogonCommands")!
+            .Elements(U + "SynchronousCommand")
+            .Select(e => e.Element(U + "CommandLine")!.Value)
+            .ToList();
+
+        commands.Should().Contain(c => c.Contains("ACP") && c.Contains("OEMCP") && c.Contains("MACCP") && c.Contains("65001"));
+    }
+
+    [Fact]
+    public void Write_UnicodeUtf8WithoutSystemLocale_DoesNotEmitFirstLogonCommand()
+    {
+        var doc = WriteRegion(
+            new SettingChoice("region-unicode-utf8", new ChoiceValue.Toggle(true)));
+
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-Shell-Setup")?
+            .Element(U + "FirstLogonCommands")
+            .Should().BeNull();
     }
 
     [Fact]
@@ -672,18 +720,69 @@ public class AutounattendWritersTests
             .Elements().Select(e => (e.Name.LocalName, e.Value)).Should().Equal(("UILanguage", "nl-NL"));
     }
 
-    [Fact]
-    public void Write_CultureWithNoLcid_DropsThePairAndKeepsTheLocale()
+    [Theory]
+    [InlineData("00000409", "US", "0409:00000409")]
+    [InlineData("0000040C", "French", "0409:0000040C")]
+    public void Write_EnglishEuropeWithSetupLanguage_EmitsInputLocaleInBothPasses(
+        string klid,
+        string keyboardName,
+        string expectedPair)
     {
-        // ICU and NLS disagree on which cultures have no LCID, so the culture is found at run time, not named.
+        var doc = WriteRegion(
+            new SettingChoice("autounattend-setup-language", new ChoiceValue.Keyed("en-US", "English (United States)")),
+            new SettingChoice("region-format", new ChoiceValue.Keyed("en-150", "English (Europe)")),
+            new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed(klid, keyboardName)));
+
+        ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-International-Core-WinPE")!
+            .Element(U + "InputLocale")!.Value.Should().Be("en-150");
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
+            .Element(U + "InputLocale")!.Value.Should().Be(expectedPair);
+    }
+
+    [Fact]
+    public void Write_NoLcidCultureWithKnownLanguage_FallsBackToLanguageSpecificLcid()
+    {
+        var doc = WriteRegion(
+            new SettingChoice("region-format", new ChoiceValue.Keyed("en-150", "English (Europe)")),
+            new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed("0000040C", "French")));
+
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
+            .Elements().Select(e => (e.Name.LocalName, e.Value)).Should().Equal(
+                ("InputLocale", "0409:0000040C"),
+                ("UserLocale", "en-150"));
+    }
+
+    [Fact]
+    public void Write_NoLcidCultureWithoutLanguageLcid_FallsBackToKlidLcid()
+    {
+        // Pick a specific culture whose neutral parent also has no LCID so language-specific fallback
+        // yields NoLcid and the writer must fall back to the keyboard layout's LCID (0407).
         var culture = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
-            .First(c => c.LCID == TimeRegionLanguageService.NoLcid);
+            .First(c => c.LCID == TimeRegionLanguageService.NoLcid
+                && c.Parent.LCID == TimeRegionLanguageService.NoLcid);
+
         var doc = WriteRegion(
             new SettingChoice("region-format", new ChoiceValue.Keyed(culture.Name, culture.EnglishName)),
             new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed("00000407", "German")));
 
         ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
-            .Elements().Select(e => (e.Name.LocalName, e.Value)).Should().Equal(("UserLocale", culture.Name));
+            .Elements().Select(e => (e.Name.LocalName, e.Value)).Should().Equal(
+                ("InputLocale", "0407:00000407"),
+                ("UserLocale", culture.Name));
+    }
+
+    [Fact]
+    public void Write_UnknownRegionalFormat_OmitsInputLocale()
+    {
+        var doc = WriteRegion(
+            new SettingChoice("autounattend-setup-language", new ChoiceValue.Keyed("en-US", "English (United States)")),
+            new SettingChoice("region-format", new ChoiceValue.Keyed("xx-NotACulture", "Unknown")),
+            new SettingChoice("region-keyboard-layout", new ChoiceValue.Keyed("00000409", "US")));
+
+        ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-International-Core-WinPE")!
+            .Element(U + "InputLocale").Should().BeNull();
+        ComponentOrNull(doc, "oobeSystem", "Microsoft-Windows-International-Core")!
+            .Element(U + "InputLocale").Should().BeNull();
     }
 
     [Fact]
@@ -882,18 +981,81 @@ public class AutounattendWritersTests
             (partition.Element(U + "Size") is null).Should().NotBe(partition.Element(U + "Extend") is null);
     }
 
-    [Fact]
-    public void Write_DiskNumber_ReachesTheWipedDiskAndTheInstallTarget()
+    [Theory]
+    [InlineData("0", "0")]
+    [InlineData("2", "2")]
+    [InlineData("$$VT_WINDOWS_DISK_1ST_NONUSB$$", "$$VT_WINDOWS_DISK_1ST_NONUSB$$")]
+    [InlineData("", "0")]
+    [InlineData("   ", "0")]
+    [InlineData("<0>", "0")]
+    [InlineData("disk 0", "0")]
+    public void Write_DiskNumber_ReachesTheWipedDiskAndTheInstallTarget(string typed, string expected)
     {
         var doc = Write(
             new DiskConfigurationWriter(),
             new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
-            new SettingChoice("autounattend-disk-number", new ChoiceValue.Text("2")));
+            new SettingChoice("autounattend-disk-number", new ChoiceValue.Text(typed)));
 
-        Disk(doc).Element(U + "DiskID")!.Value.Should().Be("2");
+        Disk(doc).Element(U + "DiskID")!.Value.Should().Be(expected);
         ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-Setup")!
             .Element(U + "ImageInstall")!.Element(U + "OSImage")!.Element(U + "InstallTo")!
-            .Element(U + "DiskID")!.Value.Should().Be("2");
+            .Element(U + "DiskID")!.Value.Should().Be(expected);
+    }
+
+    [Fact]
+    public void Write_DiskPartitionSizesWithVariables_EmitsVariablesVerbatim()
+    {
+        var doc = Write(
+            new DiskConfigurationWriter(),
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
+            new SettingChoice("autounattend-disk-system-size", new ChoiceValue.Text("$$SystemSize$$")),
+            new SettingChoice("autounattend-disk-recovery-size", new ChoiceValue.Text("$$RecoverySize$$")));
+
+        Creates(doc).Should().Equal("Primary $$RecoverySize$$", "EFI $$SystemSize$$", "MSR 16", "Primary extend");
+        Modifies(doc).Should().Equal("1 Recovery NTFS", "2 System FAT32", "4 Windows NTFS");
+    }
+
+    [Fact]
+    public void Write_ProductKeyWithVariable_PreservesVariableCase()
+    {
+        var doc = Write(
+            new ProductKeyWriter(),
+            new SettingChoice("autounattend-edition", new ChoiceValue.Option(14)),
+            new SettingChoice("autounattend-product-key", new ChoiceValue.Text("$$ProductKey$$")));
+
+        ComponentOrNull(doc, "windowsPE", "Microsoft-Windows-Setup")!
+            .Element(U + "UserData")!.Element(U + "ProductKey")!.Element(U + "Key")!
+            .Value.Should().Be("$$ProductKey$$");
+        ComponentOrNull(doc, "specialize", "Microsoft-Windows-Shell-Setup")!
+            .Element(U + "ProductKey")!.Value.Should().Be("$$ProductKey$$");
+    }
+
+    [Fact]
+    public void Write_ComputerNameAndAccountNameWithVariables_EmitVariablesVerbatim()
+    {
+        var computerDoc = Write(
+            new AutounattendElementWriter(new HashSet<string>()),
+            new SettingChoice("autounattend-computer-name", new ChoiceValue.Text("$$ComputerName$$")));
+
+        ComponentOrNull(computerDoc, "specialize", "Microsoft-Windows-Shell-Setup")!
+            .Element(U + "ComputerName")!.Value.Should().Be("$$ComputerName$$");
+
+        var accountDoc = Write(
+            new AccountWriter(),
+            CreateNow([new ChoiceValue.ListRow(new Dictionary<string, string>
+            {
+                ["name"] = "$$VT_ADMIN_USERNAME$$",
+                ["display-name"] = "Admin",
+                ["group"] = "0",
+                ["password"] = "",
+                ["obscure"] = "true",
+                ["auto-logon"] = "false",
+                ["change-password"] = "false",
+            })]));
+
+        ComponentOrNull(accountDoc, "oobeSystem", "Microsoft-Windows-Shell-Setup")!
+            .Element(U + "UserAccounts")!.Element(U + "LocalAccounts")!.Element(U + "LocalAccount")!
+            .Element(U + "Name")!.Value.Should().Be("$$VT_ADMIN_USERNAME$$");
     }
 
     private static List<string> OsImageChildren(XDocument doc) =>
@@ -1250,5 +1412,154 @@ public class AutounattendWritersTests
         xml.Should().Contain("\r\n    <component ");
         var act = () => XDocument.Parse(xml);
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void Serialize_UserScriptContainingCdataTerminator_SplitsCdataAndRoundTripsIdentically()
+    {
+        const string scriptContent = "$xml = '<root><![CDATA[hello]]></root>'\nWrite-Host 'done'";
+        var set = SetWith(new SettingChoice(
+            "autounattend-user-script-system",
+            new ChoiceValue.List(
+            [
+                new ChoiceValue.ListRow(new Dictionary<string, string>
+                {
+                    ["type"] = "0",
+                    ["script"] = scriptContent,
+                }),
+            ])));
+
+        var doc = AutounattendDocumentBuilder.Build(new AutounattendRenderContext("Write-Host 'carried'", "0.0.0", set));
+        var xml = AutounattendDocumentBuilder.Serialize(doc);
+
+        xml.Should().Contain("]]]]><![CDATA[>");
+        var parsed = XDocument.Parse(xml);
+        var userScriptFile = parsed.Extensions().Elements(X + "File")
+            .Single(f => f.Attribute("path")!.Value == ScriptPaths.UnattendUserScriptsDirectory + @"\System-1.ps1");
+        userScriptFile.Value.Should().Be(scriptContent);
+    }
+
+    [Fact]
+    public void Build_DefaultDiskWithNoExtras_OmitsExtraPartitionsScriptAndExtendsWindows()
+    {
+        var doc = AutounattendDocumentBuilder.Build(ContextWith(
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1))));
+
+        Creates(doc).Should().Equal("Primary 1000", "EFI 300", "MSR 16", "Primary extend");
+        doc.Extensions().Elements(X + "File")
+            .Where(f => (string?)f.Attribute("path") == ScriptPaths.UnattendExtraPartitionsScriptPath)
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Build_FixedWindowsAndExtraPartitions_EmitsStaticSizeAndScriptBeforeWinhancements()
+    {
+        var rows = new List<ChoiceValue.ListRow>
+        {
+            new(new Dictionary<string, string>
+            {
+                ["label"] = "$$DEV_LABEL$$",
+                ["format"] = "1",
+                ["size"] = "50%",
+                ["min-size"] = "50GB",
+                ["letter"] = "1",
+                ["letter-conflict"] = "0",
+            }),
+            new(new Dictionary<string, string>
+            {
+                ["label"] = "Data's",
+                ["format"] = "0",
+                ["size"] = "",
+                ["min-size"] = "",
+                ["letter"] = "2",
+                ["letter-conflict"] = "1",
+            }),
+        };
+
+        var doc = AutounattendDocumentBuilder.Build(ContextWith(
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
+            new SettingChoice("autounattend-disk-windows-size", new ChoiceValue.Text("256GB")),
+            new SettingChoice("autounattend-disk-extra-partitions", new ChoiceValue.List(rows))));
+
+        Creates(doc).Should().Equal("Primary 1000", "EFI 300", "MSR 16", "Primary 262144");
+
+        var commands = doc.Pass("specialize").Component("Microsoft-Windows-Deployment")
+            .Element(U + "RunSynchronous")!.Elements(U + "RunSynchronousCommand")
+            .Select(c => c.Element(U + "Path")!.Value)
+            .ToList();
+        int extraIdx = commands.FindIndex(c => c.Contains("ExtraPartitions.ps1", StringComparison.Ordinal));
+        int winhanceIdx = commands.FindIndex(c => c.Contains("Winhancements.ps1", StringComparison.Ordinal));
+        extraIdx.Should().BeGreaterThan(0);
+        winhanceIdx.Should().BeGreaterThan(extraIdx);
+
+        var file = doc.Extensions().Elements(X + "File")
+            .Single(f => (string?)f.Attribute("path") == ScriptPaths.UnattendExtraPartitionsScriptPath);
+        file.Value.Should().Contain("$WindowsSizeSpec = '256GB'");
+        file.Value.Should().Contain("Label = '$$DEV_LABEL$$'; Format = 'DevDrive'");
+        file.Value.Should().Contain("Label = 'Data''s'; Format = 'NTFS'");
+        file.Value.Should().Contain("PreferredLetter = 'D'; OnConflict = 'next'");
+        file.Value.Should().Contain("PreferredLetter = 'E'; OnConflict = 'fail'");
+    }
+
+    [Fact]
+    public void Build_PercentageWindowsAndExtraPartition_ExtendsInXmlAndPassesPercentToScript()
+    {
+        var rows = new List<ChoiceValue.ListRow>
+        {
+            new(new Dictionary<string, string>
+            {
+                ["label"] = "Data",
+                ["format"] = "0",
+                ["size"] = "",
+                ["min-size"] = "",
+                ["letter"] = "0",
+                ["letter-conflict"] = "0",
+            }),
+        };
+
+        var doc = AutounattendDocumentBuilder.Build(ContextWith(
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
+            new SettingChoice("autounattend-disk-windows-size", new ChoiceValue.Text("50%")),
+            new SettingChoice("autounattend-disk-extra-partitions", new ChoiceValue.List(rows))));
+
+        Creates(doc).Should().Equal("Primary 1000", "EFI 300", "MSR 16", "Primary extend");
+
+        var file = doc.Extensions().Elements(X + "File")
+            .Single(f => (string?)f.Attribute("path") == ScriptPaths.UnattendExtraPartitionsScriptPath);
+        file.Value.Should().Contain("$WindowsSizeSpec = '50%'");
+    }
+
+    [Fact]
+    public async Task Build_WithExtraPartitions_PassesAnswerFileValidatorWithZeroErrors()
+    {
+        var rows = new List<ChoiceValue.ListRow>
+        {
+            new(new Dictionary<string, string>
+            {
+                ["label"] = "DevDrive",
+                ["format"] = "1",
+                ["size"] = "50%",
+                ["min-size"] = "50GB",
+                ["letter"] = "1",
+                ["letter-conflict"] = "0",
+            }),
+        };
+
+        var doc = AutounattendDocumentBuilder.Build(ContextWith(
+            new SettingChoice("autounattend-disk", new ChoiceValue.Option(1)),
+            new SettingChoice("autounattend-disk-windows-size", new ChoiceValue.Text("256GB")),
+            new SettingChoice("autounattend-disk-extra-partitions", new ChoiceValue.List(rows))));
+
+        string xml = AutounattendDocumentBuilder.Serialize(doc);
+        var files = new Mock<IFileSystemService>();
+        files.Setup(f => f.ReadAllBytesAsync(@"C:\work\autounattend.xml", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Encoding.UTF8.GetBytes(xml));
+        var ps = new Mock<IPowerShellRunner>();
+        ps.Setup(p => p.FindParseErrorsAsync(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, string>());
+
+        var report = await new AnswerFileValidator(files.Object, ps.Object).ValidateAsync(@"C:\work\autounattend.xml");
+
+        report.Findings.Should().BeEmpty();
     }
 }

@@ -74,7 +74,12 @@ public class SettingReviewDiffApplierTests
     {
         var config = new SettingItemViewModelConfig
         {
-            Setting = setting ?? new Setting { Id = settingId, Display = new() { Name = TestKeys.Of(name), Description = TestKeys.Of("Test") } },
+            Setting = setting ?? new Setting
+            {
+                Id = settingId,
+                Display = new() { Name = TestKeys.Of(name), Description = TestKeys.Of("Test") },
+                Numeric = inputType == InputType.NumericRange ? new Numeric { Min = 0, Max = 100 } : null,
+            },
             SettingId = settingId,
             Name = name,
             Description = "Test",

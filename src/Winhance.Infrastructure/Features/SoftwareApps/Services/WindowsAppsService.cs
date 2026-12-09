@@ -1,4 +1,3 @@
-using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
@@ -68,45 +67,28 @@ internal class WindowsAppsService(
                     return OperationResult<bool>.Succeeded(true);
                 }
 
-                if (await IsUpdatePolicyDisabledAsync().ConfigureAwait(false))
+                var lastErrorMessage = installResult.ErrorMessage;
+                var retryResult = await StoreUpdatePolicyRecovery.TryRecoverAndRetryAsync(
+                    item.Name,
+                    settingStateProvider,
+                    installConsent,
+                    settingApplicationService,
+                    logService,
+                    () => winGetPackageInstaller.InstallPackageAsync(
+                        packageId!, source, item.Name, null, InstallOptions.Default, taskProgressService.GetCurrentCancellationToken())).ConfigureAwait(false);
+                if (retryResult is not null)
                 {
-                    logService?.LogWarning($"Windows Update DLLs appear to be renamed (Disabled mode). Offering to fix for {item.Name}...");
-
-                    var userAccepted = await installConsent.AllowUpdatePolicyChangeAsync(item.Name).ConfigureAwait(false);
-
-                    if (userAccepted)
+                    if (retryResult.Success)
                     {
-                        logService?.LogInformation("User accepted update policy change. Switching to 'Paused for a long time'...");
-                        try
-                        {
-                            await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
-                            {
-                                SettingId = "updates-policy-mode",
-                                Enable = true,
-                                Value = 2
-                            }).ConfigureAwait(false);
-                            logService?.LogInformation("Update policy changed to Paused. Retrying WinGet installation...");
-
-                            var cancellationToken2 = taskProgressService.GetCurrentCancellationToken();
-                            var retryResult = await winGetPackageInstaller.InstallPackageAsync(packageId!, source, item.Name, null, InstallOptions.Default, cancellationToken2).ConfigureAwait(false);
-                            if (retryResult.Success)
-                            {
-                                return OperationResult<bool>.Succeeded(true);
-                            }
-                            logService?.LogWarning($"Retry after policy change also failed for {item.Name}. Giving up.");
-                        }
-                        catch (Exception ex)
-                        {
-                            logService?.LogError($"Failed to change update policy or retry install: {ex.Message}");
-                        }
+                        return OperationResult<bool>.Succeeded(true);
                     }
-                    else
-                    {
-                        logService?.LogInformation($"User declined update policy change for {item.Name}");
-                    }
+                    lastErrorMessage = retryResult.ErrorMessage ?? lastErrorMessage;
+                    logService?.LogWarning($"Retry after policy change also failed for {item.Name}. Giving up.");
                 }
 
-                return OperationResult<bool>.Failed($"WinGet could not install {item.Name}");
+                return OperationResult<bool>.Failed(!string.IsNullOrWhiteSpace(lastErrorMessage)
+                    ? lastErrorMessage
+                    : $"WinGet could not install {item.Name}");
             }
 
             return OperationResult<bool>.Failed($"App type not supported: {item.Name}");
@@ -121,37 +103,6 @@ internal class WindowsAppsService(
             logService.LogError($"Failed to install {item.Name}: {ex.Message}");
             return OperationResult<bool>.Failed(ex.Message);
         }
-    }
-
-    private async Task<bool> IsUpdatePolicyDisabledAsync()
-    {
-        try
-        {
-            var policySetting = SettingCatalog.Find("updates-policy-mode");
-            if (policySetting == null)
-                return false;
-
-            // Read the update-policy state from the full-state provider. UpdatePolicyDetector applies the
-            // precedence where renamed DLLs -> Disabled = index 3, so the DLL-rename signal is preserved,
-            // unlike a registry-only read.
-            var states = await settingStateProvider.GetStatesAsync(new[] { policySetting }).ConfigureAwait(false);
-            if (states.TryGetValue("updates-policy-mode", out var state) && state.Success)
-            {
-                // Always record what was discovered, so support transcripts show why
-                // the "updates disabled" dialog did or didn't appear after a failed install.
-                logService?.LogInformation(
-                    $"Update policy state at install-failure check: index={state.CurrentValue ?? "(null)"} (dialog fires only on index 3 = Disabled)");
-                return state.CurrentValue is int index && index == 3;
-            }
-
-            logService?.LogWarning("Update policy state could not be determined at install-failure check");
-        }
-        catch (Exception ex)
-        {
-            logService?.LogError($"Failed to check update policy state: {ex.Message}");
-        }
-
-        return false;
     }
 
 }

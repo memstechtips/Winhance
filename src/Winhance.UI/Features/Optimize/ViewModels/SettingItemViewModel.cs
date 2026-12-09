@@ -2450,6 +2450,9 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         }
         MarkChangedThisSession();
         ComputeBadgeState();
+        // The SettingAppliedEvent bounce lands while IsApplying is still true and the new value is not stored yet,
+        // so its rebuild shows the previous state. This one runs after the value is set.
+        RefreshTechnicalDetails();
 
         if (result.Outcome == SettingWriteOutcome.Applied)
             ShowRestartBannerIfNeeded();
@@ -2816,6 +2819,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             MarkChangedThisSession();
             ComputeBadgeState();
             UpdateStatusBanner(SelectedValue);
+            RefreshTechnicalDetails();
         }
         RefreshFieldRows();
     }
@@ -2907,7 +2911,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
                     ResetToDefault = resetToDefault,
                 },
                 AuthoredEdit = AuthoredEditForValue(value),
-                RequiresConfirmation = SettingRequiresConfirmation,
+                RequiresConfirmation = SettingRequiresConfirmation && !IsNoOpSelection(Setting, value),
             });
 
             if (result.Outcome == SettingWriteOutcome.Rejected)
@@ -2932,8 +2936,9 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             MarkChangedThisSession();
             ComputeBadgeState();
             UpdateStatusBanner(value);
+            RefreshTechnicalDetails();
 
-            if (result.Outcome == SettingWriteOutcome.Applied)
+            if (result.Outcome == SettingWriteOutcome.Applied && !IsNoOpSelection(Setting, value))
                 ShowRestartBannerIfNeeded();
             return true;
         }
@@ -2942,6 +2947,12 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             await ProcessPendingValueAsync();
         }
     }
+
+    private static bool IsNoOpSelection(Setting? setting, object? value) =>
+        setting is { Control: ControlKind.Selection }
+        && value is int idx
+        && idx >= 0 && idx < setting.States.Count
+        && setting.States[idx].WritesNothing;
 
     // Null when this input carries a value shape the config format cannot represent - which the authoring strategy
     // reports rather than swallowing.
@@ -3016,6 +3027,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         UpdateDetectionOutcomeBanner();
         MarkChangedThisSession();
         ComputeBadgeState();
+        RefreshTechnicalDetails();
 
         if (result.Outcome == SettingWriteOutcome.Applied)
             ShowRestartBannerIfNeeded();
@@ -3052,6 +3064,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
         MarkChangedThisSession();
         ComputeBadgeState();
+        RefreshTechnicalDetails();
 
         if (result.Outcome == SettingWriteOutcome.Applied)
             ShowRestartBannerIfNeeded();
@@ -3296,6 +3309,14 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             else { matchesRecommended = false; matchesDefault = false; }
         }
 
+        else if (InputType == InputType.NumericRange && !SupportsSeparateACDC)
+        {
+            if (NumericRecommendedValue is int rec && NumericValue != ConvertFromSystemUnits(rec))
+                matchesRecommended = false;
+            if (NumericDefaultValue is int def && NumericValue != ConvertFromSystemUnits(def))
+                matchesDefault = false;
+        }
+
         // PowerCfg verdict - all powercfg settings are Separate mode. SupportsSeparateACDC encodes a
         // Separate PowerCfgTarget.
         if (SupportsSeparateACDC)
@@ -3435,7 +3456,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         if (isTwoState) return TwoStateRecommended.HasValue;
         if (InputType == InputType.Selection && !IsPowerCfgSetting)
             return Setting.States.Any(st => st.HasRole(RoleKind.Recommended, _build));
-        return AcRecommendedValue.HasValue || AcSelectionRecommendedIndex.HasValue
+        return NumericRecommendedValue.HasValue
+            || AcRecommendedValue.HasValue || AcSelectionRecommendedIndex.HasValue
             || DcRecommendedValue.HasValue || DcSelectionRecommendedIndex.HasValue;
     }
 
@@ -3446,7 +3468,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         if (isTwoState) return TwoStateDefault.HasValue;
         if (InputType == InputType.Selection && !IsPowerCfgSetting)
             return Setting.States.Any(st => st.HasRole(RoleKind.WindowsDefault, _build));
-        return AcDefaultValue.HasValue || AcSelectionDefaultIndex.HasValue
+        return NumericDefaultValue.HasValue
+            || AcDefaultValue.HasValue || AcSelectionDefaultIndex.HasValue
             || DcDefaultValue.HasValue || DcSelectionDefaultIndex.HasValue;
     }
 
@@ -3495,11 +3518,12 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         bool hasTwoStateData = isTwoState && Setting.SeedsFromThisPc != true && (TwoStateRecommended.HasValue || TwoStateDefault.HasValue);
         bool hasSelectionData = InputType == InputType.Selection && !IsPowerCfgSetting
             && Setting.States.Any(st => st.HasRole(RoleKind.Recommended, _build) || st.HasRole(RoleKind.WindowsDefault, _build));
+        bool hasNumericData = NumericRecommendedValue.HasValue || NumericDefaultValue.HasValue;
         bool hasPowerCfgData = AcRecommendedValue.HasValue || AcDefaultValue.HasValue
             || AcSelectionRecommendedIndex.HasValue || AcSelectionDefaultIndex.HasValue
             || DcRecommendedValue.HasValue || DcDefaultValue.HasValue
             || DcSelectionRecommendedIndex.HasValue || DcSelectionDefaultIndex.HasValue;
-        HasBadgeData = hasTwoStateData || hasSelectionData || hasPowerCfgData;
+        HasBadgeData = hasTwoStateData || hasSelectionData || hasNumericData || hasPowerCfgData;
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)

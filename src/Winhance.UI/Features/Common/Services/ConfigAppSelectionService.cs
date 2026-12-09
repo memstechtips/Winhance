@@ -1,6 +1,7 @@
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
 
@@ -75,7 +76,10 @@ public class ConfigAppSelectionService : IConfigAppSelectionService
         _externalAppsVM.ChangeSelection(() =>
         {
             foreach (var vmItem in _externalAppsVM.Items)
-                vmItem.IsSelected = vmItem.IsInstalled && !(vmItem.IsOtherInstalled && vmItem.PackageId is null);
+                vmItem.IsSelected = vmItem.IsInstalled
+                    && !(vmItem.IsOtherInstalled && vmItem.PackageId is null)
+                    && !WinhancePackageIdentity.IsSelf(vmItem.Definition)
+                    && !WinhancePackageIdentity.IsSelf(vmItem.PackageId);
         });
 
         _logService.Log(LogLevel.Info,

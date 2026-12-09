@@ -4,7 +4,10 @@ using Microsoft.UI.Xaml.Controls;
 using Moq;
 using Winhance.Core.Features.WimUtil.Interfaces;
 using Winhance.Core.Features.WimUtil.Models;
+using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Enums;
+using Winhance.Core.Features.Common.Localization;
+using Winhance.Core.Features.Common.Selections;
 using Winhance.Core.Features.Common.Events;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
@@ -986,5 +989,171 @@ public class WimUtilViewModelTests : IDisposable
 
         _sut.Step3.HasDriverChoice.Should().Be(driversStillOnMedia);
         _sut.Step4.AddUpdate.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ImageServiced_WhenEditionsRemoved_RefreshesImageFormatAndEditionChoices()
+    {
+        const string workDir = "C:\\WorkDir";
+        _sut.Step1.WorkingDirectory = workDir;
+        _sut.ImageFormat.CurrentImageFormat = new ImageFormatInfo
+        {
+            Format = ImageFormat.Wim,
+            FileSizeBytes = 5_000_000_000L,
+            Editions = [new(1, "Windows 11 Home", "Core"), new(2, "Windows 11 Pro", "Professional")],
+        };
+        _sut.Step5.IsBuiltIntoImage = true;
+        _sut.Step5.OutputIsoPath = "D:\\Output\\test.iso";
+        _mockTaskProgressService.Setup(t => t.CurrentTaskCancellationSource).Returns(new CancellationTokenSource());
+        _mockTaskProgressService.Setup(t => t.CreateDetailedProgress()).Returns(new Progress<TaskProgressDetail>());
+        _mockOfflineServicingService.Setup(o => o.HasStagedItems(workDir)).Returns(true);
+        _mockOfflineServicingService
+            .Setup(o => o.ServiceAsync(It.IsAny<OfflineBuildRequest>(), It.IsAny<IProgress<TaskProgressDetail>>(), It.IsAny<IProgress<ServicingPhaseUpdate>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OfflineServicingResult(ServicedItemOutcome.Added, ServicedItemOutcome.Added));
+        _mockOfflineServicingService.Setup(o => o.PhasesFor(It.IsAny<OfflineBuildRequest>())).Returns([ServicingPhase.Mount]);
+        _mockWimImageService
+            .Setup(w => w.ConvertImageAsync(workDir, It.IsAny<ImageFormat>(),
+                It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _mockWimImageService
+            .Setup(w => w.DetectAllImageFormatsAsync(workDir))
+            .ReturnsAsync(new ImageDetectionResult
+            {
+                WimInfo = new ImageFormatInfo
+                {
+                    Format = ImageFormat.Wim,
+                    FileSizeBytes = 3_500_000_000L,
+                    Editions = [new(1, "Windows 11 Pro", "Professional")],
+                }
+            });
+        var detectedBeforeIso = false;
+        _mockIsoService
+            .Setup(i => i.CreateIsoAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<BootFileReplacements>(),
+                It.IsAny<IProgress<TaskProgressDetail>>(), It.IsAny<CancellationToken>()))
+            .Callback(() => detectedBeforeIso = _sut.ImageFormat.EditionChoices.Select(e => e.Name).SequenceEqual(["Windows 11 Pro"]))
+            .ReturnsAsync(true);
+        _mockDialogService
+            .Setup(d => d.ShowConfirmationAsync(It.IsAny<ConfirmationRequest>()))
+            .ReturnsAsync(new ConfirmationResponse { Confirmed = false });
+
+        await _sut.Step5.CreateMediaCommand.ExecuteAsync(null);
+
+        detectedBeforeIso.Should().BeTrue();
+        _sut.ImageFormat.EditionChoices.Select(e => e.Name).Should().Equal("Windows 11 Pro");
+        _sut.ImageFormat.SelectedEdition!.Name.Should().Be("Windows 11 Pro");
+    }
+
+    [Fact]
+    public async Task KeepEditions_WhenEditionsRemoved_RaisesImageFormatChangedAndRefreshesEditionChoices()
+    {
+        const string workDir = "C:\\WorkDir";
+        _sut.Step1.WorkingDirectory = workDir;
+        _sut.ImageFormat.CurrentImageFormat = new ImageFormatInfo
+        {
+            Format = ImageFormat.Wim,
+            FileSizeBytes = 5_000_000_000L,
+            Editions = [new(1, "Windows 11 Home", "Core"), new(2, "Windows 11 Pro", "Professional")],
+        };
+        _session.Editions = _sut.ImageFormat.CurrentImageFormat.Editions;
+        _mockApplicationModeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Builder);
+        _mockApplicationModeService.Setup(m => m.CurrentBuilderTarget).Returns(BuilderTarget.Autounattend);
+        _sut.Step2.Choice = AnswerFileChoice.Builder;
+        _sut.Step5.OutputIsoPath = "D:\\Output\\test.iso";
+        _mockFileSystemService.Setup(f => f.FileExists($"{workDir}\\autounattend.xml")).Returns(true);
+        var keepTicked = SettingCatalog.Find("autounattend-media-editions")!.States
+            .ToList().FindIndex(s => s.Label == LocKey.Setting.AutounattendMediaEditions.Option2);
+        _mockSelections
+            .Setup(s => s.FromBuilderSessionAsync())
+            .ReturnsAsync(new SelectionSet(
+            [
+                new("autounattend-media-editions", new ChoiceValue.Option(keepTicked)),
+                new("autounattend-media-editions-list", new ChoiceValue.Keys(["Windows 11 Pro"])),
+                new("autounattend-edition", new ChoiceValue.Option(4)),
+            ], [], []));
+        _mockSaves
+            .Setup(s => s.SaveAsync(It.IsAny<BuilderTarget>(), It.IsAny<SelectionSet>(), It.IsAny<SelectionSaveOptions>()))
+            .ReturnsAsync(new SelectionSaveResult($"{workDir}\\autounattend.xml", []));
+        _mockAnswerFileValidator
+            .Setup(v => v.ValidateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AnswerFileReport([]));
+        _mockTaskProgressService.Setup(t => t.CurrentTaskCancellationSource).Returns(new CancellationTokenSource());
+        _mockTaskProgressService.Setup(t => t.CreateDetailedProgress()).Returns(new Progress<TaskProgressDetail>());
+        _mockWimImageService
+            .Setup(w => w.KeepEditionsAsync(workDir, It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EditionRemovalResult(true));
+        _mockWimImageService
+            .Setup(w => w.ConvertImageAsync(workDir, It.IsAny<ImageFormat>(),
+                It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _mockWimImageService
+            .Setup(w => w.DetectAllImageFormatsAsync(workDir))
+            .ReturnsAsync(new ImageDetectionResult
+            {
+                WimInfo = new ImageFormatInfo
+                {
+                    Format = ImageFormat.Wim,
+                    FileSizeBytes = 3_500_000_000L,
+                    Editions = [new(1, "Windows 11 Pro", "Professional")],
+                }
+            });
+        var detectedBeforeIso = false;
+        _mockIsoService
+            .Setup(i => i.CreateIsoAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<BootFileReplacements>(),
+                It.IsAny<IProgress<TaskProgressDetail>>(), It.IsAny<CancellationToken>()))
+            .Callback(() => detectedBeforeIso = _sut.ImageFormat.EditionChoices.Select(e => e.Name).SequenceEqual(["Windows 11 Pro"]))
+            .ReturnsAsync(true);
+        _mockDialogService
+            .Setup(d => d.ShowConfirmationAsync(It.IsAny<ConfirmationRequest>()))
+            .ReturnsAsync(new ConfirmationResponse { Confirmed = false });
+
+        await _sut.Step5.CreateMediaCommand.ExecuteAsync(null);
+
+        detectedBeforeIso.Should().BeTrue();
+        _sut.ImageFormat.EditionChoices.Select(e => e.Name).Should().Equal("Windows 11 Pro");
+        _sut.ImageFormat.SelectedEdition!.Name.Should().Be("Windows 11 Pro");
+    }
+
+    [Fact]
+    public async Task DeleteWimCommand_AfterDeletingImage_SyncsSessionEditions()
+    {
+        const string workDir = "C:\\WorkDir";
+        _sut.Step1.WorkingDirectory = workDir;
+        var initialEditions = new List<ImageEdition>
+        {
+            new(1, "Windows 11 Home", "Core"),
+            new(2, "Windows 11 Pro", "Professional"),
+        };
+        _sut.ImageFormat.CurrentImageFormat = new ImageFormatInfo
+        {
+            Format = ImageFormat.Wim,
+            FileSizeBytes = 5_000_000_000L,
+            Editions = initialEditions,
+        };
+        _session.Editions.Should().Equal(initialEditions);
+
+        var esdEditions = new List<ImageEdition> { new(1, "Windows 11 Pro", "Professional") };
+        _mockDialogService
+            .Setup(d => d.ShowConfirmationAsync(It.IsAny<ConfirmationRequest>()))
+            .ReturnsAsync(new ConfirmationResponse { Confirmed = true });
+        _mockWimImageService
+            .Setup(w => w.DeleteImageFileAsync(workDir, ImageFormat.Wim,
+                It.IsAny<IProgress<TaskProgressDetail>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _mockWimImageService
+            .Setup(w => w.DetectAllImageFormatsAsync(workDir))
+            .ReturnsAsync(new ImageDetectionResult
+            {
+                EsdInfo = new ImageFormatInfo
+                {
+                    Format = ImageFormat.Esd,
+                    FileSizeBytes = 3_500_000_000L,
+                    Editions = esdEditions,
+                },
+            });
+
+        await _sut.ImageFormat.DeleteWimCommand.ExecuteAsync(null);
+
+        _session.Editions.Should().Equal(esdEditions);
     }
 }

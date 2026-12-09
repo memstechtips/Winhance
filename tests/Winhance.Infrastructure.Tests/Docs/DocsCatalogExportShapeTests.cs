@@ -210,13 +210,13 @@ public class DocsCatalogExportShapeTests
     {
         var feature = Export.Features.Single(f => f.Id == "TimeRegionLanguage");
 
-        feature.Settings.Should().HaveCount(14);
-        // The region cards lead the page and are all keyed, beside the two automatic-time toggles; the moved format
-        // ones follow. Counting keyed settings across the whole feature would not say that, since the short date is
-        // keyed too.
+        feature.Settings.Should().HaveCount(15);
+        // The region cards lead the page and are all keyed, beside the automatic-time and UTF-8 toggles; the moved
+        // format ones follow. Counting keyed settings across the whole feature would not say that, since the short
+        // date is keyed too.
         var formats = Loc.GetString("SettingGroup_Formats");
         var region = feature.Settings.TakeWhile(s => s.Group != formats).ToList();
-        region.Should().HaveCount(8);
+        region.Should().HaveCount(9);
         region.Where(s => s.Control != "Toggle").Select(s => s.Control).Should().HaveCount(6).And.AllBe("KeyedSelection");
         feature.Settings.Should().Contain(s => s.Id == "region-short-date"
             && s.Group == formats);

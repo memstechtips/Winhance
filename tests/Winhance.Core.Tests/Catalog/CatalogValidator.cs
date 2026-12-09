@@ -187,6 +187,14 @@ public static class CatalogValidator
                 errors.Add(new CatalogValidationError(id, "A user script runs in the system pass or the user pass, not at the sign-in after Setup."));
         }
 
+        // Registry-backed numeric settings write their raw value 1:1 (only powercfg targets store timeouts in
+        // seconds), so a scaled unit like Minutes or Hours would be multiplied by PowerCfgValues.ToSystem on write.
+        if (setting.Numeric is { } numeric
+            && !setting.Targets.OfType<PowerCfgTarget>().Any()
+            && (PowerCfgValues.ToSystem(1, numeric.Units) != 1 || PowerCfgValues.ToDisplay(1, numeric.Units) != 1))
+            errors.Add(new CatalogValidationError(id,
+                $"Numeric setting without a PowerCfgTarget uses scaled unit '{numeric.Units}'; only identity units (where display equals stored value) are supported for non-PowerCfg numerics."));
+
         // Checks the property, not Control: an option list or a Numeric wins the derivation over a TextBox.
         if (setting.TextBox is not null && (setting.Numeric is not null || setting.Options is not null))
             errors.Add(new CatalogValidationError(id, "A TextBox setting may not declare a Numeric range or an option list; it would be silently ignored."));

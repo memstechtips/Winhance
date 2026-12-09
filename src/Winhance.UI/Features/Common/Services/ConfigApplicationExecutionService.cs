@@ -388,7 +388,9 @@ public class ConfigApplicationExecutionService(
                 if (settingId is SettingIds.CleanStartMenu10 or SettingIds.CleanStartMenu11)
                     return Task.FromResult((true, options?.ApplyCleanStartMenu ?? false));
 
-                return Task.FromResult((true, true));
+                // Only the clean actions carry a "also apply recommended" checkbox. Answering true for any other
+                // confirm-gated setting (theme mode, folder view) made the apply pass overwrite the file's own values.
+                return Task.FromResult((true, false));
             };
 
         var processedFeatureKeys = new HashSet<string>();

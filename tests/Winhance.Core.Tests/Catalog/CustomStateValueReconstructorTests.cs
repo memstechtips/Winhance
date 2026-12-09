@@ -42,7 +42,7 @@ public class CustomStateValueReconstructorTests
             Id = "tray",
             Display = new() { Name = TestKeys.Of("n"), Description = TestKeys.Of("d") },
             States = new[] { new SettingState { Label = TestKeys.Of("Show") }, new SettingState { Label = TestKeys.Of("Hide") } },
-            Detector = new SystemTrayDetector(TestKeys.Of("Show"), TestKeys.Of("Hide")),
+            Detector = new SystemTrayDetector(TestKeys.Of("Show"), TestKeys.Of("Hide"), TestKeys.Of("Custom")),
         };
 
         var values = CustomStateValueReconstructor.Build(setting, new SettingStateResult { Success = true, CurrentValue = 1 });

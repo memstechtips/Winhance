@@ -1,10 +1,13 @@
 using System.Text;
 using FluentAssertions;
 using Moq;
+using Winhance.Core.Features.Common.Catalog;
+using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Selections;
 using Winhance.Core.Features.WimUtil.Models;
 using Winhance.Infrastructure.Features.Autounattend;
+using Winhance.Infrastructure.Features.Autounattend.Services;
 using Winhance.Infrastructure.Features.WimUtil.Services;
 using Xunit;
 
@@ -176,6 +179,14 @@ public class AnswerFileValidatorTests
         var report = await ValidateAsync(Doc(ShellSetup(Accounts(Account("Mar:co", "Administrators")))));
 
         Single(report, AnswerFileRule.AccountNameInvalid).Severity.Should().Be(AnswerFileSeverity.Error);
+    }
+
+    [Fact]
+    public async Task AnAccountNameWithDeploymentVariable_IsValid()
+    {
+        var report = await ValidateAsync(Doc(ShellSetup(Accounts(Account("$$VT_ADMIN_USERNAME$$", "Administrators")))));
+
+        report.Findings.Should().NotContain(f => f.Rule == AnswerFileRule.AccountNameInvalid);
     }
 
     [Fact]
@@ -784,5 +795,60 @@ public class AnswerFileValidatorTests
         new AnswerFileReport([warning]).Verdict.Should().Be(AnswerFileVerdict.MayFail);
         new AnswerFileReport([error]).Verdict.Should().Be(AnswerFileVerdict.WillFail);
         new AnswerFileReport([warning, error]).Verdict.Should().Be(AnswerFileVerdict.WillFail);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_StoreOnlyAppWithDisabledUpdatesOrRemovedStore_EmitsAdvisoryWarning()
+    {
+        var script = $"$apps = 'external-app-whatsapp'\n# {WinhancementsScriptBuilder.WindowsUpdateDisabledHardeningMarker}...\n$remove = @('Microsoft.WindowsStore')";
+        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried(WinhanceScript, script))));
+
+        var finding = Single(report, AnswerFileRule.StoreAppsBlockedByConfig);
+        finding.Severity.Should().Be(AnswerFileSeverity.Warning);
+        finding.Detail.Should().Contain("WhatsApp").And.Contain("removes Microsoft Store").And.Contain("disables Windows Update");
+        report.Verdict.Should().Be(AnswerFileVerdict.MayFail);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_StoreOnlyAppWithoutBlockers_EmitsNoStoreConflictWarning()
+    {
+        var script = "$apps = 'external-app-whatsapp'\nWrite-Host 'ok'";
+        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried(WinhanceScript, script))));
+
+        report.Findings.Should().NotContain(f => f.Rule == AnswerFileRule.StoreAppsBlockedByConfig);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_GeneratedAnswerFileWithWhatsAppAndUpdatesDisabled_WarnsStoreAppsBlockedByConfig()
+    {
+        var set = SelectionSet.Empty with
+        {
+            Settings =
+            [
+                new SettingChoice("updates-policy-mode", new ChoiceValue.Option(3)),
+                new SettingChoice("autounattend-desktop-shortcut", new ChoiceValue.Option(1)),
+            ],
+            ExternalApps = [new AppChoice("external-app-whatsapp", "WhatsApp", null, null, null, null)],
+        };
+        var byFeature = new Dictionary<string, IReadOnlyList<Setting>>
+        {
+            [FeatureIds.Update] = [SettingCatalog.ById["updates-policy-mode"]],
+            [FeatureIds.Autounattend] = [SettingCatalog.ById["autounattend-desktop-shortcut"]],
+        };
+        var builder = new WinhancementsScriptBuilder(
+            Mock.Of<ILogService>(),
+            Mock.Of<IWindowsVersionService>(),
+            Mock.Of<ILocalizationService>(),
+            Mock.Of<IOptionProviderRegistry>());
+
+        var script = await builder.BuildAsync(set, byFeature, new WinBuild(26100, 0));
+        var xml = AutounattendDocumentBuilder.Serialize(AutounattendDocumentBuilder.Build(
+            new AutounattendRenderContext(script, "0.0.0", set)));
+
+        var report = await ValidateAsync(xml);
+
+        var finding = Single(report, AnswerFileRule.StoreAppsBlockedByConfig);
+        finding.Severity.Should().Be(AnswerFileSeverity.Warning);
+        finding.Detail.Should().Contain("WhatsApp").And.Contain("disables Windows Update");
     }
 }

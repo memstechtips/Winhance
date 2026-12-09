@@ -41,6 +41,8 @@ public class AutounattendCatalogTests
         "autounattend-disk-number",
         "autounattend-disk-system-size",
         "autounattend-disk-recovery-size",
+        "autounattend-disk-windows-size",
+        "autounattend-disk-extra-partitions",
         "autounattend-compact",
         "autounattend-account",
         "autounattend-accounts",
@@ -91,6 +93,8 @@ public class AutounattendCatalogTests
         ControlKind.TextBox,
         ControlKind.TextBox,
         ControlKind.TextBox,
+        ControlKind.TextBox,
+        ControlKind.List,
         ControlKind.Toggle,
         ControlKind.Selection,
         ControlKind.List,
@@ -376,6 +380,25 @@ $bytes[21] = 34
         targets.Select(t => t.Key).Should().Equal("key", "activate");
         targets[1].Pass.Should().Be("specialize");
         targets[1].Path.Should().Be("ProductKey");
+    }
+
+    [Fact]
+    public void DiskNumberCard_Always_AcceptsNumbersAndDeploymentVariablesWithoutWhitespace()
+    {
+        var setting = S("autounattend-disk-number");
+        var rule = setting.TextBox!.Rule;
+
+        setting.TextBox.Default.Should().Be("0");
+        rule.UpperCase.Should().BeFalse();
+        rule.Matches("0").Should().BeTrue();
+        rule.Matches("2").Should().BeTrue();
+        rule.Matches("$$VT_WINDOWS_DISK_1ST_NONUSB$$").Should().BeTrue();
+        rule.Matches("%DISK%").Should().BeTrue();
+        rule.Matches("${DISK}").Should().BeTrue();
+        rule.Matches("").Should().BeFalse();
+        rule.Matches("   ").Should().BeFalse();
+        rule.Matches("disk 0").Should().BeFalse();
+        rule.Matches("<0>").Should().BeFalse();
     }
 
     [Fact]
@@ -890,5 +913,64 @@ $bytes[21] = 34
 
         if (setting.UiParentId is { } parent)
             yield return parent;
+    }
+
+    [Fact]
+    public void DeploymentVariables_AllowedFields_AcceptVariablesWithoutBreakingLiteralValidation()
+    {
+        var computerName = S("autounattend-computer-name").TextBox!.Rule;
+        computerName.Matches("$$ComputerName$$").Should().BeTrue();
+        computerName.Matches("PC-$$Asset$$").Should().BeTrue();
+        computerName.Matches("WORKSTATION-01").Should().BeTrue();
+        computerName.Matches("bad name").Should().BeFalse();
+        computerName.Matches("$$bad space$$").Should().BeFalse();
+        computerName.Matches("$$<xml>$$").Should().BeFalse();
+        computerName.Matches("12345").Should().BeFalse();
+        computerName.Matches("$$$$").Should().BeFalse();
+
+        var systemSize = S("autounattend-disk-system-size").TextBox!.Rule;
+        systemSize.Matches("$$SystemSize$$").Should().BeTrue();
+        systemSize.Matches("300").Should().BeTrue();
+        systemSize.Matches("PC-$$SystemSize$$").Should().BeFalse();
+        systemSize.Matches("50").Should().BeFalse();
+
+        var recoverySize = S("autounattend-disk-recovery-size").TextBox!.Rule;
+        recoverySize.Matches("$$RecoverySize$$").Should().BeTrue();
+        recoverySize.Matches("1000").Should().BeTrue();
+        recoverySize.Matches("").Should().BeTrue();
+        recoverySize.Matches("$$bad space$$").Should().BeFalse();
+
+        var productKey = S("autounattend-product-key").TextBox!.Rule;
+        productKey.Matches("$$ProductKey$$").Should().BeTrue();
+        productKey.Normalize("$$ProductKey$$").Should().Be("$$ProductKey$$");
+        productKey.Normalize("abcde-fghij-klmno-pqrst-uvwxy").Should().Be("ABCDE-FGHIJ-KLMNO-PQRST-UVWXY");
+        productKey.Matches("abcde-fghij-klmno-pqrst-uvwxy").Should().BeTrue();
+        productKey.Matches("not-a-key").Should().BeFalse();
+
+        var accountName = S("autounattend-accounts").List!.Fields.Single(f => f.Key == "name").Rule!;
+        accountName.Matches("$$VT_ADMIN_USERNAME$$").Should().BeTrue();
+        accountName.Matches("user-$$TAG$$").Should().BeTrue();
+        accountName.Matches("$$<bad>$$").Should().BeFalse();
+
+        var folderLabel = S("autounattend-user-folders-label-typed").TextBox!.Rule;
+        folderLabel.Matches("$$LongDeploymentVolumeLabelOver32Chars$$").Should().BeTrue();
+
+        var minSize = S("autounattend-user-folders-min-size").TextBox!.Rule;
+        minSize.Matches("$$MinSize$$").Should().BeTrue();
+        minSize.Matches("0").Should().BeFalse();
+
+        var winSize = S("autounattend-disk-windows-size").TextBox!.Rule;
+        winSize.Matches("").Should().BeTrue();
+        winSize.Matches("256GB").Should().BeTrue();
+        winSize.Matches("51200MB").Should().BeTrue();
+        winSize.Matches("50%").Should().BeTrue();
+        winSize.Matches("$$WinSize$$").Should().BeTrue();
+        winSize.Matches("0GB").Should().BeFalse();
+
+        var extraFields = S("autounattend-disk-extra-partitions").List!.Fields;
+        extraFields.Single(f => f.Key == "label").Rule!.Matches("Dev-$$TAG$$").Should().BeTrue();
+        extraFields.Single(f => f.Key == "size").Rule!.Matches("$$PartSize$$").Should().BeTrue();
+        extraFields.Single(f => f.Key == "min-size").Rule!.Matches("$$MinSize$$").Should().BeTrue();
+        extraFields.Single(f => f.Key == "min-size").Rule!.Matches("50%").Should().BeFalse();
     }
 }

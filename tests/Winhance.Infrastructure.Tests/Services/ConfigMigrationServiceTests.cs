@@ -590,4 +590,37 @@ public class ConfigMigrationServiceTests
         config.Customize.Features["Sound"].Items.Should().BeEmpty();
         config.Customize.Features["Update"].Items.Should().Equal(kept);
     }
+
+    [Theory]
+    [InlineData("gaming-performance-autostart-delay", true, 10000)]
+    [InlineData("gaming-performance-autostart-delay", false, 0)]
+    [InlineData("gaming-performance-explorer-menu-show-delay", true, 400)]
+    [InlineData("gaming-performance-explorer-menu-show-delay", false, 0)]
+    public void MigrateConfig_DelayToggles_MigrateToNumericRange(string id, bool isSelected, int expectedValue)
+    {
+        var item = new ConfigurationItem
+        {
+            Id = id,
+            Name = id,
+            InputType = InputType.Toggle,
+            IsSelected = isSelected,
+        };
+
+        var config = new WinhanceConfigFile
+        {
+            Optimize = new FeatureGroupSection
+            {
+                Features = new Dictionary<string, ConfigSection>
+                {
+                    ["GamingAndPerformance"] = new ConfigSection { Items = [item] },
+                },
+            },
+        };
+
+        _sut.MigrateConfig(config);
+
+        item.InputType.Should().Be(InputType.NumericRange);
+        item.IsSelected.Should().BeNull();
+        item.PowerSettings.Should().ContainKey("Value").WhoseValue.Should().Be(expectedValue);
+    }
 }

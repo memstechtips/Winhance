@@ -1,5 +1,6 @@
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
 
@@ -25,7 +26,10 @@ public sealed class AppSelectionSource(
     {
         if (!externalApps.IsInitialized) await externalApps.LoadItemsAsync();
         // An installed app the catalog does not list travels by its package id; with none, another PC cannot install it.
-        return externalApps.Items.Where(i => i.IsSelected && !(i.IsOtherInstalled && i.PackageId is null))
+        return externalApps.Items.Where(i => i.IsSelected
+                && !(i.IsOtherInstalled && i.PackageId is null)
+                && !WinhancePackageIdentity.IsSelf(i.Definition)
+                && !WinhancePackageIdentity.IsSelf(i.PackageId))
             .Select(i => new AppChoice(i.PackageId ?? i.Id, i.Name, null, null, null, i.Definition.WinGetPackageId is { Length: > 0 } ids ? ids[0] : null))
             .ToList();
     }

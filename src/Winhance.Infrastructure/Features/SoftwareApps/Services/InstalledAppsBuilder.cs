@@ -54,7 +54,7 @@ internal static class InstalledAppsBuilder
                 continue;
 
             var winGet = byFamilyName.GetValueOrDefault(package.FamilyName);
-            var definition = FindDefinition(package, catalog);
+            var definition = FindDefinition(package, catalog, winGet);
             apps.Add(WithSources(new InstalledApp($"{StoreKeyPrefix}{package.FamilyName}", package.DisplayName, InstalledAppKind.StoreApp)
             {
                 Publisher = package.Publisher,
@@ -77,11 +77,17 @@ internal static class InstalledAppsBuilder
             .Select(x => new StoreCatalogApp(x.StoreId!, x.FamilyName))
             .ToList();
 
-    private static ItemDefinition? FindDefinition(StorePackage package, IReadOnlyList<ItemDefinition> catalog) =>
-        catalog.FirstOrDefault(d => d.AppxPackageName?.Contains(package.Name, StringComparer.OrdinalIgnoreCase) == true);
+    private static ItemDefinition? FindDefinition(StorePackage package, IReadOnlyList<ItemDefinition> catalog, WinGetInstalledPackage? winGet = null) =>
+        catalog.FirstOrDefault(d =>
+            d.AppxPackageName?.Contains(package.Name, StringComparer.OrdinalIgnoreCase) == true
+            || (winGet?.SourceName == WinGetSources.MsStore
+                && string.Equals(d.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase)));
 
     private static bool MatchesProgram(ItemDefinition definition, UninstallEntry entry, WinGetInstalledPackage? winGet) =>
-        (winGet?.SourceName is not null && definition.WinGetPackageId?.Contains(winGet.Id, StringComparer.OrdinalIgnoreCase) == true)
+        (winGet?.SourceName is not null
+            && (definition.WinGetPackageId?.Contains(winGet.Id, StringComparer.OrdinalIgnoreCase) == true
+                || (winGet.SourceName == WinGetSources.MsStore
+                    && string.Equals(definition.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase))))
         || InstalledStatus.MatchesUninstallEntry(definition, entry);
 
     // An app Chocolatey installed takes its update from Chocolatey: winget updating it behind Chocolatey's back leaves
@@ -103,11 +109,15 @@ internal static class InstalledAppsBuilder
         var msStoreId = winGet?.SourceName == WinGetSources.MsStore ? winGet.Id : definition?.MsStoreId;
         var chocoId = definition?.ChocoPackageId;
         var installedByChocolatey = chocoId is not null && chocoInstalled.Contains(chocoId);
-        var installedVersion = app.Kind == InstalledAppKind.StoreApp && (winGet?.Version is null || PackageVersion.Compare(app.Version, winGet.Version) > 0)
+        // winget names the version "Unknown" when the Uninstall key has no DisplayVersion, and still flags an update. The
+        // winget CLI hides those unless --include-unknown is passed, so an update needs the app's own version to beat.
+        var winGetUnknown = string.Equals(winGet?.Version?.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase);
+        var winGetVersion = winGetUnknown ? app.Version : winGet?.Version;
+        var installedVersion = app.Kind == InstalledAppKind.StoreApp && (winGetVersion is null || PackageVersion.Compare(app.Version, winGetVersion) > 0)
             ? app.Version
-            : winGet?.Version;
+            : winGetVersion;
         var winGetUpdate = !installedByChocolatey && winGet?.AvailableVersion is { } offered
-            && PackageVersion.IsUpdate(offered, installedVersion);
+            && (winGetUnknown ? PackageVersion.Compare(offered, installedVersion) > 0 : PackageVersion.IsUpdate(offered, installedVersion));
         var storeOffer = storeUpdate is not null
             && (winGet?.SourceName != WinGetSources.WinGet || LeadingNumber(storeUpdate.InstalledVersion) == LeadingNumber(storeUpdate.AvailableVersion));
         var (updateVia, availableVersion, version) =

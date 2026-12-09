@@ -34,8 +34,8 @@ public record RegTarget(
     public int StringFlagAbsentBase { get; init; }      // flags assumed when the value is absent (OS default)
     public string? ListItem { get; init; }              // one entry of a ";"-separated list: present or not
     public string ListPrefix { get; init; } = "";       // the list's fixed lead-in ("hide:")
-    public bool PerNetworkInterface { get; init; }      // "all subkeys must match" read semantics
-    public bool PerMonitor { get; init; }
+    public bool PerNetworkInterface { get; init; }      // reads subkeys: absent subkeys skipped; disagreeing subkeys return TargetReading.Absent
+    public bool PerMonitor { get; init; }               // reads subkeys: absent subkeys skipped; disagreeing subkeys return TargetReading.Absent
 
     // Windows ships no group policy, so a value under SOFTWARE\Policies exists only because something set one. The
     // CurrentVersion\Policies keys look alike but are Windows' own and ship populated.

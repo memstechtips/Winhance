@@ -731,14 +731,14 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
             case ControlKind.Slider:
             {
                 var currentVal = currentState.CurrentValue is int cv ? cv : 0;
-                if (configItem.PowerSettings != null)
+                int? targetVal = ConfigFileMapper.DecodeValue(setting, configItem) switch
                 {
-                    if (configItem.PowerSettings.TryGetValue("ACValue", out var acVal) && acVal is int acInt)
-                    {
-                        if (currentVal != acInt)
-                            return (true, currentVal.ToString(), acInt.ToString(), null, null);
-                    }
-                }
+                    ChoiceValue.AcDcNumber acDc => acDc.Ac,
+                    ChoiceValue.Number num => num.Value,
+                    _ => null,
+                };
+                if (targetVal is int tv && currentVal != tv)
+                    return (true, currentVal.ToString(), tv.ToString(), null, null);
                 return (false, string.Empty, string.Empty, null, null);
             }
 

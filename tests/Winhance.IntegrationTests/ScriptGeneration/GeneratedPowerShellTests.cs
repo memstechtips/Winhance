@@ -52,7 +52,7 @@ public class GeneratedPowerShellTests
                 // the two runs take the drive-by-role and the drive-by-label children through the parser between them.
                 ControlKind.Selection => new ChoiceValue.Option(
                     setting.Id is "autounattend-desktop-shortcut" or "autounattend-user-folders" ? winhanceCardOption : 0),
-                ControlKind.Slider => new ChoiceValue.AcDcNumber(600, 300),
+                ControlKind.Slider => setting.Targets.OfType<PowerCfgTarget>().Any() ? new ChoiceValue.AcDcNumber(600, 300) : new ChoiceValue.Number(600),
                 ControlKind.KeyedSelection => KeyedChoice(setting.Id),
                 // The slideshow album applies through a script, so it needs a folder for that script to be parsed.
                 // PowerShell reads the typographic apostrophe as a quote, and a folder name can hold one.

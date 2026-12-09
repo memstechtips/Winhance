@@ -10,6 +10,7 @@ using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Utils;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.ViewModels;
 using Winhance.UI.Features.SoftwareApps.Models;
@@ -278,7 +279,7 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
 
     [RelayCommand]
     private void ToggleSelectAllInstalled() =>
-        ChangeSelection(() => SelectAllRows.Toggle(VisibleSelectableItems.Where(a => a.IsInstalled)));
+        ChangeSelection(() => SelectAllRows.Toggle(VisibleSelectableItems.Where(a => a.IsInstalled && !WinhancePackageIdentity.IsSelf(a.Definition))));
 
     [RelayCommand]
     private void ToggleSelectAllNotInstalled() =>
@@ -844,15 +845,26 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
 
     public async Task InstallOnNewPcAsync(IReadOnlyList<string> ids, string? ownInstallersFolder)
     {
+        var filteredIds = new List<string>(ids.Count);
+        foreach (var id in ids)
+        {
+            if (WinhancePackageIdentity.IsSelf(id))
+            {
+                _logService.LogInformation($"Skipping self-installation of '{id}' during new-PC app installation");
+                continue;
+            }
+            filteredIds.Add(id);
+        }
+
         if (!IsInitialized)
             await LoadItemsAsync();
 
-        AddSearchItems(ids);
+        AddSearchItems(filteredIds);
         foreach (var item in Items)
-            item.IsSelected = ids.Contains(item.Id);
+            item.IsSelected = filteredIds.Contains(item.Id);
 
         var apps = Items.Where(a => a.IsSelected).ToList();
-        var unknownIds = ids.Where(id => Items.All(item => item.Id != id)).ToList();
+        var unknownIds = filteredIds.Where(id => Items.All(item => item.Id != id)).ToList();
         IReadOnlyList<StagedInstaller> ownInstallers = ownInstallersFolder is null
             ? []
             : _stagedAppInstaller.FindAll(ownInstallersFolder);
@@ -863,7 +875,8 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
             ownInstallers);
         await RefreshKeepingFailedCheckedAsync(apps, notInstalled.Apps);
 
-        var notInstalledNames = notInstalled.Apps.Select(a => a.Name)
+        var notInstalledNames = notInstalled.Apps.Select(a =>
+                notInstalled.Reasons.TryGetValue(a.Id, out var reason) ? $"{a.Name} ({reason})" : a.Name)
             .Concat(notInstalled.OwnInstallers.Select(i => i.Name))
             .Concat(unknownIds)
             .ToList();
@@ -896,7 +909,7 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
 
     // Returns what did not install. Rows, not names: two rows can share a name. Failed names only what was tried
     // and failed, not what a skip or a cancel left behind.
-    private async Task<(List<AppItemViewModel> Apps, List<StagedInstaller> OwnInstallers, List<string> Failed)> InstallQueueAsync(
+    private async Task<(List<AppItemViewModel> Apps, List<StagedInstaller> OwnInstallers, List<string> Failed, Dictionary<string, string> Reasons)> InstallQueueAsync(
         List<AppItemViewModel> apps,
         Func<AppItemViewModel, IProgress<TaskProgressDetail>, Task<OperationResult<bool>>> installApp,
         IReadOnlyList<StagedInstaller> ownInstallers)
@@ -905,6 +918,7 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         var failedApps = new List<AppItemViewModel>(apps);
         var failedInstallers = new List<StagedInstaller>(ownInstallers);
         var triedAndFailed = new List<string>();
+        var failureReasons = new Dictionary<string, string>(StringComparer.Ordinal);
         var current = string.Empty;
 
         IsTaskRunning = true;
@@ -940,7 +954,16 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
                         }
                         else if (!cancellation.IsCancellationRequested)
                         {
-                            triedAndFailed.Add(names[i]);
+                            var reason = result.ErrorMessage?.Trim();
+                            if (!string.IsNullOrEmpty(reason))
+                            {
+                                failureReasons[apps[i].Id] = reason;
+                                triedAndFailed.Add($"{names[i]} ({reason})");
+                            }
+                            else
+                            {
+                                triedAndFailed.Add(names[i]);
+                            }
                         }
                     }
                     else
@@ -965,7 +988,7 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
             IsTaskRunning = false;
         }
 
-        return (failedApps, failedInstallers, triedAndFailed);
+        return (failedApps, failedInstallers, triedAndFailed, failureReasons);
     }
 
     [RelayCommand]

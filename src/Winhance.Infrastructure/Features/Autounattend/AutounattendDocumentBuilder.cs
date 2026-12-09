@@ -3,6 +3,8 @@ using System.Xml;
 using System.Xml.Linq;
 using Winhance.Core.Features.Autounattend;
 using Winhance.Core.Features.Common.Constants;
+using Winhance.Core.Features.Common.Localization;
+using Winhance.Core.Features.Common.Selections;
 using Winhance.Infrastructure.Features.Autounattend.Helpers;
 using Winhance.Infrastructure.Features.Autounattend.Writers;
 
@@ -31,6 +33,7 @@ internal static class AutounattendDocumentBuilder
         ProductKey.Write(doc, context);
         Disk.Write(doc, context);
         WriteScriptExtractor(doc);
+        WriteExtraPartitionsScript(doc, context);
         Account.Write(doc, context);
         Elements.Write(doc, context);
         WriteComputerNameScript(doc, context);
@@ -56,6 +59,31 @@ internal static class AutounattendDocumentBuilder
         doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "ExtractScript", AutounattendScripts.ExtractScript));
     }
 
+    private static void WriteExtraPartitionsScript(XDocument doc, AutounattendRenderContext context)
+    {
+        var diskChoice = context.StateOf("autounattend-disk")?.Label;
+        if (diskChoice != LocKey.Setting.AutounattendDisk.Option1 && diskChoice != LocKey.Setting.AutounattendDisk.Option2)
+            return;
+
+        string? windowsSize = context.Text("autounattend-disk-windows-size")?.Trim();
+        var extras = DiskConfigurationWriter.ReadExtraPartitions(
+            context.Value("autounattend-disk-extra-partitions") as ChoiceValue.List);
+
+        bool hasStaticWindowsSize = ExtraPartitionLayout.TryParseFixedMegabytes(windowsSize, out var winMb)
+            && winMb >= ExtraPartitionLayout.MinStaticWindowsMegabytes;
+        bool needsWindowsResize = !string.IsNullOrEmpty(windowsSize) && !hasStaticWindowsSize;
+
+        if (extras.Count == 0 && !needsWindowsResize)
+            return;
+
+        doc.Pass("specialize").Component("Microsoft-Windows-Deployment").AddRunSynchronousCommand(
+            $"powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{ScriptPaths.UnattendExtraPartitionsScriptPath}\"",
+            "Configures Windows and Extra Partitions");
+        doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "File",
+            new XAttribute("path", ScriptPaths.UnattendExtraPartitionsScriptPath),
+            SafeCData(AutounattendScripts.ExtraPartitions(windowsSize, extras))));
+    }
+
     // The toggle names the PC TEMPNAME; this script runs detached and keeps writing the real name until the restart, the
     // way Schneegans' unattend-generator does. It reads the network card, so it runs before OobeNetwork turns them off.
     private static void WriteComputerNameScript(XDocument doc, AutounattendRenderContext context)
@@ -68,7 +96,7 @@ internal static class AutounattendDocumentBuilder
             "Gives Each PC Its Own Computer Name");
         doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "File",
             new XAttribute("path", ScriptPaths.UnattendComputerNameScriptPath),
-            new XCData(AutounattendScripts.SetComputerName(context.Text(UniqueComputerName.NameSettingId)))));
+            SafeCData(AutounattendScripts.SetComputerName(context.Text(UniqueComputerName.NameSettingId)))));
     }
 
     private static void WriteWinhancementsScript(XDocument doc, AutounattendRenderContext context)
@@ -78,7 +106,7 @@ internal static class AutounattendDocumentBuilder
             "Runs Winhance Script System Wide Operations like App Uninstalls, HKLM Registry entries etc.");
         doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "File",
             new XAttribute("path", ScriptPaths.AutounattendScriptPath),
-            new XCData(context.WinhancementsScript)));
+            SafeCData(context.WinhancementsScript)));
     }
 
     private static void WriteUserScripts(XDocument doc, AutounattendRenderContext context)
@@ -87,8 +115,23 @@ internal static class AutounattendDocumentBuilder
         {
             doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "File",
                 new XAttribute("path", script.Path),
-                new XCData(script.Content)));
+                SafeCData(script.Content)));
         }
+    }
+
+    // An XML CDATA section cannot contain "]]>"; splitting across adjacent CDATA nodes keeps the XML
+    // well-formed and preserves the exact text on parse (XElement.Value / XmlElement.InnerText).
+    private static IEnumerable<XCData> SafeCData(string content)
+    {
+        const string marker = "]]>";
+        int start = 0;
+        int index;
+        while ((index = content.IndexOf(marker, start, StringComparison.Ordinal)) >= 0)
+        {
+            yield return new XCData(content[start..(index + 2)]);
+            start = index + 2;
+        }
+        yield return new XCData(content[start..]);
     }
 
     private static void WriteEmbeddedPictures(XDocument doc, AutounattendRenderContext context)

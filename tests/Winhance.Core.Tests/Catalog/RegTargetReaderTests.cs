@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Interfaces;
+using Winhance.Core.Features.Common.Localization;
 using Xunit;
 
 namespace Winhance.Core.Tests.Catalog;
@@ -20,14 +21,16 @@ public class RegTargetReaderTests
         public WinBuild CurrentBuild => new(int.MaxValue);
         private readonly Func<string, string?, object?> _get;
         private readonly Func<string, bool> _keyExists;
-        public Ctx(Func<string, string?, object?> get, Func<string, bool>? keyExists = null)
+        private readonly Func<string, string[]> _subKeys;
+        public Ctx(Func<string, string?, object?> get, Func<string, bool>? keyExists = null, Func<string, string[]>? subKeys = null)
         {
             _get = get;
             _keyExists = keyExists ?? (_ => false);
+            _subKeys = subKeys ?? (_ => Array.Empty<string>());
         }
         public object? GetValue(string keyPath, string? valueName) => _get(keyPath, valueName);
         public bool KeyExists(string keyPath) => _keyExists(keyPath);
-        public string[] GetSubKeyNames(string keyPath) => Array.Empty<string>();
+        public string[] GetSubKeyNames(string keyPath) => _subKeys(keyPath);
         public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => Array.Empty<DnsServer>();
         public bool IsSystemRestoreEnabled() => false;
         public bool? ScheduledTaskEnabled(string taskPath) => null;
@@ -209,6 +212,65 @@ public class RegTargetReaderTests
             LongHklmAAndB, null, RegistryValueKind.None);
         var (_, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => null, keyExists: _ => false));
         Assert.False(present);
+    }
+
+    private static readonly string[] Interfaces = [@"HKEY_LOCAL_MACHINE\Interfaces"];
+
+    private static Ctx InterfaceCtx(params (string Sub, object? Value)[] subKeys) =>
+        new((p, v) => subKeys.Where(s => p.EndsWith($@"\Interfaces\{s.Sub}")).Select(s => s.Value).FirstOrDefault(),
+            subKeys: p => p.EndsWith(@"\Interfaces") ? subKeys.Select(s => s.Sub).ToArray() : Array.Empty<string>());
+
+    [Fact]
+    public void Read_PerNetworkInterface_ReadsTheValueUnderTheSubkeysNotTheParent()
+    {
+        var t = Reg(Interfaces) with { PerNetworkInterface = true };
+        var (val, present, _) = RegTargetReader.Read(t, InterfaceCtx(("{A}", 1), ("{B}", 1)));
+        Assert.True(present);
+        Assert.Equal(1, val);
+    }
+
+    [Fact]
+    public void Read_PerNetworkInterfaceNoSubkeyValue_IsAbsent()
+    {
+        var t = Reg(Interfaces) with { PerNetworkInterface = true };
+        Assert.False(RegTargetReader.Read(t, InterfaceCtx(("{A}", null), ("{B}", null))).Present);
+        Assert.False(RegTargetReader.Read(t, InterfaceCtx()).Present);
+    }
+
+    [Fact]
+    public void Read_PerNetworkInterface_SubkeyWithoutTheValueIsSkipped()
+    {
+        var t = Reg(Interfaces) with { PerNetworkInterface = true };
+        var (val, present, _) = RegTargetReader.Read(t, InterfaceCtx(("{A}", 1), ("{B}", null)));
+        Assert.True(present);
+        Assert.Equal(1, val);
+    }
+
+    [Fact]
+    public void Read_PerNetworkInterfaceDisagreeingValues_IsAbsent()
+    {
+        var t = Reg(Interfaces) with { PerNetworkInterface = true };
+        Assert.False(RegTargetReader.Read(t, InterfaceCtx(("{A}", 1), ("{B}", 0))).Present);
+    }
+
+    [Fact]
+    public void Read_PerMonitor_ReadsTheValueUnderTheSubkeys()
+    {
+        var t = Reg(Interfaces) with { PerMonitor = true };
+        var (val, present, _) = RegTargetReader.Read(t, InterfaceCtx(("MON1", 0), ("MON2", 0)));
+        Assert.True(present);
+        Assert.Equal(0, val);
+    }
+
+    [Fact]
+    public void Detect_NagleAlgorithm_IsDisabledWhenInterfacesHoldTheValuesAndEnabledWhenTheyDoNot()
+    {
+        var setting = SettingCatalog.Find("gaming-nagle-algorithm")!;
+        var off = InterfaceCtx(("{A}", 1), ("{B}", 1));
+        var on = InterfaceCtx(("{A}", null), ("{B}", null));
+
+        Assert.Equal(LocKey.Common.Disabled.Value, CatalogDiscovery.Detect(setting, off).Label);
+        Assert.Equal(LocKey.Common.Enabled.Value, CatalogDiscovery.Detect(setting, on).Label);
     }
 
     [Fact]

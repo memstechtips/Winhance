@@ -1,3 +1,4 @@
+using System.Globalization;
 using Winhance.Core.Features.Common.Interfaces;
 
 namespace Winhance.Core.Features.Common.Catalog;
@@ -8,7 +9,16 @@ public static class CatalogDiscovery
     public static SettingDetection Detect(Setting setting, IDetectionContext context, PowerContext powerContext = PowerContext.AC)
     {
         if (setting.Detector is { } detector)
+        {
+            foreach (var target in setting.Targets)
+            {
+                if (target.AppliesTo.Count > 0 && !target.AppliesTo.Any(r => r.Contains(context.CurrentBuild)))
+                    continue;
+                if (target is RegTarget reg && !reg.ApplyOnly && RegTargetReader.Read(reg, context).KindMismatch)
+                    return SettingDetection.Malformed(DescribeKindMismatch(reg, context));
+            }
             return SettingDetection.FromLabel(detector.Detect(setting, context));
+        }
 
         var readings = new DictReadings();
         var activeKeys = new HashSet<string>();
@@ -151,11 +161,32 @@ public static class CatalogDiscovery
                 continue;
             if (target is PowerCfgTarget power)
                 return context.PowerCfgValue(power.SubgroupGuid, power.SettingGuid, powerContext);
+            if (target is RegTarget reg && !reg.ReadOnly)
+            {
+                var reading = RegTargetReader.Read(reg, context);
+                if (reading.KindMismatch)
+                    return null;
+                if (reading.Present)
+                    return ParseNumericReading(reading.Value);
+                return setting.Numeric?.WindowsDefault
+                    .FirstOrDefault(cv => cv.Context is PowerContext.Always or PowerContext.AC)?.Value;
+            }
         }
         return null;
     }
 
-    private sealed class DictReadings : IStateReadings
+    private static int? ParseNumericReading(object? value) => value switch
+    {
+        int i => i,
+        long l => (int)l,
+        short s => s,
+        byte b => b,
+        uint ui => (int)ui,
+        string str when int.TryParse(str, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) => parsed,
+        _ => null,
+    };
+
+    internal sealed class DictReadings : IStateReadings
     {
         private readonly Dictionary<string, (object? Value, bool Present)> _readings = new();
 

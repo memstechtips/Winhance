@@ -46,7 +46,7 @@ internal sealed class OfflineSettingsApplier(
             }
         }
 
-        foreach (var choice in set.Settings)
+        foreach (var choice in ApplyOpScriptEmitter.OrderForApply(set.Settings))
         {
             cancellationToken.ThrowIfCancellationRequested();
 

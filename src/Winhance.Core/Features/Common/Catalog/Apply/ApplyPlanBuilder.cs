@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.Win32;
 using Winhance.Core.Features.Common.Localization;
 namespace Winhance.Core.Features.Common.Catalog;
 
@@ -218,6 +220,25 @@ public static class ApplyPlanBuilder
             {
                 ops.Add(new EffectOp(effect));
             }
+        }
+        return ops;
+    }
+
+    public static IReadOnlyList<ApplyOp> BuildRegistryNumeric(Setting setting, int value, WinBuild? build = null)
+    {
+        var ops = new List<ApplyOp>();
+        foreach (var target in setting.Targets)
+        {
+            if (build is { } b && target.AppliesTo.Count > 0 && !target.AppliesTo.Any(r => r.Contains(b)))
+                continue;
+            if (target is not RegTarget reg || reg.ReadOnly)
+                continue;
+
+            object payload = reg.Type is RegistryValueKind.String or RegistryValueKind.ExpandString
+                ? value.ToString(CultureInfo.InvariantCulture)
+                : value;
+            foreach (var path in reg.Paths)
+                ops.Add(new RegistryWriteOp(reg, path, payload));
         }
         return ops;
     }

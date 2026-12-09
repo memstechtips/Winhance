@@ -88,6 +88,10 @@ public class EnabledWhenConformanceTests
             ("autounattend-disk", new[] { "Setting_autounattend-disk_Option_1", "Setting_autounattend-disk_Option_2" }),
         ["autounattend-disk-recovery-size"] =
             ("autounattend-disk", new[] { "Setting_autounattend-disk_Option_1", "Setting_autounattend-disk_Option_2" }),
+        ["autounattend-disk-windows-size"] =
+            ("autounattend-disk", new[] { "Setting_autounattend-disk_Option_1", "Setting_autounattend-disk_Option_2" }),
+        ["autounattend-disk-extra-partitions"] =
+            ("autounattend-disk", new[] { "Setting_autounattend-disk_Option_1", "Setting_autounattend-disk_Option_2" }),
 
         // These only matter once a drive is to be found.
         ["autounattend-user-folders-blank"] = ("autounattend-user-folders", new[] { "Setting_autounattend-user-folders_Option_1", "Setting_autounattend-user-folders_Option_2", "Setting_autounattend-user-folders_Option_3" }),

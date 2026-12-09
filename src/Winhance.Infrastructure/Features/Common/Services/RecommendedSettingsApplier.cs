@@ -51,6 +51,7 @@ internal class RecommendedSettingsApplier(
                         IsActive = true
                     });
 
+                    bool wroteNothing = false;
                     if (TwoState.Is(setting.Control))
                     {
                         if (TwoState.GetRecommended(setting, currentBuild) is not bool enableValue) continue;
@@ -73,6 +74,7 @@ internal class RecommendedSettingsApplier(
                         {
                             var idx = RecommendedSettingsResolver.GetRecommendedIndex(setting);
                             if (idx is not int recommendedIndex) continue;
+                            wroteNothing = recommendedIndex >= 0 && recommendedIndex < setting.States.Count && setting.States[recommendedIndex].WritesNothing && setting.States.Any(s => !s.WritesNothing);
                             await apply.ApplySettingAsync(new ApplySettingRequest
                             {
                                 SettingId = setting.Id, Enable = true, Value = recommendedIndex, SkipValuePrerequisites = true
@@ -81,9 +83,7 @@ internal class RecommendedSettingsApplier(
                     }
                     else
                     {
-                        // else-branch population is powercfg NumericRange only (Actions excluded above),
-                        // so it uses BuildPowerCfgApplyValue.
-                        var valueToApply = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: true);
+                        var valueToApply = RecommendedSettingsResolver.BuildNumericApplyValue(setting, useRecommended: true);
                         if (valueToApply == null) continue;
                         await apply.ApplySettingAsync(new ApplySettingRequest
                         {
@@ -91,7 +91,8 @@ internal class RecommendedSettingsApplier(
                         }).ConfigureAwait(false);
                     }
 
-                    appliedForRestart.Add(setting);
+                    if (!wroteNothing)
+                        appliedForRestart.Add(setting);
                     logService.Log(LogLevel.Debug, $"Applied recommended for '{setting.Id}'");
                 }
                 catch (Exception ex)

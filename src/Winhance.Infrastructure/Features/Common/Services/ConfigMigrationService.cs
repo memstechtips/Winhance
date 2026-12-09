@@ -38,6 +38,8 @@ internal class ConfigMigrationService : IConfigMigrationService
             ["updates-notification-level"] = MigrateUpdateNotificationLevel,
             ["region-short-date"] = MigrateShortDateToKey,
             ["gaming-dns-server"] = MigrateDnsDohOption,
+            ["gaming-performance-autostart-delay"] = item => MigrateToggleToNumeric(item, onValue: 10000, offValue: 0),
+            ["gaming-performance-explorer-menu-show-delay"] = item => MigrateToggleToNumeric(item, onValue: 400, offValue: 0),
         };
     }
 
@@ -148,6 +150,16 @@ internal class ConfigMigrationService : IConfigMigrationService
                 : item.SelectedIndex is not (>= 0 and <= 3),
             _ => true,
         };
+
+    private static void MigrateToggleToNumeric(ConfigurationItem item, int onValue, int offValue)
+    {
+        if (item.InputType != InputType.Toggle || item.IsSelected is not { } on)
+            return;
+
+        item.InputType = InputType.NumericRange;
+        item.IsSelected = null;
+        item.PowerSettings = new Dictionary<string, object> { ["Value"] = on ? onValue : offValue };
+    }
 
     private static void MigrateAltTabFilter(ConfigurationItem item)
     {

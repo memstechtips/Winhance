@@ -889,4 +889,26 @@ public class ApplyRequestResolverTests
         Assert.NotNull(plan);
         Assert.Empty(plan);
     }
+
+    [Fact]
+    public void Resolve_AutostartDelayNumeric_EmitsDWordRegistryWriteOp()
+    {
+        var plan = ApplyRequestResolver.Resolve(
+            "gaming-performance-autostart-delay", enable: true, value: 2500, resetToDefault: false, SettingCatalog.All);
+
+        var op = Assert.IsType<RegistryWriteOp>(Assert.Single(plan!));
+        Assert.Equal("StartupDelayInMSec", op.Target.ValueName);
+        Assert.Equal(2500, op.Value);
+    }
+
+    [Fact]
+    public void Resolve_MenuShowDelayNumeric_EmitsStringRegistryWriteOp()
+    {
+        var plan = ApplyRequestResolver.Resolve(
+            "gaming-performance-explorer-menu-show-delay", enable: true, value: new ChoiceValue.Number(150), resetToDefault: false, SettingCatalog.All);
+
+        var op = Assert.IsType<RegistryWriteOp>(Assert.Single(plan!));
+        Assert.Equal("MenuShowDelay", op.Target.ValueName);
+        Assert.Equal("150", op.Value);
+    }
 }

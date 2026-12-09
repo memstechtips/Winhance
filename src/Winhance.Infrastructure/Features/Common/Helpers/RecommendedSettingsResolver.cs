@@ -36,9 +36,7 @@ internal static class RecommendedSettingsResolver
 
     // Deliberately no OS-compatibility helper here: the catalog registry gates OS membership via
     // CatalogMembershipFilter.IsAvailable, and a by-id consumer that still needs the check reads
-    // Setting.Availability.Allows(build) directly. Deliberately no recommended/default VALUE helper either:
-    // Actions are excluded from Apply-Recommended and bulk reset, which leaves NumericRange only (all
-    // powercfg), where such a helper would always return null.
+    // Setting.Availability.Allows(build) directly.
 
     // True when a setting has a recommended value, unioning three signals: a recommended toggle state (the
     // build-aware TwoState.GetRecommended), a powercfg slider's recommended (Numeric.Recommended),
@@ -68,6 +66,21 @@ internal static class RecommendedSettingsResolver
             && setting.States.Any(s => s.HasRole(RoleKind.WindowsDefault, build)))
             return true;
         return false;
+    }
+
+    // Resolves the apply value for a numeric setting: powercfg AC/DC dictionary or value first,
+    // falling back to the plain display target value for non-powercfg numeric settings.
+    internal static object? BuildNumericApplyValue(Setting setting, bool useRecommended) =>
+        BuildPowerCfgApplyValue(setting, useRecommended) ?? GetNumericTargetValue(setting, useRecommended);
+
+    // Returns the single display-unit recommended or default value for a NumericRange setting.
+    internal static int? GetNumericTargetValue(Setting setting, bool useRecommended)
+    {
+        if (setting.Numeric is not { } numeric) return null;
+        var values = useRecommended ? numeric.Recommended : numeric.WindowsDefault;
+        return ContextValueFor(values, PowerContext.Always)
+            ?? ContextValueFor(values, PowerContext.AC)
+            ?? ContextValueFor(values, PowerContext.DC);
     }
 
     // Builds the powercfg apply value. For a powercfg Selection, the recommended/default option is the state

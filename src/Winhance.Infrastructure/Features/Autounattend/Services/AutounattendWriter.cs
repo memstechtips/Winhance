@@ -74,6 +74,7 @@ internal sealed class AutounattendWriter : IAutounattendWriter
         // already in the file for Setup, so the copy keeps them for the next reopen.
         var config = ConfigFileMapper.ToFile(
             set with { Files = [], Settings = [.. set.Settings.Select(WithPasswords)] }, byFeature);
+        config.WinhanceVersion = _version.GetCurrentVersion().Version.TrimStart('v');
         config.TargetBuild = scope.TargetBuild?.Build;
         var context = new AutounattendRenderContext(
             script, _version.GetCurrentVersion().Version.TrimStart('v'), set)

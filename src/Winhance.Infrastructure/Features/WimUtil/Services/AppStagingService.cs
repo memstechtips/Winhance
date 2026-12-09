@@ -6,6 +6,7 @@ using Winhance.Core.Features.Common.Selections;
 using Winhance.Core.Features.SoftwareApps.Catalogs;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.Core.Features.WimUtil.Interfaces;
 using Winhance.Core.Features.WimUtil.Models;
 using Winhance.Infrastructure.Features.Autounattend.Writers;
@@ -34,8 +35,11 @@ internal sealed class AppStagingService(
         var ownInstallers = OwnInstaller.From(set);
 
         var catalog = ExternalAppDefinitions.GetExternalApps().Items;
+        var externalApps = set.ExternalApps
+            .Where(choice => !WinhancePackageIdentity.IsSelf(choice.Id) && !WinhancePackageIdentity.IsSelf(choice.WinGetPackageId))
+            .ToList();
         var apps = new List<ItemDefinition>();
-        foreach (var choice in set.ExternalApps)
+        foreach (var choice in externalApps)
         {
             if (IsDirectChild(appsFolder, choice.Id)
                 && (catalog.FirstOrDefault(item => string.Equals(item.Id, choice.Id, StringComparison.Ordinal)) ?? PackageSearchItem.FromId(choice.Id)) is { } app)
@@ -51,7 +55,7 @@ internal sealed class AppStagingService(
             .Select(name => name == "amd64" ? "x64" : name)
             .ToList();
 
-        DeleteSubfoldersExcept(appsFolder, [.. set.ExternalApps.Select(choice => choice.Id), files.GetFileName(ownFolder)]);
+        DeleteSubfoldersExcept(appsFolder, [.. externalApps.Select(choice => choice.Id), files.GetFileName(ownFolder)]);
 
         for (var i = 0; i < apps.Count; i++)
         {
@@ -139,6 +143,8 @@ internal sealed class AppStagingService(
             // goes first and the msix is fetched again only when that fails.
             var packageId = app.WinGetPackageId is [var id, ..] ? id : null;
             var hasDownload = app.ExternalApp is not null;
+            if (packageId is null && !hasDownload && !string.IsNullOrEmpty(app.MsStoreId))
+                outcome = StagingOutcome.StoreOnly;
             string? packagedArchitecture = null;
             if (packageId != null)
             {

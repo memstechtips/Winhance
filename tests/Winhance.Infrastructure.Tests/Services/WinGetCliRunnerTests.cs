@@ -120,6 +120,103 @@ public class WinGetCliRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_Ots_StallTimeoutTerminatesHungProcessAsStallTimeout()
+    {
+        var helper = OtsHelper((_, ct) => ExitMinusOneWhenCancelledAsync(ct));
+
+        var result = await WinGetCliRunner.RunAsync(
+            "install 9NKSQGP7F2NH --source msstore",
+            exePathOverride: "winget.exe",
+            interactiveUserService: helper.Object,
+            timeoutMs: 0,
+            stallTimeoutMs: 120);
+
+        result.ExitCode.Should().Be(-1);
+        result.Termination.Should().Be(WinGetCliRunner.TerminationReason.StallTimeout);
+        WinGetCliRunner.DescribeTermination(result, null).Should().Contain("timed out");
+    }
+
+    [Fact]
+    public async Task RunAsync_Ots_ChangingProgressLinesRearmStallTimeout()
+    {
+        // 8 progress updates 80ms apart (~640ms total) against a 300ms stall window:
+        // only re-arming the stall timeout on changing progress keeps an active download alive.
+        var helper = new Mock<IInteractiveUserService>();
+        helper.Setup(h => h.IsOtsElevation).Returns(true);
+        helper.Setup(h => h.HasInteractiveUserToken).Returns(true);
+        helper.Setup(h => h.RunProcessAsInteractiveUserAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Action<string>?>(), It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>(), It.IsAny<int>(), It.IsAny<Action<string>?>()))
+            .Returns(async (string _, string _, Action<string>? _, Action<string>? _, CancellationToken ct, int _, Action<string>? onProgressLine) =>
+            {
+                for (var pct = 10; pct <= 80; pct += 10)
+                {
+                    if (ct.IsCancellationRequested)
+                        return new InteractiveProcessResult(-1, "", "");
+                    await Task.Delay(80, CancellationToken.None);
+                    onProgressLine?.Invoke($"{pct}%");
+                }
+                return ct.IsCancellationRequested
+                    ? new InteractiveProcessResult(-1, "", "")
+                    : new InteractiveProcessResult(0, "", "");
+            });
+
+        var result = await WinGetCliRunner.RunAsync(
+            "install 9NKSQGP7F2NH --source msstore",
+            onProgressLine: _ => { },
+            exePathOverride: "winget.exe",
+            interactiveUserService: helper.Object,
+            timeoutMs: 0,
+            stallTimeoutMs: 300);
+
+        result.ExitCode.Should().Be(0);
+        result.Termination.Should().Be(WinGetCliRunner.TerminationReason.None);
+    }
+
+    [Theory]
+    [InlineData(unchecked((int)0x80190193), 403)]
+    [InlineData(unchecked((int)0x80190194), 404)]
+    [InlineData(unchecked((int)0x801901F7), 503)]
+    public void MapExitCode_FacilityHttpHResult_DecodesStatusCodeAndMapsToDownloadError(int exitCode, int expectedStatus)
+    {
+        WinGetExitCodes.TryGetHttpStatusCode(exitCode, out var status).Should().BeTrue();
+        status.Should().Be(expectedStatus);
+        WinGetExitCodes.MapExitCode(exitCode).Should().Be(Winhance.Core.Features.SoftwareApps.Models.InstallFailureReason.DownloadError);
+        WinGetExitCodes.DescribeFailure(exitCode, null, null).Should().Contain($"HTTP {expectedStatus}");
+    }
+
+    [Fact]
+    public void DescribeFailure_DiagnosticLineWithSpinners_PrefersWinGetErrorLine()
+    {
+        var stdout = "Downloading reshacker_setup.exe...\r\nUnexpected error\r\nDownload request status is not success.\r\nError: Forbidden (403).\r\n   \\ \r\n";
+
+        WinGetExitCodes.DescribeFailure(unchecked((int)0x80190193), stdout, null)
+            .Should().Be("Error: Forbidden (403).");
+    }
+
+    [Fact]
+    public void DescribeFailure_TrailingProgressBars_IgnoresProgressAndFallsThroughToExitCode()
+    {
+        var stdout = "Downloading app.exe\r\n\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591  10.2 MB / 45.0 MB\r\n34%\r\n";
+
+        WinGetExitCodes.DescribeFailure(unchecked((int)0x80190193), stdout, null)
+            .Should().Be("HTTP 403 (0x80190193)");
+
+        WinGetExitCodes.DescribeFailure(unchecked((int)0x80070005), stdout, null)
+            .Should().Contain("0x80070005")
+            .And.NotContain("10.2 MB")
+            .And.NotContain("34%");
+    }
+
+    [Fact]
+    public void DescribeFailure_UnknownCodeWithoutOutput_UsesHexNeverNegativeDecimal()
+    {
+        var message = WinGetExitCodes.DescribeFailure(unchecked((int)0x8A150099), "", "");
+
+        message.Should().Contain("0x8A150099").And.NotContain("-");
+    }
+
+    [Fact]
     public async Task RunAsync_Ots_WallClockTimeoutEndsTheRunEvenWhileOutputKeepsArriving()
     {
         var helper = OtsHelper(async (onOutputLine, ct) =>

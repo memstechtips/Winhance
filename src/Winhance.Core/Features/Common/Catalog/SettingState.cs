@@ -41,6 +41,9 @@ public sealed record SettingState
     // state can still fire its prerequisites.
     public IReadOnlyList<Link> Links { get; init; } = System.Array.Empty<Link>();
 
+    // True when applying this state writes no target values, runs no effects, and has no reset-time writes.
+    public bool WritesNothing => Set.Count == 0 && Effects.Count == 0 && ResetSet is null;
+
     // UNCONDITIONAL roles only: a build-scoped role is deliberately not matched, so build-unaware readers (badges,
     // the validator's one-per-context rule, relationship resolution) see a merged setting's OS-divergent default as
     // "no single default". Use the WinBuild overload to resolve the default for a build.

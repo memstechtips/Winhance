@@ -551,6 +551,29 @@ public class AppInstallationServiceTests
     }
 
     [Fact]
+    public async Task InstallOnNewPcAsync_AppxAppWithMsStoreIdFails_DoesNotRetryMsStoreThroughWindowsAppsService()
+    {
+        var sut = CreateSut();
+        var item = new ItemDefinition
+        {
+            Id = "external-app-whatsapp",
+            Name = "WhatsApp",
+            Description = "Store-only messaging app",
+            AppxPackageName = ["5319275A.WhatsAppDesktop"],
+            MsStoreId = "9NKSQGP7F2NH",
+        };
+        _externalAppsService
+            .Setup(x => x.InstallAppOnNewPcAsync(item, It.IsAny<IProgress<TaskProgressDetail>?>()))
+            .ReturnsAsync(OperationResult<bool>.Failed("Store install timed out"));
+
+        var result = await sut.InstallOnNewPcAsync(item);
+
+        result.Success.Should().BeFalse();
+        VerifyOnlineInstallForAllUsers(item, Times.Once());
+        _windowsAppsService.Verify(x => x.InstallAppAsync(It.IsAny<ItemDefinition>(), It.IsAny<IProgress<TaskProgressDetail>?>()), Times.Never);
+    }
+
+    [Fact]
     public async Task InstallOnNewPcAsync_AppxAppMachineWideSucceeds_NeverTakesTheStoreRoute()
     {
         var sut = CreateSut();
@@ -570,6 +593,25 @@ public class AppInstallationServiceTests
 
         result.Success.Should().BeTrue();
         _windowsAppsService.Verify(x => x.InstallAppAsync(It.IsAny<ItemDefinition>(), It.IsAny<IProgress<TaskProgressDetail>?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task InstallOnNewPcAsync_WinhanceSelfPackage_SkipsStagedAndOnlineInstall()
+    {
+        var sut = CreateSut();
+        var self = new ItemDefinition
+        {
+            Id = "winget-memstechtips.Winhance",
+            Name = "Winhance",
+            Description = "Winhance",
+            WinGetPackageId = ["memstechtips.Winhance"]
+        };
+
+        var result = await sut.InstallOnNewPcAsync(self);
+
+        result.Success.Should().BeTrue();
+        _stagedAppInstaller.Verify(x => x.Find(It.IsAny<ItemDefinition>()), Times.Never);
+        _externalAppsService.Verify(x => x.InstallAppOnNewPcAsync(It.IsAny<ItemDefinition>(), It.IsAny<IProgress<TaskProgressDetail>?>()), Times.Never);
     }
 
     private void ArrangeServicingSession(bool launched = true)

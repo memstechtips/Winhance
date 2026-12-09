@@ -214,4 +214,166 @@ public class LaunchCommandLineTests
         options.Should().BeSameAs(LaunchOptions.None);
         _errors.Should().NotBeEmpty();
     }
+
+    [Fact]
+    public void Parse_HeadlessWithConfig_SetsRunsHeadlessCli()
+    {
+        var options = Parse("--headless", "--config", @"C:\Configs\MyPC.winhance");
+
+        options.Headless.Should().BeTrue();
+        options.ConfigFile.Should().Be(@"C:\Configs\MyPC.winhance");
+        options.RunsHeadlessCli.Should().BeTrue();
+        options.RunsTrayHost.Should().BeFalse();
+        _errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Parse_HeadlessWithoutConfig_DoesNotRunHeadlessCli()
+    {
+        var options = Parse("--headless");
+
+        options.Headless.Should().BeTrue();
+        options.ConfigFile.Should().BeNull();
+        options.RunsHeadlessCli.Should().BeFalse();
+        _errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Parse_GenerateAutounattendWithAllCliOptions_ParsesRepeatableFlags()
+    {
+        var options = Parse(
+            "--generate-autounattend", @"C:\out\autounattend.xml",
+            "--config", @"C:\in\base.winhance",
+            "--system-script", @"C:\scripts\sys1.ps1",
+            "--system-script", @"C:\scripts\sys2.reg",
+            "--user-script", @"C:\scripts\usr1.cmd",
+            "--set", "autounattend-netfx3=true",
+            "--set", "autounattend-edition=1",
+            "--target-build", "26100",
+            "--validate");
+
+        options.GenerateAutounattend.Should().Be(@"C:\out\autounattend.xml");
+        options.ConfigFile.Should().Be(@"C:\in\base.winhance");
+        options.SystemScripts.Should().Equal(@"C:\scripts\sys1.ps1", @"C:\scripts\sys2.reg");
+        options.UserScripts.Should().Equal(@"C:\scripts\usr1.cmd");
+        options.SettingOverrides.Should().Equal("autounattend-netfx3=true", "autounattend-edition=1");
+        options.TargetBuild.Should().Be(26100);
+        options.Validate.Should().BeTrue();
+        options.RunsHeadlessCli.Should().BeTrue();
+        options.RunsTrayHost.Should().BeFalse();
+        _errors.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("--headless --config C:\\pc.winhance")]
+    [InlineData("--generate-autounattend C:\\autounattend.xml")]
+    public void Parse_TrayWithHeadlessCli_ExcludesTrayHost(string headlessArgs)
+    {
+        var options = Parse([.. headlessArgs.Split(' '), "--tray"]);
+
+        options.RunsHeadlessCli.Should().BeTrue();
+        options.RunsTrayHost.Should().BeFalse();
+        _errors.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("-h")]
+    [InlineData("/h")]
+    [InlineData("-?")]
+    [InlineData("/?")]
+    [InlineData("?")]
+    public void InvokeHelpOrVersion_HelpFlags_PrintsUsageAndAllCliOptions(string flag)
+    {
+        LaunchCommandLine.IsHelpOrVersion([flag]).Should().BeTrue();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exitCode = LaunchCommandLine.InvokeHelpOrVersion([flag], output, error);
+
+        exitCode.Should().Be(0);
+        error.ToString().Should().BeEmpty();
+        var text = output.ToString();
+        text.Should().Contain("--config");
+        text.Should().Contain("--headless");
+        text.Should().Contain("--generate-autounattend");
+        text.Should().Contain("--system-script");
+        text.Should().Contain("--user-script");
+        text.Should().Contain("--set");
+        text.Should().Contain("--target-build");
+        text.Should().Contain("--validate");
+    }
+
+    [Fact]
+    public void InvokeHelpOrVersion_VersionFlag_PrintsVersionAndReturnsZero()
+    {
+        LaunchCommandLine.IsHelpOrVersion(["--version"]).Should().BeTrue();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exitCode = LaunchCommandLine.InvokeHelpOrVersion(["--version"], output, error);
+
+        exitCode.Should().Be(0);
+        error.ToString().Should().BeEmpty();
+        output.ToString().Trim().Should().NotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("--tray")]
+    [InlineData("--headless --config C:\\pc.winhance")]
+    public void IsHelpOrVersion_NormalArgs_ReturnsFalse(string argLine)
+    {
+        var args = string.IsNullOrEmpty(argLine) ? Array.Empty<string>() : argLine.Split(' ');
+
+        LaunchCommandLine.IsHelpOrVersion(args).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("--headless")]
+    [InlineData("--headless=true")]
+    [InlineData("--headless:true")]
+    [InlineData("--generate-autounattend")]
+    [InlineData("--generate-autounattend=out.xml")]
+    [InlineData("--generate-autounattend:out.xml")]
+    public void HasHeadlessCliFlag_HeadlessOrGenerateAutounattendForms_ReturnsTrue(string flag)
+    {
+        LaunchCommandLine.HasHeadlessCliFlag([flag]).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("--tray")]
+    [InlineData("--headless-other")]
+    [InlineData("--generate-autounattend-other")]
+    [InlineData("--config C:\\pc.winhance")]
+    public void HasHeadlessCliFlag_NonHeadlessArgs_ReturnsFalse(string argLine)
+    {
+        var args = string.IsNullOrEmpty(argLine) ? Array.Empty<string>() : argLine.Split(' ');
+
+        LaunchCommandLine.HasHeadlessCliFlag(args).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("--generate-autounattend=out.xml")]
+    [InlineData("--generate-autounattend:out.xml")]
+    public void Parse_GenerateAutounattendInlineValue_ParsesOutputPath(string arg)
+    {
+        var options = Parse(arg);
+
+        options.GenerateAutounattend.Should().Be("out.xml");
+        options.RunsHeadlessCli.Should().BeTrue();
+        _errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Parse_HeadlessEqualsTrueWithConfig_SetsRunsHeadlessCli()
+    {
+        var options = Parse("--headless=true", "--config", @"C:\Configs\MyPC.winhance");
+
+        options.Headless.Should().BeTrue();
+        options.ConfigFile.Should().Be(@"C:\Configs\MyPC.winhance");
+        options.RunsHeadlessCli.Should().BeTrue();
+        _errors.Should().BeEmpty();
+    }
 }

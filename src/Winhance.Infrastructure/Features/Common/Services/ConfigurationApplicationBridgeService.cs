@@ -199,11 +199,14 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
         {
             var currentWave = new List<(ConfigurationItem, Setting)>();
 
+            var remainingIds = remainingItems.Select(x => x.setting.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var (item, setting) in remainingItems.ToList())
             {
                 var dependencies = GetWaveDependencyIds(setting);
 
-                bool canProcess = dependencies.All(depId => processedIds.Contains(depId));
+                bool waitsForSystemLocale = setting.Id == "region-unicode-utf8"
+                    && remainingIds.Contains("region-system-locale");
+                bool canProcess = !waitsForSystemLocale && dependencies.All(depId => processedIds.Contains(depId));
 
                 if (canProcess)
                 {
@@ -258,8 +261,13 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
                 return (ApplyStatus.SkippedOsIncompatible, item.Name);
             }
 
-            bool requiresConfirmation = setting.Apply.RequiresConfirmation;
             bool isSelection = setting.Control is ControlKind.Selection or ControlKind.KeyedSelection;
+            object? selectionValue = isSelection ? ResolveSelectionValue(setting, item, materialized) : null;
+            bool isNoOpSelection = setting.Control == ControlKind.Selection
+                && selectionValue is int idx
+                && idx >= 0 && idx < setting.States.Count
+                && setting.States[idx].WritesNothing;
+            bool requiresConfirmation = setting.Apply.RequiresConfirmation && !isNoOpSelection;
             bool isNumericRange = setting.Control == ControlKind.Slider;
             bool isAction = setting.Control == ControlKind.Action;
             bool isText = setting.Control == ControlKind.TextBox;
@@ -268,7 +276,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
             if (requiresConfirmation && confirmationHandler != null)
             {
                 var value = isSelection
-                    ? (object)ResolveSelectionValue(setting, item, materialized)
+                    ? selectionValue!
                     : (object)(item.IsSelected ?? false);
 
                 var (confirmed, checkbox) = await confirmationHandler(item.Id, value).ConfigureAwait(false);
@@ -286,7 +294,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
 
             if (isSelection)
             {
-                valueToApply = ResolveSelectionValue(setting, item, materialized);
+                valueToApply = selectionValue;
             }
             else if (isNumericRange)
             {

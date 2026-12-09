@@ -218,4 +218,39 @@ public class TimeRegionLanguageCatalogTests
 
         ids.IndexOf("region-short-date").Should().BeGreaterThan(ids.IndexOf("region-format"));
     }
+
+    [Fact]
+    public void RegionUnicodeUtf8_CatalogDefinition_SetsAllThreeCodePagesAndFollowsSystemLocale()
+    {
+        var ids = SettingCatalog.ByFeature[FeatureIds.TimeRegionLanguage].Select(s => s.Id).ToList();
+        ids.IndexOf("region-unicode-utf8").Should().BeGreaterThan(ids.IndexOf("region-system-locale"));
+
+        var setting = SettingCatalog.ById["region-unicode-utf8"];
+        setting.Control.Should().Be(ControlKind.Toggle);
+        setting.Display.GroupName.Should().Be(LocKey.SettingGroup.LanguageAndKeyboard);
+        setting.Apply.RequiresReboot.Should().BeTrue();
+        setting.Targets.OfType<RegTarget>().Select(t => (t.Key, t.ValueName))
+            .Should().Equal(("ACP", "ACP"), ("OEMCP", "OEMCP"), ("MACCP", "MACCP"));
+
+        var enabled = setting.States.Single(s => s.Label == LocKey.Common.Enabled);
+        enabled.Set["ACP"].WritePayload.Should().Be("65001");
+        enabled.Set["OEMCP"].WritePayload.Should().Be("65001");
+        enabled.Set["MACCP"].WritePayload.Should().Be("65001");
+
+        var disabled = setting.States.Single(s => s.Label == LocKey.Common.Disabled);
+        disabled.IsFallback.Should().BeTrue();
+        disabled.Roles.Should().Contain(r => r.Kind == RoleKind.WindowsDefault);
+        var script = disabled.Effects.OfType<ScriptEffect>().Should().ContainSingle().Subject.Script;
+        script.Should().Contain("$acp = 1252; $oem = 437; $mac = 10000");
+        script.Should().Contain("try {");
+        script.Should().Contain("GetCultureInfo");
+        script.Should().Contain("catch {}");
+        var catchIndex = script.IndexOf("catch {}", StringComparison.Ordinal);
+        script.IndexOf(@"Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name ACP", StringComparison.Ordinal)
+            .Should().BeGreaterThan(catchIndex);
+        script.IndexOf(@"Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name OEMCP", StringComparison.Ordinal)
+            .Should().BeGreaterThan(catchIndex);
+        script.IndexOf(@"Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage' -Name MACCP", StringComparison.Ordinal)
+            .Should().BeGreaterThan(catchIndex);
+    }
 }

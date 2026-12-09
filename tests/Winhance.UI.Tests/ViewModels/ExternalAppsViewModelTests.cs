@@ -801,6 +801,23 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
+    public async Task InstallOnNewPcAsync_WhenAppFailsWithReason_IncludesReasonInWarningDialog()
+    {
+        GivenCatalogForInstall(CreateTestItem("app1", "WhatsApp"));
+        _appInstallationService
+            .Setup(s => s.InstallOnNewPcAsync(It.Is<ItemDefinition>(d => d.Id == "app1"), It.IsAny<IProgress<TaskProgressDetail>?>()))
+            .ReturnsAsync(OperationResult<bool>.Failed("Microsoft Store install timed out"));
+        var sut = CreateSut();
+
+        await sut.InstallOnNewPcAsync(["app1"], null);
+
+        _dialogService.Verify(d => d.ShowWarningAsync(
+            It.Is<string>(m => m.Contains("WhatsApp (Microsoft Store install timed out)")),
+            "ExternalApps_NewPc_Title",
+            It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
     public async Task SearchPackagesAsync_ShowsEachManagersResultsInTheirOwnCategoryAfterTheCatalog()
     {
         GivenCatalogForInstall(CreateTestItem("app1", "Firefox", "Browsers"));
@@ -1707,5 +1724,22 @@ public class ExternalAppsViewModelTests
         ExternalAppsViewModel.CanEditInstallOptions(choco).Should().BeTrue();
         ExternalAppsViewModel.CanEditInstallOptions(storeOnly).Should().BeFalse();
         ExternalAppsViewModel.CanEditInstallOptions(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task InstallOnNewPcAsync_WinhanceSelfIdPresent_SkipsSelfAndInstallsRemainingApps()
+    {
+        GivenCatalogForInstall(CreateTestItem("app1", "Firefox"));
+        GivenNewPcInstall("app1", succeeds: true);
+        var sut = CreateSut();
+
+        await sut.InstallOnNewPcAsync(["winget-memstechtips.Winhance", "app1"], null);
+
+        _appInstallationService.Verify(s => s.InstallOnNewPcAsync(
+            It.Is<ItemDefinition>(d => d.Id == "app1"), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Once);
+        _appInstallationService.Verify(s => s.InstallOnNewPcAsync(
+            It.Is<ItemDefinition>(d => d.Id == "winget-memstechtips.Winhance"), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Never);
+        _dialogService.Verify(d => d.ShowInformationAsync(
+            "ExternalApps_NewPc_Done", "ExternalApps_NewPc_Title", It.IsAny<string>()), Times.Once);
     }
 }

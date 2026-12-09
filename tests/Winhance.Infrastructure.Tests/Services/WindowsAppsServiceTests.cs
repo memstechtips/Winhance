@@ -148,7 +148,69 @@ public class WindowsAppsServiceTests
         var result = await sut.InstallAppAsync(item);
 
         result.Success.Should().BeFalse();
-        result.ErrorMessage.Should().Contain("Test App");
+        result.ErrorMessage.Should().Be("Install failed");
+    }
+
+    [Fact]
+    public async Task InstallAppAsync_WinGetFailsWithoutErrorMessage_FallsBackToGenericMessage()
+    {
+        var sut = CreateSut();
+        var item = new ItemDefinition
+        {
+            Id = "test-app",
+            Name = "Test App",
+            Description = "A test app",
+            MsStoreId = "9NBLGGH4NNS1"
+        };
+
+        _winGetPackageInstaller
+            .Setup(x => x.InstallPackageAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<InstallOptions>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PackageInstallResult.Failed(InstallFailureReason.Other, null));
+
+        _settingStateProvider
+            .Setup(x => x.GetStatesAsync(It.IsAny<IReadOnlyList<Winhance.Core.Features.Common.Catalog.Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>());
+
+        var result = await sut.InstallAppAsync(item);
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Be("WinGet could not install Test App");
+    }
+
+    [Fact]
+    public async Task InstallAppAsync_PolicyChangeFails_DoesNotRetryInstall()
+    {
+        var sut = CreateSut();
+        var item = new ItemDefinition
+        {
+            Id = "test-app",
+            Name = "Test App",
+            Description = "A test app",
+            MsStoreId = "9NBLGGH4NNS1"
+        };
+
+        _winGetPackageInstaller
+            .Setup(x => x.InstallPackageAsync(
+                "9NBLGGH4NNS1", "msstore", "Test App", It.IsAny<string?>(), It.IsAny<InstallOptions>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PackageInstallResult.Failed(InstallFailureReason.TimedOut, "Store timed out"));
+        _settingStateProvider
+            .Setup(x => x.GetStatesAsync(It.IsAny<IReadOnlyList<Winhance.Core.Features.Common.Catalog.Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>
+            {
+                ["updates-policy-mode"] = new SettingStateResult { Success = true, CurrentValue = 3 },
+            });
+        _installConsent.Setup(c => c.AllowUpdatePolicyChangeAsync("Test App")).ReturnsAsync(true);
+        _settingApplicationService
+            .Setup(s => s.ApplySettingAsync(It.IsAny<ApplySettingRequest>()))
+            .ReturnsAsync(OperationResult.Failed("Access denied"));
+
+        var result = await sut.InstallAppAsync(item);
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Be("Store timed out");
+        _winGetPackageInstaller.Verify(x => x.InstallPackageAsync(
+            "9NBLGGH4NNS1", "msstore", "Test App", It.IsAny<string?>(), It.IsAny<InstallOptions>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

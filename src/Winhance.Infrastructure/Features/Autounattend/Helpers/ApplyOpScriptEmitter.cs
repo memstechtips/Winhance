@@ -6,6 +6,7 @@ using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Helpers;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.Core.Features.WimUtil.Models;
 using Winhance.Infrastructure.Features.Common.Services;
 using static Winhance.Infrastructure.Features.Autounattend.Helpers.PowerShellScriptUtilities;
@@ -100,7 +101,7 @@ internal sealed class ApplyOpScriptEmitter
             return text;
         }
 
-        foreach (var choice in set.Settings)
+        foreach (var choice in OrderForApply(set.Settings))
         {
             if (!byId.TryGetValue(SettingIdAliases.Normalize(choice.SettingId), out var setting))
             {
@@ -140,9 +141,12 @@ internal sealed class ApplyOpScriptEmitter
         var chosenById = new Dictionary<string, ChoiceValue>(StringComparer.Ordinal);
         foreach (var choice in set.Settings)
             chosenById[SettingIdAliases.Normalize(choice.SettingId)] = choice.Value;
-        var externalAppIds = string.Join(",", set.ExternalApps.Select(a => a.Id));
-        var installOptions = set.InstallOptions?.For(set.ExternalApps.Select(a => a.Id))?.ToArgument() ?? string.Empty;
-        var apps = set.ExternalApps.Count > 0 || OwnInstaller.From(set).Count > 0 ? AppsToInstall.Some : AppsToInstall.None;
+        var externalApps = set.ExternalApps
+            .Where(a => !WinhancePackageIdentity.IsSelf(a.Id) && !WinhancePackageIdentity.IsSelf(a.WinGetPackageId))
+            .ToList();
+        var externalAppIds = string.Join(",", externalApps.Select(a => a.Id));
+        var installOptions = set.InstallOptions?.For(externalApps.Select(a => a.Id))?.ToArgument() ?? string.Empty;
+        var apps = externalApps.Count > 0 || OwnInstaller.From(set).Count > 0 ? AppsToInstall.Some : AppsToInstall.None;
         var signIn = new StringBuilder();
         foreach (var (featureId, settings) in byFeature)
         {
@@ -622,6 +626,15 @@ internal sealed class ApplyOpScriptEmitter
 
     internal static string UnresolvedMessage(Setting setting, ChoiceValue value) =>
         $"Setting '{setting.Id}' with value {value} did not resolve to an apply plan";
+
+    // region-system-locale resets Nls\CodePage to legacy ANSI/OEM/MAC values, so region-unicode-utf8 (65001)
+    // must always apply after it regardless of selection order.
+    internal static IEnumerable<SettingChoice> OrderForApply(IEnumerable<SettingChoice> settings) =>
+        settings
+            .Select((choice, index) => (choice, index, rank: SettingIdAliases.Normalize(choice.SettingId) == "region-unicode-utf8" ? 1 : 0))
+            .OrderBy(x => x.rank)
+            .ThenBy(x => x.index)
+            .Select(x => x.choice);
 
     // An Action expresses no "disabled" semantic, so an unselected one emits nothing at all.
     internal static bool IsUnselectedAction(Setting setting, ChoiceValue value) =>

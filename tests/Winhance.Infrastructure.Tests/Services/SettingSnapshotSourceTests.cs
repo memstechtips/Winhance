@@ -248,7 +248,7 @@ public class SettingSnapshotSourceTests
             new SettingState { Label = TestKeys.Of("Hide"), Effects = new Effect[] { new ScriptEffect("hide", RunContext.User) } },
         },
         CustomStateScripts = new[] { new ScriptEffect("promote", RunContext.User) },
-        Detector = new SystemTrayDetector(TestKeys.Of("Show"), TestKeys.Of("Hide")),
+        Detector = new SystemTrayDetector(TestKeys.Of("Show"), TestKeys.Of("Hide"), TestKeys.Of("Custom")),
     };
 
     [Fact]

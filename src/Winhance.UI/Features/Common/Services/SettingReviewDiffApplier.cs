@@ -205,16 +205,18 @@ public class SettingReviewDiffApplier(
 
             case InputType.NumericRange:
             {
+                if (viewModel.Setting is null)
+                    return (false, string.Empty, string.Empty);
+
                 var currentVal = currentState.CurrentValue is int cv ? cv : viewModel.NumericValue;
-                if (configItem.PowerSettings != null)
+                int? targetVal = ConfigFileMapper.DecodeValue(viewModel.Setting, configItem) switch
                 {
-                    // Power settings have AC/DC values - show AC for display
-                    if (configItem.PowerSettings.TryGetValue("ACValue", out var acVal) && acVal is int acInt)
-                    {
-                        if (currentVal != acInt)
-                            return (true, currentVal.ToString(), acInt.ToString());
-                    }
-                }
+                    ChoiceValue.AcDcNumber acDc => acDc.Ac,
+                    ChoiceValue.Number num => num.Value,
+                    _ => null,
+                };
+                if (targetVal is int tv && currentVal != tv)
+                    return (true, currentVal.ToString(), tv.ToString());
                 return (false, string.Empty, string.Empty);
             }
 

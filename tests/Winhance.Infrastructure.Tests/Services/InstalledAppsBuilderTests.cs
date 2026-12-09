@@ -160,6 +160,28 @@ public class InstalledAppsBuilderTests
     }
 
     [Fact]
+    public void Build_ProgramMatchedByMsStoreId_MapsToCatalogDefinitionInsteadOfDuplicateStoreEntry()
+    {
+        var teraCopy = new ItemDefinition
+        {
+            Id = "external-app-teracopy",
+            Name = "TeraCopy",
+            Description = "",
+            WinGetPackageId = ["CodeSector.TeraCopy"],
+            MsStoreId = "XPDCCPPSK2XPQW",
+        };
+        var apps = Build(
+            programs: [Program("{12345}", "TeraCopy RC 2")],
+            winGet: [new WinGetInstalledPackage("XPDCCPPSK2XPQW", "TeraCopy", "4.0.3.2", "msstore", null) { ProductCodes = ["{12345}"] }],
+            catalog: [teraCopy]);
+
+        var app = apps.Should().ContainSingle().Subject;
+        app.CatalogId.Should().Be("external-app-teracopy");
+        app.WinGetId.Should().Be("CodeSector.TeraCopy");
+        app.MsStoreId.Should().Be("XPDCCPPSK2XPQW");
+    }
+
+    [Fact]
     public void StoreCatalogApps_ListsInstalledStoreAppsTheCatalogGivesAStoreId()
     {
         var packages = new List<StorePackage>
@@ -247,6 +269,44 @@ public class InstalledAppsBuilderTests
 
         apps.Single().HasUpdate.Should().BeFalse();
         apps.Single().AvailableVersion.Should().BeNull();
+    }
+
+    [Fact]
+    public void Build_WinGetInstalledVersionUnknownAndNoAppVersion_HasNoUpdate()
+    {
+        var apps = Build(
+            programs: [Program("Battle.net", "Battle.net")],
+            winGet: [new WinGetInstalledPackage("Blizzard.BattleNet", "Battle.net", "Unknown", "winget", "2.0.0.4232") { ProductCodes = ["Battle.net"] }]);
+
+        var app = apps.Single();
+        app.HasUpdate.Should().BeFalse();
+        app.AvailableVersion.Should().BeNull();
+        app.Version.Should().BeNull();
+    }
+
+    [Fact]
+    public void Build_WinGetInstalledVersionUnknownAndAppVersionOlder_OffersTheUpdateAgainstTheAppVersion()
+    {
+        var apps = Build(
+            programs: [new UninstallEntry("Nexus", false, "Nexus", "uninstall.exe") { Version = "25.8" }],
+            winGet: [new WinGetInstalledPackage("WinStep.Nexus", "Nexus", "unknown", "winget", "25.9") { ProductCodes = ["Nexus"] }]);
+
+        var app = apps.Single();
+        app.UpdateVia.Should().Be(PackageSources.WinGet);
+        app.AvailableVersion.Should().Be("25.9");
+        app.Version.Should().Be("25.8");
+    }
+
+    [Fact]
+    public void Build_WinGetInstalledVersionUnknownAndAppVersionEqual_HasNoUpdate()
+    {
+        var apps = Build(
+            programs: [new UninstallEntry("Nexus", false, "Nexus", "uninstall.exe") { Version = "25.9" }],
+            winGet: [new WinGetInstalledPackage("WinStep.Nexus", "Nexus", "Unknown", "winget", "25.9") { ProductCodes = ["Nexus"] }]);
+
+        var app = apps.Single();
+        app.HasUpdate.Should().BeFalse();
+        app.Version.Should().Be("25.9");
     }
 
     [Fact]

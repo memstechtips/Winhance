@@ -25,7 +25,7 @@ public class SystemTrayDetectorTests
 
     private const string Key = @"HKEY_CURRENT_USER\Control Panel\NotifyIconSettings";
     private static readonly Setting Dummy = new() { Id = "tray", Display = new() { Name = TestKeys.Of("t"), Description = TestKeys.Of("t") } };
-    private static readonly SystemTrayDetector Det = new(TestKeys.Of("Show all"), TestKeys.Of("Hide all"));
+    private static readonly SystemTrayDetector Det = new(TestKeys.Of("Show all"), TestKeys.Of("Hide all"), TestKeys.Of("Custom"));
 
     [Fact]
     public void Detect_AllPromoted_ReturnsShowAll()
@@ -46,24 +46,54 @@ public class SystemTrayDetectorTests
     }
 
     [Fact]
-    public void Detect_MixedPromotion_ReturnsNull()
+    public void Detect_MixedPromotion_ReturnsCustom()
     {
         var ctx = new FakeCtx { SubKeys = new[] { "a", "b" } };
         ctx.Values[$@"{Key}\a\IsPromoted"] = 1;
         ctx.Values[$@"{Key}\b\IsPromoted"] = 0;
-        Assert.Null(Det.Detect(Dummy, ctx));
+        Assert.Equal("Custom", Det.Detect(Dummy, ctx));
     }
 
     [Fact]
-    public void Detect_NoSubkeys_ReturnsNull()
+    public void Detect_NoSubkeys_ReturnsCustom()
     {
-        Assert.Null(Det.Detect(Dummy, new FakeCtx()));
+        Assert.Equal("Custom", Det.Detect(Dummy, new FakeCtx()));
     }
 
     [Fact]
-    public void Detect_NoIsPromotedValues_ReturnsNull()
+    public void Detect_NoIsPromotedValues_ReturnsCustom()
     {
         var ctx = new FakeCtx { SubKeys = new[] { "a" } }; // subkey exists but no IsPromoted value
-        Assert.Null(Det.Detect(Dummy, ctx));
+        Assert.Equal("Custom", Det.Detect(Dummy, ctx));
+    }
+
+    [Fact]
+    public void CatalogEntry_NothingWritten_DetectsTheCustomState()
+    {
+        var setting = SettingCatalog.All.Single(s => s.Id == "taskbar-system-tray-icons-11");
+
+        var label = Assert.IsType<SystemTrayDetector>(setting.Detector).Detect(setting, new FakeCtx());
+
+        Assert.Equal(2, setting.States.ToList().FindIndex(s => s.Label.Value == label));
+    }
+
+    [Fact]
+    public void Detect_PromotedPlusUnsetSubkeys_ReturnsCustom()
+    {
+        var ctx = new FakeCtx { SubKeys = new[] { "onedrive", "winhance", "security" } };
+        ctx.Values[$@"{Key}\onedrive\IsPromoted"] = 1;
+        Assert.Equal("Custom", Det.Detect(Dummy, ctx));
+    }
+
+    [Fact]
+    public void CatalogEntry_AllPromoted_DetectsShowAll()
+    {
+        var setting = SettingCatalog.All.Single(s => s.Id == "taskbar-system-tray-icons-11");
+        var ctx = new FakeCtx { SubKeys = new[] { "a" } };
+        ctx.Values[$@"{Key}\a\IsPromoted"] = 1;
+
+        var label = setting.Detector!.Detect(setting, ctx);
+
+        Assert.Equal(0, setting.States.ToList().FindIndex(s => s.Label.Value == label));
     }
 }

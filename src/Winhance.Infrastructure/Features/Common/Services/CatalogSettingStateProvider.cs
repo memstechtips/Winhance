@@ -221,10 +221,11 @@ internal sealed class CatalogSettingStateProvider : ICatalogSettingStateProvider
         {
             if (r.Value is not int rawAc)
                 return false;
-            var defAc = numeric.WindowsDefault.FirstOrDefault(cv => cv.Context == PowerContext.AC);
-            if (defAc is null)
+            var def = numeric.WindowsDefault.FirstOrDefault(cv => cv.Context == PowerContext.AC)
+                ?? numeric.WindowsDefault.FirstOrDefault(cv => cv.Context == PowerContext.Always);
+            if (def is null)
                 return false;
-            return PowerCfgValues.ToDisplay(rawAc, numeric.Units) != defAc.Value;
+            return PowerCfgValues.ToDisplay(rawAc, numeric.Units) != def.Value;
         }
 
         // The exception: a two-state card's IsEnabled is the switch position.

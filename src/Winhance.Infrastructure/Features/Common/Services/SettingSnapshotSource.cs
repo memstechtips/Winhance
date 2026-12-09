@@ -98,7 +98,7 @@ internal sealed class SettingSnapshotSource : ISettingSnapshotSource
             return SettingMatch.Unknown;
         // A state that writes nothing leaves whatever the machine had, so no reading can show it was reached.
         if (wanted is ChoiceValue.Option { Index: var index }
-            && setting.States.ElementAtOrDefault(index) is { Set.Count: 0, Effects.Count: 0, ResetSet: null })
+            && setting.States.ElementAtOrDefault(index) is { WritesNothing: true })
             return SettingMatch.Unknown;
 
         // A raw DWORD write can leave the session and the next sign-in on different durations.

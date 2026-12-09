@@ -39,7 +39,8 @@ public enum AnswerFileRule
     AutoLogonWithoutLogonCount,
     AutoLogonNotAdministrator,
     AccountNameInvalid,
-    DuplicateAccountName
+    DuplicateAccountName,
+    StoreAppsBlockedByConfig
 }
 
 public sealed record AnswerFileFinding(AnswerFileRule Rule, AnswerFileSeverity Severity, string Location, string Detail);

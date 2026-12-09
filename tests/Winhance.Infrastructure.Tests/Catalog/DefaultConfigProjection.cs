@@ -120,11 +120,21 @@ internal static class DefaultConfigProjection
 
             case ControlKind.Slider:
             {
-                // Numeric sliders are powercfg. BuildPowerCfgApplyValue emits DISPLAY units; the config stores
-                // SYSTEM units (the same trap RecommendedConfigConformanceTests documents), so convert.
+                // Numeric sliders are powercfg or single-value registry. BuildPowerCfgApplyValue emits DISPLAY units;
+                // the config stores SYSTEM units (the same trap RecommendedConfigConformanceTests documents), so convert.
                 var power = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: false);
                 if (power is null)
-                    return null;
+                {
+                    if (RecommendedSettingsResolver.GetNumericTargetValue(setting, useRecommended: false) is not int regDefault)
+                        return null;
+                    return new ConfigurationItem
+                    {
+                        Id = setting.Id,
+                        Name = setting.Display.Name.Value,
+                        InputType = InputType.NumericRange,
+                        PowerSettings = new Dictionary<string, object> { ["Value"] = regDefault },
+                    };
+                }
                 string units = RecommendedSettingsResolver.GetPowerCfgDisplayUnits(setting);
                 int ToSystem(object? display) =>
                     PowerCfgValues.ToSystem(Convert.ToInt32(display), units);

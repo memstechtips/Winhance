@@ -12,6 +12,7 @@ public enum StagingOutcome
 {
     OnMedia,
     NeedsWinGet,
+    StoreOnly,
     DownloadFailed,
     NoInstallerForArchitecture,
     NotFound,

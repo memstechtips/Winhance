@@ -27,6 +27,7 @@ public class CoverageSummaryServiceTests
     private readonly Mock<IVersionService> _version = new();
     private readonly Mock<IConfigLoadService> _configLoad = new();
     private readonly Mock<IFileSystemService> _files = new();
+    private readonly Mock<ILocalizationService> _loc = new();
     private readonly Mock<ISettingSnapshotSource> _snapshot = new();
     private SummaryRequest? _shown;
 
@@ -39,6 +40,8 @@ public class CoverageSummaryServiceTests
             [FeatureIds.Explorer] = [SettingCatalog.ById[Music], SettingCatalog.ById[Documents]],
         });
         Readable(Music, Documents);
+        _loc.Setup(l => l.GetString(It.IsAny<string>())).Returns((string key) => key);
+        _loc.Setup(l => l.GetString(It.IsAny<string>(), It.IsAny<object[]>())).Returns((string key, object[] _) => key);
         Answer(new ConfirmationResponse());
     }
 
@@ -56,7 +59,7 @@ public class CoverageSummaryServiceTests
         _registry.Object,
         _files.Object,
         _dialogs.Object,
-        Mock.Of<ILocalizationService>(),
+        _loc.Object,
         Mock.Of<ILogService>(),
         _preferences.Object,
         _snapshot.Object,
@@ -201,5 +204,82 @@ public class CoverageSummaryServiceTests
 
         _preferences.Verify(p => p.SetPreferenceAsync(ReminderKey, Version), Times.Once);
         _shown.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ImportSummary_PartialConfigSavedByCurrentVersion_ShowsNoVerdictAndNoMissingSection()
+    {
+        const string path = @"C:\Configs\mine.winhance";
+        var partial = WithMusicOnly();
+        partial.WinhanceVersion = Version;
+        _files.Setup(f => f.ReadAllTextAsync(path, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(JsonSerializer.Serialize(partial, ConfigFileConstants.JsonOptions));
+
+        await CreateService().ShowImportSummaryAsync(partial, path, [], []);
+
+        _shown!.Verdict.Should().BeNull();
+        _shown.Sections.Should().BeEmpty();
+        _shown.CopyText.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ImportSummary_LegacyPartialFileWithoutRetiredOrMoved_UsesPartialVerdict()
+    {
+        const string path = @"C:\Configs\legacy.winhance";
+        var legacy = WithMusicOnly();
+        _files.Setup(f => f.ReadAllTextAsync(path, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(JsonSerializer.Serialize(legacy, ConfigFileConstants.JsonOptions));
+
+        await CreateService().ShowImportSummaryAsync(legacy, path, [], []);
+
+        _shown!.Verdict.Should().NotBeNull();
+        _shown.Verdict!.Title.Should().Be("Config_Import_Partial_Title");
+        _shown.Verdict.Message.Should().Be("Config_Import_Partial_Message");
+        _shown.Sections.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ImportSummary_OlderVersionFileWithNewerSetting_UsesOutOfDateVerdict()
+    {
+        const string newerSetting = "explorer-taskbar-all-desktops"; // AddedInVersion = 26.11.24
+        const string path = @"C:\Configs\old.winhance";
+        _version.Setup(v => v.GetCurrentVersion()).Returns(new VersionInfo { Version = "26.12.08" });
+        _registry.Setup(r => r.GetAll(CatalogScope.CurrentMachine)).Returns(new Dictionary<string, IReadOnlyList<Setting>>
+        {
+            [FeatureIds.Explorer] = [SettingCatalog.ById[Music], SettingCatalog.ById[newerSetting]],
+        });
+        Readable(Music, newerSetting);
+
+        var oldFile = WithMusicOnly();
+        oldFile.WinhanceVersion = "26.10.01";
+        _files.Setup(f => f.ReadAllTextAsync(path, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(JsonSerializer.Serialize(oldFile, ConfigFileConstants.JsonOptions));
+
+        await CreateService().ShowImportSummaryAsync(oldFile, path, [], []);
+
+        _shown!.Verdict.Should().NotBeNull();
+        _shown.Verdict!.Title.Should().Be("Config_Import_OutOfDate_Title");
+        _shown.Sections.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ImportSummary_NewerVersionFileWithUnknownSetting_ShowsNoOutOfDateWarningOrUpdateButton()
+    {
+        const string path = @"C:\Configs\newer.winhance";
+        var newer = WithMusicOnly();
+        newer.WinhanceVersion = "99.0.0";
+        newer.Customize.Features[FeatureIds.Explorer].Items =
+        [
+            .. newer.Customize.Features[FeatureIds.Explorer].Items,
+            new ConfigurationItem { Id = "future-setting-from-newer-version", Name = "Future Setting", IsSelected = true },
+        ];
+        _files.Setup(f => f.ReadAllTextAsync(path, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(JsonSerializer.Serialize(newer, ConfigFileConstants.JsonOptions));
+
+        await CreateService().ShowImportSummaryAsync(newer, path, [], []);
+
+        _shown!.Verdict.Should().BeNull();
+        _shown.Sections.Should().BeEmpty();
+        _shown.ConfirmButtonText.Should().BeEmpty();
     }
 }

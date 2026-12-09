@@ -559,6 +559,20 @@ internal class SettingApplicationService(
                 return value?.ToString() ?? localizationService.GetStringOrDefault(LocKey.Common.CustomState.Value, "?");
 
             case ControlKind.Slider:
+                if (!setting.Targets.OfType<PowerCfgTarget>().Any())
+                {
+                    int? plainVal = value switch
+                    {
+                        ChoiceValue.Number single => single.Value,
+                        int i => i,
+                        _ => null,
+                    };
+                    if (plainVal is { } pv)
+                    {
+                        var localizedUnit = LocalizeUnit(setting.Numeric?.Units);
+                        return string.IsNullOrEmpty(localizedUnit) ? pv.ToString() : $"{pv} {localizedUnit}";
+                    }
+                }
                 // A dictionary from the UI or recommended path is in display units; a ChoiceValue from config import
                 // or the answer file is in system units.
                 (int Ac, int Dc)? systemValues = value switch

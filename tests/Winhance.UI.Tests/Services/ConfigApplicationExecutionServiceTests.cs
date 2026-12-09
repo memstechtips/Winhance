@@ -794,4 +794,89 @@ public class ConfigApplicationExecutionServiceTests
 
         applied.SelectMany(s => s.Items).Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData("theme-mode-windows", "WindowsTheme")]
+    [InlineData("explorer-customization-folder-view", "Explorer")]
+    public async Task ApplyConfiguration_ConfirmGatedSettingWithoutRecommendedCheckbox_ConfirmsWithoutRecommended(string settingId, string feature)
+    {
+        Func<string, object?, Task<(bool confirmed, bool checkboxResult)>>? handler = null;
+        _mockBridgeService
+            .Setup(b => b.ApplyConfigurationSectionAsync(
+                It.IsAny<ConfigSection>(),
+                It.IsAny<string>(),
+                It.IsAny<Func<string, object?, Task<(bool, bool)>>>()))
+            .Callback<ConfigSection, string, Func<string, object?, Task<(bool, bool)>>>(
+                (_, _, h) => handler = h)
+            .ReturnsAsync(true);
+        _mockWindowsUIManagementService.Setup(w => w.IsProcessRunning("explorer")).Returns(true);
+
+        var config = new WinhanceConfigFile
+        {
+            Customize = new FeatureGroupSection
+            {
+                IsIncluded = true,
+                Features = new Dictionary<string, ConfigSection>
+                {
+                    [feature] = new ConfigSection
+                    {
+                        IsIncluded = true,
+                        Items = new List<ConfigurationItem> { new ConfigurationItem { Id = settingId, Name = settingId, IsSelected = true } },
+                    },
+                },
+            },
+        };
+
+        await CreateService().ApplyConfigurationWithOptionsAsync(
+            config,
+            ["Customize", $"Customize_{feature}"],
+            new ImportOptions());
+
+        handler.Should().NotBeNull();
+        var (confirmed, checkboxResult) = await handler!(settingId, 0);
+        confirmed.Should().BeTrue();
+        checkboxResult.Should().BeFalse("a true checkbox makes the apply pass re-apply the feature's recommended values over the imported ones");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ApplyConfiguration_CleanTaskbar_CheckboxFollowsTheImportOption(bool applyCleanTaskbar)
+    {
+        Func<string, object?, Task<(bool confirmed, bool checkboxResult)>>? handler = null;
+        _mockBridgeService
+            .Setup(b => b.ApplyConfigurationSectionAsync(
+                It.IsAny<ConfigSection>(),
+                It.IsAny<string>(),
+                It.IsAny<Func<string, object?, Task<(bool, bool)>>>()))
+            .Callback<ConfigSection, string, Func<string, object?, Task<(bool, bool)>>>(
+                (_, _, h) => handler = h)
+            .ReturnsAsync(true);
+        _mockWindowsUIManagementService.Setup(w => w.IsProcessRunning("explorer")).Returns(true);
+
+        var config = new WinhanceConfigFile
+        {
+            Customize = new FeatureGroupSection
+            {
+                IsIncluded = true,
+                Features = new Dictionary<string, ConfigSection>
+                {
+                    ["Taskbar"] = new ConfigSection
+                    {
+                        IsIncluded = true,
+                        Items = new List<ConfigurationItem> { new ConfigurationItem { Id = "taskbar-show-search", Name = "Search", IsSelected = true } },
+                    },
+                },
+            },
+        };
+
+        await CreateService().ApplyConfigurationWithOptionsAsync(
+            config,
+            ["Customize", "Customize_Taskbar"],
+            new ImportOptions { ApplyCleanTaskbar = applyCleanTaskbar });
+
+        handler.Should().NotBeNull();
+        var (_, checkboxResult) = await handler!("taskbar-clean", true);
+        checkboxResult.Should().Be(applyCleanTaskbar);
+    }
 }

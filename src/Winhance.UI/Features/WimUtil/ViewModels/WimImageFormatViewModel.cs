@@ -22,6 +22,7 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
     private readonly ILogService _logService;
     private readonly IOfflineServicingService _offlineServicingService;
     private CancellationTokenSource? _cancellationTokenSource;
+    private CancellationTokenSource? _detectCts;
     private bool _disposed;
 
     public string WorkingDirectory
@@ -108,11 +109,37 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
 
     public async Task DetectImageFormatAsync()
     {
+        if (_disposed) return;
+
+        var cts = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _detectCts, cts);
+        if (previous is not null)
+        {
+            previous.Cancel();
+            previous.Dispose();
+        }
+        if (_disposed)
+        {
+            if (Interlocked.CompareExchange(ref _detectCts, null, cts) == cts)
+            {
+                cts.Cancel();
+                cts.Dispose();
+            }
+            return;
+        }
+        var token = cts.Token;
+
         try
         {
             var detection = await _wimImageService.DetectAllImageFormatsAsync(WorkingDirectory);
+            if (token.IsCancellationRequested || _disposed)
+                return;
+
             _dispatcherService.RunOnUIThread(() =>
             {
+                if (token.IsCancellationRequested || _disposed)
+                    return;
+
                 DetectionResult = detection;
                 BothFormatsExist = detection.BothExist;
                 CurrentImageFormat = detection.PrimaryFormat;
@@ -124,8 +151,15 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
                 }
             });
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Superseded by a newer detection call or Dispose.
+        }
         catch (Exception ex)
         {
+            if (token.IsCancellationRequested || _disposed)
+                return;
+
             _logService.LogError($"Error detecting image formats: {ex.Message}", ex);
             ShowConversionCard = false;
         }
@@ -231,6 +265,9 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        var detectCts = Interlocked.Exchange(ref _detectCts, null);
+        detectCts?.Cancel();
+        detectCts?.Dispose();
         _cancellationTokenSource?.Cancel();
         _cancellationTokenSource?.Dispose();
         _cancellationTokenSource = null;

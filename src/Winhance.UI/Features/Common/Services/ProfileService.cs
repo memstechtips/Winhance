@@ -401,12 +401,13 @@ public sealed class ProfileService(
                 .GroupBy(p => p.Feature)
                 .ToDictionary(g => g.Key, g => new ConfigSection { IsIncluded = g.First().Section.IsIncluded, Items = g.Select(p => p.Item).ToList() }),
         };
-        return new WinhanceConfigFile { Version = config.Version, Optimize = Group("Optimize"), Customize = Group("Customize") };
+        return new WinhanceConfigFile { Version = config.Version, WinhanceVersion = config.WinhanceVersion, Optimize = Group("Optimize"), Customize = Group("Customize") };
     }
 
     private static WinhanceConfigFile SettingsOnly(WinhanceConfigFile config) => new()
     {
         Version = config.Version,
+        WinhanceVersion = config.WinhanceVersion,
         CreatedAt = config.CreatedAt,
         ComputerName = config.ComputerName,
         Optimize = config.Optimize,
