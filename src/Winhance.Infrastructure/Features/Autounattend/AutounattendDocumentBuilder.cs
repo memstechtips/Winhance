@@ -81,7 +81,7 @@ internal static class AutounattendDocumentBuilder
             "Configures Windows and Extra Partitions");
         doc.Extensions().Add(new XElement(AutounattendDocument.WinhanceExtensions + "File",
             new XAttribute("path", ScriptPaths.UnattendExtraPartitionsScriptPath),
-            new XCData(AutounattendScripts.ExtraPartitions(windowsSize, extras))));
+            SafeCData(AutounattendScripts.ExtraPartitions(windowsSize, extras))));
     }
 
     // The toggle names the PC TEMPNAME; this script runs detached and keeps writing the real name until the restart, the
