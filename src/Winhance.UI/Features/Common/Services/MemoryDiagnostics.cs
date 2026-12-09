@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -104,6 +105,7 @@ public sealed class MemoryDiagnostics
         // committed, so private bytes swung by up to 10 MB with where the last big array happened to land.
         GC.Collect();
         GC.WaitForPendingFinalizers();
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
 
         var gc = GC.GetGCMemoryInfo(GCKind.FullBlocking);

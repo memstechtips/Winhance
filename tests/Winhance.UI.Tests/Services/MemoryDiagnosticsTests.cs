@@ -79,18 +79,27 @@ public class MemoryDiagnosticsTests
     [Fact]
     public void Log_WithDiag_CompactsTheLargeObjectHeapFirst()
     {
-        // Every other 1 MB array dies, so a full GC that does not compact the large object heap leaves ~10 MB of holes.
-        var arrays = Enumerable.Range(0, 20).Select(_ => new byte[1024 * 1024]).ToArray();
+        // Every other 1 MB array dies, so a non-compacting full GC leaves ~30 MB of LOH holes.
+        // Compare against that baseline rather than a fixed low-MB ceiling so parallel xUnit tests
+        // allocating in the same process on high-core machines do not cause false failures.
+        var arrays = Enumerable.Range(0, 60).Select(_ => new byte[1024 * 1024]).ToArray();
         for (var i = 0; i < arrays.Length; i += 2)
             arrays[i] = null!;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: false);
+        var fragBeforeMb = GC.GetGCMemoryInfo(GCKind.FullBlocking).FragmentedBytes / (1024.0 * 1024.0);
+
         string? line = null;
         _log.Setup(l => l.LogInformation(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((m, _) => line = m);
 
         CreateDiagnostics(LaunchOptions.None with { Diagnostics = true }).Log("startup");
 
+        var afterInfo = GC.GetGCMemoryInfo(GCKind.FullBlocking);
         GC.KeepAlive(arrays);
-        var frag = double.Parse(System.Text.RegularExpressions.Regex.Match(line!, @" frag=([\d.]+)MB").Groups[1].Value,
+        var fragAfterMb = double.Parse(System.Text.RegularExpressions.Regex.Match(line!, @" frag=([\d.]+)MB").Groups[1].Value,
             System.Globalization.CultureInfo.InvariantCulture);
-        Assert.True(frag < 3, $"frag={frag}MB after the diagnostic GC");
+        Assert.True(afterInfo.Compacted, "expected diagnostic GC to perform a compacting collection");
+        Assert.True(
+            fragAfterMb < fragBeforeMb - 15.0,
+            $"expected diagnostic GC to compact LOH holes (before={fragBeforeMb:F1}MB, after={fragAfterMb:F1}MB)");
     }
 }
