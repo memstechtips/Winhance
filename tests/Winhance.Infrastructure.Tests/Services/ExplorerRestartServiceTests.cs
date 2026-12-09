@@ -34,6 +34,7 @@ public class ExplorerRestartServiceTests
     public async Task RestartAsync_WhenExplorerComesBackOnItsOwn_DoesNotLaunchManually()
     {
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(true);
 
         var result = await Create().RestartAsync();
 
@@ -54,6 +55,7 @@ public class ExplorerRestartServiceTests
         // and reads as "Explorer is already back" - the restart then reports success and the fallback
         // relaunch never runs. Only the waiting variant is safe here.
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(true);
 
         await Create().RestartAsync();
 
@@ -68,6 +70,7 @@ public class ExplorerRestartServiceTests
         // nothing left to harvest from - exactly when it is needed.
         var sequence = new List<string>();
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(true);
         _mockInteractive.Setup(i => i.CaptureShellRelaunchToken())
             .Callback(() => sequence.Add("capture"))
             .Returns(Mock.Of<IShellRelaunchToken>());
@@ -95,6 +98,7 @@ public class ExplorerRestartServiceTests
 
         var killed = false;
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(() => !killed || launched);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(() => launched);
         _mockUi.Setup(u => u.KillProcessAndWait("explorer", It.IsAny<int>()))
             .Callback(() => killed = true)
             .Returns(true);
@@ -113,6 +117,7 @@ public class ExplorerRestartServiceTests
         var token = new Mock<IShellRelaunchToken>();
         _mockInteractive.Setup(i => i.CaptureShellRelaunchToken()).Returns(token.Object);
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(true);
 
         await Create().RestartAsync();
 
@@ -123,6 +128,7 @@ public class ExplorerRestartServiceTests
     public async Task RestartAsync_BroadcastsBeforeAndAfter()
     {
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(true);
 
         await Create().RestartAsync();
 
@@ -141,6 +147,7 @@ public class ExplorerRestartServiceTests
         // Winhance is always elevated, so the relaunch MUST go through the interactive-user token.
         var launched = false;
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(() => launched);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(() => launched);
         _mockInteractive
             .Setup(i => i.LaunchProcessAsInteractiveUser("explorer.exe", It.IsAny<string>()))
             .Callback(() => launched = true);
@@ -170,6 +177,7 @@ public class ExplorerRestartServiceTests
     {
         var started = false;
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(() => started);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(() => started);
         _mockInteractive
             .Setup(i => i.LaunchProcessAsInteractiveUser("explorer.exe", It.IsAny<string>()))
             .Callback(() => started = true);
@@ -185,6 +193,7 @@ public class ExplorerRestartServiceTests
         var concurrent = 0;
         var maxConcurrent = 0;
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(true);
         _mockUi.Setup(u => u.KillProcessAndWait("explorer", It.IsAny<int>())).Returns(true).Callback(() =>
         {
             var now = Interlocked.Increment(ref concurrent);
@@ -254,6 +263,7 @@ public class ExplorerRestartServiceTests
         var exited = false;
         var launched = false;
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(() => !exited || launched);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(() => launched);
         _mockUi.Setup(u => u.TryGracefulShellExit(It.IsAny<int>()))
             .Callback(() => exited = true)
             .Returns(true);
@@ -280,6 +290,7 @@ public class ExplorerRestartServiceTests
         // The message is undocumented, so "it did not work" has to be a normal outcome, and the fallback
         // has to be the behaviour that is known to work.
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(true);
         _mockUi.Setup(u => u.TryGracefulShellExit(It.IsAny<int>())).Returns(false);
 
         var result = await Create().RestartAsync();
@@ -298,6 +309,7 @@ public class ExplorerRestartServiceTests
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
         _mockUi.Setup(u => u.TryGracefulShellExit(It.IsAny<int>())).Returns(true);
         _mockUi.Setup(u => u.IsShellWindowAlive()).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(true);
 
         var token = new Mock<IShellRelaunchToken>();
         _mockInteractive.Setup(i => i.CaptureShellRelaunchToken()).Returns(token.Object);
@@ -322,6 +334,7 @@ public class ExplorerRestartServiceTests
         var exited = false;
         var launched = false;
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(() => !exited || launched);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(() => launched);
         _mockUi.Setup(u => u.TryGracefulShellExit(It.IsAny<int>()))
             .Callback(() => exited = true)
             .Returns(true);
@@ -343,6 +356,7 @@ public class ExplorerRestartServiceTests
         // AutoRestartShell DOES cover an unexpected termination, so on the fallback branch the wait is
         // real: if winlogon brings the shell back, launching a second one is the bug.
         _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(true);
         _mockUi.Setup(u => u.TryGracefulShellExit(It.IsAny<int>())).Returns(false);
         _mockUi.Setup(u => u.IsShellWindowAlive()).Returns(false);
 
@@ -355,5 +369,90 @@ public class ExplorerRestartServiceTests
         token.Verify(t => t.TryLaunch(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         _mockInteractive.Verify(
             i => i.LaunchProcessAsInteractiveUser(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RestartAsync_AfterManualLaunch_WaitsForShellReadyBeforeThemeBroadcast()
+    {
+        var exited = false;
+        var launched = false;
+        var readyPolls = 0;
+        var broadcastAtDelayCount = -1;
+        _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(() => !exited || launched);
+        _mockUi.Setup(u => u.TryGracefulShellExit(It.IsAny<int>()))
+            .Callback(() => exited = true)
+            .Returns(true);
+        _mockUi.Setup(u => u.IsShellWindowAlive()).Returns(() => launched);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(() => ++readyPolls >= 3);
+        _mockUi.Setup(u => u.BroadcastThemeRefresh())
+            .Callback(() => broadcastAtDelayCount = _delays.Count);
+
+        var token = new Mock<IShellRelaunchToken>();
+        token.Setup(t => t.TryLaunch("explorer.exe", It.IsAny<string>()))
+            .Callback(() => launched = true)
+            .Returns(true);
+        _mockInteractive.Setup(i => i.CaptureShellRelaunchToken()).Returns(token.Object);
+
+        var result = await Create().RestartAsync();
+
+        result.Success.Should().BeTrue();
+        _delays.Should().HaveCount(3);
+        broadcastAtDelayCount.Should().Be(3,
+            "theme broadcast must wait until IsShellReady returns true so Windows 10 Explorer does not crash");
+        _mockUi.Verify(u => u.BroadcastThemeRefresh(), Times.Once);
+    }
+
+    [Fact]
+    public async Task RestartAsync_WhenShellWindowIsAliveButNotYetReady_WaitsBeforeThemeBroadcast()
+    {
+        var readyChecks = 0;
+        var broadcastAtDelayCount = -1;
+        _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(true);
+        _mockUi.Setup(u => u.TryGracefulShellExit(It.IsAny<int>())).Returns(true);
+        _mockUi.Setup(u => u.IsShellWindowAlive()).Returns(true);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(() => ++readyChecks >= 2);
+        _mockUi.Setup(u => u.BroadcastThemeRefresh())
+            .Callback(() => broadcastAtDelayCount = _delays.Count);
+
+        var token = new Mock<IShellRelaunchToken>();
+        _mockInteractive.Setup(i => i.CaptureShellRelaunchToken()).Returns(token.Object);
+
+        var result = await Create().RestartAsync();
+
+        result.Success.Should().BeTrue();
+        token.Verify(t => t.TryLaunch(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        _mockInteractive.Verify(
+            i => i.LaunchProcessAsInteractiveUser(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        _delays.Should().HaveCount(1);
+        broadcastAtDelayCount.Should().Be(1,
+            "theme broadcast must still wait for taskbar bands even when Shell_TrayWnd already exists");
+        _mockUi.Verify(u => u.BroadcastThemeRefresh(), Times.Once);
+    }
+
+    [Fact]
+    public async Task RestartAsync_WhenShellWindowSurvivesWithoutReadyChildBands_StillSucceedsAfterWait()
+    {
+        var exited = false;
+        var launched = false;
+        _mockUi.Setup(u => u.IsProcessRunning("explorer")).Returns(() => !exited || launched);
+        _mockUi.Setup(u => u.TryGracefulShellExit(It.IsAny<int>()))
+            .Callback(() => exited = true)
+            .Returns(true);
+        _mockUi.Setup(u => u.IsShellWindowAlive()).Returns(() => launched);
+        _mockUi.Setup(u => u.IsShellReady()).Returns(false);
+
+        var token = new Mock<IShellRelaunchToken>();
+        token.Setup(t => t.TryLaunch("explorer.exe", It.IsAny<string>()))
+            .Callback(() => launched = true)
+            .Returns(true);
+        _mockInteractive.Setup(i => i.CaptureShellRelaunchToken()).Returns(token.Object);
+
+        var result = await Create().RestartAsync();
+
+        result.Success.Should().BeTrue();
+        _delays.Should().HaveCount(20);
+        _mockUi.Verify(u => u.BroadcastThemeRefresh(), Times.Once);
+        _mockUi.Verify(u => u.BroadcastShellRefresh(), Times.Exactly(2));
+        _mockPending.Verify(p => p.Clear(), Times.Once);
     }
 }

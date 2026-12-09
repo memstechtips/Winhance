@@ -22,6 +22,10 @@ public interface IWindowsUIManagementService
     // false) so an unreadable probe launches a shell rather than risk leaving the user without one.
     bool IsShellWindowAlive();
 
+    // Shell_TrayWnd appears before Explorer finishes initializing its taskbar bands (TrayNotifyWnd and
+    // ReBarWindow32). Broadcasting ImmersiveColorSet in that window crashes Windows 10 explorer.exe.
+    bool IsShellReady();
+
     // One WM_SETTINGCHANGE with a NULL lParam: no payload, so SendNotifyMessage returns immediately and costs nothing
     // per window. Every Explorer-restart setting gets this; the theme/colour half is BroadcastThemeRefresh.
     // Restarting Explorer is IExplorerRestartService's job, never a side effect of applying a setting.

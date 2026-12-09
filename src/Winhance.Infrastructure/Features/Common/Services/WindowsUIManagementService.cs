@@ -14,6 +14,8 @@ internal class WindowsUIManagementService : IWindowsUIManagementService
     // The shell's taskbar window class. Its presence IS the definition of "a shell is running", and it is
     // the window the graceful-exit message is posted to.
     private const string ShellTrayWindowClass = "Shell_TrayWnd";
+    private const string TrayNotifyWindowClass = "TrayNotifyWnd";
+    private const string TaskbarRebarWindowClass = "ReBarWindow32";
     private const string ShellProcessName = "explorer";
 
     // UNDOCUMENTED. Posted to the taskbar window it asks Explorer to shut the shell down
@@ -125,6 +127,24 @@ internal class WindowsUIManagementService : IWindowsUIManagementService
             // Fail CLOSED. "No shell" makes the caller launch one; claiming a shell is alive off a probe
             // that threw would leave the user with no taskbar.
             _logService.Log(LogLevel.Debug, $"Shell window probe failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    public bool IsShellReady()
+    {
+        try
+        {
+            var taskbar = PInvoke.FindWindow(ShellTrayWindowClass, null);
+            if (taskbar.IsNull)
+                return false;
+
+            return !PInvoke.FindWindowEx(taskbar, HWND.Null, TrayNotifyWindowClass, null).IsNull
+                && !PInvoke.FindWindowEx(taskbar, HWND.Null, TaskbarRebarWindowClass, null).IsNull;
+        }
+        catch (Exception ex)
+        {
+            _logService.Log(LogLevel.Debug, $"Shell readiness probe failed: {ex.Message}");
             return false;
         }
     }
