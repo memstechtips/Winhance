@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "winhanceVersion": "26.11.27",
-  "catalogHash": "569e363816c1d23921afd100727584250e838c2cbdbcb1d6702132621aa09dc0",
-  "settingCount": 539,
+  "winhanceVersion": "26.12.09",
+  "catalogHash": "1454d874239341a2c9002db1bfc93af114ec33ded9e0135ddc81b9f6cb05ead1",
+  "settingCount": 542,
   "referenceBuilds": {
     "win10": 19045,
     "win11": 26100
@@ -8957,6 +8957,42 @@
                 "currentContext": "",
                 "recommendedContext": "",
                 "defaultContext": ""
+              },
+              {
+                "label": "Custom",
+                "cells": [
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  },
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  },
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  },
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  },
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
               }
             ],
             "optionHeader": "Option",
@@ -9065,7 +9101,7 @@
             "recommendedTooltip": "What Winhance suggests for most people",
             "defaultTooltip": "How Windows ships out of the box",
             "currentTooltip": "This is what your system is set to now",
-            "accessibleSummary": "Automatic: FolderType deletes value, Mode deletes value, LogicalViewMode deletes value, IconSize deletes value, Script Current (Default). Extra large icons: FolderType NotSpecified, Mode 1, LogicalViewMode 3, IconSize 256, Script Current. Large icons: FolderType NotSpecified, Mode 1, LogicalViewMode 3, IconSize 96, Script Current. Medium icons: FolderType NotSpecified, Mode 1, LogicalViewMode 3, IconSize 48, Script Current. Small icons: FolderType NotSpecified, Mode 1, LogicalViewMode 3, IconSize 16, Script Current. List: FolderType NotSpecified, Mode 3, LogicalViewMode 4, IconSize 16, Script Current. Details: FolderType NotSpecified, Mode 4, LogicalViewMode 1, IconSize 16, Script Current. Tiles: FolderType NotSpecified, Mode 6, LogicalViewMode 2, IconSize 48, Script Current. Content: FolderType NotSpecified, Mode 8, LogicalViewMode 5, IconSize 32, Script Current. Registry: HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell. Registry: HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell\\{5C4F28B5-F869-4E84-8E60-F11DB97C5CC7}."
+            "accessibleSummary": "Automatic: FolderType deletes value, Mode deletes value, LogicalViewMode deletes value, IconSize deletes value, Script Current (Default). Extra large icons: FolderType NotSpecified, Mode 1, LogicalViewMode 3, IconSize 256, Script Current. Large icons: FolderType NotSpecified, Mode 1, LogicalViewMode 3, IconSize 96, Script Current. Medium icons: FolderType NotSpecified, Mode 1, LogicalViewMode 3, IconSize 48, Script Current. Small icons: FolderType NotSpecified, Mode 1, LogicalViewMode 3, IconSize 16, Script Current. List: FolderType NotSpecified, Mode 3, LogicalViewMode 4, IconSize 16, Script Current. Details: FolderType NotSpecified, Mode 4, LogicalViewMode 1, IconSize 16, Script Current. Tiles: FolderType NotSpecified, Mode 6, LogicalViewMode 2, IconSize 48, Script Current. Content: FolderType NotSpecified, Mode 8, LogicalViewMode 5, IconSize 32, Script Current. Custom: FolderType , Mode , LogicalViewMode , IconSize , Script . Registry: HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell. Registry: HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell\\{5C4F28B5-F869-4E84-8E60-F11DB97C5CC7}."
           },
           "matrixWin10": null
         },
@@ -31142,6 +31178,210 @@
           "matrixWin10": null
         },
         {
+          "id": "region-unicode-utf8",
+          "name": "Beta: Use Unicode UTF-8 for worldwide language support",
+          "description": "Sets the system code pages (ACP, OEMCP, MACCP) to UTF-8 (65001) for non-Unicode programs and modern terminals. Applies after a restart.",
+          "group": "Language and keyboard",
+          "icon": {
+            "pack": "Fluent",
+            "name": "LocalLanguageGlobe"
+          },
+          "control": "Toggle",
+          "isSubjectivePreference": true,
+          "addedInVersion": "26.12.08",
+          "uiParentId": null,
+          "availability": {
+            "builds": [],
+            "hardware": [],
+            "requiresAdvancedUnlock": false,
+            "message": {
+              "win10": null,
+              "win11": null
+            }
+          },
+          "optionWarnings": [],
+          "matrix": {
+            "groups": [
+              {
+                "label": "Registry",
+                "kind": "Registry",
+                "description": "Read to determine which option is active, and written when you apply one.",
+                "paths": [
+                  {
+                    "full": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage",
+                    "label": "Path",
+                    "hasLabel": true,
+                    "display": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage"
+                  }
+                ],
+                "startColumn": 0,
+                "columnSpan": 3,
+                "openRegeditTooltip": "Open in Registry Editor",
+                "hasPaths": true,
+                "canOpenRegedit": true
+              },
+              {
+                "label": "Also runs",
+                "kind": "AlsoRuns",
+                "description": "",
+                "paths": [],
+                "startColumn": 3,
+                "columnSpan": 1,
+                "openRegeditTooltip": "",
+                "hasPaths": false,
+                "canOpenRegedit": false
+              }
+            ],
+            "columns": [
+              {
+                "header": "ACP",
+                "typeName": "String",
+                "kind": "Value",
+                "chips": [],
+                "headerTooltip": "",
+                "hasType": true,
+                "hasChips": false
+              },
+              {
+                "header": "OEMCP",
+                "typeName": "String",
+                "kind": "Value",
+                "chips": [],
+                "headerTooltip": "",
+                "hasType": true,
+                "hasChips": false
+              },
+              {
+                "header": "MACCP",
+                "typeName": "String",
+                "kind": "Value",
+                "chips": [],
+                "headerTooltip": "",
+                "hasType": true,
+                "hasChips": false
+              },
+              {
+                "header": "Script",
+                "typeName": "",
+                "kind": "Script",
+                "chips": [],
+                "headerTooltip": "",
+                "hasType": false,
+                "hasChips": false
+              }
+            ],
+            "options": [
+              {
+                "label": "On",
+                "cells": [
+                  {
+                    "text": "65001",
+                    "isCheck": false,
+                    "hasText": true
+                  },
+                  {
+                    "text": "65001",
+                    "isCheck": false,
+                    "hasText": true
+                  },
+                  {
+                    "text": "65001",
+                    "isCheck": false,
+                    "hasText": true
+                  },
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              },
+              {
+                "label": "Off",
+                "cells": [
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  },
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  },
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  },
+                  {
+                    "text": "",
+                    "isCheck": true,
+                    "hasText": false
+                  }
+                ],
+                "isCurrent": true,
+                "isRecommended": false,
+                "isWindowsDefault": true,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              }
+            ],
+            "optionHeader": "Option",
+            "roleHeader": "Role",
+            "pathLabel": "Path",
+            "valueNameLabel": "Value name",
+            "valueTypeLabel": "Value type",
+            "taskLabel": "Task",
+            "settingLabel": "Options",
+            "settingDescription": "Selecting an option makes the changes shown to the right.",
+            "requirements": [
+              {
+                "text": "Requires a system restart",
+                "tooltip": "Reboot for the change to fully take effect",
+                "linkSettingId": "",
+                "linkText": "",
+                "hasLink": false
+              }
+            ],
+            "optionLinks": [],
+            "optionLinksHeading": "Also sets",
+            "hasOptionLinks": false,
+            "notes": [],
+            "notesHeading": "Also happens when you apply",
+            "notesDetailHeader": "Details",
+            "hasNotes": false,
+            "codeBlocks": [
+              {
+                "heading": "PowerShell Scripts",
+                "label": "When set to Off",
+                "body": "$acp = 1252; $oem = 437; $mac = 10000; $lcid = (Get-ItemProperty \u0027HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Nls\\Language\u0027 -Name Default -ErrorAction SilentlyContinue).Default; try { if ($lcid -match \u0027^[0-9a-fA-F]\u002B$\u0027) { $ti = [System.Globalization.CultureInfo]::GetCultureInfo([Convert]::ToInt32($lcid, 16)).TextInfo; if ($ti.ANSICodePage -gt 3) { $acp = $ti.ANSICodePage }; if ($ti.OEMCodePage -gt 3) { $oem = $ti.OEMCodePage }; if ($ti.MacCodePage -gt 3) { $mac = $ti.MacCodePage } } } catch {}; Set-ItemProperty \u0027HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage\u0027 -Name ACP -Value ([string]$acp) -Type String; Set-ItemProperty \u0027HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage\u0027 -Name OEMCP -Value ([string]$oem) -Type String; Set-ItemProperty \u0027HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage\u0027 -Name MACCP -Value ([string]$mac) -Type String",
+                "kind": "PowerShell",
+                "description": "Winhance runs this script when you apply the matching option."
+              }
+            ],
+            "hasCode": true,
+            "readingLabel": "",
+            "readingCells": [],
+            "hasReading": false,
+            "currentLabel": "Current",
+            "recommendedLabel": "Recommended",
+            "defaultLabel": "Default",
+            "recommendedTooltip": "What Winhance suggests for most people",
+            "defaultTooltip": "How Windows ships out of the box",
+            "currentTooltip": "This is what your system is set to now",
+            "accessibleSummary": "On: ACP 65001, OEMCP 65001, MACCP 65001, Script . Off: ACP , OEMCP , MACCP , Script Current (Default), Current. Registry: HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage."
+          },
+          "matrixWin10": null
+        },
+        {
           "id": "region-short-date",
           "name": "Short Date Format",
           "description": "Choose the format used to display short dates across Windows",
@@ -38185,7 +38425,7 @@
             "pack": "Fluent",
             "name": "HourglassHalf"
           },
-          "control": "Toggle",
+          "control": "Slider",
           "isSubjectivePreference": true,
           "addedInVersion": null,
           "uiParentId": null,
@@ -38225,15 +38465,39 @@
                 "header": "StartupDelayInMSec",
                 "typeName": "DWord",
                 "kind": "Value",
-                "chips": [],
+                "chips": [
+                  {
+                    "text": "any value 0-60000 Milliseconds",
+                    "tooltip": "This setting takes a number rather than a fixed list of options.",
+                    "linkSettingId": "",
+                    "linkText": "",
+                    "hasLink": false
+                  }
+                ],
                 "headerTooltip": "",
                 "hasType": true,
-                "hasChips": false
+                "hasChips": true
               }
             ],
             "options": [
               {
-                "label": "On",
+                "label": "0 Milliseconds",
+                "cells": [
+                  {
+                    "text": "0",
+                    "isCheck": false,
+                    "hasText": true
+                  }
+                ],
+                "isCurrent": true,
+                "isRecommended": true,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              },
+              {
+                "label": "10000 Milliseconds",
                 "cells": [
                   {
                     "text": "10000",
@@ -38243,22 +38507,6 @@
                 ],
                 "isCurrent": false,
                 "isRecommended": false,
-                "isWindowsDefault": false,
-                "currentContext": "",
-                "recommendedContext": "",
-                "defaultContext": ""
-              },
-              {
-                "label": "Off",
-                "cells": [
-                  {
-                    "text": "0 (or not set)",
-                    "isCheck": false,
-                    "hasText": true
-                  }
-                ],
-                "isCurrent": true,
-                "isRecommended": true,
                 "isWindowsDefault": true,
                 "currentContext": "",
                 "recommendedContext": "",
@@ -38292,7 +38540,7 @@
             "recommendedTooltip": "What Winhance suggests for most people",
             "defaultTooltip": "How Windows ships out of the box",
             "currentTooltip": "This is what your system is set to now",
-            "accessibleSummary": "On: StartupDelayInMSec 10000. Off: StartupDelayInMSec 0 (or not set) (Recommended, Default), Current. Registry: HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize."
+            "accessibleSummary": "0 Milliseconds: StartupDelayInMSec 0 (Recommended), Current. 10000 Milliseconds: StartupDelayInMSec 10000 (Default). Registry: HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize."
           },
           "matrixWin10": null
         },
@@ -39853,7 +40101,7 @@
             "pack": "Fluent",
             "name": "LineHorizontal3"
           },
-          "control": "Toggle",
+          "control": "Slider",
           "isSubjectivePreference": true,
           "addedInVersion": null,
           "uiParentId": null,
@@ -39893,31 +40141,23 @@
                 "header": "MenuShowDelay",
                 "typeName": "String",
                 "kind": "Value",
-                "chips": [],
+                "chips": [
+                  {
+                    "text": "any value 0-4000 Milliseconds",
+                    "tooltip": "This setting takes a number rather than a fixed list of options.",
+                    "linkSettingId": "",
+                    "linkText": "",
+                    "hasLink": false
+                  }
+                ],
                 "headerTooltip": "",
                 "hasType": true,
-                "hasChips": false
+                "hasChips": true
               }
             ],
             "options": [
               {
-                "label": "On",
-                "cells": [
-                  {
-                    "text": "400",
-                    "isCheck": false,
-                    "hasText": true
-                  }
-                ],
-                "isCurrent": false,
-                "isRecommended": false,
-                "isWindowsDefault": true,
-                "currentContext": "",
-                "recommendedContext": "",
-                "defaultContext": ""
-              },
-              {
-                "label": "Off",
+                "label": "0 Milliseconds",
                 "cells": [
                   {
                     "text": "0",
@@ -39928,6 +40168,22 @@
                 "isCurrent": true,
                 "isRecommended": true,
                 "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              },
+              {
+                "label": "400 Milliseconds",
+                "cells": [
+                  {
+                    "text": "400",
+                    "isCheck": false,
+                    "hasText": true
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": true,
                 "currentContext": "",
                 "recommendedContext": "",
                 "defaultContext": ""
@@ -39960,7 +40216,7 @@
             "recommendedTooltip": "What Winhance suggests for most people",
             "defaultTooltip": "How Windows ships out of the box",
             "currentTooltip": "This is what your system is set to now",
-            "accessibleSummary": "On: MenuShowDelay 400 (Default). Off: MenuShowDelay 0 (Recommended), Current. Registry: HKEY_CURRENT_USER\\Control Panel\\Desktop."
+            "accessibleSummary": "0 Milliseconds: MenuShowDelay 0 (Recommended), Current. 400 Milliseconds: MenuShowDelay 400 (Default). Registry: HKEY_CURRENT_USER\\Control Panel\\Desktop."
           },
           "matrixWin10": null
         },
@@ -49299,7 +49555,7 @@
           "optionWarnings": [
             {
               "option": "Disabled",
-              "text": "Keep this service set to Automatic when creating Windows 11 installation media. Windows needs it to type the user account name during initial setup (OOBE). Manual or Disabled can prevent typing the account name. Disabling this removes the Windows Input Experience host, which also provides the emoji panel (Win\u002B.), clipboard history (Win\u002BV), voice typing and handwriting. Do not disable it if you use a touchscreen, a pen, or a Chinese, Japanese or Korean input method.",
+              "text": "On Windows 11, disabling this service can stop you typing in the Start menu and Windows Search. Set it to Automatic (or Manual) and restart to bring typing back. Keep this service set to Automatic when creating Windows 11 installation media. Windows needs it to type the user account name during initial setup (OOBE). Manual or Disabled can prevent typing the account name. Disabling this removes the Windows Input Experience host, which also provides the emoji panel (Win\u002B.), clipboard history (Win\u002BV), voice typing and handwriting. Do not disable it if you use a touchscreen, a pen, or a Chinese, Japanese or Korean input method.",
               "always": true
             }
           ],
@@ -80988,7 +81244,7 @@
         {
           "id": "autounattend-disk-number",
           "name": "Disk to wipe",
-          "description": "Which disk gets erased, numbered the way Disk Management numbers them. The first disk is 0. On a PC with more than one drive, check the number first: the wrong one erases the wrong drive.",
+          "description": "Which disk gets erased, numbered the way Disk Management numbers them (the first disk is 0), or a deployment variable such as $$VT_WINDOWS_DISK_1ST_NONUSB$$. On a PC with more than one drive, check first: the wrong value erases the wrong drive.",
           "group": "Disk and partitions",
           "icon": {
             "pack": "Fluent",
@@ -81057,7 +81313,7 @@
                 "label": "Allowed form",
                 "cells": [
                   {
-                    "text": "^[0-9]{1,2}$",
+                    "text": "^[^\\s\u003C\u003E]{1,128}$",
                     "isCheck": false,
                     "hasText": true
                   }
@@ -81113,7 +81369,7 @@
             "recommendedTooltip": "What Winhance suggests for most people",
             "defaultTooltip": "How Windows ships out of the box",
             "currentTooltip": "This is what your system is set to now",
-            "accessibleSummary": "Allowed form: DiskID ^[0-9]{1,2}$. Default: DiskID 0. Answer file: windowsPE, Microsoft-Windows-Setup, DiskConfiguration/Disk/DiskID."
+            "accessibleSummary": "Allowed form: DiskID ^[^\\s\u003C\u003E]{1,128}$. Default: DiskID 0. Answer file: windowsPE, Microsoft-Windows-Setup, DiskConfiguration/Disk/DiskID."
           },
           "matrixWin10": null
         },
@@ -81378,6 +81634,334 @@
             "defaultTooltip": "How Windows ships out of the box",
             "currentTooltip": "This is what your system is set to now",
             "accessibleSummary": "Allowed form: CreatePartitions ^(?:[1-9][0-9]{2,4})?$. Default: CreatePartitions 1000. Answer file: windowsPE, Microsoft-Windows-Setup, DiskConfiguration/Disk/CreatePartitions."
+          },
+          "matrixWin10": null
+        },
+        {
+          "id": "autounattend-disk-windows-size",
+          "name": "Windows partition size",
+          "description": "Size of the Windows (C:) partition, such as 256GB, 51200MB, 50%, or a $$variable$$. Leave empty to use all remaining space.",
+          "group": "Disk and partitions",
+          "icon": {
+            "pack": "Fluent",
+            "name": "HardDrive"
+          },
+          "control": "TextBox",
+          "isSubjectivePreference": false,
+          "addedInVersion": "26.12.09",
+          "uiParentId": "autounattend-disk",
+          "availability": {
+            "builds": [],
+            "hardware": [],
+            "requiresAdvancedUnlock": false,
+            "message": {
+              "win10": null,
+              "win11": null
+            }
+          },
+          "optionWarnings": [],
+          "matrix": {
+            "groups": [
+              {
+                "label": "Answer file",
+                "kind": "AnswerFile",
+                "description": "Written into autounattend.xml when you build it; never read from this PC.",
+                "paths": [
+                  {
+                    "full": "windowsPE",
+                    "label": "Pass",
+                    "hasLabel": true,
+                    "display": "windowsPE"
+                  },
+                  {
+                    "full": "Microsoft-Windows-Setup",
+                    "label": "Component",
+                    "hasLabel": true,
+                    "display": "Microsoft-Windows-Setup"
+                  },
+                  {
+                    "full": "DiskConfiguration/Disk/CreatePartitions",
+                    "label": "Path",
+                    "hasLabel": true,
+                    "display": "DiskConfiguration/Disk/CreatePartitions"
+                  }
+                ],
+                "startColumn": 0,
+                "columnSpan": 1,
+                "openRegeditTooltip": "",
+                "hasPaths": true,
+                "canOpenRegedit": false
+              }
+            ],
+            "columns": [
+              {
+                "header": "CreatePartitions",
+                "typeName": "",
+                "kind": "AnswerFile",
+                "chips": [],
+                "headerTooltip": "",
+                "hasType": false,
+                "hasChips": false
+              }
+            ],
+            "options": [
+              {
+                "label": "Allowed form",
+                "cells": [
+                  {
+                    "text": "(?i)^(?:[1-9][0-9]*(?:\\.[0-9]\u002B)?(?:%|GB|MB)?)?$",
+                    "isCheck": false,
+                    "hasText": true
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              },
+              {
+                "label": "Default",
+                "cells": [
+                  {
+                    "text": "",
+                    "isCheck": false,
+                    "hasText": false
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              }
+            ],
+            "optionHeader": "Option",
+            "roleHeader": "Role",
+            "pathLabel": "Path",
+            "valueNameLabel": "Value name",
+            "valueTypeLabel": "Value type",
+            "taskLabel": "Task",
+            "settingLabel": "Options",
+            "settingDescription": "",
+            "requirements": [],
+            "optionLinks": [],
+            "optionLinksHeading": "Also sets",
+            "hasOptionLinks": false,
+            "notes": [],
+            "notesHeading": "Also happens when you apply",
+            "notesDetailHeader": "Details",
+            "hasNotes": false,
+            "codeBlocks": [],
+            "hasCode": false,
+            "readingLabel": "",
+            "readingCells": [],
+            "hasReading": false,
+            "currentLabel": "Current",
+            "recommendedLabel": "Recommended",
+            "defaultLabel": "Default",
+            "recommendedTooltip": "What Winhance suggests for most people",
+            "defaultTooltip": "How Windows ships out of the box",
+            "currentTooltip": "This is what your system is set to now",
+            "accessibleSummary": "Allowed form: CreatePartitions (?i)^(?:[1-9][0-9]*(?:\\.[0-9]\u002B)?(?:%|GB|MB)?)?$. Default: CreatePartitions . Answer file: windowsPE, Microsoft-Windows-Setup, DiskConfiguration/Disk/CreatePartitions."
+          },
+          "matrixWin10": null
+        },
+        {
+          "id": "autounattend-disk-extra-partitions",
+          "name": "Extra partitions",
+          "description": "Additional partitions created after Windows on the same disk. Supports fixed sizes, percentages of remaining space, Dev Drive, minimum size thresholds, and drive letter conflict handling.",
+          "group": "Disk and partitions",
+          "icon": {
+            "pack": "Fluent",
+            "name": "HardDrive"
+          },
+          "control": "List",
+          "isSubjectivePreference": false,
+          "addedInVersion": "26.12.09",
+          "uiParentId": "autounattend-disk",
+          "availability": {
+            "builds": [],
+            "hardware": [],
+            "requiresAdvancedUnlock": false,
+            "message": {
+              "win10": null,
+              "win11": null
+            }
+          },
+          "optionWarnings": [],
+          "matrix": {
+            "groups": [
+              {
+                "label": "Answer file",
+                "kind": "AnswerFile",
+                "description": "Written into autounattend.xml when you build it; never read from this PC.",
+                "paths": [
+                  {
+                    "full": "windowsPE",
+                    "label": "Pass",
+                    "hasLabel": true,
+                    "display": "windowsPE"
+                  },
+                  {
+                    "full": "Microsoft-Windows-Setup",
+                    "label": "Component",
+                    "hasLabel": true,
+                    "display": "Microsoft-Windows-Setup"
+                  },
+                  {
+                    "full": "DiskConfiguration/Disk/CreatePartitions",
+                    "label": "Path",
+                    "hasLabel": true,
+                    "display": "DiskConfiguration/Disk/CreatePartitions"
+                  }
+                ],
+                "startColumn": 0,
+                "columnSpan": 1,
+                "openRegeditTooltip": "",
+                "hasPaths": true,
+                "canOpenRegedit": false
+              }
+            ],
+            "columns": [
+              {
+                "header": "CreatePartitions",
+                "typeName": "",
+                "kind": "AnswerFile",
+                "chips": [],
+                "headerTooltip": "",
+                "hasType": false,
+                "hasChips": false
+              }
+            ],
+            "options": [
+              {
+                "label": "Label",
+                "cells": [
+                  {
+                    "text": "label (Text): ^.{1,32}$",
+                    "isCheck": false,
+                    "hasText": true
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              },
+              {
+                "label": "Format",
+                "cells": [
+                  {
+                    "text": "format (Selection)",
+                    "isCheck": false,
+                    "hasText": true
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              },
+              {
+                "label": "Size",
+                "cells": [
+                  {
+                    "text": "size (Text): (?i)^(?:[1-9][0-9]*(?:\\.[0-9]\u002B)?(?:%|GB|MB)?)?$",
+                    "isCheck": false,
+                    "hasText": true
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              },
+              {
+                "label": "Minimum size",
+                "cells": [
+                  {
+                    "text": "min-size (Text): (?i)^(?:[1-9][0-9]*(?:\\.[0-9]\u002B)?(?:GB|MB)?)?$",
+                    "isCheck": false,
+                    "hasText": true
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              },
+              {
+                "label": "Drive letter",
+                "cells": [
+                  {
+                    "text": "letter (Selection)",
+                    "isCheck": false,
+                    "hasText": true
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              },
+              {
+                "label": "If letter is taken",
+                "cells": [
+                  {
+                    "text": "letter-conflict (Selection)",
+                    "isCheck": false,
+                    "hasText": true
+                  }
+                ],
+                "isCurrent": false,
+                "isRecommended": false,
+                "isWindowsDefault": false,
+                "currentContext": "",
+                "recommendedContext": "",
+                "defaultContext": ""
+              }
+            ],
+            "optionHeader": "Option",
+            "roleHeader": "Role",
+            "pathLabel": "Path",
+            "valueNameLabel": "Value name",
+            "valueTypeLabel": "Value type",
+            "taskLabel": "Task",
+            "settingLabel": "Options",
+            "settingDescription": "",
+            "requirements": [],
+            "optionLinks": [],
+            "optionLinksHeading": "Also sets",
+            "hasOptionLinks": false,
+            "notes": [],
+            "notesHeading": "Also happens when you apply",
+            "notesDetailHeader": "Details",
+            "hasNotes": false,
+            "codeBlocks": [],
+            "hasCode": false,
+            "readingLabel": "",
+            "readingCells": [],
+            "hasReading": false,
+            "currentLabel": "Current",
+            "recommendedLabel": "Recommended",
+            "defaultLabel": "Default",
+            "recommendedTooltip": "What Winhance suggests for most people",
+            "defaultTooltip": "How Windows ships out of the box",
+            "currentTooltip": "This is what your system is set to now",
+            "accessibleSummary": "Label: CreatePartitions label (Text): ^.{1,32}$. Format: CreatePartitions format (Selection). Size: CreatePartitions size (Text): (?i)^(?:[1-9][0-9]*(?:\\.[0-9]\u002B)?(?:%|GB|MB)?)?$. Minimum size: CreatePartitions min-size (Text): (?i)^(?:[1-9][0-9]*(?:\\.[0-9]\u002B)?(?:GB|MB)?)?$. Drive letter: CreatePartitions letter (Selection). If letter is taken: CreatePartitions letter-conflict (Selection). Answer file: windowsPE, Microsoft-Windows-Setup, DiskConfiguration/Disk/CreatePartitions."
           },
           "matrixWin10": null
         },
