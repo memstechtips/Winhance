@@ -21,6 +21,16 @@ internal class ChocolateyService : IChocolateyService
     private bool? _isInstalled;
     private const int SearchPageSize = 30;
     private const string IgnoreChecksumsFlag = " --ignore-checksums";
+    // Pre-Windows-10 KB packages pulled by vcredist140; their ChocolateyInstall.ps1 scripts fail on Win 10/11.
+    private static readonly string[] LegacyKbDependencies =
+    [
+        "KB2919442",
+        "KB2919355",
+        "KB2999226",
+        "KB3035131",
+        "KB3033929",
+    ];
+    private static readonly HashSet<string> LegacyKbDependencySet = new(LegacyKbDependencies, StringComparer.OrdinalIgnoreCase);
 
     public ChocolateyService(
         ILogService logService,
@@ -127,13 +137,20 @@ internal class ChocolateyService : IChocolateyService
             _logService.LogInformation($"Installing '{chocoPackageId}' via Chocolatey...");
 
             var arguments = InstallArguments(chocoPackageId, options);
-            var (success, alreadyInstalled, checksumFailed) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
+            var (success, alreadyInstalled, checksumFailed, legacyKbFailed) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
+
+            if (!success && legacyKbFailed)
+            {
+                _logService.LogWarning($"Legacy Windows 7/8.1 KB dependencies failed while installing '{chocoPackageId}'. Registering legacy KBs with --skip-powershell and retrying.");
+                await RegisterLegacyKbDependenciesAsync(chocoPath, cancellationToken).ConfigureAwait(false);
+                (success, alreadyInstalled, checksumFailed, _) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
+            }
 
             if (!success && checksumFailed && await AllowIgnoreChecksumsAsync(displayName).ConfigureAwait(false))
             {
                 _logService.LogWarning($"Retrying '{chocoPackageId}' without the Chocolatey checksum check.");
                 arguments += IgnoreChecksumsFlag;
-                (success, alreadyInstalled, _) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
+                (success, alreadyInstalled, _, _) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
             }
 
             // Choco exits 0 with "xxx already installed" when its lib folder still has the
@@ -145,7 +162,7 @@ internal class ChocolateyService : IChocolateyService
             {
                 _logService.LogWarning($"Chocolatey reports '{chocoPackageId}' as already-installed but Winhance detection saw it as missing. Clearing stale record and retrying install.");
                 await CleanupStalePackageRecordAsync(chocoPackageId, displayName, cancellationToken).ConfigureAwait(false);
-                (success, alreadyInstalled, _) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
+                (success, alreadyInstalled, _, _) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
 
                 if (alreadyInstalled)
                 {
@@ -210,11 +227,48 @@ internal class ChocolateyService : IChocolateyService
         return response.Confirmed;
     }
 
-    private async Task<(bool success, bool alreadyInstalled, bool checksumFailed)> RunChocoInstallAsync(
+    internal static bool HasLegacyKbDependencyFailure(string text, string requestedPackageId)
+    {
+        if (string.IsNullOrWhiteSpace(text) || LegacyKbDependencySet.Contains(requestedPackageId))
+            return false;
+
+        foreach (var kb in LegacyKbDependencies)
+        {
+            if (text.Contains($"The install of {kb} was NOT successful", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (text.Contains("Error while running '", StringComparison.OrdinalIgnoreCase)
+                && text.Contains("ChocolateyInstall.ps1", StringComparison.OrdinalIgnoreCase)
+                && (text.Contains($"\\{kb}\\", StringComparison.OrdinalIgnoreCase)
+                    || text.Contains($"/{kb}/", StringComparison.OrdinalIgnoreCase)))
+                return true;
+        }
+
+        return false;
+    }
+
+    private async Task RegisterLegacyKbDependenciesAsync(string chocoPath, CancellationToken cancellationToken)
+    {
+        foreach (var kb in LegacyKbDependencies)
+        {
+            var result = await _processExecutor.ExecuteAsync(
+                chocoPath,
+                $"install {kb} -y --skip-powershell --ignore-dependencies --no-progress",
+                cancellationToken).ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (result.ExitCode != 0)
+                _logService.LogWarning($"Pre-registration of legacy KB '{kb}' exited with code {result.ExitCode}: {result.StandardError}");
+        }
+    }
+
+    private async Task<(bool success, bool alreadyInstalled, bool checksumFailed, bool legacyKbFailed)> RunChocoInstallAsync(
         string chocoPath, string chocoPackageId, string arguments, string displayName, CancellationToken ct)
     {
         bool alreadyInstalled = false;
         bool checksumFailed = false;
+        bool legacyKbFailed = false;
         var result = await _processExecutor.ExecuteWithStreamingAsync(
             chocoPath,
             arguments,
@@ -231,6 +285,8 @@ internal class ChocolateyService : IChocolateyService
                     alreadyInstalled = true;
                 if (line.Contains("checksum", StringComparison.OrdinalIgnoreCase))
                     checksumFailed = true;
+                if (HasLegacyKbDependencyFailure(line, chocoPackageId))
+                    legacyKbFailed = true;
             },
             ct: ct).ConfigureAwait(false);
 
@@ -240,8 +296,9 @@ internal class ChocolateyService : IChocolateyService
             _logService.LogError($"Chocolatey install of '{chocoPackageId}' failed (exit code {result.ExitCode}): {result.StandardError}");
 
         checksumFailed |= result.StandardError.Contains("checksum", StringComparison.OrdinalIgnoreCase);
+        legacyKbFailed |= HasLegacyKbDependencyFailure(result.StandardError, chocoPackageId);
 
-        return (result.ExitCode == 0, alreadyInstalled, checksumFailed);
+        return (result.ExitCode == 0, alreadyInstalled, checksumFailed, legacyKbFailed);
     }
 
     public async Task<bool> UninstallPackageAsync(string chocoPackageId, string? displayName = null, CancellationToken cancellationToken = default)

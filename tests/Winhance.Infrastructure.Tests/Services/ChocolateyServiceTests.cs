@@ -327,6 +327,120 @@ public class ChocolateyServiceTests
     }
 
     [Fact]
+    public async Task InstallPackageAsync_LegacyKbDependencyFailure_PreRegistersAllFiveKbsInOrderAndRetries()
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+
+        var executedKbCommands = new List<string>();
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteAsync(ChocoPath, It.Is<string>(a => a.Contains("--skip-powershell")), It.IsAny<CancellationToken>()))
+            .Callback((string _, string args, CancellationToken _) => executedKbCommands.Add(args))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = 0 });
+
+        var installAttempts = 0;
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(ChocoPath, "install dotnet-11.0-runtime -y --no-progress", It.IsAny<Action<string>?>(), It.IsAny<Action<string>?>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, string _, Action<string>? onOutput, Action<string>? _, CancellationToken _) =>
+            {
+                installAttempts++;
+                if (installAttempts == 1)
+                {
+                    onOutput?.Invoke("The install of KB2919442 was NOT successful.");
+                    onOutput?.Invoke(@"Error while running 'C:\ProgramData\chocolatey\lib\KB3035131\tools\ChocolateyInstall.ps1'.");
+                    return Task.FromResult(new ProcessExecutionResult { ExitCode = -1 });
+                }
+                return Task.FromResult(new ProcessExecutionResult { ExitCode = 0 });
+            });
+
+        var result = await _sut.InstallPackageAsync("dotnet-11.0-runtime", "Microsoft .NET 11 Runtime", InstallOptions.Default, CancellationToken.None);
+
+        result.Should().BeTrue();
+        installAttempts.Should().Be(2);
+        executedKbCommands.Should().Equal(
+            "install KB2919442 -y --skip-powershell --ignore-dependencies --no-progress",
+            "install KB2919355 -y --skip-powershell --ignore-dependencies --no-progress",
+            "install KB2999226 -y --skip-powershell --ignore-dependencies --no-progress",
+            "install KB3035131 -y --skip-powershell --ignore-dependencies --no-progress",
+            "install KB3033929 -y --skip-powershell --ignore-dependencies --no-progress");
+    }
+
+    [Fact]
+    public async Task InstallPackageAsync_LegacyKbDependencyFailureWhenRetryStillFails_ReturnsFalseWithoutLooping()
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteAsync(ChocoPath, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = 0 });
+
+        var installAttempts = 0;
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(ChocoPath, "install dotnet-11.0-runtime -y --no-progress", It.IsAny<Action<string>?>(), It.IsAny<Action<string>?>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, string _, Action<string>? onOutput, Action<string>? _, CancellationToken _) =>
+            {
+                installAttempts++;
+                onOutput?.Invoke("The install of KB2919442 was NOT successful.");
+                return Task.FromResult(new ProcessExecutionResult { ExitCode = -1 });
+            });
+
+        var result = await _sut.InstallPackageAsync("dotnet-11.0-runtime", "Microsoft .NET 11 Runtime", InstallOptions.Default, CancellationToken.None);
+
+        result.Should().BeFalse();
+        installAttempts.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task InstallPackageAsync_UnrelatedDependencyFailure_DoesNotPreRegisterLegacyKbsOrRetry()
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(ChocoPath, It.IsAny<string>(), It.IsAny<Action<string>?>(), It.IsAny<Action<string>?>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, string _, Action<string>? onOutput, Action<string>? _, CancellationToken _) =>
+            {
+                onOutput?.Invoke("The install of vcredist140 was NOT successful.");
+                return Task.FromResult(new ProcessExecutionResult { ExitCode = 1 });
+            });
+
+        var result = await _sut.InstallPackageAsync("dotnet-11.0-runtime", "Microsoft .NET 11 Runtime", InstallOptions.Default, CancellationToken.None);
+
+        result.Should().BeFalse();
+        _mockProcessExecutor.Verify(
+            p => p.ExecuteAsync(ChocoPath, It.Is<string>(a => a.Contains("--skip-powershell")), It.IsAny<CancellationToken>()),
+            Times.Never);
+        VerifyInstallRuns(withFlag: false, Times.Once());
+    }
+
+    [Fact]
+    public async Task InstallPackageAsync_DirectlyRequestingLegacyKb_DoesNotBypassScriptOrRetry()
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(ChocoPath, It.IsAny<string>(), It.IsAny<Action<string>?>(), It.IsAny<Action<string>?>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, string _, Action<string>? onOutput, Action<string>? _, CancellationToken _) =>
+            {
+                onOutput?.Invoke("The install of KB2919442 was NOT successful.");
+                return Task.FromResult(new ProcessExecutionResult { ExitCode = -1 });
+            });
+
+        var result = await _sut.InstallPackageAsync("KB2919442", "KB2919442", InstallOptions.Default, CancellationToken.None);
+
+        result.Should().BeFalse();
+        _mockProcessExecutor.Verify(
+            p => p.ExecuteAsync(ChocoPath, It.Is<string>(a => a.Contains("--skip-powershell")), It.IsAny<CancellationToken>()),
+            Times.Never);
+        VerifyInstallRuns(withFlag: false, Times.Once());
+    }
+
+    [Theory]
+    [InlineData("The install of kb2999226 was NOT successful.", "dotnet-11.0-runtime", true)]
+    [InlineData(@"Error while running 'C:\ProgramData\chocolatey\lib\kb2999226\tools\ChocolateyInstall.ps1'.", "vcredist140", true)]
+    [InlineData("The install of KB2919442 was NOT successful.", "kb2919442", false)]
+    [InlineData("The install of vcredist140 was NOT successful.", "dotnet-11.0-runtime", false)]
+    public void HasLegacyKbDependencyFailure_MatchesCaseInsensitivelyAndSkipsDirectRequests(string line, string requestedPackageId, bool expected)
+    {
+        ChocolateyService.HasLegacyKbDependencyFailure(line, requestedPackageId).Should().Be(expected);
+    }
+
+    [Fact]
     public void InstallArguments_DefaultOptions_AddNoOptionFlags()
     {
         ChocolateyService.InstallArguments("vlc", InstallOptions.Default)
