@@ -75,7 +75,6 @@ public abstract class SectionPage : Page, IPageReadiness
     private readonly ILogService _logService = App.Services.GetRequiredService<ILogService>();
 
     private ISubscriptionToken? _settingsRefreshedSubscription;
-    private ISubscriptionToken? _settingLinkSubscription;
     private ISubscriptionToken? _authoringModeExitedSubscription;
 
     private bool _isTechnicalDetailsVisible;
@@ -167,11 +166,6 @@ public abstract class SectionPage : Page, IPageReadiness
             _applicationModeService.ModeChanged -= OnApplicationModeChanged;
             _applicationModeService.ModeChanged += OnApplicationModeChanged;
 
-            // A Technical Details requirement chip naming another setting was clicked. Only
-            // this page knows which of its sections holds it, so resolution happens here.
-            _settingLinkSubscription?.Dispose();
-            _settingLinkSubscription = _eventBus.Subscribe<SettingLinkRequestedEvent>(evt =>
-                _dispatcherService.Enqueue(() => GoToLinkedSetting(evt.SettingId, evt.SettingName)));
             _settingsRefreshedSubscription?.Dispose();
             _settingsRefreshedSubscription = _eventBus.Subscribe<SettingsRefreshedEvent>(_ =>
                 _dispatcherService.Enqueue(SyncViewStateToSettings));
@@ -211,8 +205,6 @@ public abstract class SectionPage : Page, IPageReadiness
         _applicationModeService.ModeChanged -= OnApplicationModeChanged;
         _settingsRefreshedSubscription?.Dispose();
         _settingsRefreshedSubscription = null;
-        _settingLinkSubscription?.Dispose();
-        _settingLinkSubscription = null;
         _authoringModeExitedSubscription?.Dispose();
         _authoringModeExitedSubscription = null;
         PageViewModel.PropertyChanged -= OnPageViewModelPropertyChanged;
@@ -226,7 +218,7 @@ public abstract class SectionPage : Page, IPageReadiness
 
     // Falls back to the section currently open when this page does not hold the setting - it is on the other page,
     // and pre-applying the search where the user already is beats navigating them somewhere it also is not.
-    private void GoToLinkedSetting(string settingId, string settingName)
+    internal void GoToLinkedSetting(string settingId, string settingName)
     {
         var sectionKey = PageViewModel.FindSectionForSetting(settingId) ?? PageViewModel.CurrentSectionKey;
         if (!string.IsNullOrEmpty(sectionKey)) NavigateToSection(sectionKey, settingName);

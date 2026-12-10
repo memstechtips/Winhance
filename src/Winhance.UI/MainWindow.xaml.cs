@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.System;
+using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Events;
@@ -468,8 +469,11 @@ public sealed partial class MainWindow : Window
             _applicationModeService.ModeChanged += OnApplicationModeChangedForNavLocks;
             LeaveUnavailablePage();
 
-            App.Services.GetRequiredService<IEventBus>().Subscribe<PageRequestedEvent>(request =>
+            var eventBus = App.Services.GetRequiredService<IEventBus>();
+            eventBus.Subscribe<PageRequestedEvent>(request =>
                 _dispatcherService.Enqueue(() => OpenRequestedPageAsync(request).FireAndForget(_logService!)));
+            eventBus.Subscribe<SettingLinkRequestedEvent>(request =>
+                _dispatcherService.Enqueue(() => OpenLinkedSettingAsync(request).FireAndForget(_logService!)));
 
             ViewModel.LoadFilterPreference();
 
@@ -612,6 +616,23 @@ public sealed partial class MainWindow : Window
         if (_navigationRouter is { } router)
             await router.NavigateToPage(ContentFrame, tag, applyNavBadges: ApplyNavBadges);
         return true;
+    }
+
+    private async Task OpenLinkedSettingAsync(SettingLinkRequestedEvent request)
+    {
+        var normalizedId = SettingIdAliases.Normalize(request.SettingId);
+        if (!SettingCatalog.FeatureById.TryGetValue(normalizedId, out var featureId)
+            || FeatureDefinitions.Get(featureId)?.Category is not { } pageTag)
+            return;
+
+        if (!await OpenPageAsync(pageTag))
+            return;
+
+        if (ContentFrame.Content is SectionPage sectionPage)
+        {
+            await sectionPage.WhenReadyAsync();
+            sectionPage.GoToLinkedSetting(normalizedId, request.SettingName);
+        }
     }
 
     private async Task OpenRequestedPageAsync(PageRequestedEvent request)

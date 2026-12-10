@@ -107,12 +107,12 @@ public class SettingIncludeInFileTests
         wallpaper.ShowWallpaperExportBanner.Should().BeTrue();
         wallpaper.WallpaperExportNote.Should().Be("Builder_Wallpaper_StandaloneExportNote");
         other.ShowWallpaperExportBanner.Should().BeFalse();
-        wallpaper.ShowsCardBanners(false, false, wallpaper.ShowWallpaperExportBanner).Should().BeTrue();
+        wallpaper.ShowsCardBanners(false, false, wallpaper.ShowWallpaperExportBanner, false).Should().BeTrue();
 
         _modeService.SetupGet(m => m.CurrentMode).Returns(WinhanceMode.Normal);
         _modeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
         wallpaper.ShowWallpaperExportBanner.Should().BeFalse();
-        wallpaper.ShowsCardBanners(false, false, wallpaper.ShowWallpaperExportBanner).Should().BeFalse();
+        wallpaper.ShowsCardBanners(false, false, wallpaper.ShowWallpaperExportBanner, false).Should().BeFalse();
     }
 
     [Fact]

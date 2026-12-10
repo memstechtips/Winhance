@@ -34,6 +34,8 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     // Includes input types that produce no serializable ChoiceValue; gates the discard prompt.
     private bool _builderDirty;
 
+    public event EventHandler<string>? BuilderStateChanged;
+
     // Action settings that always need confirmation, even when current matches config
     private static readonly HashSet<string> ActionSettingIds = new()
     {
@@ -199,6 +201,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
 
         _builderEdits[edit.SettingId] = edit;
         _builderDirty = true;
+        BuilderStateChanged?.Invoke(this, edit.SettingId);
     }
 
     public IReadOnlyCollection<SettingChoice> GetBuilderEdits()
@@ -244,6 +247,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         if (changed)
         {
             _builderDirty = true;
+            BuilderStateChanged?.Invoke(this, settingId);
         }
     }
 

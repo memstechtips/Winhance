@@ -269,6 +269,18 @@
                 Message="{x:Bind StatusBannerMessage, Mode=OneWay}"
                 IconSource="{x:Bind StatusBannerIconSource, Mode=OneWay}"/>
             <commonControls:QuietInfoBar
+                x:Name="DependencyWarningBanner"
+                x:Load="{x:Bind HasDependencyWarning, Mode=OneWay}"
+                Style="{StaticResource JoinedSettingCardBannerStyle}"
+                Severity="Warning"
+                Message="{x:Bind DependencyWarningMessage, Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button
+                        Content="{x:Bind DependencyActionText, Mode=OneWay}"
+                        Command="{x:Bind NavigateToDependencyCommand}"/>
+                </InfoBar.ActionButton>
+            </commonControls:QuietInfoBar>
+            <commonControls:QuietInfoBar
                 x:Name="WallpaperExportBanner"
                 x:Load="{x:Bind ShowWallpaperExportBanner, Mode=OneWay}"
                 Style="{StaticResource JoinedSettingCardBannerStyle}"
@@ -510,7 +522,7 @@
 
                 <ContentControl
                     x:Name="CardBanners"
-                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner), Mode=OneWay}"
+                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner, HasDependencyWarning), Mode=OneWay}"
                     Content="{x:Bind}"
                     ContentTemplate="{StaticResource SettingCardBannersTemplate}"
                     IsTabStop="False"
@@ -632,7 +644,7 @@
 
                 <ContentControl
                     x:Name="CardBanners"
-                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner), Mode=OneWay}"
+                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner, HasDependencyWarning), Mode=OneWay}"
                     Content="{x:Bind}"
                     ContentTemplate="{StaticResource SettingCardBannersTemplate}"
                     IsTabStop="False"
@@ -786,7 +798,7 @@
 
                                 <ContentControl
                                     x:Name="ChildCardBanners"
-                                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner), Mode=OneWay}"
+                                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner, HasDependencyWarning), Mode=OneWay}"
                                     Content="{x:Bind}"
                                     ContentTemplate="{StaticResource SettingCardBannersTemplate}"
                                     IsTabStop="False"

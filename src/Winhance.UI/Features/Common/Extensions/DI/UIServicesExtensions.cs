@@ -85,6 +85,7 @@ public static class UIServicesExtensions
         services.AddSingleton<BuilderSettingWriteStrategy>();
         services.AddSingleton<ReadOnlySettingWriteStrategy>();
         services.AddSingleton<ISettingWriteStrategySelector, SettingWriteStrategySelector>();
+        services.AddSingleton<ISettingDependencyService, SettingDependencyService>();
 
         services.AddSingleton<SettingViewModelDependencies>();
 

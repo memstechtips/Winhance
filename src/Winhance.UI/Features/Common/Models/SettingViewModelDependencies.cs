@@ -1,3 +1,4 @@
+using Winhance.Core.Features.Common.Events;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Interfaces;
 
@@ -10,5 +11,7 @@ public record SettingViewModelDependencies(
     IDialogService DialogService,
     IRegeditLauncher RegeditLauncher,
     IApplicationModeService ApplicationModeService,
-    IFilePickerService FilePickerService
+    IFilePickerService FilePickerService,
+    ISettingDependencyService? DependencyService = null,
+    IEventBus? EventBus = null
 );

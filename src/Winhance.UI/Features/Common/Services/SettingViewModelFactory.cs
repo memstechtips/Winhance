@@ -99,7 +99,9 @@ public class SettingViewModelFactory : ISettingViewModelFactory
             _viewModelDeps.RegeditLauncher,
             _newBadgeService,
             _viewModelDeps.ApplicationModeService,
-            _viewModelDeps.FilePickerService);
+            _viewModelDeps.FilePickerService,
+            _viewModelDeps.DependencyService,
+            _viewModelDeps.EventBus);
 
         // Typed fields open read-only; the pencil unlocks them.
         viewModel.IsLocked = setting.Fields.Count > 0;
@@ -241,6 +243,8 @@ public class SettingViewModelFactory : ISettingViewModelFactory
         // Build the technical-details panel from the Setting model + the now-populated current state
         // (the panel is VM-driven, not TooltipUpdatedEvent-driven).
         viewModel.RefreshTechnicalDetails();
+
+        await viewModel.RefreshDependencyWarningAsync();
 
         return viewModel;
     }

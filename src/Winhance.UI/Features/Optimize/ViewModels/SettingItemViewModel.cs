@@ -13,6 +13,8 @@ using Winhance.Core.Features.Autounattend;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Enums;
+using Winhance.Core.Features.Common.Events;
+using Winhance.Core.Features.Common.Events.Settings;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
@@ -52,6 +54,10 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
     private readonly INewBadgeService? _newBadgeService;
     private readonly IApplicationModeService? _applicationModeService;
     private readonly IFilePickerService? _filePickerService;
+    private readonly ISettingDependencyService? _dependencyService;
+    private readonly IEventBus? _eventBus;
+    private readonly IDispatcherService _dispatcherService;
+    private ISubscriptionToken? _settingAppliedSubscription;
     private readonly SettingStatusBannerManager _statusBannerManager;
     private readonly TechnicalDetailsManager _technicalDetailsManager;
     // Live Windows build (from config), for build-aware default/badge resolution of merged Selections
@@ -135,9 +141,22 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
     public partial bool ShowWallpaperExportBanner { get; private set; }
     public string WallpaperExportNote => _localizationService.GetString("Builder_Wallpaper_StandaloneExportNote");
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDependencyWarning))]
+    public partial string? DependencyWarningMessage { get; private set; }
+
+    [ObservableProperty]
+    public partial string? DependencyActionText { get; private set; }
+
+    private string? _dependencyTargetSettingId;
+    private string? _dependencyTargetSettingName;
+    private SettingDependencyConflict? _currentDependencyConflict;
+
+    public bool HasDependencyWarning => !string.IsNullOrEmpty(DependencyWarningMessage);
+
     // x:Bind re-runs a function when one of its arguments changes.
-    public bool ShowsCardBanners(bool hasStatusBanner, bool hasReviewBanners, bool showWallpaperExportBanner) =>
-        hasStatusBanner || hasReviewBanners || showWallpaperExportBanner;
+    public bool ShowsCardBanners(bool hasStatusBanner, bool hasReviewBanners, bool showWallpaperExportBanner, bool hasDependencyWarning) =>
+        hasStatusBanner || hasReviewBanners || showWallpaperExportBanner || hasDependencyWarning;
 
     [ObservableProperty]
     public partial InputType InputType { get; set; }
@@ -1525,6 +1544,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         OnPropertyChanged(nameof(IncludeToolTip));
         OnPropertyChanged(nameof(ShowPasswordBanner));
         ShowWallpaperExportBanner = SettingId == "theme-wallpaper" && AuthorsIntent;
+        RefreshDependencyWarningAsync().FireAndForget(_logService);
     }
 
     internal void SetIncludedFromSession(bool included)
@@ -1894,22 +1914,33 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         IRegeditLauncher? regeditLauncher = null,
         INewBadgeService? newBadgeService = null,
         IApplicationModeService? applicationModeService = null,
-        IFilePickerService? filePickerService = null)
+        IFilePickerService? filePickerService = null,
+        ISettingDependencyService? dependencyService = null,
+        IEventBus? eventBus = null)
     {
         LiveInstanceTracker.Shared.Register(this);
         _writeStrategySelector = writeStrategySelector;
         _logService = logService;
+        _dispatcherService = dispatcherService;
         _dialogService = dialogService;
         _localizationService = localizationService;
         _userPreferencesService = userPreferencesService;
         _newBadgeService = newBadgeService;
         _applicationModeService = applicationModeService;
         _filePickerService = filePickerService;
+        _dependencyService = dependencyService;
+        _eventBus = eventBus;
 
         _localizationService.LanguageChanged += OnLanguageChanged;
         if (_applicationModeService is { } modeService)
         {
             modeService.ModeChanged += OnApplicationModeChanged;
+            if (_dependencyService?.HasRequiresInvolvement(config.SettingId) == true)
+                modeService.BuilderStateChanged += OnBuilderStateChanged;
+        }
+        if (_dependencyService?.HasRequiresInvolvement(config.SettingId) == true && _eventBus is not null)
+        {
+            _settingAppliedSubscription = _eventBus.Subscribe<SettingAppliedEvent>(OnSettingAppliedForDependency);
         }
 
         Setting = config.Setting;
@@ -2077,6 +2108,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             ComputeBadgeState();
             UpdateDetectionOutcomeBanner();
             RefreshTechnicalDetails();
+            RefreshDependencyWarningAsync().FireAndForget(_logService);
         }
     }
 
@@ -2245,6 +2277,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             ComputeBadgeState();
             UpdateDetectionOutcomeBanner();
             RefreshTechnicalDetails();
+            RefreshDependencyWarningAsync().FireAndForget(_logService);
         }
     }
 
@@ -3526,11 +3559,93 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         HasBadgeData = hasTwoStateData || hasSelectionData || hasNumericData || hasPowerCfgData;
     }
 
+    [RelayCommand(CanExecute = nameof(CanNavigateToDependency))]
+    private Task NavigateToDependencyAsync()
+    {
+        if (!string.IsNullOrEmpty(_dependencyTargetSettingId) && !string.IsNullOrEmpty(_dependencyTargetSettingName))
+        {
+            _eventBus?.Publish(new SettingLinkRequestedEvent
+            {
+                SettingId = _dependencyTargetSettingId,
+                SettingName = _dependencyTargetSettingName,
+            });
+        }
+        return Task.CompletedTask;
+    }
+
+    private bool CanNavigateToDependency() =>
+        !string.IsNullOrEmpty(_dependencyTargetSettingId) && !string.IsNullOrEmpty(_dependencyTargetSettingName);
+
+    public async Task RefreshDependencyWarningAsync()
+    {
+        if (_dependencyService is null || !_dependencyService.HasRequiresInvolvement(SettingId))
+            return;
+
+        var conflict = await _dependencyService.GetConflictAsync(SettingId, CurrentKnownStateLabel());
+        _dispatcherService.RunOnUIThread(() => ApplyDependencyConflict(conflict));
+    }
+
+    private void OnBuilderStateChanged(object? sender, string changedSettingId)
+    {
+        if (string.IsNullOrEmpty(changedSettingId) || _dependencyService?.AreRelated(SettingId, changedSettingId) == true)
+            RefreshDependencyWarningAsync().FireAndForget(_logService);
+    }
+
+    private void OnSettingAppliedForDependency(SettingAppliedEvent evt)
+    {
+        if (_dependencyService?.AreRelated(SettingId, evt.SettingId) == true)
+            RefreshDependencyWarningAsync().FireAndForget(_logService);
+    }
+
+    private LocKey? CurrentKnownStateLabel()
+    {
+        if (Setting is not { } setting)
+            return null;
+
+        if (!AuthorsIntent && Outcome != SettingDetectionOutcome.Resolved)
+            return null;
+
+        return InputType switch
+        {
+            InputType.Toggle or InputType.CheckBox => TwoState.Label(setting.Control, IsSelected),
+            InputType.Selection when SelectedValue is int index && index >= 0 && index < setting.States.Count
+                => setting.States[index].Label,
+            _ => null,
+        };
+    }
+
+    private void ApplyDependencyConflict(SettingDependencyConflict? conflict)
+    {
+        _currentDependencyConflict = conflict;
+        if (conflict is null || SettingCatalog.Find(conflict.OtherSettingId) is not { } otherSetting)
+        {
+            _dependencyTargetSettingId = null;
+            _dependencyTargetSettingName = null;
+            DependencyActionText = null;
+            DependencyWarningMessage = null;
+            NavigateToDependencyCommand.NotifyCanExecuteChanged();
+            return;
+        }
+
+        var otherName = _localizationService.GetStringOrDefault(otherSetting.Display.Name.Value, otherSetting.Id);
+        var requiredStateName = _localizationService.GetStringOrDefault(conflict.RequiredState.Value, conflict.RequiredState.Value);
+
+        _dependencyTargetSettingId = otherSetting.Id;
+        _dependencyTargetSettingName = otherName;
+        DependencyActionText = _localizationService.GetStringOrDefault("Setting_Dependency_GoTo", "Go to {0}", otherName);
+        DependencyWarningMessage = conflict.IsDependentSide
+            ? _localizationService.GetStringOrDefault("Setting_Dependency_Requires", "{0} must be {1} for this setting to work.", otherName, requiredStateName)
+            : _localizationService.GetStringOrDefault("Setting_Dependency_RequiredBy", "{0} requires this setting to be {1}.", otherName, requiredStateName);
+        NavigateToDependencyCommand.NotifyCanExecuteChanged();
+    }
+
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         // The panel bakes its localized strings in at build time, so it has to be rebuilt on a
         // language switch rather than just raising property-changed.
         RefreshTechnicalDetails();
+        if (_currentDependencyConflict is not null)
+            ApplyDependencyConflict(_currentDependencyConflict);
         foreach (var name in LocalizedProperties)
             OnPropertyChanged(name);
     }
@@ -3543,7 +3658,11 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             if (_applicationModeService is { } modeService)
             {
                 modeService.ModeChanged -= OnApplicationModeChanged;
+                modeService.BuilderStateChanged -= OnBuilderStateChanged;
             }
+
+            _settingAppliedSubscription?.Dispose();
+            _settingAppliedSubscription = null;
 
             UnsubscribeFromChildren();
         }

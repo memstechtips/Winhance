@@ -11,6 +11,8 @@ public interface IApplicationModeService
 
     event EventHandler? ModeChanged;
 
+    event EventHandler<string>? BuilderStateChanged;
+
     // The caller seeds the UI from current system state; no system writes occur in Builder mode.
     void EnterBuilderMode(BuilderTarget target);
 
