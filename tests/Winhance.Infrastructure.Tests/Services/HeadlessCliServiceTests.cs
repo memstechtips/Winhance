@@ -624,4 +624,310 @@ public class HeadlessCliServiceTests
         _explorerRestart.Verify(e => e.RestartAsync(), Times.Never);
         output.ToString().Should().Contain("Explorer is not running");
     }
+
+    [Fact]
+    public async Task GenerateAutounattendAsync_WithBaseConfigAndWinhanceAutounattendOverlay_MergesSettingsAppsAndOverrides()
+    {
+        const string basePath = @"C:\in\base.winhance";
+        const string overlayPath = @"C:\in\auto.winhance";
+        const string outputPath = @"C:\out\autounattend.xml";
+
+        var baseConfig = new WinhanceConfigFile
+        {
+            TargetBuild = 22631,
+            Optimize = new FeatureGroupSection
+            {
+                IsIncluded = true,
+                Features = new Dictionary<string, ConfigSection>
+                {
+                    ["Privacy"] = new()
+                    {
+                        IsIncluded = true,
+                        Items = [new ConfigurationItem { Id = "privacy-location-services", Name = "Location Services", IsSelected = true }]
+                    }
+                }
+            },
+            Autounattend = new FeatureGroupSection
+            {
+                IsIncluded = true,
+                Features = new Dictionary<string, ConfigSection>
+                {
+                    ["Windows Features"] = new()
+                    {
+                        IsIncluded = true,
+                        Items =
+                        [
+                            new ConfigurationItem { Id = "autounattend-netfx3", Name = "NetFx3", IsSelected = false },
+                            new ConfigurationItem { Id = "autounattend-edition", Name = "Edition", SelectedIndex = 0 }
+                        ]
+                    }
+                }
+            },
+            WindowsApps = new ConfigSection
+            {
+                IsIncluded = true,
+                Items = [new ConfigurationItem { Id = "Microsoft.BingNews", Name = "News", IsSelected = true }]
+            },
+            ExternalApps = new ConfigSection
+            {
+                IsIncluded = true,
+                Items = [new ConfigurationItem { Id = "Mozilla.Firefox", Name = "Firefox", IsSelected = true, WinGetPackageId = "Mozilla.Firefox" }]
+            },
+            AppInstallOptions = new InstallOptionsStore
+            {
+                Defaults = InstallOptions.Default with { Architecture = InstallArchitecture.X64 }
+            }
+        };
+
+        var overlayConfig = new WinhanceConfigFile
+        {
+            TargetBuild = 26100,
+            Autounattend = new FeatureGroupSection
+            {
+                IsIncluded = true,
+                Features = new Dictionary<string, ConfigSection>
+                {
+                    ["Windows Features"] = new()
+                    {
+                        IsIncluded = true,
+                        Items =
+                        [
+                            new ConfigurationItem { Id = "autounattend-netfx3", Name = "NetFx3", IsSelected = true },
+                            new ConfigurationItem { Id = "autounattend-disk-number", Name = "Disk", Text = "1" }
+                        ]
+                    }
+                }
+            }
+        };
+
+        _virtualFiles[basePath] = JsonSerializer.Serialize(baseConfig, ConfigFileConstants.JsonOptions);
+        _virtualFiles[overlayPath] = JsonSerializer.Serialize(overlayConfig, ConfigFileConstants.JsonOptions);
+
+        SelectionSet? capturedSet = null;
+        CatalogScope? capturedScope = null;
+        _writer.Setup(w => w.WriteAsync(It.IsAny<SelectionSet>(), It.IsAny<CatalogScope>(), outputPath))
+            .Callback<SelectionSet, CatalogScope, string>((s, sc, _) =>
+            {
+                capturedSet = s;
+                capturedScope = sc;
+            })
+            .ReturnsAsync(outputPath);
+
+        var request = new HeadlessAutounattendRequest(
+            outputPath,
+            ConfigPath: basePath,
+            SettingOverrides: ["autounattend-edition=1"],
+            AutounattendConfigPath: overlayPath);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = await Sut().GenerateAutounattendAsync(request, output, error);
+
+        exitCode.Should().Be(0);
+        error.ToString().Should().BeEmpty();
+        _migration.Verify(m => m.MigrateConfig(It.IsAny<WinhanceConfigFile>()), Times.Exactly(2));
+
+        capturedScope.Should().NotBeNull();
+        capturedScope!.Value.TargetBuild.Should().Be(WindowsReleases.TargetOf(26100));
+
+        capturedSet.Should().NotBeNull();
+        capturedSet!.Value("privacy-location-services").Should().Be(new ChoiceValue.Toggle(true));
+        capturedSet.Value("autounattend-netfx3").Should().Be(new ChoiceValue.Toggle(true));
+        capturedSet.Value("autounattend-disk-number").Should().Be(new ChoiceValue.Text("1"));
+        capturedSet.Value("autounattend-edition").Should().Be(new ChoiceValue.Option(1));
+        capturedSet.WindowsApps.Should().ContainSingle(a => a.Id == "Microsoft.BingNews");
+        capturedSet.ExternalApps.Should().ContainSingle(a => a.Id == "Mozilla.Firefox");
+        capturedSet.InstallOptions!.Defaults.Architecture.Should().Be(InstallArchitecture.X64);
+    }
+
+    [Fact]
+    public async Task GenerateAutounattendAsync_WithBaseConfigAndFlatJsonAutounattendOverlay_AppliesTypedValues()
+    {
+        const string basePath = @"C:\in\base.winhance";
+        const string overlayPath = @"C:\in\auto.json";
+        const string outputPath = @"C:\out\autounattend.xml";
+
+        var baseConfig = new WinhanceConfigFile
+        {
+            Optimize = new FeatureGroupSection
+            {
+                IsIncluded = true,
+                Features = new Dictionary<string, ConfigSection>
+                {
+                    ["Privacy"] = new()
+                    {
+                        IsIncluded = true,
+                        Items = [new ConfigurationItem { Id = "privacy-location-services", Name = "Location Services", IsSelected = true }]
+                    }
+                }
+            }
+        };
+
+        _virtualFiles[basePath] = JsonSerializer.Serialize(baseConfig, ConfigFileConstants.JsonOptions);
+        _virtualFiles[overlayPath] = """
+            {
+              "autounattend-netfx3": true,
+              "autounattend-edition": 1,
+              "autounattend-disk-number": "0",
+              "gaming-performance-autostart-delay": 5000,
+              "autounattend-media-editions-list": ["Pro", "Home"],
+              "autounattend-user-script-system": [
+                { "type": "0", "script": "Write-Host 'sys'" }
+              ]
+            }
+            """;
+
+        SelectionSet? capturedSet = null;
+        _writer.Setup(w => w.WriteAsync(It.IsAny<SelectionSet>(), It.IsAny<CatalogScope>(), outputPath))
+            .Callback<SelectionSet, CatalogScope, string>((s, _, _) => capturedSet = s)
+            .ReturnsAsync(outputPath);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = await Sut().GenerateAutounattendAsync(
+            new HeadlessAutounattendRequest(outputPath, ConfigPath: basePath, AutounattendConfigPath: overlayPath),
+            output,
+            error);
+
+        exitCode.Should().Be(0);
+        error.ToString().Should().BeEmpty();
+        capturedSet.Should().NotBeNull();
+        capturedSet!.Value("privacy-location-services").Should().Be(new ChoiceValue.Toggle(true));
+        capturedSet.Value("autounattend-netfx3").Should().Be(new ChoiceValue.Toggle(true));
+        capturedSet.Value("autounattend-edition").Should().Be(new ChoiceValue.Option(1));
+        capturedSet.Value("autounattend-disk-number").Should().Be(new ChoiceValue.Text("0"));
+        capturedSet.Value("gaming-performance-autostart-delay").Should().Be(new ChoiceValue.Number(5000));
+        capturedSet.Value("autounattend-media-editions-list").Should().BeEquivalentTo(new ChoiceValue.Keys(["Pro", "Home"]));
+
+        var sysList = capturedSet.Value("autounattend-user-script-system").Should().BeOfType<ChoiceValue.List>().Subject;
+        sysList.Rows.Should().ContainSingle();
+        sysList.Rows[0].Values["type"].Should().Be("0");
+        sysList.Rows[0].Values["script"].Should().Be("Write-Host 'sys'");
+    }
+
+    [Fact]
+    public async Task GenerateAutounattendAsync_StandaloneFlatJsonAutounattendConfig_GeneratesWithoutBaseConfig()
+    {
+        const string overlayPath = @"C:\in\auto.json";
+        const string outputPath = @"C:\out\autounattend.xml";
+
+        _virtualFiles[overlayPath] = """
+            {
+              "autounattend-netfx3": true,
+              "autounattend-disk-number": "$$VT_WINDOWS_DISK_1ST_NONUSB$$"
+            }
+            """;
+
+        SelectionSet? capturedSet = null;
+        _writer.Setup(w => w.WriteAsync(It.IsAny<SelectionSet>(), It.IsAny<CatalogScope>(), outputPath))
+            .Callback<SelectionSet, CatalogScope, string>((s, _, _) => capturedSet = s)
+            .ReturnsAsync(outputPath);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = await Sut().GenerateAutounattendAsync(
+            new HeadlessAutounattendRequest(outputPath, AutounattendConfigPath: overlayPath),
+            output,
+            error);
+
+        exitCode.Should().Be(0);
+        error.ToString().Should().BeEmpty();
+        capturedSet.Should().NotBeNull();
+        capturedSet!.Value("autounattend-netfx3").Should().Be(new ChoiceValue.Toggle(true));
+        capturedSet.Value("autounattend-disk-number").Should().Be(new ChoiceValue.Text("$$VT_WINDOWS_DISK_1ST_NONUSB$$"));
+    }
+
+    [Fact]
+    public async Task GenerateAutounattendAsync_WithXmlAutounattendConfigOverlay_ReadsEmbeddedConfigAndMerges()
+    {
+        const string basePath = @"C:\in\base.winhance";
+        const string overlayXml = @"C:\in\overlay.xml";
+        const string outputPath = @"C:\out\autounattend.xml";
+
+        _virtualFiles[basePath] = JsonSerializer.Serialize(new WinhanceConfigFile { TargetBuild = 22631 }, ConfigFileConstants.JsonOptions);
+        _virtualFiles[overlayXml] = "<unattend />";
+        _reader.Setup(r => r.ReadAsync(overlayXml))
+            .ReturnsAsync(new WinhanceAnswerFile("26.12.09", new WinhanceConfigFile
+            {
+                TargetBuild = 26100,
+                Autounattend = new FeatureGroupSection
+                {
+                    IsIncluded = true,
+                    Features = new Dictionary<string, ConfigSection>
+                    {
+                        ["Windows Features"] = new()
+                        {
+                            IsIncluded = true,
+                            Items = [new ConfigurationItem { Id = "autounattend-netfx3", Name = "NetFx3", IsSelected = true }]
+                        }
+                    }
+                }
+            }));
+
+        SelectionSet? capturedSet = null;
+        CatalogScope? capturedScope = null;
+        _writer.Setup(w => w.WriteAsync(It.IsAny<SelectionSet>(), It.IsAny<CatalogScope>(), outputPath))
+            .Callback<SelectionSet, CatalogScope, string>((s, sc, _) =>
+            {
+                capturedSet = s;
+                capturedScope = sc;
+            })
+            .ReturnsAsync(outputPath);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = await Sut().GenerateAutounattendAsync(
+            new HeadlessAutounattendRequest(outputPath, ConfigPath: basePath, AutounattendConfigPath: overlayXml),
+            output,
+            error);
+
+        exitCode.Should().Be(0);
+        error.ToString().Should().BeEmpty();
+        _reader.Verify(r => r.ReadAsync(overlayXml), Times.Once);
+        capturedScope!.Value.TargetBuild.Should().Be(WindowsReleases.TargetOf(26100));
+        capturedSet!.Value("autounattend-netfx3").Should().Be(new ChoiceValue.Toggle(true));
+    }
+
+    [Fact]
+    public async Task GenerateAutounattendAsync_MissingAutounattendConfigFile_ReturnsOne()
+    {
+        const string missingPath = @"C:\in\missing-auto.json";
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = await Sut().GenerateAutounattendAsync(
+            new HeadlessAutounattendRequest(@"C:\out\autounattend.xml", AutounattendConfigPath: missingPath),
+            output,
+            error);
+
+        exitCode.Should().Be(1);
+        error.ToString().Should().Contain(missingPath);
+    }
+
+    [Theory]
+    [InlineData("""{ "unknown-setting-id": true }""", "unknown-setting-id")]
+    [InlineData("""{ "autounattend-netfx3": "notabool" }""", "autounattend-netfx3")]
+    [InlineData("""{ "autounattend-edition": 999 }""", "autounattend-edition")]
+    [InlineData("""[1, 2, 3]""", "JSON object")]
+    public async Task GenerateAutounattendAsync_InvalidAutounattendConfigJson_ReturnsOne(string json, string expectedErrorFragment)
+    {
+        const string overlayPath = @"C:\in\bad-auto.json";
+        _virtualFiles[overlayPath] = json;
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = await Sut().GenerateAutounattendAsync(
+            new HeadlessAutounattendRequest(@"C:\out\autounattend.xml", AutounattendConfigPath: overlayPath),
+            output,
+            error);
+
+        exitCode.Should().Be(1);
+        error.ToString().Should().Contain(expectedErrorFragment);
+    }
 }

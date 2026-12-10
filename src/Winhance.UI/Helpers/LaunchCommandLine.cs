@@ -48,6 +48,8 @@ public sealed record LaunchOptions(IReadOnlyList<string> InstallApps, string? In
 
     public string? GenerateAutounattend { get; init; }
 
+    public string? AutounattendConfig { get; init; }
+
     public IReadOnlyList<string> SystemScripts { get; init; } = [];
 
     public IReadOnlyList<string> UserScripts { get; init; } = [];
@@ -61,7 +63,7 @@ public sealed record LaunchOptions(IReadOnlyList<string> InstallApps, string? In
     public bool RunsHeadlessCli => GenerateAutounattend is not null || (Headless && ConfigFile is not null);
 
     // --tray on its own starts the light tray host instead of the app.
-    public bool RunsTrayHost => StartInTray && !RunsInBackground && !InstallsApps && ConfigFile is null && !Headless && GenerateAutounattend is null;
+    public bool RunsTrayHost => StartInTray && !RunsInBackground && !InstallsApps && ConfigFile is null && !Headless && GenerateAutounattend is null && AutounattendConfig is null;
 
     public InstallOptionsStore? InstallOptions { get; init; }
 
@@ -136,6 +138,11 @@ internal static class LaunchCommandLine
         Description = "Generate an autounattend.xml file at this path headlessly, then exit.",
     };
 
+    private static readonly Option<string?> AutounattendConfig = new("--autounattend-config")
+    {
+        Description = "An autounattend config file (.winhance, .xml, or flat JSON key-value map) to overlay when generating autounattend.xml.",
+    };
+
     private static readonly Option<string[]> SystemScript = new("--system-script")
     {
         Description = "Repeatable script file path (.ps1, .cmd, .bat, .reg) to run as SYSTEM in autounattend.xml.",
@@ -170,7 +177,7 @@ internal static class LaunchCommandLine
         {
             InstallApps, InstallFolder, InstallOptionsArgument, ConfigFile, Tray, Diagnostics,
             ExitFromTray, Maintain, SwitchProfile, Reapply, CheckAppUpdates,
-            Headless, GenerateAutounattend, SystemScript, UserScript, SetOverride, TargetBuild, Validate
+            Headless, GenerateAutounattend, AutounattendConfig, SystemScript, UserScript, SetOverride, TargetBuild, Validate
         }
     };
 
@@ -178,17 +185,37 @@ internal static class LaunchCommandLine
     {
         foreach (var arg in args)
         {
-            if (arg is "--headless" or "--generate-autounattend"
+            if (arg is "--headless" or "--generate-autounattend" or "--autounattend-config"
                 || arg.StartsWith("--headless=", StringComparison.Ordinal)
                 || arg.StartsWith("--headless:", StringComparison.Ordinal)
                 || arg.StartsWith("--generate-autounattend=", StringComparison.Ordinal)
-                || arg.StartsWith("--generate-autounattend:", StringComparison.Ordinal))
+                || arg.StartsWith("--generate-autounattend:", StringComparison.Ordinal)
+                || arg.StartsWith("--autounattend-config=", StringComparison.Ordinal)
+                || arg.StartsWith("--autounattend-config:", StringComparison.Ordinal))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    internal static bool TryValidateHeadlessOptions(LaunchOptions launch, out string errorMessage)
+    {
+        if (launch.Headless && !launch.RunsHeadlessCli)
+        {
+            errorMessage = "--headless requires --config <path>.";
+            return false;
+        }
+
+        if (launch.AutounattendConfig is not null && launch.GenerateAutounattend is null)
+        {
+            errorMessage = "--autounattend-config requires --generate-autounattend <path>.";
+            return false;
+        }
+
+        errorMessage = string.Empty;
+        return true;
     }
 
     // Help (-h, -?, /h, /?, --help, ?) and --version run without starting WinUI or touching the single-instance lock.
@@ -249,6 +276,7 @@ internal static class LaunchCommandLine
             InstallOptions = InstallOptionsStore.FromArgument(result.GetValue(InstallOptionsArgument)),
             Headless = result.GetValue(Headless),
             GenerateAutounattend = result.GetValue(GenerateAutounattend),
+            AutounattendConfig = result.GetValue(AutounattendConfig),
             SystemScripts = result.GetValue(SystemScript) ?? [],
             UserScripts = result.GetValue(UserScript) ?? [],
             SettingOverrides = result.GetValue(SetOverride) ?? [],

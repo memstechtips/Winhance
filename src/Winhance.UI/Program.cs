@@ -49,10 +49,10 @@ public static class Program
                 return 2;
             }
 
-            if (launch.Headless && !launch.RunsHeadlessCli)
+            if (!LaunchCommandLine.TryValidateHeadlessOptions(launch, out var validationError))
             {
                 PInvoke.AttachConsole(uint.MaxValue);
-                Console.Error.WriteLine("--headless requires --config <path>.");
+                Console.Error.WriteLine(validationError);
                 return 2;
             }
 
@@ -130,7 +130,8 @@ public static class Program
                 launch.UserScripts,
                 launch.SettingOverrides,
                 launch.TargetBuild,
-                launch.Validate);
+                launch.Validate,
+                launch.AutounattendConfig);
             return cli.GenerateAutounattendAsync(request, Console.Out, Console.Error).GetAwaiter().GetResult();
         }
 

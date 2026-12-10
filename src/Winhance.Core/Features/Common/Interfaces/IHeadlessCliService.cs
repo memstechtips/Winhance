@@ -7,7 +7,8 @@ public sealed record HeadlessAutounattendRequest(
     IReadOnlyList<string>? UserScripts = null,
     IReadOnlyList<string>? SettingOverrides = null,
     int? TargetBuild = null,
-    bool Validate = false);
+    bool Validate = false,
+    string? AutounattendConfigPath = null);
 
 public interface IHeadlessCliService
 {
