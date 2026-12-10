@@ -2154,7 +2154,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             return;
 
         CompatibilityMessage = _localizationService.GetString(warning);
-        CompatibilitySeverity = InfoBarSeverity.Warning;
+        CompatibilitySeverity = InfoBarSeverity.Informational;
         IsEnabled = false;
         ShowCompatibilityBanner();
     }

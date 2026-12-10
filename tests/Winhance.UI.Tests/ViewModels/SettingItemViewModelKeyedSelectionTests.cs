@@ -1,8 +1,11 @@
 using FluentAssertions;
+using Microsoft.UI.Xaml.Controls;
 using Moq;
 using Winhance.Core.Features.Common.Catalog;
+using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
+using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
 using Winhance.UI.Features.Common.Controls;
@@ -332,5 +335,34 @@ public class SettingItemViewModelKeyedSelectionTests
 
         setting.States.Should().BeEmpty();
         setting.Display.GroupName.Should().BeNull();
+    }
+
+    [Fact]
+    public void TryApplyKeyedOptions_SingleOptionWarningWithOneOption_DisablesCardShowsInfoBannerAndSelectsKey()
+    {
+        var setting = FakeOptionProvider.SettingFor("region-display-language") with
+        {
+            Options = new(OptionSource.DisplayLanguages)
+            {
+                Path = @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\MUI\UILanguages",
+                SingleOptionWarning = LocKey.Setting.RegionDisplayLanguage.Warning,
+            },
+        };
+        var sut = CreateSut(Config(setting, InputType.Selection));
+
+        sut.TryApplyKeyedOptions(new SettingStateResult
+        {
+            Success = true,
+            CurrentValue = 0,
+            Outcome = SettingDetectionOutcome.Resolved,
+            DynamicOptions = [new DynamicOption("English (United Kingdom)", "en-GB")],
+            DynamicSelection = "en-GB",
+        }).Should().BeTrue();
+
+        sut.IsEnabled.Should().BeFalse();
+        sut.CompatibilitySeverity.Should().Be(InfoBarSeverity.Informational);
+        sut.StatusBannerSeverity.Should().Be(InfoBarSeverity.Informational);
+        sut.SelectedValue.Should().Be("en-GB");
+        sut.ComboBoxOptions.Should().ContainSingle().Which.DisplayText.Should().Be("English (United Kingdom)");
     }
 }

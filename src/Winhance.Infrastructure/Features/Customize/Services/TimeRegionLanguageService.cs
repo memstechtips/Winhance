@@ -31,6 +31,8 @@ internal sealed class TimeRegionLanguageService : IOptionProvider
 
     private const int MaxLocaleValueLength = 80;
 
+    private const string NlsLanguagePath = @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Nls\Language";
+
     public IReadOnlyList<OptionSource> Sources { get; } =
     [
         OptionSource.TimeZones,
@@ -426,14 +428,45 @@ internal sealed class TimeRegionLanguageService : IOptionProvider
     }
 
     // PreferredUILanguages is REG_MULTI_SZ and the display language is its first entry; Windows appends the
-    // fallbacks behind it. A machine that has never been switched has no value at all.
-    private static string? CurrentDisplayLanguage(Setting setting, IDetectionContext context) =>
-        RegTargetReader.Read(setting, "PreferredUILanguages", context) switch
+    // fallbacks behind it. A machine that has never been switched has no value at all, so fall back to the
+    // single installed UI language (or InstallLanguage when more than one pack is present).
+    private static string? CurrentDisplayLanguage(Setting setting, IDetectionContext context)
+    {
+        var preferred = RegTargetReader.Read(setting, "PreferredUILanguages", context) switch
         {
             string[] { Length: > 0 } list => CultureNamed(list[0])?.Name,
             string single => CultureNamed(single)?.Name,
             _ => null,
         };
+        if (preferred is not null)
+            return preferred;
+
+        if (setting.Options?.Path is not { } path)
+            return null;
+
+        string? singleInstalled = null;
+        int count = 0;
+        foreach (var name in context.GetSubKeyNames(path))
+        {
+            if (CultureNamed(name) is not { } culture)
+                continue;
+            if (++count > 1)
+                break;
+            singleInstalled = culture.Name;
+        }
+
+        if (count == 1)
+            return singleInstalled;
+
+        if (count > 1
+            && context.GetValue(NlsLanguagePath, "InstallLanguage") is string installLanguage
+            && CultureNamed(installLanguage) is { } installCulture)
+        {
+            return installCulture.Name;
+        }
+
+        return null;
+    }
 
     // REG_MULTI_SZ has no .reg text form, so the pair Windows reads is written as hex(7): UTF-16LE, one
     // terminator for the entry and a second for the list.
