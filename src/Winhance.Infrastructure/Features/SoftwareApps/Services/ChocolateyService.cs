@@ -4,6 +4,7 @@ using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.Core.Features.SoftwareApps.Utilities;
+using Winhance.Infrastructure.Features.Common.Utilities;
 
 namespace Winhance.Infrastructure.Features.SoftwareApps.Services;
 
@@ -247,6 +248,32 @@ internal class ChocolateyService : IChocolateyService
         return false;
     }
 
+    // Chocolatey prints "<pkg> vX.Y already installed." for dependencies too; only the requested package indicates a stale ghost.
+    internal static bool IsRequestedPackageAlreadyInstalled(string line, string requestedPackageId)
+    {
+        if (string.IsNullOrWhiteSpace(line) || string.IsNullOrWhiteSpace(requestedPackageId))
+            return false;
+
+        if (!line.Contains("already installed", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        ReadOnlySpan<char> trimmed = line.AsSpan().Trim();
+        ReadOnlySpan<char> id = requestedPackageId.AsSpan().Trim();
+        if (id.IsEmpty)
+            return false;
+
+        if (trimmed.Length >= id.Length + 2
+            && trimmed[0] is '\'' or '"'
+            && trimmed[id.Length + 1] == trimmed[0]
+            && trimmed.Slice(1, id.Length).Equals(id, StringComparison.OrdinalIgnoreCase))
+        {
+            return trimmed.Length == id.Length + 2 || char.IsWhiteSpace(trimmed[id.Length + 2]);
+        }
+
+        return trimmed.StartsWith(id, StringComparison.OrdinalIgnoreCase)
+            && (trimmed.Length == id.Length || char.IsWhiteSpace(trimmed[id.Length]));
+    }
+
     private async Task RegisterLegacyKbDependenciesAsync(string chocoPath, CancellationToken cancellationToken)
     {
         foreach (var kb in LegacyKbDependencies)
@@ -281,7 +308,7 @@ internal class ChocolateyService : IChocolateyService
                     StatusText = _localization.GetString("Progress_Choco_InstallingPackage", displayName),
                     TerminalOutput = line
                 });
-                if (line.Contains("already installed", StringComparison.OrdinalIgnoreCase))
+                if (IsRequestedPackageAlreadyInstalled(line, chocoPackageId))
                     alreadyInstalled = true;
                 if (line.Contains("checksum", StringComparison.OrdinalIgnoreCase))
                     checksumFailed = true;
@@ -292,13 +319,16 @@ internal class ChocolateyService : IChocolateyService
 
         ct.ThrowIfCancellationRequested();
 
-        if (result.ExitCode != 0)
+        bool succeeded = InstallerExitCode.IsSuccess(result.ExitCode);
+        if (!succeeded)
             _logService.LogError($"Chocolatey install of '{chocoPackageId}' failed (exit code {result.ExitCode}): {result.StandardError}");
+        else if (result.ExitCode != 0)
+            _logService.LogInformation($"Chocolatey install of '{chocoPackageId}' succeeded with reboot required (exit code {result.ExitCode}).");
 
         checksumFailed |= result.StandardError.Contains("checksum", StringComparison.OrdinalIgnoreCase);
         legacyKbFailed |= HasLegacyKbDependencyFailure(result.StandardError, chocoPackageId);
 
-        return (result.ExitCode == 0, alreadyInstalled, checksumFailed, legacyKbFailed);
+        return (succeeded, alreadyInstalled, checksumFailed, legacyKbFailed);
     }
 
     public async Task<bool> UninstallPackageAsync(string chocoPackageId, string? displayName = null, CancellationToken cancellationToken = default)
@@ -428,9 +458,12 @@ internal class ChocolateyService : IChocolateyService
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (result.ExitCode == 0)
+        if (InstallerExitCode.IsSuccess(result.ExitCode))
         {
-            _logService.LogInformation($"Chocolatey successfully uninstalled '{chocoPackageId}'");
+            if (result.ExitCode != 0)
+                _logService.LogInformation($"Chocolatey uninstalled '{chocoPackageId}' with reboot required (exit code {result.ExitCode}).");
+            else
+                _logService.LogInformation($"Chocolatey successfully uninstalled '{chocoPackageId}'");
             return true;
         }
 

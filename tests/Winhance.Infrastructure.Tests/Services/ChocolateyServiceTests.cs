@@ -430,6 +430,188 @@ public class ChocolateyServiceTests
         VerifyInstallRuns(withFlag: false, Times.Once());
     }
 
+    [Fact]
+    public async Task InstallPackageAsync_DependencyAlreadyInstalled_ReturnsTrueWithoutGhostCleanup()
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(
+                ChocoPath,
+                "install dotnet-11.0-runtime -y --no-progress",
+                It.IsAny<Action<string>?>(),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((string _, string _, Action<string>? onOutput, Action<string>? _, CancellationToken _) =>
+            {
+                onOutput?.Invoke("vcredist140 v14.44.35211 already installed.");
+                return Task.FromResult(new ProcessExecutionResult { ExitCode = 0 });
+            });
+
+        bool result = await _sut.InstallPackageAsync("dotnet-11.0-runtime", "Microsoft .NET 11 Runtime", InstallOptions.Default, CancellationToken.None);
+
+        result.Should().BeTrue();
+        _mockProcessExecutor.Verify(
+            p => p.ExecuteAsync(ChocoPath, "list -r", It.IsAny<CancellationToken>()),
+            Times.Never);
+        _mockProcessExecutor.Verify(
+            p => p.ExecuteWithStreamingAsync(
+                ChocoPath,
+                It.Is<string>(a => a.StartsWith("uninstall ", StringComparison.Ordinal)),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task InstallPackageAsync_LegacyKbRetryWithPreRegisteredKbAlreadyInstalled_ReturnsTrueWithoutGhostCleanup()
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteAsync(ChocoPath, It.Is<string>(a => a.Contains("--skip-powershell")), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = 0 });
+
+        int installAttempts = 0;
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(
+                ChocoPath,
+                "install dotnet-11.0-runtime -y --no-progress",
+                It.IsAny<Action<string>?>(),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((string _, string _, Action<string>? onOutput, Action<string>? _, CancellationToken _) =>
+            {
+                installAttempts++;
+                if (installAttempts == 1)
+                {
+                    onOutput?.Invoke("The install of KB2919442 was NOT successful.");
+                    return Task.FromResult(new ProcessExecutionResult { ExitCode = -1 });
+                }
+
+                onOutput?.Invoke("KB2919442 v1.0.20160915 already installed.");
+                onOutput?.Invoke("vcredist140 v14.44.35211 already installed.");
+                return Task.FromResult(new ProcessExecutionResult { ExitCode = 0 });
+            });
+
+        bool result = await _sut.InstallPackageAsync("dotnet-11.0-runtime", "Microsoft .NET 11 Runtime", InstallOptions.Default, CancellationToken.None);
+
+        result.Should().BeTrue();
+        installAttempts.Should().Be(2);
+        _mockProcessExecutor.Verify(
+            p => p.ExecuteWithStreamingAsync(
+                ChocoPath,
+                It.Is<string>(a => a.StartsWith("uninstall ", StringComparison.Ordinal)),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task InstallPackageAsync_RequestedPackageAlreadyInstalled_TriggersGhostCleanupAndRetries()
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteAsync(ChocoPath, "list -r", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = 0, StandardOutput = "notepadplusplus|8.6.2\n" });
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(
+                ChocoPath,
+                It.Is<string>(a => a.StartsWith("uninstall notepadplusplus ", StringComparison.Ordinal)),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = 0 });
+
+        int installAttempts = 0;
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(
+                ChocoPath,
+                "install notepadplusplus -y --no-progress",
+                It.IsAny<Action<string>?>(),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((string _, string _, Action<string>? onOutput, Action<string>? _, CancellationToken _) =>
+            {
+                installAttempts++;
+                if (installAttempts == 1)
+                    onOutput?.Invoke("notepadplusplus v8.6.2 already installed.");
+                return Task.FromResult(new ProcessExecutionResult { ExitCode = 0 });
+            });
+
+        bool result = await _sut.InstallPackageAsync("notepadplusplus", "Notepad++", InstallOptions.Default, CancellationToken.None);
+
+        result.Should().BeTrue();
+        installAttempts.Should().Be(2);
+        _mockProcessExecutor.Verify(
+            p => p.ExecuteWithStreamingAsync(
+                ChocoPath,
+                It.Is<string>(a => a.StartsWith("uninstall notepadplusplus ", StringComparison.Ordinal)),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Theory]
+    [InlineData("notepadplusplus v8.6.2 already installed.", "notepadplusplus", true)]
+    [InlineData("  NOTEPADPLUSPLUS v8.6.2 ALREADY INSTALLED.  ", "notepadplusplus", true)]
+    [InlineData("'notepadplusplus' is already installed.", "notepadplusplus", true)]
+    [InlineData("\"notepadplusplus\" v8.6.2 already installed.", "notepadplusplus", true)]
+    [InlineData("vcredist140 v14.44.35211 already installed.", "dotnet-11.0-runtime", false)]
+    [InlineData("KB2919442 v1.0.20160915 already installed.", "dotnet-11.0-runtime", false)]
+    [InlineData("vlc.install v3.0.21 already installed.", "vlc", false)]
+    [InlineData("Note: vlc is already installed.", "vlc", false)]
+    public void IsRequestedPackageAlreadyInstalled_MatchesOnlyRequestedPackage(string line, string requestedPackageId, bool expected)
+    {
+        ChocolateyService.IsRequestedPackageAlreadyInstalled(line, requestedPackageId).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(3010)]
+    [InlineData(1641)]
+    public async Task InstallPackageAsync_RebootRequiredExitCode_ReturnsTrueWithoutErrorLog(int exitCode)
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(
+                ChocoPath,
+                It.Is<string>(s => s.Contains("install dotnet-11.0-runtime")),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = exitCode });
+
+        bool result = await _sut.InstallPackageAsync("dotnet-11.0-runtime", "Microsoft .NET 11 Runtime", InstallOptions.Default, CancellationToken.None);
+
+        result.Should().BeTrue();
+        _mockLog.Verify(l => l.LogError(It.IsAny<string>(), It.IsAny<Exception?>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(3010)]
+    [InlineData(1641)]
+    public async Task UninstallPackageAsync_RebootRequiredExitCode_ReturnsTrueWithoutWarningLog(int exitCode)
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteAsync(ChocoPath, "list -r", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = 0, StandardOutput = "dotnet-11.0-runtime|11.0.1\r\n" });
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(
+                ChocoPath,
+                It.Is<string>(s => s.Contains("uninstall dotnet-11.0-runtime")),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<Action<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = exitCode });
+
+        bool result = await _sut.UninstallPackageAsync("dotnet-11.0-runtime", "Microsoft .NET 11 Runtime");
+
+        result.Should().BeTrue();
+        _mockLog.Verify(l => l.LogWarning(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     [Theory]
     [InlineData("The install of kb2999226 was NOT successful.", "dotnet-11.0-runtime", true)]
     [InlineData(@"Error while running 'C:\ProgramData\chocolatey\lib\kb2999226\tools\ChocolateyInstall.ps1'.", "vcredist140", true)]
