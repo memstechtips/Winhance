@@ -2828,6 +2828,75 @@ public static class GamingAndPerformanceOptimizationsCatalog
         },
         new()
         {
+            Id = "gaming-ics-service",
+            Display = new()
+            {
+                Name = LocKey.Setting.GamingIcsService.Name,
+                Description = LocKey.Setting.GamingIcsService.Description,
+                GroupName = LocKey.SettingGroup.SystemServices,
+                Icon = FluentIcons.Share,
+                IsSubjectivePreference = true,
+                AddedInVersion = "26.12.11",
+            },
+            Targets = new Target[] { new RegTarget("Start", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\SharedAccess" }, "Start", RegistryValueKind.DWord) },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.ServiceOption.Disabled,
+                    RiskWarning = LocKey.Setting.GamingIcsService.OptionWarning0,
+                    Set = new Dictionary<string, StateValue> { ["Start"] = Of(4) },
+                },
+                new SettingState
+                {
+                    Label = LocKey.ServiceOption.ManualRecommended,
+                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Set = new Dictionary<string, StateValue> { ["Start"] = Of(3).OrAbsent() },
+                },
+                new SettingState
+                {
+                    Label = LocKey.ServiceOption.Automatic,
+                    Set = new Dictionary<string, StateValue> { ["Start"] = Of(2) },
+                },
+            },
+        },
+        new()
+        {
+            Id = "gaming-storage-service",
+            Display = new()
+            {
+                Name = LocKey.Setting.GamingStorageService.Name,
+                Description = LocKey.Setting.GamingStorageService.Description,
+                GroupName = LocKey.SettingGroup.SystemServices,
+                Icon = FluentIcons.HardDrive,
+                IsSubjectivePreference = true,
+                AddedInVersion = "26.12.11",
+            },
+            Targets = new Target[] { new RegTarget("Start", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\StorSvc" }, "Start", RegistryValueKind.DWord) },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.ServiceOption.Disabled,
+                    RiskWarning = LocKey.Setting.GamingStorageService.OptionWarning0,
+                    Set = new Dictionary<string, StateValue> { ["Start"] = Of(4) },
+                },
+                new SettingState
+                {
+                    Label = LocKey.ServiceOption.ManualRecommended,
+                    Roles = new[] { StateRole.Recommended },
+                    Set = new Dictionary<string, StateValue> { ["Start"] = Of(3) },
+                },
+                new SettingState
+                {
+                    Label = LocKey.ServiceOption.Automatic,
+                    Roles = new[] { StateRole.WindowsDefault },
+                    Set = new Dictionary<string, StateValue> { ["Start"] = Of(2).OrAbsent() },
+                },
+            },
+        },
+        new()
+        {
             Id = "gaming-task-compatibility-appraiser",
             Display = new()
             {

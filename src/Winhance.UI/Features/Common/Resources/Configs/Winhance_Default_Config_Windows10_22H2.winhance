@@ -1669,6 +1669,18 @@
             "SelectedIndex": 1
           },
           {
+            "Id": "gaming-ics-service",
+            "Name": "Setting_gaming-ics-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-storage-service",
+            "Name": "Setting_gaming-storage-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 2
+          },
+          {
             "Id": "gaming-task-compatibility-appraiser",
             "Name": "Setting_gaming-task-compatibility-appraiser_Name",
             "IsSelected": true,

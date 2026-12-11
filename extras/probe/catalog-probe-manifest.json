@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogHash": "6f9293d6a6ca7380b2fcb002b12564c7aff247549d005135861a04666d8fd6da",
-  "settingCount": 493,
+  "catalogHash": "382bae3c13de47aa0dbcec05e1f506aa7a1290ca80040fb3392b97ea5564b6ea",
+  "settingCount": 495,
   "settings": [
     {
       "id": "theme-mode-windows",
@@ -35129,6 +35129,219 @@
           "label": "ServiceOption_Manual",
           "isFallback": false,
           "roles": [],
+          "set": {
+            "Start": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                3
+              ],
+              "writePayload": 3
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "ServiceOption_Automatic",
+          "isFallback": false,
+          "roles": [
+            {
+              "kind": "WindowsDefault",
+              "context": "Always",
+              "appliesTo": []
+            }
+          ],
+          "set": {
+            "Start": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                2
+              ],
+              "writePayload": 2
+            }
+          },
+          "resetSet": null
+        }
+      ]
+    },
+    {
+      "id": "gaming-ics-service",
+      "feature": "GamingPerformance",
+      "control": "Selection",
+      "contexts": [
+        "Always"
+      ],
+      "detector": null,
+      "optionSource": null,
+      "availability": {
+        "builds": [],
+        "hardware": [],
+        "validatesExistence": false,
+        "requiresAdvancedUnlock": false
+      },
+      "numeric": null,
+      "targets": [
+        {
+          "key": "Start",
+          "joinKey": "Start",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess"
+          ],
+          "valueName": "Start",
+          "keyExistenceOnly": false,
+          "type": "DWord",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        }
+      ],
+      "states": [
+        {
+          "label": "ServiceOption_Disabled",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "Start": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                4
+              ],
+              "writePayload": 4
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "ServiceOption_ManualRecommended",
+          "isFallback": false,
+          "roles": [
+            {
+              "kind": "Recommended",
+              "context": "Always",
+              "appliesTo": []
+            },
+            {
+              "kind": "WindowsDefault",
+              "context": "Always",
+              "appliesTo": []
+            }
+          ],
+          "set": {
+            "Start": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                3
+              ],
+              "writePayload": 3
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "ServiceOption_Automatic",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "Start": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                2
+              ],
+              "writePayload": 2
+            }
+          },
+          "resetSet": null
+        }
+      ]
+    },
+    {
+      "id": "gaming-storage-service",
+      "feature": "GamingPerformance",
+      "control": "Selection",
+      "contexts": [
+        "Always"
+      ],
+      "detector": null,
+      "optionSource": null,
+      "availability": {
+        "builds": [],
+        "hardware": [],
+        "validatesExistence": false,
+        "requiresAdvancedUnlock": false
+      },
+      "numeric": null,
+      "targets": [
+        {
+          "key": "Start",
+          "joinKey": "Start",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\StorSvc"
+          ],
+          "valueName": "Start",
+          "keyExistenceOnly": false,
+          "type": "DWord",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        }
+      ],
+      "states": [
+        {
+          "label": "ServiceOption_Disabled",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "Start": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                4
+              ],
+              "writePayload": 4
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "ServiceOption_ManualRecommended",
+          "isFallback": false,
+          "roles": [
+            {
+              "kind": "Recommended",
+              "context": "Always",
+              "appliesTo": []
+            }
+          ],
           "set": {
             "Start": {
               "acceptsAbsent": false,

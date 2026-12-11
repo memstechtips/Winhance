@@ -1827,6 +1827,18 @@
             "SelectedIndex": 1
           },
           {
+            "Id": "gaming-ics-service",
+            "Name": "Internet Connection Sharing (ICS) Service",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-storage-service",
+            "Name": "Storage Service",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
             "Id": "gaming-sms-router-service",
             "Name": "Microsoft Windows SMS Router Service",
             "InputType": 1,
