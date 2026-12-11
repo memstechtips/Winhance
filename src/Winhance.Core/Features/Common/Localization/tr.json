@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Birim Başına (Varsayılan)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Devre Dışı (Tüm Birimler)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Devre Dışı (Sistem Birimi Hariç)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Etkin (Tüm Birimler)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Etkin (Tüm Birimler)",
+  "Card_Pill_UpdatesIgnored": "Güncellemeler yoksayıldı",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Bu uygulamanın güncellemeleri yoksayılır ve güncelleme denetimleri sırasında atlanır.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Güncellemeleri yoksay",
+  "SoftwareApps_Menu_AllowUpdates": "Güncellemelere izin ver",
+  "Settings_IgnoredAppUpdates_Title": "Yoksayılan uygulama güncellemeleri",
+  "Settings_IgnoredAppUpdates_Description": "Güncelleme denetimlerinden ve otomatik güncellemelerden hariç tutulan uygulamalar. Güncellemelerini yoksaymak için Yazılım ve Uygulamalar bölümünde yüklü herhangi bir uygulamaya sağ tıklayın.",
+  "Settings_IgnoredAppUpdates_Empty": "Henüz yoksayılan uygulama yok.",
+  "Settings_IgnoredAppUpdates_Remove": "Kaldır"
 }

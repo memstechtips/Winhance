@@ -21,6 +21,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
         nameof(InstalledStatusText), nameof(ReinstallableStatusText), nameof(DescriptionTooltip), nameof(StatusColumnText),
         nameof(InstabilityWarningLabel), nameof(InstabilityWarningTooltip), nameof(InstalledStatusTooltip),
         nameof(CategoryDisplayName), nameof(UpdateAvailableLabel), nameof(UpdateAvailableTooltip), nameof(NoPackageTooltip),
+        nameof(UpdatesIgnoredLabel), nameof(UpdatesIgnoredTooltip), nameof(IgnoreUpdatesMenuText),
         nameof(ItemTypeDescription), nameof(OpenWebsiteLabel),
     ];
 
@@ -88,6 +89,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(InstalledStatusText), nameof(InstalledStatusTooltip), nameof(HasUpdate), nameof(IsInstalledUpToDate),
+        nameof(ShowUpdateIgnoredBadge), nameof(CanToggleIgnoreUpdates),
         nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusTooltip))]
     public partial bool IsInstalled { get; set; }
 
@@ -108,6 +110,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
 
     // Builder writes a file for another PC, which can only install an app a package manager offers.
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggleIgnoreUpdates))]
     public partial bool AuthorsIntent { get; set; }
 
     partial void OnAuthorsIntentChanged(bool value) => UpdateIsSelectable();
@@ -131,15 +134,34 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     public string? NoPackageTooltip => IsSelectable ? null : _localizationService.GetString("ExternalApps_NoPackageSource_Tooltip",
         _localizationService.GetString("Setting_autounattend-own-installers_Name"), _localizationService.GetString("Nav_Autounattend"));
 
-    public bool HasUpdate => IsInstalled && Installed?.HasUpdate == true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(IsInstalledUpToDate), nameof(ShowUpdateIgnoredBadge),
+        nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusTooltip),
+        nameof(IgnoreUpdatesMenuText), nameof(IgnoreUpdatesMenuIcon), nameof(CanToggleIgnoreUpdates))]
+    public partial bool IsUpdateIgnored { get; set; }
 
-    public bool IsInstalledUpToDate => IsInstalled && !HasUpdate;
+    public bool CanToggleIgnoreUpdates => !AuthorsIntent && (IsInstalled || IsUpdateIgnored);
 
-    public string StatusColumnText => HasUpdate ? UpdateAvailableLabel : InstalledStatusText;
+    public bool ShowUpdateIgnoredBadge => IsInstalled && IsUpdateIgnored;
 
-    public Icon StatusIcon => HasUpdate ? Icon.Clock : IsInstalled ? Icon.CheckmarkCircle : Icon.DismissCircle;
+    public bool HasAvailableUpdate => IsInstalled && Installed?.HasUpdate == true;
 
-    public string StatusTooltip => HasUpdate ? UpdateAvailableTooltip : InstalledStatusTooltip;
+    public bool HasUpdate => HasAvailableUpdate && !IsUpdateIgnored;
+
+    public bool IsInstalledUpToDate => IsInstalled && !HasUpdate && !IsUpdateIgnored;
+
+    public string StatusColumnText => HasUpdate
+        ? UpdateAvailableLabel
+        : ShowUpdateIgnoredBadge ? UpdatesIgnoredLabel : InstalledStatusText;
+
+    public Icon StatusIcon => HasUpdate
+        ? Icon.Clock
+        : ShowUpdateIgnoredBadge ? Icon.Prohibited
+        : IsInstalled ? Icon.CheckmarkCircle : Icon.DismissCircle;
+
+    public string StatusTooltip => HasUpdate
+        ? UpdateAvailableTooltip
+        : ShowUpdateIgnoredBadge ? UpdatesIgnoredTooltip : InstalledStatusTooltip;
 
     public string Version => Installed?.Version ?? string.Empty;
 
@@ -158,6 +180,15 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     public string UpdateAvailableLabel => _localizationService.GetString("Card_Pill_UpdateAvailable");
 
     public string UpdateAvailableTooltip => _localizationService.GetString("Card_Pill_UpdateAvailable_Tooltip", Version, AvailableVersion);
+
+    public string UpdatesIgnoredLabel => _localizationService.GetString("Card_Pill_UpdatesIgnored");
+
+    public string UpdatesIgnoredTooltip => _localizationService.GetString("Card_Pill_UpdatesIgnored_Tooltip");
+
+    public string IgnoreUpdatesMenuText => _localizationService.GetString(
+        IsUpdateIgnored ? "SoftwareApps_Menu_AllowUpdates" : "SoftwareApps_Menu_IgnoreUpdates");
+
+    public Icon IgnoreUpdatesMenuIcon => IsUpdateIgnored ? Icon.CheckmarkCircle : Icon.Prohibited;
 
     // Three significant figures, the way File Explorer shows sizes.
     internal static string FormatSize(long bytes)

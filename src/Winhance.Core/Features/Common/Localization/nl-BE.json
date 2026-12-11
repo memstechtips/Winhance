@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Per volume (Standaard)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Uitgeschakeld (Alle volumes)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Uitgeschakeld (Behalve systeemvolume)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Ingeschakeld (Alle volumes)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Ingeschakeld (Alle volumes)",
+  "Card_Pill_UpdatesIgnored": "Updates genegeerd",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Updates voor deze app worden genegeerd en overgeslagen tijdens updatecontroles.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Updates negeren",
+  "SoftwareApps_Menu_AllowUpdates": "Updates toestaan",
+  "Settings_IgnoredAppUpdates_Title": "Genegeerde app-updates",
+  "Settings_IgnoredAppUpdates_Description": "Apps die uitgesloten zijn van updatecontroles en automatische updates. Klik met de rechtermuisknop op een geïnstalleerde app in Software & Apps om de updates te negeren.",
+  "Settings_IgnoredAppUpdates_Empty": "Er worden nog geen apps genegeerd.",
+  "Settings_IgnoredAppUpdates_Remove": "Verwijderen"
 }

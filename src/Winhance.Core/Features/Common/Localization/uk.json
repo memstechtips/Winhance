@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Для кожного тома (За замовчуванням)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Вимкнено (Усі томи)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Вимкнено (Крім системного тома)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Увімкнено (Усі томи)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Увімкнено (Усі томи)",
+  "Card_Pill_UpdatesIgnored": "Оновлення ігноруються",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Оновлення для цієї програми ігноруються та пропускаються під час перевірки оновлень.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ігнорувати оновлення",
+  "SoftwareApps_Menu_AllowUpdates": "Дозволити оновлення",
+  "Settings_IgnoredAppUpdates_Title": "Ігноровані оновлення програм",
+  "Settings_IgnoredAppUpdates_Description": "Програми, виключені з перевірок оновлень і автоматичних оновлень. Клацніть правою кнопкою миші будь-яку встановлену програму в розділі «Програми та застосунки», щоб ігнорувати її оновлення.",
+  "Settings_IgnoredAppUpdates_Empty": "Поки що немає ігнорованих програм.",
+  "Settings_IgnoredAppUpdates_Remove": "Видалити"
 }

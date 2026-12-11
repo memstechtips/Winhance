@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Pēc sējuma (Noklusējums)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Atspējots (Visi sējumi)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Atspējots (Izņemot sistēmas sējumu)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Iespējots (Visi sējumi)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Iespējots (Visi sējumi)",
+  "Card_Pill_UpdatesIgnored": "Atjauninājumi ignorēti",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Šīs lietotnes atjauninājumi tiek ignorēti un izlaisti atjauninājumu pārbaužu laikā.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignorēt atjauninājumus",
+  "SoftwareApps_Menu_AllowUpdates": "Atļaut atjauninājumus",
+  "Settings_IgnoredAppUpdates_Title": "Ignorētie lietotņu atjauninājumi",
+  "Settings_IgnoredAppUpdates_Description": "Lietotnes, kas izslēgtas no atjauninājumu pārbaudēm un automātiskajiem atjauninājumiem. Ar peles labo pogu noklikšķiniet uz jebkuras instalētās lietotnes sadaļā Programmatūra un lietotnes, lai ignorētu tās atjauninājumus.",
+  "Settings_IgnoredAppUpdates_Empty": "Vēl neviena lietotne netiek ignorēta.",
+  "Settings_IgnoredAppUpdates_Remove": "Noņemt"
 }

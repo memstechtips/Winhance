@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Ανά τόμο (Προεπιλογή)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Απενεργοποιημένο (Όλοι οι τόμοι)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Απενεργοποιημένο (Εκτός από τον τόμο συστήματος)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Ενεργοποιημένο (Όλοι οι τόμοι)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Ενεργοποιημένο (Όλοι οι τόμοι)",
+  "Card_Pill_UpdatesIgnored": "Οι ενημερώσεις αγνοούνται",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Οι ενημερώσεις για αυτήν την εφαρμογή αγνοούνται και παραλείπονται κατά τους ελέγχους ενημερώσεων.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Αγνόηση ενημερώσεων",
+  "SoftwareApps_Menu_AllowUpdates": "Να επιτρέπονται οι ενημερώσεις",
+  "Settings_IgnoredAppUpdates_Title": "Αγνοημένες ενημερώσεις εφαρμογών",
+  "Settings_IgnoredAppUpdates_Description": "Εφαρμογές που εξαιρούνται από τους ελέγχους ενημερώσεων και τις αυτόματες ενημερώσεις. Κάντε δεξί κλικ σε οποιαδήποτε εγκατεστημένη εφαρμογή στο Λογισμικό και εφαρμογές για να αγνοήσετε τις ενημερώσεις της.",
+  "Settings_IgnoredAppUpdates_Empty": "Δεν αγνοούνται εφαρμογές ακόμη.",
+  "Settings_IgnoredAppUpdates_Remove": "Αφαίρεση"
 }

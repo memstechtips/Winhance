@@ -576,6 +576,18 @@
                                                    Foreground="{ThemeResource BadgePreferenceForeground}"/>
                                     </StackPanel>
                                 </Border>
+                                <Border Style="{StaticResource BadgeDefaultStyle}"
+                                        x:Name="UpdateIgnoredBadge" x:Load="{x:Bind ShowUpdateIgnoredBadge, Mode=OneWay}" x:Phase="2"
+                                        ToolTipService.ToolTip="{x:Bind UpdatesIgnoredTooltip, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <fluentIcons:FluentIcon Icon="Prohibited" IconVariant="Regular" FontSize="{StaticResource StatusChipIconFontSize}"
+                                                                Margin="{StaticResource StatusChipIconMargin}" VerticalAlignment="Center"
+                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                        <TextBlock Text="{x:Bind UpdatesIgnoredLabel, Mode=OneWay}"
+                                                   Style="{StaticResource BadgeTextStyle}"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                    </StackPanel>
+                                </Border>
                             </ctk:WrapPanel>
                         </Grid>
                     </Grid>
@@ -1169,7 +1181,8 @@
                         <!-- Collapsed until the load or refresh finishes, so the loader below stands alone. -->
                         <Grid x:Name="WindowsAppsContent"
                               Grid.Row="1"
-                              x:Load="{x:Bind ViewModel.WindowsAppsViewModel.IsContentReady, Mode=OneWay}">
+                              x:Load="{x:Bind ViewModel.WindowsAppsViewModel.IsContentReady, Mode=OneWay}"
+                              Loaded="WindowsAppsContent_Loaded">
 
                         <!-- DataGrid View -->
                         <Grid x:Name="WindowsAppsTableView" x:Load="{x:Bind IsShown(ShownView, 'WindowsAppsTableView'), Mode=OneWay}" RowSpacing="8">

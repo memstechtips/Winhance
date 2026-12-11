@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "بر اساس درایو (پیش‌فرض)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "غیرفعال (همه درایوها)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "غیرفعال (به جز درایو سیستم)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "فعال (همه درایوها)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "فعال (همه درایوها)",
+  "Card_Pill_UpdatesIgnored": "به‌روزرسانی‌ها نادیده گرفته شد",
+  "Card_Pill_UpdatesIgnored_Tooltip": "به‌روزرسانی‌های این برنامه نادیده گرفته می‌شوند و در بررسی‌های به‌روزرسانی رد می‌شوند.",
+  "SoftwareApps_Menu_IgnoreUpdates": "نادیده گرفتن به‌روزرسانی‌ها",
+  "SoftwareApps_Menu_AllowUpdates": "اجازه دادن به به‌روزرسانی‌ها",
+  "Settings_IgnoredAppUpdates_Title": "به‌روزرسانی‌های نادیده‌گرفته‌شده برنامه‌ها",
+  "Settings_IgnoredAppUpdates_Description": "برنامه‌هایی که از بررسی به‌روزرسانی و به‌روزرسانی خودکار مستثنا هستند. برای نادیده گرفتن به‌روزرسانی‌های هر برنامه نصب‌شده، در بخش نرم‌افزارها و برنامه‌ها روی آن راست‌کلیک کنید.",
+  "Settings_IgnoredAppUpdates_Empty": "هنوز هیچ برنامه‌ای نادیده گرفته نشده است.",
+  "Settings_IgnoredAppUpdates_Remove": "حذف"
 }

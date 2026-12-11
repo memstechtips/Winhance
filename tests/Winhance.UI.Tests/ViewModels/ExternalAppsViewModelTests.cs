@@ -25,6 +25,7 @@ public class ExternalAppsViewModelTests
     private readonly Mock<ILocalizationService> _localizationService = new();
     private readonly Mock<IDispatcherService> _dispatcherService = new();
     private readonly Mock<IThemeService> _themeService = new();
+    private readonly Mock<IIgnoredAppUpdatesService> _ignoredAppUpdates = new();
 
     public ExternalAppsViewModelTests()
     {
@@ -54,7 +55,8 @@ public class ExternalAppsViewModelTests
         _dialogService.Object,
         _localizationService.Object,
         _dispatcherService.Object,
-        _themeService.Object);
+        _themeService.Object,
+        ignoredAppUpdates: _ignoredAppUpdates.Object);
 
     private ItemDefinition CreateTestItem(string id, string name = "Test App",
         string group = "Browsers", bool isInstalled = false) => new()
@@ -1741,5 +1743,51 @@ public class ExternalAppsViewModelTests
             It.Is<ItemDefinition>(d => d.Id == "winget-memstechtips.Winhance"), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Never);
         _dialogService.Verify(d => d.ShowInformationAsync(
             "ExternalApps_NewPc_Done", "ExternalApps_NewPc_Title", It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ToggleIgnoreUpdatesAsync_CallsServiceAndSyncsWhenChangedRaises()
+    {
+        var item = new ItemDefinition { Id = "Python", Name = "Python", Description = "Python", IsInstalled = true };
+        _externalAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync([item]);
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.External, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan(
+                [new InstalledApp("winget:Python.Python.3.12", "Python", InstalledAppKind.Program) { CatalogId = "Python", Version = "3.12.0", AvailableVersion = "3.12.1", UpdateVia = PackageSources.WinGet }],
+                true,
+                new Dictionary<string, bool> { ["Python"] = true }));
+
+        var isIgnored = false;
+        _ignoredAppUpdates.Setup(i => i.IsIgnored(It.IsAny<string?>(), It.IsAny<string?>())).Returns(() => isIgnored);
+        _ignoredAppUpdates.Setup(i => i.IgnoreAsync("winget:Python.Python.3.12", "Python"))
+            .Callback(() =>
+            {
+                isIgnored = true;
+                _ignoredAppUpdates.Raise(i => i.Changed += null, EventArgs.Empty);
+            })
+            .Returns(Task.CompletedTask);
+        _ignoredAppUpdates.Setup(i => i.AllowAsync("winget:Python.Python.3.12", "Python"))
+            .Callback(() =>
+            {
+                isIgnored = false;
+                _ignoredAppUpdates.Raise(i => i.Changed += null, EventArgs.Empty);
+            })
+            .Returns(Task.CompletedTask);
+
+        var sut = CreateSut();
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+        var vm = sut.Items.Single();
+        vm.HasUpdate.Should().BeTrue();
+
+        await sut.ToggleIgnoreUpdatesAsync(vm);
+
+        vm.IsUpdateIgnored.Should().BeTrue();
+        vm.HasUpdate.Should().BeFalse();
+        sut.UpdatesCount.Should().Be(0);
+
+        await sut.ToggleIgnoreUpdatesAsync(vm);
+
+        vm.IsUpdateIgnored.Should().BeFalse();
+        vm.HasUpdate.Should().BeTrue();
+        sut.UpdatesCount.Should().Be(1);
     }
 }

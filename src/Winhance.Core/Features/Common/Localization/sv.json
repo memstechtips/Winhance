@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Per volym (Standard)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Inaktiverad (Alla volymer)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Inaktiverad (Utom systemvolymen)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Aktiverad (Alla volymer)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Aktiverad (Alla volymer)",
+  "Card_Pill_UpdatesIgnored": "Uppdateringar ignoreras",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Uppdateringar för den här appen ignoreras och hoppas över vid uppdateringskontroller.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignorera uppdateringar",
+  "SoftwareApps_Menu_AllowUpdates": "Tillåt uppdateringar",
+  "Settings_IgnoredAppUpdates_Title": "Ignorerade appuppdateringar",
+  "Settings_IgnoredAppUpdates_Description": "Appar som undantas från uppdateringskontroller och automatiska uppdateringar. Högerklicka på valfri installerad app i Program och appar för att ignorera dess uppdateringar.",
+  "Settings_IgnoredAppUpdates_Empty": "Inga appar ignoreras ännu.",
+  "Settings_IgnoredAppUpdates_Remove": "Ta bort"
 }

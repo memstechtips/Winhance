@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Per Volume (Default)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Disabled (All Volumes)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Disabled (Except System Volume)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Enabled (All Volumes)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Enabled (All Volumes)",
+  "Card_Pill_UpdatesIgnored": "Updates ignored",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Updates for this app are ignored and skipped during update checks.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignore updates",
+  "SoftwareApps_Menu_AllowUpdates": "Allow updates",
+  "Settings_IgnoredAppUpdates_Title": "Ignored app updates",
+  "Settings_IgnoredAppUpdates_Description": "Apps excluded from update checks and automatic updates. Right-click any installed app in Software & Apps to ignore its updates.",
+  "Settings_IgnoredAppUpdates_Empty": "No apps are ignored yet.",
+  "Settings_IgnoredAppUpdates_Remove": "Remove"
 }

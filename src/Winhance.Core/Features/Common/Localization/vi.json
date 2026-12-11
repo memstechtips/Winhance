@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Theo ổ đĩa (Mặc định)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Đã tắt (Tất cả ổ đĩa)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Đã tắt (Trừ ổ đĩa hệ thống)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Đã bật (Tất cả ổ đĩa)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Đã bật (Tất cả ổ đĩa)",
+  "Card_Pill_UpdatesIgnored": "Đã bỏ qua cập nhật",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Các bản cập nhật cho ứng dụng này sẽ bị bỏ qua trong quá trình kiểm tra cập nhật.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Bỏ qua cập nhật",
+  "SoftwareApps_Menu_AllowUpdates": "Cho phép cập nhật",
+  "Settings_IgnoredAppUpdates_Title": "Cập nhật ứng dụng bị bỏ qua",
+  "Settings_IgnoredAppUpdates_Description": "Các ứng dụng được loại trừ khỏi việc kiểm tra cập nhật và tự động cập nhật. Nhấp chuột phải vào bất kỳ ứng dụng đã cài đặt nào trong Phần mềm & Ứng dụng để bỏ qua cập nhật của ứng dụng đó.",
+  "Settings_IgnoredAppUpdates_Empty": "Chưa có ứng dụng nào bị bỏ qua.",
+  "Settings_IgnoredAppUpdates_Remove": "Xóa"
 }

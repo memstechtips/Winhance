@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "प्रति वॉल्यूम (डिफ़ॉल्ट)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "अक्षम (सभी वॉल्यूम)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "अक्षम (सिस्टम वॉल्यूम को छोड़कर)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "सक्षम (सभी वॉल्यूम)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "सक्षम (सभी वॉल्यूम)",
+  "Card_Pill_UpdatesIgnored": "अपडेट अनदेखा किए गए",
+  "Card_Pill_UpdatesIgnored_Tooltip": "इस ऐप के अपडेट अनदेखा किए जाते हैं और अपडेट जांच के दौरान छोड़ दिए जाते हैं।",
+  "SoftwareApps_Menu_IgnoreUpdates": "अपडेट अनदेखा करें",
+  "SoftwareApps_Menu_AllowUpdates": "अपडेट की अनुमति दें",
+  "Settings_IgnoredAppUpdates_Title": "अनदेखा किए गए ऐप अपडेट",
+  "Settings_IgnoredAppUpdates_Description": "अपडेट जांच और स्वचालित अपडेट से बाहर रखे गए ऐप। इसके अपडेट अनदेखा करने के लिए सॉफ़्टवेयर और ऐप्स में किसी भी इंस्टॉल किए गए ऐप पर राइट-क्लिक करें।",
+  "Settings_IgnoredAppUpdates_Empty": "अभी तक कोई ऐप अनदेखा नहीं किया गया है।",
+  "Settings_IgnoredAppUpdates_Remove": "हटाएं"
 }

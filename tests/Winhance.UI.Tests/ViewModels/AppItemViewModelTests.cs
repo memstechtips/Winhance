@@ -174,7 +174,8 @@ public class AppItemViewModelTests
 
         changedProperties.Should().BeEquivalentTo(
             nameof(vm.IsInstalled), nameof(vm.InstalledStatusText), nameof(vm.InstalledStatusTooltip), nameof(vm.HasUpdate),
-            nameof(vm.IsInstalledUpToDate), nameof(vm.StatusColumnText), nameof(vm.StatusIcon), nameof(vm.StatusTooltip));
+            nameof(vm.IsInstalledUpToDate), nameof(vm.ShowUpdateIgnoredBadge), nameof(vm.CanToggleIgnoreUpdates),
+            nameof(vm.StatusColumnText), nameof(vm.StatusIcon), nameof(vm.StatusTooltip));
     }
 
     [Fact]
@@ -832,6 +833,38 @@ public class AppItemViewModelTests
         _mockThemeService.Raise(t => t.ThemeChanged += null, this, WinhanceTheme.LightNative);
 
         raised.Should().NotContain(nameof(AppItemViewModel.IconSource));
+    }
+
+    [Fact]
+    public void IsUpdateIgnored_SuppressesHasUpdateAndShowsIgnoredBadge()
+    {
+        var def = new ItemDefinition { Id = "Python", Name = "Python", Description = "Python", IsInstalled = true };
+        var vm = CreateViewModel(def);
+        vm.Installed = new InstalledApp("winget:Python.Python.3.12", "Python", InstalledAppKind.Program)
+        {
+            Version = "3.12.0",
+            AvailableVersion = "3.12.1",
+            UpdateVia = PackageSources.WinGet,
+        };
+
+        vm.HasAvailableUpdate.Should().BeTrue();
+        vm.HasUpdate.Should().BeTrue();
+        vm.ShowUpdateIgnoredBadge.Should().BeFalse();
+        vm.IsInstalledUpToDate.Should().BeFalse();
+        vm.StatusColumnText.Should().Be("Card_Pill_UpdateAvailable");
+
+        vm.IsUpdateIgnored = true;
+
+        vm.HasAvailableUpdate.Should().BeTrue();
+        vm.HasUpdate.Should().BeFalse();
+        vm.ShowUpdateIgnoredBadge.Should().BeTrue();
+        vm.IsInstalledUpToDate.Should().BeFalse();
+        vm.StatusColumnText.Should().Be("Card_Pill_UpdatesIgnored");
+        vm.IgnoreUpdatesMenuText.Should().Be("SoftwareApps_Menu_AllowUpdates");
+        vm.CanToggleIgnoreUpdates.Should().BeTrue();
+
+        vm.AuthorsIntent = true;
+        vm.CanToggleIgnoreUpdates.Should().BeFalse();
     }
 
     // PNG-ish junk: the tests only inspect BitmapImage.UriSource.LocalPath, so the decoder never runs over these bytes.

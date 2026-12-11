@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Par volume (Par défaut)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Désactivé (Tous les volumes)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Désactivé (Sauf volume système)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Activé (Tous les volumes)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Activé (Tous les volumes)",
+  "Card_Pill_UpdatesIgnored": "Mises à jour ignorées",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Les mises à jour de cette application sont ignorées et ignorées lors des vérifications de mises à jour.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignorer les mises à jour",
+  "SoftwareApps_Menu_AllowUpdates": "Autoriser les mises à jour",
+  "Settings_IgnoredAppUpdates_Title": "Mises à jour d'applications ignorées",
+  "Settings_IgnoredAppUpdates_Description": "Applications exclues des vérifications de mises à jour et des mises à jour automatiques. Faites un clic droit sur une application installée dans Logiciels et applications pour ignorer ses mises à jour.",
+  "Settings_IgnoredAppUpdates_Empty": "Aucune application n'est encore ignorée.",
+  "Settings_IgnoredAppUpdates_Remove": "Supprimer"
 }

@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "按卷设置（默认）",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "已禁用（所有卷）",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "已禁用（系统卷除外）",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "已启用（所有卷）"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "已启用（所有卷）",
+  "Card_Pill_UpdatesIgnored": "已忽略更新",
+  "Card_Pill_UpdatesIgnored_Tooltip": "此应用的更新已被忽略，在检查更新时将跳过。",
+  "SoftwareApps_Menu_IgnoreUpdates": "忽略更新",
+  "SoftwareApps_Menu_AllowUpdates": "允许更新",
+  "Settings_IgnoredAppUpdates_Title": "已忽略的应用更新",
+  "Settings_IgnoredAppUpdates_Description": "已从更新检查和自动更新中排除的应用。在“软件与应用”中右键单击任何已安装的应用即可忽略其更新。",
+  "Settings_IgnoredAppUpdates_Empty": "尚未忽略任何应用。",
+  "Settings_IgnoredAppUpdates_Remove": "移除"
 }

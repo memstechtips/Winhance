@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Kötetenként (Alapértelmezett)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Letiltva (Minden kötet)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Letiltva (A rendszerkötet kivételével)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Engedélyezve (Minden kötet)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Engedélyezve (Minden kötet)",
+  "Card_Pill_UpdatesIgnored": "Frissítések mellőzve",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Ennek az alkalmazásnak a frissítései mellőzve vannak, és kimaradnak a frissítéskeresésekből.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Frissítések mellőzése",
+  "SoftwareApps_Menu_AllowUpdates": "Frissítések engedélyezése",
+  "Settings_IgnoredAppUpdates_Title": "Mellőzött alkalmazásfrissítések",
+  "Settings_IgnoredAppUpdates_Description": "A frissítéskeresésekből és az automatikus frissítésekből kizárt alkalmazások. A frissítések mellőzéséhez kattintson a jobb gombbal bármely telepített alkalmazásra a Szoftverek és alkalmazások részben.",
+  "Settings_IgnoredAppUpdates_Empty": "Még nincs mellőzött alkalmazás.",
+  "Settings_IgnoredAppUpdates_Remove": "Eltávolítás"
 }

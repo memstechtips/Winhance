@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Per volume (Verstek)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Gedeaktiveer (Alle volumes)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Gedeaktiveer (Behalwe stelselvolume)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Geaktiveer (Alle volumes)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Geaktiveer (Alle volumes)",
+  "Card_Pill_UpdatesIgnored": "Opdaterings geïgnoreer",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Opdaterings vir hierdie toepassing word geïgnoreer en oorgeslaan tydens opdateringskontroles.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignoreer opdaterings",
+  "SoftwareApps_Menu_AllowUpdates": "Laat opdaterings toe",
+  "Settings_IgnoredAppUpdates_Title": "Geïgnoreerde toepassingopdaterings",
+  "Settings_IgnoredAppUpdates_Description": "Toepassings wat van opdateringskontroles en outomatiese opdaterings uitgesluit is. Regsklik op enige geïnstalleerde toepassing in Sagteware en toepassings om die opdaterings te ignoreer.",
+  "Settings_IgnoredAppUpdates_Empty": "Geen toepassings word nog geïgnoreer nie.",
+  "Settings_IgnoredAppUpdates_Remove": "Verwyder"
 }

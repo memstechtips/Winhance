@@ -496,16 +496,20 @@ public sealed partial class SoftwareAppsPage : Page
 
     // handledEventsToo: a row's check box or the grid may already have marked the right-tap handled. The content is
     // built each time its apps finish loading, so the handler goes on each new one; removing first keeps it single.
-    private void ExternalAppsContent_Loaded(object sender, RoutedEventArgs e)
+    private void ExternalAppsContent_Loaded(object sender, RoutedEventArgs e) =>
+        AttachRightTapped((UIElement)sender, ExternalApp_RightTapped);
+
+    private void WindowsAppsContent_Loaded(object sender, RoutedEventArgs e) =>
+        AttachRightTapped((UIElement)sender, WindowsApp_RightTapped);
+
+    private static void AttachRightTapped(UIElement content, RightTappedEventHandler handler)
     {
-        var content = (UIElement)sender;
-        var handler = new RightTappedEventHandler(ExternalApp_RightTapped);
         content.RemoveHandler(UIElement.RightTappedEvent, handler);
         content.AddHandler(UIElement.RightTappedEvent, handler, true);
     }
 
-    // One menu for the table, card and compact views. It hangs off the External tab's content, not the card template,
-    // because Windows Apps shares that template.
+    // One menu for the table, card and compact views. It hangs off the tab's content, not the card template,
+    // because both tabs share that template.
     private void ExternalApp_RightTapped(object sender, RightTappedRoutedEventArgs e)
     {
         if (e.OriginalSource is not FrameworkElement { DataContext: AppItemViewModel app } target)
@@ -519,9 +523,33 @@ public sealed partial class SoftwareAppsPage : Page
             CommandParameter = app,
             Command = ViewModel.ExternalAppsViewModel.EditInstallOptionsCommand
         });
+        if (app.CanToggleIgnoreUpdates)
+        {
+            menu.Items.Add(CreateIgnoreUpdatesMenuItem(app, ViewModel.ExternalAppsViewModel.ToggleIgnoreUpdatesCommand));
+        }
         menu.ShowAt(target, e.GetPosition(target));
         e.Handled = true;
     }
+
+    private void WindowsApp_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (e.OriginalSource is not FrameworkElement { DataContext: AppItemViewModel app } target
+            || !app.CanToggleIgnoreUpdates)
+            return;
+
+        var menu = new MenuFlyout();
+        menu.Items.Add(CreateIgnoreUpdatesMenuItem(app, ViewModel.WindowsAppsViewModel.ToggleIgnoreUpdatesCommand));
+        menu.ShowAt(target, e.GetPosition(target));
+        e.Handled = true;
+    }
+
+    private static MenuFlyoutItem CreateIgnoreUpdatesMenuItem(AppItemViewModel app, System.Windows.Input.ICommand command) => new()
+    {
+        Text = app.IgnoreUpdatesMenuText,
+        Icon = new FluentIcons.WinUI.FluentIcon { Icon = app.IgnoreUpdatesMenuIcon },
+        CommandParameter = app,
+        Command = command
+    };
 
     // Refresh, View and Install options give up their labels first; Install and Remove keep theirs longest.
     private void FitActionBar()

@@ -236,6 +236,7 @@ public static class InfrastructureServicesExtensions
         services.AddSingleton<IWindowsAppsService, WindowsAppsService>();
         services.AddSingleton<IExternalAppsService, ExternalAppsService>();
         services.AddSingleton<IInstallOptionsService, InstallOptionsService>();
+        services.AddSingleton<IIgnoredAppUpdatesService, IgnoredAppUpdatesService>();
         services.AddSingleton<IAppInstallationService, AppInstallationService>();
         services.AddSingleton<IWindowsAppUninstallService, WindowsAppUninstallService>();
 

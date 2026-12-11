@@ -319,6 +319,30 @@
                                 AutomationProperties.Name="{x:Bind ViewModel.UpdateActionHeader, Mode=OneWay}"/>
                         </controls:SettingsCard>
 
+                        <controls:SettingsExpander
+                            x:Name="IgnoredAppUpdatesExpander"
+                            Header="{x:Bind ViewModel.IgnoredAppUpdatesHeader, Mode=OneWay}"
+                            Description="{x:Bind ViewModel.IgnoredAppUpdatesDescription, Mode=OneWay}"
+                            ItemsSource="{x:Bind ViewModel.IgnoredAppUpdates}">
+                            <controls:SettingsExpander.HeaderIcon>
+                                <fluentIcons:FluentIcon Icon="Prohibited" IconVariant="Regular"/>
+                            </controls:SettingsExpander.HeaderIcon>
+                            <controls:SettingsExpander.ItemTemplate>
+                                <DataTemplate x:DataType="viewModels:IgnoredAppUpdateRow">
+                                    <controls:SettingsCard Header="{x:Bind Name}">
+                                        <Grid>
+                                            <Button
+                                                x:Name="RemoveIgnoredAppUpdateButton"
+                                                x:Load="{x:Bind CanRemove}"
+                                                Content="{x:Bind RemoveText}"
+                                                Command="{x:Bind Remove}"
+                                                CommandParameter="{x:Bind Key}"/>
+                                        </Grid>
+                                    </controls:SettingsCard>
+                                </DataTemplate>
+                            </controls:SettingsExpander.ItemTemplate>
+                        </controls:SettingsExpander>
+
                         <controls:SettingsCard
                             Header="{x:Bind ViewModel.WinhanceUpdateActionHeader, Mode=OneWay}"
                             Description="{x:Bind ViewModel.WinhanceUpdateActionDescription, Mode=OneWay}">

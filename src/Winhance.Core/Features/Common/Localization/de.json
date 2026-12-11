@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Pro Volume (Standard)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Deaktiviert (Alle Volumes)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Deaktiviert (Außer Systemvolume)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Aktiviert (Alle Volumes)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Aktiviert (Alle Volumes)",
+  "Card_Pill_UpdatesIgnored": "Updates ignoriert",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Updates für diese App werden ignoriert und bei Update-Prüfungen übersprungen.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Updates ignorieren",
+  "SoftwareApps_Menu_AllowUpdates": "Updates zulassen",
+  "Settings_IgnoredAppUpdates_Title": "Ignorierte App-Updates",
+  "Settings_IgnoredAppUpdates_Description": "Apps, die von Update-Prüfungen und automatischen Updates ausgeschlossen sind. Klicken Sie mit der rechten Maustaste auf eine installierte App unter Software & Apps, um deren Updates zu ignorieren.",
+  "Settings_IgnoredAppUpdates_Empty": "Derzeit werden keine Apps ignoriert.",
+  "Settings_IgnoredAppUpdates_Remove": "Entfernen"
 }

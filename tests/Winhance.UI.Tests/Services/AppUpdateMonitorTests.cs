@@ -55,9 +55,11 @@ public class AppUpdateMonitorTests
             .ReturnsAsync(OperationResult<bool>.Succeeded(true));
     }
 
-    private AppUpdateMonitor CreateSut(params InstalledApp[] apps) => CreateSut(_clock, apps);
+    private AppUpdateMonitor CreateSut(params InstalledApp[] apps) => CreateSut(_clock, null, apps);
 
-    private AppUpdateMonitor CreateSut(TimeProvider clock, InstalledApp[] apps)
+    private AppUpdateMonitor CreateSut(TimeProvider clock, InstalledApp[] apps) => CreateSut(clock, null, apps);
+
+    private AppUpdateMonitor CreateSut(TimeProvider clock, IIgnoredAppUpdatesService? ignoredAppUpdates, params InstalledApp[] apps)
     {
         _service.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), It.IsAny<StatusRules>(), It.IsAny<CancellationToken>())).ReturnsAsync(() => new InstalledAppsScan(apps, true, _windowsItems.ToDictionary(d => d.Id, _ => true)));
         var externalApps = new ExternalAppsViewModel(
@@ -71,7 +73,8 @@ public class AppUpdateMonitorTests
             new Mock<IDialogService>().Object,
             _localization.Object,
             _dispatcher.Object,
-            new Mock<IThemeService>().Object);
+            new Mock<IThemeService>().Object,
+            ignoredAppUpdates: ignoredAppUpdates);
         var windowsApps = new WindowsAppsViewModel(
             _windowsAppsService.Object,
             _service.Object,
@@ -82,8 +85,9 @@ public class AppUpdateMonitorTests
             new Mock<IDialogService>().Object,
             _localization.Object,
             _dispatcher.Object,
-            new Mock<IThemeService>().Object);
-        var sut = new AppUpdateMonitor(externalApps, windowsApps, _preferences.Object, _localization.Object, _version.Object, clock, _log.Object);
+            new Mock<IThemeService>().Object,
+            ignoredAppUpdates: ignoredAppUpdates);
+        var sut = new AppUpdateMonitor(externalApps, windowsApps, _preferences.Object, _localization.Object, _version.Object, clock, _log.Object, ignoredAppUpdates);
         sut.NoticeRaised += (_, notice) => _notices.Add(notice);
         return sut;
     }
@@ -522,6 +526,33 @@ public class AppUpdateMonitorTests
         await Task.WhenAll(scheduled, refresh);
 
         _service.Verify(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.External, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CheckAsync_SkipsIgnoredAppsInAutoInstallNotifyManualAndPendingCount()
+    {
+        var python = App("Python", "3.13.0");
+        var git = App("Git", "2.46.0");
+        var apps = new[] { python, git };
+        var ignored = new Mock<IIgnoredAppUpdatesService>();
+        ignored.Setup(i => i.IsIgnored(python.Key, It.IsAny<string?>())).Returns(true);
+        _preferences.Setup(p => p.GetPreference(UserPreferenceKeys.AppUpdateAction, It.IsAny<AppUpdateAction>()))
+            .Returns(AppUpdateAction.Install);
+        _service.Setup(s => s.UpdateAsync(git, It.IsAny<CancellationToken>()))
+            .Callback(() => apps[1] = App("Git", null))
+            .ReturnsAsync(OperationResult<bool>.Succeeded(true));
+        var sut = CreateSut(_clock, ignored.Object, apps);
+        var outcomes = new List<AppUpdateOutcome>();
+        sut.Finished += (_, outcome) => outcomes.Add(outcome);
+
+        await sut.CheckAsync(manual: false);
+
+        _service.Verify(s => s.UpdateAsync(git, It.IsAny<CancellationToken>()), Times.Once);
+        _service.Verify(s => s.UpdateAsync(python, It.IsAny<CancellationToken>()), Times.Never);
+        outcomes.Should().ContainSingle(o => o.Pending == 0);
+
+        await sut.CheckAsync(manual: true);
+        _notices.Should().Contain(n => n.Kind == AppUpdateNoticeKind.UpToDate);
     }
 
     private sealed class LaterClock : TimeProvider

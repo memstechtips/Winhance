@@ -41,6 +41,7 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
     private readonly IDispatcherService _dispatcherService;
     private readonly IThemeService _themeService;
     private readonly IAppIconResolver? _iconResolver;
+    private readonly IIgnoredAppUpdatesService? _ignoredAppUpdates;
 
     public WindowsAppsViewModel(
         IWindowsAppsService windowsAppsService,
@@ -53,7 +54,8 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
         ILocalizationService localizationService,
         IDispatcherService dispatcherService,
         IThemeService themeService,
-        IAppIconResolver? iconResolver = null)
+        IAppIconResolver? iconResolver = null,
+        IIgnoredAppUpdatesService? ignoredAppUpdates = null)
     {
         _windowsAppsService = windowsAppsService;
         _installedAppsService = installedAppsService;
@@ -66,8 +68,11 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
         _dispatcherService = dispatcherService;
         _themeService = themeService;
         _iconResolver = iconResolver;
+        _ignoredAppUpdates = ignoredAppUpdates;
 
         _localizationService.LanguageChanged += OnLanguageChanged;
+        if (_ignoredAppUpdates is not null)
+            _ignoredAppUpdates.Changed += OnIgnoredAppUpdatesChanged;
 
         Items = new ObservableCollection<AppItemViewModel>();
         ItemsView = new AdvancedCollectionView(Items, true);
@@ -81,6 +86,15 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
 
     public ObservableCollection<AppItemViewModel> Items { get; }
     public AdvancedCollectionView ItemsView { get; }
+
+    [ObservableProperty]
+    public partial bool AuthorsIntent { get; set; }
+
+    partial void OnAuthorsIntentChanged(bool value)
+    {
+        foreach (var item in Items)
+            item.AuthorsIntent = value;
+    }
 
     [ObservableProperty]
     public partial IReadOnlyList<AppCategory> Sections { get; private set; } = [];
@@ -336,7 +350,11 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
                 definition,
                 _localizationService,
                 _dispatcherService,
-                _themeService);
+                _themeService)
+            {
+                AuthorsIntent = AuthorsIntent,
+                IsUpdateIgnored = IsUpdateIgnored(definition.Id, null),
+            };
             viewModel.PropertyChanged += Item_PropertyChanged;
             Items.Add(viewModel);
         }
@@ -425,6 +443,7 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
             {
                 var found = WindowsAppUpdate.Pick(byCatalogId[item.Id]);
                 item.Installed = WindowsAppUpdate.Applies(found) ? found : null;
+                item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
             }
         }
     });
@@ -711,6 +730,39 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
         ClearSelections();
     }
 
+    public static bool CanToggleIgnoreUpdates(AppItemViewModel? app) => app is { CanToggleIgnoreUpdates: true };
+
+    [RelayCommand(CanExecute = nameof(CanToggleIgnoreUpdates))]
+    public async Task ToggleIgnoreUpdatesAsync(AppItemViewModel? app)
+    {
+        if (app is null || !CanToggleIgnoreUpdates(app) || _ignoredAppUpdates is null)
+            return;
+
+        if (app.IsUpdateIgnored)
+        {
+            await _ignoredAppUpdates.AllowAsync(app.Installed?.Key ?? app.Id, app.Id);
+        }
+        else
+        {
+            var key = string.IsNullOrWhiteSpace(app.Installed?.Key) ? app.Id : app.Installed.Key;
+            await _ignoredAppUpdates.IgnoreAsync(key, app.Name);
+        }
+    }
+
+    private bool IsUpdateIgnored(string? key, string? fallbackKey) =>
+        _ignoredAppUpdates?.IsIgnored(key, fallbackKey) == true;
+
+    private void OnIgnoredAppUpdatesChanged(object? sender, EventArgs e)
+    {
+        _dispatcherService.RunOnUIThread(() =>
+        {
+            foreach (var item in Items)
+                item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+
+            ItemsView.RefreshFilter();
+        });
+    }
+
     [RelayCommand]
     public void ClearSelections() => ChangeSelection(() =>
     {
@@ -730,6 +782,8 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
         if (disposing)
         {
             _localizationService.LanguageChanged -= OnLanguageChanged;
+            if (_ignoredAppUpdates is not null)
+                _ignoredAppUpdates.Changed -= OnIgnoredAppUpdatesChanged;
             foreach (var item in Items)
             {
                 item.PropertyChanged -= Item_PropertyChanged;

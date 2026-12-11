@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "По том (По подразбиране)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Деактивирано (Всички томове)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Деактивирано (Освен системния том)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Активирано (Всички томове)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Активирано (Всички томове)",
+  "Card_Pill_UpdatesIgnored": "Актуализациите са игнорирани",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Актуализациите за това приложение се игнорират и пропускат при проверките за актуализации.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Игнориране на актуализациите",
+  "SoftwareApps_Menu_AllowUpdates": "Разрешаване на актуализациите",
+  "Settings_IgnoredAppUpdates_Title": "Игнорирани актуализации на приложения",
+  "Settings_IgnoredAppUpdates_Description": "Приложения, изключени от проверките за актуализации и автоматичните актуализации. Щракнете с десния бутон върху инсталирано приложение в Софтуер и приложения, за да игнорирате актуализациите му.",
+  "Settings_IgnoredAppUpdates_Empty": "Все още няма игнорирани приложения.",
+  "Settings_IgnoredAppUpdates_Remove": "Премахване"
 }

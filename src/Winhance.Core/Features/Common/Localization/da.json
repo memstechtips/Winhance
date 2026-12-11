@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Pr. diskenhed (Standard)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Deaktiveret (Alle diskenheder)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Deaktiveret (Undtagen systemdiskenhed)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Aktiveret (Alle diskenheder)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Aktiveret (Alle diskenheder)",
+  "Card_Pill_UpdatesIgnored": "Opdateringer ignoreret",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Opdateringer til denne app ignoreres og springes over under opdateringstjek.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignorer opdateringer",
+  "SoftwareApps_Menu_AllowUpdates": "Tillad opdateringer",
+  "Settings_IgnoredAppUpdates_Title": "Ignorerede appopdateringer",
+  "Settings_IgnoredAppUpdates_Description": "Apps udelukket fra opdateringstjek og automatiske opdateringer. Højreklik på en installeret app i Software og apps for at ignorere dens opdateringer.",
+  "Settings_IgnoredAppUpdates_Empty": "Ingen apps er ignoreret endnu.",
+  "Settings_IgnoredAppUpdates_Remove": "Fjern"
 }

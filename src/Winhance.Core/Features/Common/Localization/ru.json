@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Для каждого тома (По умолчанию)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Отключено (Все тома)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Отключено (Кроме системного тома)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Включено (Все тома)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Включено (Все тома)",
+  "Card_Pill_UpdatesIgnored": "Обновления игнорируются",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Обновления для этого приложения игнорируются и пропускаются при проверке обновлений.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Игнорировать обновления",
+  "SoftwareApps_Menu_AllowUpdates": "Разрешить обновления",
+  "Settings_IgnoredAppUpdates_Title": "Игнорируемые обновления приложений",
+  "Settings_IgnoredAppUpdates_Description": "Приложения, исключённые из проверки обновлений и автоматического обновления. Нажмите правой кнопкой мыши на любое установленное приложение в разделе «Программы и приложения», чтобы игнорировать его обновления.",
+  "Settings_IgnoredAppUpdates_Empty": "Пока нет игнорируемых приложений.",
+  "Settings_IgnoredAppUpdates_Remove": "Удалить"
 }

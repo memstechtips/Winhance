@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "依磁碟區（預設）",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "已停用（所有磁碟區）",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "已停用（系統磁碟區除外）",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "已啟用（所有磁碟區）"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "已啟用（所有磁碟區）",
+  "Card_Pill_UpdatesIgnored": "已略過更新",
+  "Card_Pill_UpdatesIgnored_Tooltip": "此應用程式的更新已被略過，在檢查更新時將會跳過。",
+  "SoftwareApps_Menu_IgnoreUpdates": "略過更新",
+  "SoftwareApps_Menu_AllowUpdates": "允許更新",
+  "Settings_IgnoredAppUpdates_Title": "已略過的應用程式更新",
+  "Settings_IgnoredAppUpdates_Description": "已從更新檢查與自動更新中排除的應用程式。在「軟體與應用程式」中於任何已安裝的應用程式上按右鍵即可略過其更新。",
+  "Settings_IgnoredAppUpdates_Empty": "尚未略過任何應用程式。",
+  "Settings_IgnoredAppUpdates_Remove": "移除"
 }

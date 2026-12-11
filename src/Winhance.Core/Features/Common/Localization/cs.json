@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Podle svazku (Výchozí)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Zakázáno (Všechny svazky)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Zakázáno (Kromě systémového svazku)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Povoleno (Všechny svazky)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Povoleno (Všechny svazky)",
+  "Card_Pill_UpdatesIgnored": "Aktualizace ignorovány",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Aktualizace této aplikace jsou ignorovány a při kontrolách aktualizací se přeskakují.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignorovat aktualizace",
+  "SoftwareApps_Menu_AllowUpdates": "Povolit aktualizace",
+  "Settings_IgnoredAppUpdates_Title": "Ignorované aktualizace aplikací",
+  "Settings_IgnoredAppUpdates_Description": "Aplikace vyloučené z kontrol aktualizací a automatických aktualizací. Kliknutím pravým tlačítkem na nainstalovanou aplikaci v sekci Software a aplikace můžete její aktualizace ignorovat.",
+  "Settings_IgnoredAppUpdates_Empty": "Zatím nejsou ignorovány žádné aplikace.",
+  "Settings_IgnoredAppUpdates_Remove": "Odebrat"
 }

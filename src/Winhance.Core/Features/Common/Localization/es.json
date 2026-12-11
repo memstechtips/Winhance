@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Por volumen (Predeterminado)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Deshabilitado (Todos los volúmenes)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Deshabilitado (Excepto volumen del sistema)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Habilitado (Todos los volúmenes)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Habilitado (Todos los volúmenes)",
+  "Card_Pill_UpdatesIgnored": "Actualizaciones ignoradas",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Las actualizaciones de esta aplicación se ignoran y se omiten durante las comprobaciones de actualizaciones.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignorar actualizaciones",
+  "SoftwareApps_Menu_AllowUpdates": "Permitir actualizaciones",
+  "Settings_IgnoredAppUpdates_Title": "Actualizaciones de aplicaciones ignoradas",
+  "Settings_IgnoredAppUpdates_Description": "Aplicaciones excluidas de las comprobaciones de actualizaciones y de las actualizaciones automáticas. Haz clic derecho en cualquier aplicación instalada en Software y aplicaciones para ignorar sus actualizaciones.",
+  "Settings_IgnoredAppUpdates_Empty": "Aún no hay aplicaciones ignoradas.",
+  "Settings_IgnoredAppUpdates_Remove": "Quitar"
 }

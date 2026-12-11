@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Na wolumin (Domyślnie)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Wyłączone (Wszystkie woluminy)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Wyłączone (Poza woluminem systemowym)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Włączone (Wszystkie woluminy)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Włączone (Wszystkie woluminy)",
+  "Card_Pill_UpdatesIgnored": "Aktualizacje ignorowane",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Aktualizacje tej aplikacji są ignorowane i pomijane podczas sprawdzania aktualizacji.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignoruj aktualizacje",
+  "SoftwareApps_Menu_AllowUpdates": "Zezwalaj na aktualizacje",
+  "Settings_IgnoredAppUpdates_Title": "Ignorowane aktualizacje aplikacji",
+  "Settings_IgnoredAppUpdates_Description": "Aplikacje wykluczone ze sprawdzania aktualizacji i automatycznych aktualizacji. Kliknij prawym przyciskiem myszy dowolną zainstalowaną aplikację w sekcji Oprogramowanie i aplikacje, aby zignorować jej aktualizacje.",
+  "Settings_IgnoredAppUpdates_Empty": "Żadne aplikacje nie są jeszcze ignorowane.",
+  "Settings_IgnoredAppUpdates_Remove": "Usuń"
 }

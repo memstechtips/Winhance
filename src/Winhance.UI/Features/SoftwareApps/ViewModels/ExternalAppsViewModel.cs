@@ -60,6 +60,7 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
     private readonly IDispatcherService _dispatcherService;
     private readonly IThemeService _themeService;
     private readonly IAppIconResolver? _iconResolver;
+    private readonly IIgnoredAppUpdatesService? _ignoredAppUpdates;
 
     public ExternalAppsViewModel(
         IExternalAppsService externalAppsService,
@@ -73,7 +74,8 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         ILocalizationService localizationService,
         IDispatcherService dispatcherService,
         IThemeService themeService,
-        IAppIconResolver? iconResolver = null)
+        IAppIconResolver? iconResolver = null,
+        IIgnoredAppUpdatesService? ignoredAppUpdates = null)
     {
         _externalAppsService = externalAppsService;
         _installedAppsService = installedAppsService;
@@ -87,8 +89,11 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         _dispatcherService = dispatcherService;
         _themeService = themeService;
         _iconResolver = iconResolver;
+        _ignoredAppUpdates = ignoredAppUpdates;
 
         _localizationService.LanguageChanged += OnLanguageChanged;
+        if (_ignoredAppUpdates is not null)
+            _ignoredAppUpdates.Changed += OnIgnoredAppUpdatesChanged;
 
         Items = new ObservableCollection<AppItemViewModel>();
         ItemsView = new AdvancedCollectionView(Items, true);
@@ -634,6 +639,7 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
             var installed = item.IsOtherInstalled ? others[item.Id]
                 : byCatalogId.GetValueOrDefault(item.Id) ?? shownElsewhere.GetValueOrDefault(item);
             item.Installed = updatesKnown ? installed : KeepKnownUpdate(item.Installed, installed);
+            item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
         }
 
         RefreshFilter();
@@ -687,7 +693,11 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
                 definition,
                 _localizationService,
                 _dispatcherService,
-                _themeService) { AuthorsIntent = AuthorsIntent };
+                _themeService)
+            {
+                AuthorsIntent = AuthorsIntent,
+                IsUpdateIgnored = IsUpdateIgnored(definition.Id, null),
+            };
             viewModel.PropertyChanged += Item_PropertyChanged;
             Items.Add(viewModel);
             added.Add(viewModel);
@@ -1134,6 +1144,39 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         app?.Definition is { } definition
         && (definition.WinGetPackageId is { Length: > 0 } || !string.IsNullOrEmpty(definition.ChocoPackageId));
 
+    public static bool CanToggleIgnoreUpdates(AppItemViewModel? app) => app is { CanToggleIgnoreUpdates: true };
+
+    [RelayCommand(CanExecute = nameof(CanToggleIgnoreUpdates))]
+    public async Task ToggleIgnoreUpdatesAsync(AppItemViewModel? app)
+    {
+        if (app is null || !CanToggleIgnoreUpdates(app) || _ignoredAppUpdates is null)
+            return;
+
+        if (app.IsUpdateIgnored)
+        {
+            await _ignoredAppUpdates.AllowAsync(app.Installed?.Key ?? app.Id, app.Id);
+        }
+        else
+        {
+            var key = string.IsNullOrWhiteSpace(app.Installed?.Key) ? app.Id : app.Installed.Key;
+            await _ignoredAppUpdates.IgnoreAsync(key, app.Name);
+        }
+    }
+
+    private bool IsUpdateIgnored(string? key, string? fallbackKey) =>
+        _ignoredAppUpdates?.IsIgnored(key, fallbackKey) == true;
+
+    private void OnIgnoredAppUpdatesChanged(object? sender, EventArgs e)
+    {
+        _dispatcherService.RunOnUIThread(() =>
+        {
+            foreach (var item in Items)
+                item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+
+            RefreshFilter();
+        });
+    }
+
     [RelayCommand]
     public void ClearSelections() => ChangeSelection(() =>
     {
@@ -1159,6 +1202,8 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         if (disposing)
         {
             _localizationService.LanguageChanged -= OnLanguageChanged;
+            if (_ignoredAppUpdates is not null)
+                _ignoredAppUpdates.Changed -= OnIgnoredAppUpdatesChanged;
             var search = Interlocked.Exchange(ref _packageSearchCts, null);
             search?.Cancel();
             search?.Dispose();

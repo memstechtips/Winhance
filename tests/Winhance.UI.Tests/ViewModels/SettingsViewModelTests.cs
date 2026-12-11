@@ -34,6 +34,7 @@ public class SettingsViewModelTests
     private readonly Mock<IDispatcherService> _mockDispatcher = new();
     private readonly Mock<IEventBus> _mockEventBus = new();
     private readonly Mock<IAppIconResolver> _mockAppIcons = new();
+    private readonly Mock<IIgnoredAppUpdatesService> _mockIgnoredAppUpdates = new();
 
     // Stands in for the UI thread: the view model's awaits resume on the scheduler that started them, so a poll run
     // here never reads a list while a refresh is rebuilding it on a pool thread.
@@ -111,7 +112,8 @@ public class SettingsViewModelTests
             _mockExplorer.Object,
             _mockDispatcher.Object,
             _mockEventBus.Object,
-            _mockAppIcons.Object);
+            _mockAppIcons.Object,
+            _mockIgnoredAppUpdates.Object);
     }
 
     private async Task<SettingsViewModel> CreateReadyViewModelAsync()
@@ -1486,6 +1488,30 @@ public class SettingsViewModelTests
         await Eventually(() => vm.KeepRemovedChildren.OfType<TaskRow>().All(r => r.Title != "Custom"));
 
         vm.KeepRemovedChildren.OfType<TaskRow>().Select(r => r.Title).Should().NotContain("Custom");
+    }
+
+    [Fact]
+    public async Task IgnoredAppUpdates_SyncsOnChangedAndRemoveCallsAllowAsync()
+    {
+        var entries = new List<IgnoredAppUpdateEntry> { new("winget:Python.Python.3.12", "Python 3.12") };
+        _mockIgnoredAppUpdates.Setup(i => i.GetAll()).Returns(() => entries.ToList());
+        _mockIgnoredAppUpdates.Setup(i => i.AllowAsync("winget:Python.Python.3.12", null))
+            .Callback(() =>
+            {
+                entries.Clear();
+                _mockIgnoredAppUpdates.Raise(i => i.Changed += null, EventArgs.Empty);
+            })
+            .Returns(Task.CompletedTask);
+
+        var vm = await CreateReadyViewModelAsync();
+
+        vm.IgnoredAppUpdates.Should().ContainSingle(r => r.Key == "winget:Python.Python.3.12" && r.CanRemove);
+
+        await OnUi(() => vm.IgnoredAppUpdates.Single().Remove.Execute("winget:Python.Python.3.12"));
+        await Eventually(() => vm.IgnoredAppUpdates.Any(r => r.IsPlaceholder));
+
+        _mockIgnoredAppUpdates.Verify(i => i.AllowAsync("winget:Python.Python.3.12", null), Times.Once);
+        vm.IgnoredAppUpdates.Should().ContainSingle(r => r.IsPlaceholder && !r.CanRemove);
     }
 
     private Task OnUi(Action action) => Task.Factory.StartNew(action, CancellationToken.None, TaskCreationOptions.None, _ui);

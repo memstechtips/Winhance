@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "볼륨별 (기본값)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "사용 안 함 (모든 볼륨)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "사용 안 함 (시스템 볼륨 제외)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "사용 (모든 볼륨)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "사용 (모든 볼륨)",
+  "Card_Pill_UpdatesIgnored": "업데이트 무시됨",
+  "Card_Pill_UpdatesIgnored_Tooltip": "이 앱의 업데이트는 무시되며 업데이트 확인 시 건너뜁니다.",
+  "SoftwareApps_Menu_IgnoreUpdates": "업데이트 무시",
+  "SoftwareApps_Menu_AllowUpdates": "업데이트 허용",
+  "Settings_IgnoredAppUpdates_Title": "무시된 앱 업데이트",
+  "Settings_IgnoredAppUpdates_Description": "업데이트 확인 및 자동 업데이트에서 제외된 앱입니다. 소프트웨어 및 앱에서 설치된 앱을 마우스 오른쪽 버튼으로 클릭하여 업데이트를 무시할 수 있습니다.",
+  "Settings_IgnoredAppUpdates_Empty": "아직 무시된 앱이 없습니다.",
+  "Settings_IgnoredAppUpdates_Remove": "제거"
 }

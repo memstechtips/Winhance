@@ -25,6 +25,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         nameof(CloseToTrayDescription), nameof(MinimizeToTrayHeader), nameof(MinimizeToTrayDescription),
         nameof(StartInTrayHeader), nameof(StartInTrayDescription), nameof(UpdateCheckHeader),
         nameof(UpdateCheckDescription), nameof(UpdateActionHeader), nameof(UpdateActionDescription),
+        nameof(IgnoredAppUpdatesHeader), nameof(IgnoredAppUpdatesDescription),
         nameof(WinhanceUpdateActionHeader), nameof(WinhanceUpdateActionDescription), nameof(PageTitle),
         nameof(PageDescription), nameof(GeneralLabel), nameof(LanguageHeader), nameof(LanguageDescription),
         nameof(ThemeHeader), nameof(ThemeDescription), nameof(ConfigsProfilesLabel), nameof(ConfigFileHeader),
@@ -58,6 +59,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IDispatcherService _dispatcherService;
     private readonly IEventBus _eventBus;
     private readonly IAppIconResolver _appIcons;
+    private readonly IIgnoredAppUpdatesService? _ignoredAppUpdates;
 
     [ObservableProperty]
     public partial bool IsCreatingRestorePoint { get; set; }
@@ -117,6 +119,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<ComboBoxDisplayOption> WinhanceUpdateActionOptions { get; } = new();
 
+    public ObservableCollection<IgnoredAppUpdateRow> IgnoredAppUpdates { get; } = new();
+
     // The option objects themselves, like the theme picker: a .NET enum is not a WinRT type, so the ComboBox cannot
     // match a boxed enum SelectedValue against its items and shows nothing selected.
     [ObservableProperty]
@@ -151,7 +155,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         IExplorerWindowManager explorerWindowManager,
         IDispatcherService dispatcherService,
         IEventBus eventBus,
-        IAppIconResolver appIcons)
+        IAppIconResolver appIcons,
+        IIgnoredAppUpdatesService? ignoredAppUpdates = null)
     {
         LiveInstanceTracker.Shared.Register(this);
         _localizationService = localizationService;
@@ -174,6 +179,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _dispatcherService = dispatcherService;
         _eventBus = eventBus;
         _appIcons = appIcons;
+        _ignoredAppUpdates = ignoredAppUpdates;
 
         InitializeLanguages();
 
@@ -198,6 +204,9 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _localizationService.LanguageChanged += OnLanguageChanged;
         _profiles.Changed += OnProfilesChanged;
         _backgroundTasks.Maintained += OnMaintained;
+        if (_ignoredAppUpdates is not null)
+            _ignoredAppUpdates.Changed += OnIgnoredAppUpdatesChanged;
+        RefreshIgnoredAppUpdates();
         RefreshProfilesAsync().FireAndForget(_logService);
         BackgroundTasksReady = RefreshBackgroundTasksAsync();
         BackgroundTasksReady.FireAndForget(_logService);
@@ -210,6 +219,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _localizationService.LanguageChanged -= OnLanguageChanged;
         _profiles.Changed -= OnProfilesChanged;
         _backgroundTasks.Maintained -= OnMaintained;
+        if (_ignoredAppUpdates is not null)
+            _ignoredAppUpdates.Changed -= OnIgnoredAppUpdatesChanged;
         GC.SuppressFinalize(this);
     }
 
@@ -523,6 +534,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         OnBackgroundLanguageChanged();
         foreach (var name in LocalizedProperties)
             OnPropertyChanged(name);
+        RefreshIgnoredAppUpdates();
         RefreshProfilesAsync().FireAndForget(_logService);
     }
 
@@ -549,6 +561,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public string UpdateCheckDescription => _localizationService.GetString("Settings_UpdateCheck_Description");
     public string UpdateActionHeader => _localizationService.GetString("Settings_UpdateAction_Title");
     public string UpdateActionDescription => _localizationService.GetString("Settings_UpdateAction_Description");
+    public string IgnoredAppUpdatesHeader => _localizationService.GetString("Settings_IgnoredAppUpdates_Title");
+    public string IgnoredAppUpdatesDescription => _localizationService.GetString("Settings_IgnoredAppUpdates_Description");
     public string WinhanceUpdateActionHeader => _localizationService.GetString("Settings_WinhanceUpdateAction_Title");
     public string WinhanceUpdateActionDescription => _localizationService.GetString("Settings_WinhanceUpdateAction_Description");
     public string ConfigsProfilesLabel => _localizationService.GetString("Settings_ConfigsProfiles_Label");
@@ -653,6 +667,57 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             IsCreatingRestorePoint = false;
         }
     }
+
+    [RelayCommand]
+    private async Task RemoveIgnoredAppUpdateAsync(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key) || _ignoredAppUpdates is null)
+            return;
+
+        await _ignoredAppUpdates.AllowAsync(key);
+    }
+
+    private void OnIgnoredAppUpdatesChanged(object? sender, EventArgs e) =>
+        _dispatcherService.RunOnUIThread(RefreshIgnoredAppUpdates);
+
+    private void RefreshIgnoredAppUpdates()
+    {
+        var entries = _ignoredAppUpdates?.GetAll() ?? [];
+        var rows = new List<IgnoredAppUpdateRow>(Math.Max(1, entries.Count));
+        if (entries.Count == 0)
+        {
+            rows.Add(new IgnoredAppUpdateRow(
+                string.Empty,
+                _localizationService.GetString("Settings_IgnoredAppUpdates_Empty"),
+                string.Empty,
+                IsPlaceholder: true,
+                RemoveIgnoredAppUpdateCommand));
+        }
+        else
+        {
+            var removeText = _localizationService.GetString("Settings_IgnoredAppUpdates_Remove");
+            foreach (var entry in entries)
+            {
+                rows.Add(new IgnoredAppUpdateRow(
+                    entry.Key,
+                    entry.Name,
+                    removeText,
+                    IsPlaceholder: false,
+                    RemoveIgnoredAppUpdateCommand));
+            }
+        }
+        IgnoredAppUpdates.ReplaceInPlace(rows);
+    }
+}
+
+public sealed record IgnoredAppUpdateRow(
+    string Key,
+    string Name,
+    string RemoveText,
+    bool IsPlaceholder,
+    ICommand Remove)
+{
+    public bool CanRemove => !IsPlaceholder;
 }
 
 public sealed record ProfileRow(

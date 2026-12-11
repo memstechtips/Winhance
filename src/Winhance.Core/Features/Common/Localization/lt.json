@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "Pagal tomą (Numatytasis)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "Išjungta (Visi tomai)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "Išjungta (Išskyrus sistemos tomą)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "Įjungta (Visi tomai)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "Įjungta (Visi tomai)",
+  "Card_Pill_UpdatesIgnored": "Atnaujinimai ignoruojami",
+  "Card_Pill_UpdatesIgnored_Tooltip": "Šios programos atnaujinimai ignoruojami ir praleidžiami tikrinant atnaujinimus.",
+  "SoftwareApps_Menu_IgnoreUpdates": "Ignoruoti atnaujinimus",
+  "SoftwareApps_Menu_AllowUpdates": "Leisti atnaujinimus",
+  "Settings_IgnoredAppUpdates_Title": "Ignoruojami programų atnaujinimai",
+  "Settings_IgnoredAppUpdates_Description": "Programos, neįtrauktos į atnaujinimų tikrinimą ir automatinius atnaujinimus. Dešiniuoju pelės mygtuku spustelėkite bet kurią įdiegtą programą skiltyje Programinė įranga ir programos, kad ignoruotumėte jos atnaujinimus.",
+  "Settings_IgnoredAppUpdates_Empty": "Kol kas nėra ignoruojamų programų.",
+  "Settings_IgnoredAppUpdates_Remove": "Pašalinti"
 }

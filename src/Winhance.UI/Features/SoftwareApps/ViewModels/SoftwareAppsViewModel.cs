@@ -499,6 +499,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         }
         _lastMode = mode;
 
+        WindowsAppsViewModel.AuthorsIntent = capabilities.AuthorsIntent;
         ExternalAppsViewModel.AuthorsIntent = capabilities.AuthorsIntent;
 
         // Updates are this PC's, so a mode that picks apps for a file goes back to the remembered filter, which Windows
@@ -593,6 +594,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         _applicationModeService.ModeChanged += OnApplicationModeChanged;
         _lastMode = _applicationModeService.CurrentMode;
 
+        WindowsAppsViewModel.AuthorsIntent = _applicationModeService.Capabilities().AuthorsIntent;
         ExternalAppsViewModel.AuthorsIntent = _applicationModeService.Capabilities().AuthorsIntent;
         UpdateButtonStates();
     }

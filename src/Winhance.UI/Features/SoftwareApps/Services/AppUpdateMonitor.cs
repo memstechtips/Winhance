@@ -3,6 +3,7 @@ using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Enums;
+using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
 
 namespace Winhance.UI.Features.SoftwareApps.Services;
@@ -23,15 +24,38 @@ public sealed record AppUpdateOutcome(int Pending, bool InstallFailed);
 // Checks for app updates on the user's schedule while Winhance runs, shown or in the tray, then tells the user or
 // installs them. It scans through External Software and Windows Apps, so the tabs show exactly what the check found.
 // Start it on the UI thread: every await resumes there.
-public sealed class AppUpdateMonitor(
-    ExternalAppsViewModel externalApps,
-    WindowsAppsViewModel windowsApps,
-    IUserPreferencesService preferences,
-    ILocalizationService localization,
-    IVersionService versionService,
-    TimeProvider time,
-    ILogService logService) : IDisposable
+public sealed class AppUpdateMonitor : IDisposable
 {
+    private readonly ExternalAppsViewModel externalApps;
+    private readonly WindowsAppsViewModel windowsApps;
+    private readonly IUserPreferencesService preferences;
+    private readonly ILocalizationService localization;
+    private readonly IVersionService versionService;
+    private readonly TimeProvider time;
+    private readonly ILogService logService;
+    private readonly IIgnoredAppUpdatesService? ignoredAppUpdates;
+
+    public AppUpdateMonitor(
+        ExternalAppsViewModel externalApps,
+        WindowsAppsViewModel windowsApps,
+        IUserPreferencesService preferences,
+        ILocalizationService localization,
+        IVersionService versionService,
+        TimeProvider time,
+        ILogService logService,
+        IIgnoredAppUpdatesService? ignoredAppUpdates = null)
+    {
+        this.externalApps = externalApps;
+        this.windowsApps = windowsApps;
+        this.preferences = preferences;
+        this.localization = localization;
+        this.versionService = versionService;
+        this.time = time;
+        this.logService = logService;
+        this.ignoredAppUpdates = ignoredAppUpdates;
+        if (this.ignoredAppUpdates is not null)
+            this.ignoredAppUpdates.Changed += OnIgnoredAppUpdatesChanged;
+    }
     internal static readonly TimeSpan Tick = TimeSpan.FromMinutes(30);
     internal static readonly TimeSpan FirstCheckDelay = TimeSpan.FromMinutes(2);
     private CancellationTokenSource? _cts;
@@ -233,7 +257,16 @@ public sealed class AppUpdateMonitor(
     }
 
     private IEnumerable<AppItemViewModel> UpdatableRows() =>
-        externalApps.Items.Where(a => a.HasUpdate).Concat(windowsApps.Items.Where(a => a.HasUpdate));
+        externalApps.Items.Where(a => a.HasUpdate && !IsIgnored(a))
+            .Concat(windowsApps.Items.Where(a => a.HasUpdate && !IsIgnored(a)));
+
+    private bool IsIgnored(AppItemViewModel app) =>
+        ignoredAppUpdates?.IsIgnored(app.Installed?.Key, app.Id) == true;
+
+    private void OnIgnoredAppUpdatesChanged(object? sender, EventArgs e)
+    {
+        Finished?.Invoke(this, new AppUpdateOutcome(UpdatableRows().Count(), false));
+    }
 
     // False when an update run could not start behind another task.
     private async Task<bool> UpdateAllAsync(IReadOnlyList<AppItemViewModel> updates)
@@ -257,6 +290,8 @@ public sealed class AppUpdateMonitor(
 
     public void Dispose()
     {
+        if (ignoredAppUpdates is not null)
+            ignoredAppUpdates.Changed -= OnIgnoredAppUpdatesChanged;
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;

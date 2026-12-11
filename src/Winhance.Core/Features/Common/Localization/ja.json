@@ -2961,5 +2961,13 @@
   "Setting_explorer-ntfs-8dot3-names_Option_0": "ボリュームごと (既定)",
   "Setting_explorer-ntfs-8dot3-names_Option_1": "無効 (すべてのボリューム)",
   "Setting_explorer-ntfs-8dot3-names_Option_2": "無効 (システム ボリュームを除く)",
-  "Setting_explorer-ntfs-8dot3-names_Option_3": "有効 (すべてのボリューム)"
+  "Setting_explorer-ntfs-8dot3-names_Option_3": "有効 (すべてのボリューム)",
+  "Card_Pill_UpdatesIgnored": "更新を無視",
+  "Card_Pill_UpdatesIgnored_Tooltip": "このアプリの更新は無視され、更新チェック時にスキップされます。",
+  "SoftwareApps_Menu_IgnoreUpdates": "更新を無視",
+  "SoftwareApps_Menu_AllowUpdates": "更新を許可",
+  "Settings_IgnoredAppUpdates_Title": "無視されたアプリの更新",
+  "Settings_IgnoredAppUpdates_Description": "更新チェックおよび自動更新から除外されたアプリです。ソフトウェアとアプリでインストール済みアプリを右クリックすると、更新を無視できます。",
+  "Settings_IgnoredAppUpdates_Empty": "無視されているアプリはまだありません。",
+  "Settings_IgnoredAppUpdates_Remove": "削除"
 }
