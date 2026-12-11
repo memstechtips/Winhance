@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogHash": "382bae3c13de47aa0dbcec05e1f506aa7a1290ca80040fb3392b97ea5564b6ea",
-  "settingCount": 495,
+  "catalogHash": "4c9b0654434cb263ee7cc1850fd9b07bc378da3a2ba67ae7c0ceb93c528c5dbb",
+  "settingCount": 500,
   "settings": [
     {
       "id": "theme-mode-windows",
@@ -7769,6 +7769,129 @@
           ],
           "set": {
             "LongPathsEnabled": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                0
+              ],
+              "writePayload": 0
+            }
+          },
+          "resetSet": null
+        }
+      ]
+    },
+    {
+      "id": "explorer-ntfs-8dot3-names",
+      "feature": "Explorer",
+      "control": "Selection",
+      "contexts": [
+        "Always"
+      ],
+      "detector": null,
+      "optionSource": null,
+      "availability": {
+        "builds": [],
+        "hardware": [],
+        "validatesExistence": false,
+        "requiresAdvancedUnlock": false
+      },
+      "numeric": null,
+      "targets": [
+        {
+          "key": "NtfsDisable8dot3NameCreation",
+          "joinKey": "NtfsDisable8dot3NameCreation",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\FileSystem"
+          ],
+          "valueName": "NtfsDisable8dot3NameCreation",
+          "keyExistenceOnly": false,
+          "type": "DWord",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        }
+      ],
+      "states": [
+        {
+          "label": "Setting_explorer-ntfs-8dot3-names_Option_0",
+          "isFallback": true,
+          "roles": [
+            {
+              "kind": "WindowsDefault",
+              "context": "Always",
+              "appliesTo": []
+            },
+            {
+              "kind": "Recommended",
+              "context": "Always",
+              "appliesTo": []
+            }
+          ],
+          "set": {
+            "NtfsDisable8dot3NameCreation": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                2
+              ],
+              "writePayload": 2
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "Setting_explorer-ntfs-8dot3-names_Option_1",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "NtfsDisable8dot3NameCreation": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                1
+              ],
+              "writePayload": 1
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "Setting_explorer-ntfs-8dot3-names_Option_2",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "NtfsDisable8dot3NameCreation": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                3
+              ],
+              "writePayload": 3
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "Setting_explorer-ntfs-8dot3-names_Option_3",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "NtfsDisable8dot3NameCreation": {
               "acceptsAbsent": false,
               "acceptsAnyPresent": false,
               "deleteOnWrite": false,
@@ -27892,6 +28015,248 @@
           "roles": [],
           "set": {},
           "resetSet": null
+        }
+      ]
+    },
+    {
+      "id": "system-detailed-bsod",
+      "feature": "GamingPerformance",
+      "control": "Toggle",
+      "contexts": [
+        "Always"
+      ],
+      "detector": null,
+      "optionSource": null,
+      "availability": {
+        "builds": [],
+        "hardware": [],
+        "validatesExistence": false,
+        "requiresAdvancedUnlock": false
+      },
+      "numeric": null,
+      "targets": [
+        {
+          "key": "DisplayParameters",
+          "joinKey": "DisplayParameters",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\CrashControl"
+          ],
+          "valueName": "DisplayParameters",
+          "keyExistenceOnly": false,
+          "type": "DWord",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        },
+        {
+          "key": "DisableEmoticon",
+          "joinKey": "DisableEmoticon",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\CrashControl"
+          ],
+          "valueName": "DisableEmoticon",
+          "keyExistenceOnly": false,
+          "type": "DWord",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        }
+      ],
+      "states": [
+        {
+          "label": "Common_Enabled",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "DisableEmoticon": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                1
+              ],
+              "writePayload": 1
+            },
+            "DisplayParameters": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                1
+              ],
+              "writePayload": 1
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "Common_Disabled",
+          "isFallback": true,
+          "roles": [
+            {
+              "kind": "WindowsDefault",
+              "context": "Always",
+              "appliesTo": []
+            },
+            {
+              "kind": "Recommended",
+              "context": "Always",
+              "appliesTo": []
+            }
+          ],
+          "set": {
+            "DisableEmoticon": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                0
+              ],
+              "writePayload": 0
+            },
+            "DisplayParameters": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                0
+              ],
+              "writePayload": 0
+            }
+          },
+          "resetSet": {
+            "DisableEmoticon": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": true,
+              "values": [],
+              "writePayload": null
+            },
+            "DisplayParameters": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": true,
+              "values": [],
+              "writePayload": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "system-verbose-logon-status",
+      "feature": "GamingPerformance",
+      "control": "Toggle",
+      "contexts": [
+        "Always"
+      ],
+      "detector": null,
+      "optionSource": null,
+      "availability": {
+        "builds": [],
+        "hardware": [],
+        "validatesExistence": false,
+        "requiresAdvancedUnlock": false
+      },
+      "numeric": null,
+      "targets": [
+        {
+          "key": "VerboseStatus",
+          "joinKey": "VerboseStatus",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"
+          ],
+          "valueName": "VerboseStatus",
+          "keyExistenceOnly": false,
+          "type": "DWord",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        }
+      ],
+      "states": [
+        {
+          "label": "Common_Enabled",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "VerboseStatus": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                1
+              ],
+              "writePayload": 1
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "Common_Disabled",
+          "isFallback": true,
+          "roles": [
+            {
+              "kind": "WindowsDefault",
+              "context": "Always",
+              "appliesTo": []
+            },
+            {
+              "kind": "Recommended",
+              "context": "Always",
+              "appliesTo": []
+            }
+          ],
+          "set": {
+            "VerboseStatus": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                0
+              ],
+              "writePayload": 0
+            }
+          },
+          "resetSet": {
+            "VerboseStatus": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": true,
+              "values": [],
+              "writePayload": null
+            }
+          }
         }
       ]
     },
@@ -50871,6 +51236,217 @@
                 0
               ],
               "writePayload": 0
+            }
+          },
+          "resetSet": null
+        }
+      ]
+    },
+    {
+      "id": "power-sleep-mode",
+      "feature": "Power",
+      "control": "Selection",
+      "contexts": [
+        "Always"
+      ],
+      "detector": null,
+      "optionSource": null,
+      "availability": {
+        "builds": [],
+        "hardware": [],
+        "validatesExistence": false,
+        "requiresAdvancedUnlock": false
+      },
+      "numeric": null,
+      "targets": [
+        {
+          "key": "PlatformAoAcOverride",
+          "joinKey": "PlatformAoAcOverride",
+          "appliesTo": [],
+          "kind": "Registry",
+          "paths": [
+            "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Power"
+          ],
+          "valueName": "PlatformAoAcOverride",
+          "keyExistenceOnly": false,
+          "type": "DWord",
+          "isGroupPolicy": false,
+          "applyOnly": false,
+          "lockWhenValue": null,
+          "byteIndex": null,
+          "bitMask": null,
+          "stringFlagMask": null,
+          "stringFlagAbsentBase": 0,
+          "byteOnly": false,
+          "compositeStringKey": null,
+          "perNetworkInterface": false,
+          "perMonitor": false
+        }
+      ],
+      "states": [
+        {
+          "label": "Setting_power-sleep-mode_Option_0",
+          "isFallback": true,
+          "roles": [
+            {
+              "kind": "WindowsDefault",
+              "context": "Always",
+              "appliesTo": []
+            },
+            {
+              "kind": "Recommended",
+              "context": "Always",
+              "appliesTo": []
+            }
+          ],
+          "set": {
+            "PlatformAoAcOverride": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                1
+              ],
+              "writePayload": 1
+            }
+          },
+          "resetSet": {
+            "PlatformAoAcOverride": {
+              "acceptsAbsent": true,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": true,
+              "values": [],
+              "writePayload": null
+            }
+          }
+        },
+        {
+          "label": "Setting_power-sleep-mode_Option_1",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "PlatformAoAcOverride": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                0
+              ],
+              "writePayload": 0
+            }
+          },
+          "resetSet": null
+        }
+      ]
+    },
+    {
+      "id": "power-standby-network-connectivity",
+      "feature": "Power",
+      "control": "Selection",
+      "contexts": [
+        "AC",
+        "DC"
+      ],
+      "detector": null,
+      "optionSource": null,
+      "availability": {
+        "builds": [],
+        "hardware": [],
+        "validatesExistence": true,
+        "requiresAdvancedUnlock": false
+      },
+      "numeric": null,
+      "targets": [
+        {
+          "key": "Power",
+          "joinKey": "Power",
+          "appliesTo": [],
+          "kind": "PowerCfg",
+          "subgroupGuid": "fea3413e-7e05-4911-9a71-700331f1c294",
+          "settingGuid": "f15576e8-98b7-4186-b944-eafa664402d9",
+          "mode": "Separate",
+          "units": null,
+          "checkForHardwareControl": false,
+          "enablementKey": {
+            "key": "Attributes",
+            "paths": [
+              "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9"
+            ],
+            "valueName": "Attributes",
+            "type": "DWord"
+          }
+        }
+      ],
+      "states": [
+        {
+          "label": "Template_StandbyNetworkConnectivity_Option_0",
+          "isFallback": false,
+          "roles": [],
+          "set": {
+            "Power": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                0
+              ],
+              "writePayload": 0
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "Template_StandbyNetworkConnectivity_Option_1",
+          "isFallback": false,
+          "roles": [
+            {
+              "kind": "Recommended",
+              "context": "AC",
+              "appliesTo": []
+            },
+            {
+              "kind": "WindowsDefault",
+              "context": "AC",
+              "appliesTo": []
+            }
+          ],
+          "set": {
+            "Power": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                1
+              ],
+              "writePayload": 1
+            }
+          },
+          "resetSet": null
+        },
+        {
+          "label": "Template_StandbyNetworkConnectivity_Option_2",
+          "isFallback": false,
+          "roles": [
+            {
+              "kind": "Recommended",
+              "context": "DC",
+              "appliesTo": []
+            },
+            {
+              "kind": "WindowsDefault",
+              "context": "DC",
+              "appliesTo": []
+            }
+          ],
+          "set": {
+            "Power": {
+              "acceptsAbsent": false,
+              "acceptsAnyPresent": false,
+              "deleteOnWrite": false,
+              "values": [
+                2
+              ],
+              "writePayload": 2
             }
           },
           "resetSet": null

@@ -317,6 +317,64 @@ public static class PowerOptimizationsCatalog
         },
         new()
         {
+            Id = "power-sleep-mode",
+            Display = new()
+            {
+                Name = LocKey.Setting.PowerSleepMode.Name,
+                Description = LocKey.Setting.PowerSleepMode.Description,
+                GroupName = LocKey.SettingGroup.Sleep,
+                Icon = FluentIcons.WeatherMoon,
+                AddedInVersion = "26.12.11",
+                IsSubjectivePreference = true,
+            },
+            Apply = new() { RequiresReboot = true },
+            Targets = new Target[]
+            {
+                new RegTarget("PlatformAoAcOverride", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Power" }, "PlatformAoAcOverride", RegistryValueKind.DWord),
+            },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.Setting.PowerSleepMode.Option0,
+                    Roles = new[] { StateRole.WindowsDefault, StateRole.Recommended },
+                    IsFallback = true,
+                    Set = new Dictionary<string, StateValue> { ["PlatformAoAcOverride"] = StateValue.Of(1).OrAbsent() },
+                    ResetSet = new Dictionary<string, StateValue> { ["PlatformAoAcOverride"] = StateValue.Absent },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Setting.PowerSleepMode.Option1,
+                    RiskWarning = LocKey.Setting.PowerSleepMode.OptionWarning1,
+                    Set = new Dictionary<string, StateValue> { ["PlatformAoAcOverride"] = StateValue.Of(0) },
+                },
+            },
+        },
+        new()
+        {
+            Id = "power-standby-network-connectivity",
+            Display = new()
+            {
+                Name = LocKey.Setting.PowerStandbyNetworkConnectivity.Name,
+                Description = LocKey.Setting.PowerStandbyNetworkConnectivity.Description,
+                GroupName = LocKey.SettingGroup.Sleep,
+                Icon = FluentIcons.WiFi,
+                AddedInVersion = "26.12.11",
+                IsSubjectivePreference = true,
+            },
+            Availability = new() { ValidatesExistence = true },
+            Contexts = new[] { PowerContext.AC, PowerContext.DC },
+            Targets = new Target[]
+            {
+                new PowerCfgTarget("Power", "fea3413e-7e05-4911-9a71-700331f1c294", "f15576e8-98b7-4186-b944-eafa664402d9", PowerModeSupport.Separate)
+                {
+                    EnablementKey = new RegTarget("Attributes", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\f15576e8-98b7-4186-b944-eafa664402d9" }, "Attributes", RegistryValueKind.DWord),
+                },
+            },
+            States = PowerOptions.SelectionStates(PowerOptions.StandbyNetworkConnectivity, 1, 2, 1, 2),
+        },
+        new()
+        {
             Id = "start-power-hibernate-option",
             Display = new()
             {

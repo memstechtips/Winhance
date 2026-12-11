@@ -1037,6 +1037,12 @@
             "InputType": 0
           },
           {
+            "Id": "explorer-ntfs-8dot3-names",
+            "Name": "NTFS 8.3 Short File Names",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
             "Id": "explorer-autoplay",
             "Name": "Autoplay",
             "IsSelected": true,
@@ -2176,6 +2182,18 @@
             "Name": "System Protection (Restore Points)",
             "IsSelected": true,
             "InputType": 0
+          },
+          {
+            "Id": "system-detailed-bsod",
+            "Name": "Detailed BSoD Information",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "system-verbose-logon-status",
+            "Name": "Verbose Logon Status Messages",
+            "IsSelected": false,
+            "InputType": 0
           }
         ]
       },
@@ -2382,6 +2400,21 @@
             "Name": "Fast Startup",
             "IsSelected": false,
             "InputType": 0
+          },
+          {
+            "Id": "power-sleep-mode",
+            "Name": "Sleep Mode (Modern Standby / S3)",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "power-standby-network-connectivity",
+            "Name": "Network Connectivity in Standby",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 2
+            }
           },
           {
             "Id": "start-power-hibernate-option",

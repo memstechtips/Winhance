@@ -2098,6 +2098,48 @@ Remove-Item ""$shell\BagMRU"" -Recurse -Force -ErrorAction SilentlyContinue", Ru
         },
         new()
         {
+            Id = "explorer-ntfs-8dot3-names",
+            Display = new()
+            {
+                Name = LocKey.Setting.ExplorerNtfs8dot3Names.Name,
+                Description = LocKey.Setting.ExplorerNtfs8dot3Names.Description,
+                GroupName = LocKey.SettingGroup.FilesAndFolders,
+                Icon = FluentIcons.HardDrive,
+                AddedInVersion = "26.12.11",
+                IsSubjectivePreference = true,
+            },
+            Targets = new Target[]
+            {
+                new RegTarget("NtfsDisable8dot3NameCreation", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem" }, "NtfsDisable8dot3NameCreation", RegistryValueKind.DWord),
+            },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.Setting.ExplorerNtfs8dot3Names.Option0,
+                    Roles = new[] { StateRole.WindowsDefault, StateRole.Recommended },
+                    IsFallback = true,
+                    Set = new Dictionary<string, StateValue> { ["NtfsDisable8dot3NameCreation"] = Of(2).OrAbsent() },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Setting.ExplorerNtfs8dot3Names.Option1,
+                    Set = new Dictionary<string, StateValue> { ["NtfsDisable8dot3NameCreation"] = Of(1) },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Setting.ExplorerNtfs8dot3Names.Option2,
+                    Set = new Dictionary<string, StateValue> { ["NtfsDisable8dot3NameCreation"] = Of(3) },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Setting.ExplorerNtfs8dot3Names.Option3,
+                    Set = new Dictionary<string, StateValue> { ["NtfsDisable8dot3NameCreation"] = Of(0) },
+                },
+            },
+        },
+        new()
+        {
             Id = "explorer-enable-photo-viewer",
             Display = new()
             {

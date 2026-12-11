@@ -58,6 +58,9 @@ public static class PowerOptions
     public static readonly (LocKey Label, int Value)[] Slideshow =
         new (LocKey Label, int Value)[] { (LocKey.Template.SlideshowOption0, 0), (LocKey.Template.SlideshowOption1, 1) };
 
+    public static readonly (LocKey Label, int Value)[] StandbyNetworkConnectivity =
+        new (LocKey Label, int Value)[] { (LocKey.Template.StandbyNetworkConnectivityOption0, 0), (LocKey.Template.StandbyNetworkConnectivityOption1, 1), (LocKey.Template.StandbyNetworkConnectivityOption2, 2) };
+
     public static readonly (LocKey Label, int Value)[] SwitchableGraphics =
         new (LocKey Label, int Value)[] { (LocKey.Template.SwitchableGraphicsOption0, 0), (LocKey.Template.SwitchableGraphicsOption1, 1), (LocKey.Template.SwitchableGraphicsOption2, 2) };
 

@@ -640,6 +640,71 @@ public static class GamingAndPerformanceOptimizationsCatalog
         },
         new()
         {
+            Id = "system-detailed-bsod",
+            Display = new()
+            {
+                Name = LocKey.Setting.SystemDetailedBsod.Name,
+                Description = LocKey.Setting.SystemDetailedBsod.Description,
+                Icon = FluentIcons.ErrorCircle,
+                AddedInVersion = "26.12.11",
+                IsSubjectivePreference = true,
+            },
+            Targets = new Target[]
+            {
+                new RegTarget("DisplayParameters", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\CrashControl" }, "DisplayParameters", RegistryValueKind.DWord),
+                new RegTarget("DisableEmoticon", new[] { @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\CrashControl" }, "DisableEmoticon", RegistryValueKind.DWord),
+            },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.Common.Enabled,
+                    Set = new Dictionary<string, StateValue> { ["DisplayParameters"] = Of(1), ["DisableEmoticon"] = Of(1) },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Common.Disabled,
+                    Roles = new[] { StateRole.WindowsDefault, StateRole.Recommended },
+                    IsFallback = true,
+                    Set = new Dictionary<string, StateValue> { ["DisplayParameters"] = Of(0).OrAbsent(), ["DisableEmoticon"] = Of(0).OrAbsent() },
+                    ResetSet = new Dictionary<string, StateValue> { ["DisplayParameters"] = Absent, ["DisableEmoticon"] = Absent },
+                },
+            },
+        },
+        new()
+        {
+            Id = "system-verbose-logon-status",
+            Display = new()
+            {
+                Name = LocKey.Setting.SystemVerboseLogonStatus.Name,
+                Description = LocKey.Setting.SystemVerboseLogonStatus.Description,
+                Icon = FluentIcons.TextBulletList,
+                AddedInVersion = "26.12.11",
+                IsSubjectivePreference = true,
+            },
+            Targets = new Target[]
+            {
+                new RegTarget("VerboseStatus", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" }, "VerboseStatus", RegistryValueKind.DWord),
+            },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.Common.Enabled,
+                    Set = new Dictionary<string, StateValue> { ["VerboseStatus"] = Of(1) },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Common.Disabled,
+                    Roles = new[] { StateRole.WindowsDefault, StateRole.Recommended },
+                    IsFallback = true,
+                    Set = new Dictionary<string, StateValue> { ["VerboseStatus"] = Of(0).OrAbsent() },
+                    ResetSet = new Dictionary<string, StateValue> { ["VerboseStatus"] = Absent },
+                },
+            },
+        },
+        new()
+        {
             Id = "gaming-win32-priority",
             Display = new()
             {
