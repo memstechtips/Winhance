@@ -119,17 +119,24 @@ internal static class InstalledAppsBuilder
         var winGetUpdate = !installedByChocolatey && winGet?.AvailableVersion is { } offered
             && (winGetUnknown ? PackageVersion.Compare(offered, installedVersion) > 0 : PackageVersion.IsUpdate(offered, installedVersion));
         var storeOffer = storeUpdate is not null
-            && (winGet?.SourceName != WinGetSources.WinGet || LeadingNumber(storeUpdate.InstalledVersion) == LeadingNumber(storeUpdate.AvailableVersion));
+            && (winGet?.SourceName != WinGetSources.WinGet
+                || storeUpdate.InstalledVersion is null
+                || storeUpdate.AvailableVersion is null
+                || LeadingNumber(storeUpdate.InstalledVersion) == LeadingNumber(storeUpdate.AvailableVersion));
         var (updateVia, availableVersion, version) =
             installedByChocolatey && chocoOutdated.TryGetValue(chocoId!, out var chocoVersion) ? (PackageSources.Chocolatey, chocoVersion, app.Version)
             : winGetUpdate && winGet!.SourceName == WinGetSources.WinGet ? (PackageSources.WinGet, winGet.AvailableVersion, installedVersion ?? app.Version)
             : winGetUpdate && winGet!.SourceName == WinGetSources.MsStore ? (PackageSources.MsStore, winGet.AvailableVersion, installedVersion ?? app.Version)
-            : !installedByChocolatey && storeOffer && msStoreId is not null ? (PackageSources.MsStore, storeUpdate!.AvailableVersion, storeUpdate.InstalledVersion)
+            : !installedByChocolatey && storeOffer && msStoreId is not null ? (PackageSources.MsStore, storeUpdate!.AvailableVersion, storeUpdate.InstalledVersion ?? app.Version)
             : (PackageSources.None, (string?)null, app.Version);
         if (winGet?.AvailableVersion is not null || storeUpdate is not null)
+        {
+            var storeSource = storeUpdate is null ? "Store bundle"
+                : storeUpdate.AvailableVersion is null ? "Store CLI" : "Store bundle";
             trace?.Invoke($"{app.Name}: AppX {app.Version}, winget {winGet?.Id ?? "none"} ({winGet?.SourceName ?? "no source"}) "
-                + $"{winGet?.Version ?? "?"} -> {winGet?.AvailableVersion ?? "none"}, Store bundle {storeUpdate?.InstalledVersion ?? "?"} -> "
-                + $"{storeUpdate?.AvailableVersion ?? "none"}, update via {updateVia} {availableVersion ?? ""}".TrimEnd());
+                + $"{winGet?.Version ?? "?"} -> {winGet?.AvailableVersion ?? "none"}, {storeSource} {storeUpdate?.InstalledVersion ?? "?"} -> "
+                + $"{(storeUpdate is null ? "none" : storeUpdate.AvailableVersion ?? "latest")}, update via {updateVia} {availableVersion ?? ""}".TrimEnd());
+        }
         return app with
         {
             Version = version,

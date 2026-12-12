@@ -84,7 +84,7 @@ public sealed record StorePackage(string Name, string FamilyName, string Display
 }
 
 // An installed Store app the Store catalog can be asked about, and what it answered when it has a newer version.
-// Both versions are dotted: InstalledVersion is the bundle version Windows registered, AvailableVersion the catalog's.
+// AvailableVersion is null when the Store CLI reports an update without publishing the target version number.
 public sealed record StoreCatalogApp(string StoreId, string FamilyName);
 
-public sealed record StoreCatalogUpdate(string InstalledVersion, string AvailableVersion);
+public sealed record StoreCatalogUpdate(string? InstalledVersion, string? AvailableVersion);

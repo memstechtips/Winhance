@@ -160,6 +160,23 @@ public class InstalledAppsBuilderTests
     }
 
     [Fact]
+    public void Build_StoreAppWithCliUpdate_UpdatesThroughTheStoreWithNullAvailableVersion()
+    {
+        var traced = new List<string>();
+        var apps = Build(
+            store: [new StorePackage("Microsoft.WindowsCalculator", CalculatorFamily, "Calculator", "11.2502.2.0")],
+            catalog: [Calculator],
+            storeUpdates: new Dictionary<string, StoreCatalogUpdate> { [CalculatorFamily] = new("11.2502.2.0", null) },
+            trace: traced.Add);
+
+        var app = apps.Single();
+        app.UpdateVia.Should().Be(PackageSources.MsStore);
+        app.AvailableVersion.Should().BeNull();
+        app.Version.Should().Be("11.2502.2.0");
+        traced.Should().ContainSingle().Which.Should().Contain("Store CLI 11.2502.2.0 -> latest, update via MsStore");
+    }
+
+    [Fact]
     public void Build_ProgramMatchedByMsStoreId_MapsToCatalogDefinitionInsteadOfDuplicateStoreEntry()
     {
         var teraCopy = new ItemDefinition

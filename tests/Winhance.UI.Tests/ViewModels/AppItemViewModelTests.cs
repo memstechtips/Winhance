@@ -174,7 +174,7 @@ public class AppItemViewModelTests
 
         changedProperties.Should().BeEquivalentTo(
             nameof(vm.IsInstalled), nameof(vm.InstalledStatusText), nameof(vm.InstalledStatusTooltip), nameof(vm.HasUpdate),
-            nameof(vm.IsInstalledUpToDate), nameof(vm.ShowUpdateIgnoredBadge), nameof(vm.CanToggleIgnoreUpdates),
+            nameof(vm.IsInstalledUpToDate), nameof(vm.AvailableVersion), nameof(vm.ShowUpdateIgnoredBadge), nameof(vm.CanToggleIgnoreUpdates),
             nameof(vm.StatusColumnText), nameof(vm.StatusIcon), nameof(vm.StatusTooltip));
     }
 
@@ -865,6 +865,25 @@ public class AppItemViewModelTests
 
         vm.AuthorsIntent = true;
         vm.CanToggleIgnoreUpdates.Should().BeFalse();
+    }
+
+    [Fact]
+    public void StoreCliUpdate_WithoutAvailableVersion_UsesLatestLabelAndTooltip()
+    {
+        _mockLocalization
+            .Setup(l => l.GetString("Card_Pill_UpdateAvailable_Latest_Tooltip", "11.2610.25.0"))
+            .Returns("A newer version is available. You have 11.2610.25.0.");
+        var def = new ItemDefinition { Id = "snip", Name = "Snipping Tool", Description = "", IsInstalled = true };
+        var vm = CreateViewModel(def, new InstalledApp("appx:Microsoft.ScreenSketch_8wekyb3d8bbwe", "Snipping Tool", InstalledAppKind.StoreApp)
+        {
+            Version = "11.2610.25.0",
+            AvailableVersion = null,
+            UpdateVia = PackageSources.MsStore,
+        });
+
+        vm.HasUpdate.Should().BeTrue();
+        vm.AvailableVersion.Should().Be("AppUpdate_LatestVersion");
+        vm.UpdateAvailableTooltip.Should().Be("A newer version is available. You have 11.2610.25.0.");
     }
 
     // PNG-ish junk: the tests only inspect BitmapImage.UriSource.LocalPath, so the decoder never runs over these bytes.

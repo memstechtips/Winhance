@@ -198,8 +198,8 @@ internal sealed class InstalledAppsService(
             || apps.FirstOrDefault(a => a.Key == updated.Key) is not { HasUpdate: true } still)
             return;
 
-        logService.LogWarning($"{still.Name} still has an update after {updated.UpdateVia} reported updating it to {updated.AvailableVersion}: "
-            + $"installed {still.Version}, offered {still.AvailableVersion} via {still.UpdateVia}");
+        logService.LogWarning($"{still.Name} still has an update after {updated.UpdateVia} reported updating it to {updated.AvailableVersion ?? "latest"}: "
+            + $"installed {still.Version}, offered {still.AvailableVersion ?? "latest"} via {still.UpdateVia}");
     }
 
     private static (bool, string?, bool) FromInstall(PackageInstallResult result) => (result.Success, result.ErrorMessage, result.RegistrationDeferred);

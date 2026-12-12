@@ -20,7 +20,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     [
         nameof(InstalledStatusText), nameof(ReinstallableStatusText), nameof(DescriptionTooltip), nameof(StatusColumnText),
         nameof(InstabilityWarningLabel), nameof(InstabilityWarningTooltip), nameof(InstalledStatusTooltip),
-        nameof(CategoryDisplayName), nameof(UpdateAvailableLabel), nameof(UpdateAvailableTooltip), nameof(NoPackageTooltip),
+        nameof(CategoryDisplayName), nameof(AvailableVersion), nameof(UpdateAvailableLabel), nameof(UpdateAvailableTooltip), nameof(NoPackageTooltip),
         nameof(UpdatesIgnoredLabel), nameof(UpdatesIgnoredTooltip), nameof(IgnoreUpdatesMenuText),
         nameof(ItemTypeDescription), nameof(OpenWebsiteLabel),
     ];
@@ -88,7 +88,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     public string Id => Definition.Id;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InstalledStatusText), nameof(InstalledStatusTooltip), nameof(HasUpdate), nameof(IsInstalledUpToDate),
+    [NotifyPropertyChangedFor(nameof(InstalledStatusText), nameof(InstalledStatusTooltip), nameof(HasUpdate), nameof(IsInstalledUpToDate), nameof(AvailableVersion),
         nameof(ShowUpdateIgnoredBadge), nameof(CanToggleIgnoreUpdates),
         nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusTooltip))]
     public partial bool IsInstalled { get; set; }
@@ -167,7 +167,9 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
 
     public System.Version? VersionSortKey => System.Version.TryParse(Version, out var version) ? version : null;
 
-    public string AvailableVersion => Installed?.AvailableVersion ?? string.Empty;
+    public string AvailableVersion => !string.IsNullOrEmpty(Installed?.AvailableVersion)
+        ? Installed.AvailableVersion
+        : HasAvailableUpdate ? _localizationService.GetString("AppUpdate_LatestVersion") : string.Empty;
 
     public DateTime? InstalledOn => Installed?.InstalledOn;
 
@@ -179,7 +181,9 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
 
     public string UpdateAvailableLabel => _localizationService.GetString("Card_Pill_UpdateAvailable");
 
-    public string UpdateAvailableTooltip => _localizationService.GetString("Card_Pill_UpdateAvailable_Tooltip", Version, AvailableVersion);
+    public string UpdateAvailableTooltip => !string.IsNullOrEmpty(Installed?.AvailableVersion)
+        ? _localizationService.GetString("Card_Pill_UpdateAvailable_Tooltip", Version, Installed.AvailableVersion)
+        : _localizationService.GetString("Card_Pill_UpdateAvailable_Latest_Tooltip", Version);
 
     public string UpdatesIgnoredLabel => _localizationService.GetString("Card_Pill_UpdatesIgnored");
 

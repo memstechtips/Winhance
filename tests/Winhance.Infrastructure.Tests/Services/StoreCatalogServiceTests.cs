@@ -18,6 +18,9 @@ public class StoreCatalogServiceTests
 
     private readonly Mock<HttpMessageHandler> _handler = new();
     private readonly Mock<IWindowsRegistryService> _registry = new();
+    private readonly Mock<IInteractiveUserService> _interactiveUser = new();
+    private readonly Mock<IFileSystemService> _fileSystem = new();
+    private readonly Mock<ILogService> _log = new();
     private readonly List<HttpRequestMessage> _requests = [];
 
     private static readonly StoreCatalogApp[] Apps =
@@ -52,7 +55,7 @@ public class StoreCatalogServiceTests
             setup.ThrowsAsync(failure);
         else
             setup.Callback<HttpRequestMessage, CancellationToken>((request, _) => _requests.Add(request)).ReturnsAsync(response!);
-        return new StoreCatalogService(new HttpClient(_handler.Object), _registry.Object, Mock.Of<ILogService>());
+        return new StoreCatalogService(new HttpClient(_handler.Object), _registry.Object, _interactiveUser.Object, _fileSystem.Object, _log.Object);
     }
 
     private static HttpResponseMessage Ok(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
@@ -157,6 +160,96 @@ public class StoreCatalogServiceTests
         await cancelled.CancelAsync();
 
         var act = () => sut.GetUpdatesAsync(Apps, cancelled.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    private string SetupStoreCli(InteractiveProcessResult? result = null, Exception? failure = null)
+    {
+        var localAppData = Path.Combine("C:", "Users", "Marco", "AppData", "Local");
+        var exePath = Path.Combine(localAppData, "Microsoft", "WindowsApps", "store.exe");
+        _interactiveUser.Setup(u => u.GetInteractiveUserFolderPath(Environment.SpecialFolder.LocalApplicationData)).Returns(localAppData);
+        _fileSystem.Setup(f => f.FileExists(exePath)).Returns(true);
+        var setup = _interactiveUser.Setup(u => u.RunProcessAsShellUserAsync(
+            exePath, "updates --format jsonl", null, null, It.IsAny<CancellationToken>(), 0, null));
+        if (failure is not null)
+            setup.ThrowsAsync(failure);
+        else
+            setup.ReturnsAsync(result);
+        return exePath;
+    }
+
+    [Fact]
+    public async Task StoreCli_MergesFlightedUpdatesAndPrefersExactCatalogVersion()
+    {
+        const string phoneLinkFamily = "Microsoft.YourPhone_8wekyb3d8bbwe";
+        Installed("Microsoft.WindowsCalculator_2021.2502.2.0_neutral_~_8wekyb3d8bbwe");
+        SetupStoreCli(new InteractiveProcessResult(0,
+            $$$"""
+            {"schemaVersion":1,"command":"updates","type":"item","data":{"packageId":"{{{CalcFamily}}}","version":"2021.2502.2.0","status":"StoreUpdateAvailable"}}
+            {"schemaVersion":1,"command":"updates","type":"item","data":{"packageId":"{{{phoneLinkFamily}}}","version":"0.26102.184.0","status":"StoreUpdateAvailable"}}
+            """, string.Empty));
+        var sut = Sut(Ok(Catalog(Package(CalcFamily, "2021.2607.0.0"))));
+
+        var updates = await sut.GetUpdatesAsync(Apps);
+
+        updates.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+        {
+            [CalcFamily] = new("2021.2502.2.0", "2021.2607.0.0"),
+            [phoneLinkFamily] = new("0.26102.184.0", null),
+        });
+    }
+
+    [Fact]
+    public async Task StoreCli_WhenMissing_ReturnsCatalogWithoutWarning()
+    {
+        var sut = Sut(Ok(Catalog()));
+
+        (await sut.GetUpdatesAsync([])).Should().BeEmpty();
+        _log.Verify(l => l.LogWarning(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task StoreCli_WhenShellTokenIsNull_LogsDebugAndReturnsEmpty()
+    {
+        SetupStoreCli(result: null);
+        var sut = Sut(Ok(Catalog()));
+
+        (await sut.GetUpdatesAsync([])).Should().BeEmpty();
+        _log.Verify(l => l.LogDebug(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        _log.Verify(l => l.LogWarning(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task StoreCli_WhenNonZeroExit_LogsDebugAndReturnsEmpty()
+    {
+        SetupStoreCli(new InteractiveProcessResult(1, string.Empty, "error"));
+        var sut = Sut(Ok(Catalog()));
+
+        (await sut.GetUpdatesAsync([])).Should().BeEmpty();
+        _log.Verify(l => l.LogDebug(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        _log.Verify(l => l.LogWarning(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task StoreCli_WhenProcessThrows_LogsWarningAndReturnsEmpty()
+    {
+        SetupStoreCli(failure: new InvalidOperationException("boom"));
+        var sut = Sut(Ok(Catalog()));
+
+        (await sut.GetUpdatesAsync([])).Should().BeEmpty();
+        _log.Verify(l => l.LogWarning(It.Is<string>(m => m.StartsWith("Store CLI update check failed:")), It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task StoreCli_CallerCancellation_IsNotSwallowed()
+    {
+        SetupStoreCli(failure: new OperationCanceledException());
+        var sut = Sut(Ok(Catalog()));
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        var act = () => sut.GetUpdatesAsync([], cancelled.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }

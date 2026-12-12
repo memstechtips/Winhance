@@ -263,6 +263,8 @@ public static class InfrastructureServicesExtensions
             new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler
             { AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate }),
             sp.GetRequiredService<IWindowsRegistryService>(),
+            sp.GetRequiredService<IInteractiveUserService>(),
+            sp.GetRequiredService<IFileSystemService>(),
             sp.GetRequiredService<ILogService>()));
 
         services.AddSingleton<IDirectDownloadService, DirectDownloadService>();
