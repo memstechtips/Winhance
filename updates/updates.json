@@ -6,7 +6,7 @@
       "name": "Windows 11 24H2",
       "updates": [
         {
-          "catalogId": "21f05e97-4133-4f14-bfd3-38ba3aeb9759",
+          "catalogId": "4b9b2937-49de-4b47-9842-356d9aa1ee50",
           "files": [
             {
               "fileName": "windows11.0-kb5043080-x64_953449672073f8fb99badb4cc6d5d7849b9c83e8.msu",
@@ -18,19 +18,19 @@
               "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/d8b7f92b-bd35-4b4c-96e5-46ce984b31e0/public/windows11.0-kb5043080-x64_953449672073f8fb99badb4cc6d5d7849b9c83e8.msu"
             },
             {
-              "fileName": "windows11.0-kb5143579-x64_16114f4c9d6d0654c57d06cad1034f866d0f7c0a.msu",
-              "kb": "KB5143579",
+              "fileName": "windows11.0-kb5143899-x64_d866c29a70d6675bcaee067dc5e21d20e05c889e.msu",
+              "kb": "KB5143899",
               "role": "target",
-              "sha1": "16114f4c9d6d0654c57d06cad1034f866d0f7c0a",
-              "sha256": "12637b67905a4d601a280f931a21d959228a4666ad6753beeecab12f93ffc524",
-              "size": 4806205167,
-              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/33d79952-6bc7-40f8-b182-f3559b9f3718/public/windows11.0-kb5143579-x64_16114f4c9d6d0654c57d06cad1034f866d0f7c0a.msu"
+              "sha1": "d866c29a70d6675bcaee067dc5e21d20e05c889e",
+              "sha256": "9e2ea74f98ff9c26788d9cf313f7f1666ebaa59b3410b0baf5f7bfa2031b12ff",
+              "size": 4769295620,
+              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/01a78cb4-e56f-4092-9632-dad8486b88ee/public/windows11.0-kb5143899-x64_d866c29a70d6675bcaee067dc5e21d20e05c889e.msu"
             }
           ],
-          "kb": "KB5143579",
-          "releaseDate": "2026-12-10",
-          "targetUbr": 10251,
-          "title": "2026-12 Cumulative Update for Windows 11, version 24H2 for x64-based Systems (KB5143579) (26100.10251)"
+          "kb": "KB5143899",
+          "releaseDate": "2026-12-11",
+          "targetUbr": 10253,
+          "title": "2026-12 Cumulative Update for Windows 11, version 24H2 for x64-based Systems (KB5143899) (26100.10253)"
         }
       ]
     },
@@ -40,7 +40,7 @@
       "name": "Windows 11 24H2",
       "updates": [
         {
-          "catalogId": "1087c66d-4af3-4424-882d-5c4047c521ba",
+          "catalogId": "45b5ceb1-806a-4b54-8601-efab9e8ae488",
           "files": [
             {
               "fileName": "windows11.0-kb5043080-arm64_df540a05f9b118e339c5520f4090bb5d450f090b.msu",
@@ -52,19 +52,19 @@
               "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/f263aa64-f367-42f0-9cad-328f342b93f7/public/windows11.0-kb5043080-arm64_df540a05f9b118e339c5520f4090bb5d450f090b.msu"
             },
             {
-              "fileName": "windows11.0-kb5143579-arm64_0ddd82dba09d3e963d76315afbc8394c548b6023.msu",
-              "kb": "KB5143579",
+              "fileName": "windows11.0-kb5143899-arm64_807419e9fe5246f329fcedc829b0ed6e271c495a.msu",
+              "kb": "KB5143899",
               "role": "target",
-              "sha1": "0ddd82dba09d3e963d76315afbc8394c548b6023",
-              "sha256": "516b2b1ada6274e04257494445e3c9feead43321f3138bcea136f0e3d98d5a60",
-              "size": 4599498045,
-              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/c617b4fc-5df9-4409-affa-c39a5d5e7dd7/public/windows11.0-kb5143579-arm64_0ddd82dba09d3e963d76315afbc8394c548b6023.msu"
+              "sha1": "807419e9fe5246f329fcedc829b0ed6e271c495a",
+              "sha256": "3a27ac515019f3bce919305d379b68d6392a58ca70788a6ed8b00eccf3f35b05",
+              "size": 4599410009,
+              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/8f629dec-28bd-4eee-8618-39414fefcf15/public/windows11.0-kb5143899-arm64_807419e9fe5246f329fcedc829b0ed6e271c495a.msu"
             }
           ],
-          "kb": "KB5143579",
-          "releaseDate": "2026-12-10",
-          "targetUbr": 10251,
-          "title": "2026-12 Cumulative Update for Windows 11, version 24H2 for arm64-based Systems (KB5143579) (26100.10251)"
+          "kb": "KB5143899",
+          "releaseDate": "2026-12-11",
+          "targetUbr": 10253,
+          "title": "2026-12 Cumulative Update for Windows 11, version 24H2 for arm64-based Systems (KB5143899) (26100.10253)"
         }
       ]
     },
@@ -74,7 +74,7 @@
       "name": "Windows 11 25H2",
       "updates": [
         {
-          "catalogId": "ed669283-8dbb-414f-87e9-e3e400eb9d48",
+          "catalogId": "a43a726b-dfc5-4389-b4cb-2c655dda20af",
           "files": [
             {
               "fileName": "windows11.0-kb5043080-x64_953449672073f8fb99badb4cc6d5d7849b9c83e8.msu",
@@ -86,19 +86,19 @@
               "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/d8b7f92b-bd35-4b4c-96e5-46ce984b31e0/public/windows11.0-kb5043080-x64_953449672073f8fb99badb4cc6d5d7849b9c83e8.msu"
             },
             {
-              "fileName": "windows11.0-kb5143579-x64_16114f4c9d6d0654c57d06cad1034f866d0f7c0a.msu",
-              "kb": "KB5143579",
+              "fileName": "windows11.0-kb5143899-x64_d866c29a70d6675bcaee067dc5e21d20e05c889e.msu",
+              "kb": "KB5143899",
               "role": "target",
-              "sha1": "16114f4c9d6d0654c57d06cad1034f866d0f7c0a",
-              "sha256": "12637b67905a4d601a280f931a21d959228a4666ad6753beeecab12f93ffc524",
-              "size": 4806205167,
-              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/33d79952-6bc7-40f8-b182-f3559b9f3718/public/windows11.0-kb5143579-x64_16114f4c9d6d0654c57d06cad1034f866d0f7c0a.msu"
+              "sha1": "d866c29a70d6675bcaee067dc5e21d20e05c889e",
+              "sha256": "9e2ea74f98ff9c26788d9cf313f7f1666ebaa59b3410b0baf5f7bfa2031b12ff",
+              "size": 4769295620,
+              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/da67900d-d3c9-4a66-8b3d-bc279dfed2ac/public/windows11.0-kb5143899-x64_d866c29a70d6675bcaee067dc5e21d20e05c889e.msu"
             }
           ],
-          "kb": "KB5143579",
-          "releaseDate": "2026-12-10",
-          "targetUbr": 10251,
-          "title": "2026-12 Cumulative Update for Windows 11, version 25H2 for x64-based Systems (KB5143579) (26200.10251)"
+          "kb": "KB5143899",
+          "releaseDate": "2026-12-11",
+          "targetUbr": 10253,
+          "title": "2026-12 Cumulative Update for Windows 11, version 25H2 for x64-based Systems (KB5143899) (26200.10253)"
         }
       ]
     },
@@ -108,7 +108,7 @@
       "name": "Windows 11 25H2",
       "updates": [
         {
-          "catalogId": "69d87b1c-11b7-4c49-a80a-6a7dece0a1e3",
+          "catalogId": "9cde9b0f-e485-49d6-9aa2-93dfe4a92b3a",
           "files": [
             {
               "fileName": "windows11.0-kb5043080-arm64_df540a05f9b118e339c5520f4090bb5d450f090b.msu",
@@ -120,19 +120,19 @@
               "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/f263aa64-f367-42f0-9cad-328f342b93f7/public/windows11.0-kb5043080-arm64_df540a05f9b118e339c5520f4090bb5d450f090b.msu"
             },
             {
-              "fileName": "windows11.0-kb5143579-arm64_0ddd82dba09d3e963d76315afbc8394c548b6023.msu",
-              "kb": "KB5143579",
+              "fileName": "windows11.0-kb5143899-arm64_807419e9fe5246f329fcedc829b0ed6e271c495a.msu",
+              "kb": "KB5143899",
               "role": "target",
-              "sha1": "0ddd82dba09d3e963d76315afbc8394c548b6023",
-              "sha256": "516b2b1ada6274e04257494445e3c9feead43321f3138bcea136f0e3d98d5a60",
-              "size": 4599498045,
-              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/d95c6911-a65a-459c-8fea-464ca2865c12/public/windows11.0-kb5143579-arm64_0ddd82dba09d3e963d76315afbc8394c548b6023.msu"
+              "sha1": "807419e9fe5246f329fcedc829b0ed6e271c495a",
+              "sha256": "3a27ac515019f3bce919305d379b68d6392a58ca70788a6ed8b00eccf3f35b05",
+              "size": 4599410009,
+              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/8f629dec-28bd-4eee-8618-39414fefcf15/public/windows11.0-kb5143899-arm64_807419e9fe5246f329fcedc829b0ed6e271c495a.msu"
             }
           ],
-          "kb": "KB5143579",
-          "releaseDate": "2026-12-10",
-          "targetUbr": 10251,
-          "title": "2026-12 Cumulative Update for Windows 11, version 25H2 for arm64-based Systems (KB5143579) (26200.10251)"
+          "kb": "KB5143899",
+          "releaseDate": "2026-12-11",
+          "targetUbr": 10253,
+          "title": "2026-12 Cumulative Update for Windows 11, version 25H2 for arm64-based Systems (KB5143899) (26200.10253)"
         }
       ]
     },
@@ -142,7 +142,7 @@
       "name": "Windows 11 26H2",
       "updates": [
         {
-          "catalogId": "9259271a-14af-4150-9684-a51836592851",
+          "catalogId": "81212b30-5f54-4b3f-8131-49f1625db979",
           "files": [
             {
               "fileName": "windows11.0-kb5043080-x64_953449672073f8fb99badb4cc6d5d7849b9c83e8.msu",
@@ -154,19 +154,19 @@
               "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/d8b7f92b-bd35-4b4c-96e5-46ce984b31e0/public/windows11.0-kb5043080-x64_953449672073f8fb99badb4cc6d5d7849b9c83e8.msu"
             },
             {
-              "fileName": "windows11.0-kb5143579-x64_16114f4c9d6d0654c57d06cad1034f866d0f7c0a.msu",
-              "kb": "KB5143579",
+              "fileName": "windows11.0-kb5143899-x64_d866c29a70d6675bcaee067dc5e21d20e05c889e.msu",
+              "kb": "KB5143899",
               "role": "target",
-              "sha1": "16114f4c9d6d0654c57d06cad1034f866d0f7c0a",
-              "sha256": "12637b67905a4d601a280f931a21d959228a4666ad6753beeecab12f93ffc524",
-              "size": 4806205167,
-              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/33d79952-6bc7-40f8-b182-f3559b9f3718/public/windows11.0-kb5143579-x64_16114f4c9d6d0654c57d06cad1034f866d0f7c0a.msu"
+              "sha1": "d866c29a70d6675bcaee067dc5e21d20e05c889e",
+              "sha256": "9e2ea74f98ff9c26788d9cf313f7f1666ebaa59b3410b0baf5f7bfa2031b12ff",
+              "size": 4769295620,
+              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/da67900d-d3c9-4a66-8b3d-bc279dfed2ac/public/windows11.0-kb5143899-x64_d866c29a70d6675bcaee067dc5e21d20e05c889e.msu"
             }
           ],
-          "kb": "KB5143579",
-          "releaseDate": "2026-12-10",
-          "targetUbr": 10251,
-          "title": "2026-12 Cumulative Update for Windows 11, version 26H2 for x64-based Systems (KB5143579) (26300.10251)"
+          "kb": "KB5143899",
+          "releaseDate": "2026-12-11",
+          "targetUbr": 10253,
+          "title": "2026-12 Cumulative Update for Windows 11, version 26H2 for x64-based Systems (KB5143899) (26300.10253)"
         }
       ]
     },
@@ -176,7 +176,7 @@
       "name": "Windows 11 26H2",
       "updates": [
         {
-          "catalogId": "1b48149d-9e67-43ee-be95-bddd6bc383d1",
+          "catalogId": "ee5d1ba6-f53f-4e16-978d-ef58baf1cb4c",
           "files": [
             {
               "fileName": "windows11.0-kb5043080-arm64_df540a05f9b118e339c5520f4090bb5d450f090b.msu",
@@ -188,23 +188,23 @@
               "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/f263aa64-f367-42f0-9cad-328f342b93f7/public/windows11.0-kb5043080-arm64_df540a05f9b118e339c5520f4090bb5d450f090b.msu"
             },
             {
-              "fileName": "windows11.0-kb5143579-arm64_0ddd82dba09d3e963d76315afbc8394c548b6023.msu",
-              "kb": "KB5143579",
+              "fileName": "windows11.0-kb5143899-arm64_807419e9fe5246f329fcedc829b0ed6e271c495a.msu",
+              "kb": "KB5143899",
               "role": "target",
-              "sha1": "0ddd82dba09d3e963d76315afbc8394c548b6023",
-              "sha256": "516b2b1ada6274e04257494445e3c9feead43321f3138bcea136f0e3d98d5a60",
-              "size": 4599498045,
-              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/d95c6911-a65a-459c-8fea-464ca2865c12/public/windows11.0-kb5143579-arm64_0ddd82dba09d3e963d76315afbc8394c548b6023.msu"
+              "sha1": "807419e9fe5246f329fcedc829b0ed6e271c495a",
+              "sha256": "3a27ac515019f3bce919305d379b68d6392a58ca70788a6ed8b00eccf3f35b05",
+              "size": 4599410009,
+              "url": "https://catalog.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/9bf7937b-eea2-4fec-b349-d4dee459aa1e/public/windows11.0-kb5143899-arm64_807419e9fe5246f329fcedc829b0ed6e271c495a.msu"
             }
           ],
-          "kb": "KB5143579",
-          "releaseDate": "2026-12-10",
-          "targetUbr": 10251,
-          "title": "2026-12 Cumulative Update for Windows 11, version 26H2 for arm64-based Systems (KB5143579) (26300.10251)"
+          "kb": "KB5143899",
+          "releaseDate": "2026-12-11",
+          "targetUbr": 10253,
+          "title": "2026-12 Cumulative Update for Windows 11, version 26H2 for arm64-based Systems (KB5143899) (26300.10253)"
         }
       ]
     }
   ],
-  "generatedAt": "2026-12-11T18:57:09Z",
+  "generatedAt": "2026-12-12T19:19:58Z",
   "schema": 1
 }
