@@ -128,8 +128,10 @@ internal static class InstalledStatus
         var patterns = pattern.Split('|');
         return patterns.Any(p =>
         {
+            // Require {version} to start with a digit (optional 'v' prefix) so non-version suffixes
+            // like "Guest Additions" or "Auto Updater" never match.
             var regexPattern = Regex.Escape(p)
-                .Replace(@"\{version}", ".+?")
+                .Replace(@"\{version}", @"v?\d.*?")
                 .Replace(@"\{arch}", ".+?")
                 .Replace(@"\{locale}", ".+?");
             return Regex.IsMatch(input, $"^{regexPattern}$", RegexOptions.IgnoreCase);

@@ -485,6 +485,27 @@ public class InstalledAppsBuilderTests
     }
 
     [Fact]
+    public void Build_VirtualBoxGuestAdditions_LeavesCatalogIdNullEvenWhenWinGetCorrelatesIt()
+    {
+        var virtualBox = new ItemDefinition
+        {
+            Id = "external-app-virtualbox",
+            Name = "Oracle VirtualBox",
+            Description = "",
+            RegistryDisplayName = "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}",
+            WinGetPackageId = ["Oracle.VirtualBox"],
+        };
+        var apps = Build(
+            programs: [Program("Oracle VirtualBox Guest Additions", "Oracle VirtualBox Guest Additions 7.1.4")],
+            winGet: [new WinGetInstalledPackage("Oracle.VirtualBox", "Oracle VirtualBox", "7.1.4", "winget", null) { ProductCodes = ["Oracle VirtualBox Guest Additions"] }],
+            catalog: [virtualBox]);
+
+        var app = apps.Should().ContainSingle().Subject;
+        app.Name.Should().Be("Oracle VirtualBox Guest Additions 7.1.4");
+        app.CatalogId.Should().BeNull();
+    }
+
+    [Fact]
     public void Build_FrameworkResourceAndSystemPackages_AreLeftOut()
     {
         var apps = Build(store:

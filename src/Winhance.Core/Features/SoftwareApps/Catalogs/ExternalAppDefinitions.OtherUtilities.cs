@@ -176,7 +176,7 @@ public static partial class ExternalAppDefinitions
                         Id = "external-app-virtualbox",
                         Name = "Oracle VirtualBox",
                         Description = "Free and open-source virtualization software",
-                        RegistryDisplayName = "Oracle VirtualBox {version}",
+                        RegistryDisplayName = "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}",
                         GroupName = "Other Utilities",
                         WinGetPackageId = ["Oracle.VirtualBox"],
                         ChocoPackageId = "virtualbox",

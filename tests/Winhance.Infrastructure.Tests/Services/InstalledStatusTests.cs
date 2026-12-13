@@ -105,6 +105,21 @@ public class InstalledStatusTests
     }
 
     [Fact]
+    public void External_WinGetFalsePositiveOnVirtualBoxGuestAdditions_IsRejectedWhenFingerprintDisagrees()
+    {
+        var virtualBox = External("external-app-virtualbox", "Oracle VirtualBox", ["Oracle.VirtualBox"]) with
+        {
+            RegistryDisplayName = "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}",
+        };
+
+        ExternalStatus(
+            Sources(
+                winGet: ["Oracle.VirtualBox"],
+                entries: [Entry("Oracle VirtualBox Guest Additions", "Oracle VirtualBox Guest Additions 7.1.4")]),
+            virtualBox)["external-app-virtualbox"].Should().BeFalse();
+    }
+
+    [Fact]
     public void External_AppxPackage_IsInstalledViaAppX()
     {
         var app = Appx("ext-store", "Contoso.App");
@@ -241,6 +256,15 @@ public class InstalledStatusTests
     [InlineData("GIMP 3.0.8-2", "Audacity {version}", false)]
     [InlineData("Microsoft .NET Runtime - 5.0.17 (x64)", "Microsoft .NET Runtime - 3.1.{version} ({arch})|Microsoft .NET Core Runtime - 3.1.{version} ({arch})", false)]
     [InlineData("Microsoft Visual C++ 2013 Redistributable (x64) - 12.0.30501", "Microsoft Visual C++ 2015-2022 Redistributable (x64) - {version}|Microsoft Visual C++ v14 Redistributable (x64) - {version}", false)]
+    [InlineData("WizTree v4.23", "WizTree {version}", true)]
+    [InlineData("TreeSize Free V4.7.2", "TreeSize Free {version}", true)]
+    [InlineData("Java 8 Update 431 (64-bit)", "Java {version}", true)]
+    [InlineData("Oracle VirtualBox 7.1.4", "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}", true)]
+    [InlineData("Oracle VM VirtualBox 7.0.20", "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}", true)]
+    [InlineData("Oracle VirtualBox Guest Additions 7.1.4", "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}", false)]
+    [InlineData("Oracle VM VirtualBox Guest Additions 7.0.20", "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}", false)]
+    [InlineData("Java Auto Updater", "Java {version}", false)]
+    [InlineData("CCleaner Browser", "CCleaner {version}", false)]
     [InlineData("", "Foo {version}", false)]
     public void MatchesPattern_ReturnsExpected(string input, string pattern, bool expected)
     {

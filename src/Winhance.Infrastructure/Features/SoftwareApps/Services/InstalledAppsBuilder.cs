@@ -83,12 +83,22 @@ internal static class InstalledAppsBuilder
             || (winGet?.SourceName == WinGetSources.MsStore
                 && string.Equals(d.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase)));
 
-    private static bool MatchesProgram(ItemDefinition definition, UninstallEntry entry, WinGetInstalledPackage? winGet) =>
-        (winGet?.SourceName is not null
+    private static bool MatchesProgram(ItemDefinition definition, UninstallEntry entry, WinGetInstalledPackage? winGet)
+    {
+        if (InstalledStatus.MatchesUninstallEntry(definition, entry))
+            return true;
+
+        // When a definition specifies a registry fingerprint, a WinGet ProductCode match alone must
+        // not attach the catalog id if the entry's DisplayName/KeyName disagrees (e.g. Guest Additions).
+        var hasFingerprint = !string.IsNullOrEmpty(definition.RegistryDisplayName) || !string.IsNullOrEmpty(definition.RegistrySubKeyName);
+        if (hasFingerprint)
+            return false;
+
+        return winGet?.SourceName is not null
             && (definition.WinGetPackageId?.Contains(winGet.Id, StringComparer.OrdinalIgnoreCase) == true
                 || (winGet.SourceName == WinGetSources.MsStore
-                    && string.Equals(definition.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase))))
-        || InstalledStatus.MatchesUninstallEntry(definition, entry);
+                    && string.Equals(definition.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase)));
+    }
 
     // An app Chocolatey installed takes its update from Chocolatey: winget updating it behind Chocolatey's back leaves
     // choco's own record on the old version. A winget update is checked against winget's own installed version and
