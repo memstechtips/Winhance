@@ -143,7 +143,6 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
         RebuildSections();
     }
 
-    // UpdatesAvailable is External Software's filter; here it lists everything.
     [ObservableProperty]
     public partial AppFilter Filter { get; set; }
 
@@ -245,12 +244,13 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
     private void RebuildSections()
     {
         IReadOnlyList<AppCategory> rebuilt = !IsInitialized ? [] :
-        [
+        new[]
+        {
             Section("Apps", SectionAppsHeader, Icon.Apps,
                 a => string.IsNullOrEmpty(a.Definition.CapabilityName) && string.IsNullOrEmpty(a.Definition.OptionalFeatureName)),
             Section("Capabilities", SectionCapabilitiesHeader, Icon.PuzzlePiece, a => !string.IsNullOrEmpty(a.Definition.CapabilityName)),
             Section("OptionalFeatures", SectionOptionalFeaturesHeader, Icon.StarSettings, a => !string.IsNullOrEmpty(a.Definition.OptionalFeatureName)),
-        ];
+        }.Where(s => s.Apps.Count > 0).ToList();
         if (!AppCategory.SameLayout(Sections, rebuilt))
             Sections = rebuilt;
     }
@@ -262,7 +262,13 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
     {
         if (obj is AppItemViewModel app)
         {
-            return (Filter != AppFilter.Installed || app.IsInstalled)
+            var passesFilter = Filter switch
+            {
+                AppFilter.Installed => app.IsInstalled,
+                AppFilter.UpdatesAvailable => app.HasUpdate,
+                _ => true,
+            };
+            return passesFilter
                 && SearchHelper.MatchesSearchTerm(SearchText, app.Name, app.Description, app.Id);
         }
         return true;
@@ -424,29 +430,35 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
         }
     }
 
-    private void Apply(InstalledAppsScan scan) => ChangeSelection(() =>
+    private void Apply(InstalledAppsScan scan)
     {
-        using (ItemsView.DeferRefresh())
+        ChangeSelection(() =>
         {
-            foreach (var item in Items)
+            using (ItemsView.DeferRefresh())
             {
-                if (scan.Status.TryGetValue(item.Definition.Id, out var isInstalled))
-                    item.IsInstalled = isInstalled;
-            }
-        }
+                foreach (var item in Items)
+                {
+                    if (scan.Status.TryGetValue(item.Definition.Id, out var isInstalled))
+                        item.IsInstalled = isInstalled;
+                }
 
-        if (scan.UpdatesKnown)
-        {
-            UpdatesReadUtc = DateTime.UtcNow;
-            var byCatalogId = scan.Apps.Where(app => app.CatalogId is not null).ToLookup(app => app.CatalogId!);
-            foreach (var item in UpdatableItems.ToList())
-            {
-                var found = WindowsAppUpdate.Pick(byCatalogId[item.Id]);
-                item.Installed = WindowsAppUpdate.Applies(found) ? found : null;
-                item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+                if (scan.UpdatesKnown)
+                {
+                    UpdatesReadUtc = DateTime.UtcNow;
+                    var byCatalogId = scan.Apps.Where(app => app.CatalogId is not null).ToLookup(app => app.CatalogId!);
+                    foreach (var item in UpdatableItems.ToList())
+                    {
+                        var found = WindowsAppUpdate.Pick(byCatalogId[item.Id]);
+                        item.Installed = WindowsAppUpdate.Applies(found) ? found : null;
+                        item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+                    }
+                }
+
+                ItemsView.RefreshFilter();
             }
-        }
-    });
+        });
+        RebuildSections();
+    }
 
     // The apps only: no capability or optional feature is asked for, so DISM does not run. The tray's refresh.
     public Task<bool> RefreshUpdatesAsync() => ScanAsync(UpdatableItems.Select(item => item.Definition).ToList());
@@ -759,7 +771,11 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
             foreach (var item in Items)
                 item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
 
-            ItemsView.RefreshFilter();
+            using (ItemsView.DeferRefresh())
+            {
+                ItemsView.RefreshFilter();
+            }
+            RebuildSections();
         });
     }
 

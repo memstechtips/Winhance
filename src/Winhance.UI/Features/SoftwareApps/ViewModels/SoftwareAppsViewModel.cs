@@ -33,7 +33,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     private static readonly string[] ModeProperties =
     [
         nameof(IsBuilderModeActive), nameof(IsInstallAccent), nameof(IsRemoveAccent), nameof(BuilderWindowsAppsBannerText),
-        nameof(BuilderExternalAppsBannerText),
+        nameof(BuilderExternalAppsBannerText), nameof(CanFilterUpdates),
     ];
 
     private readonly ILocalizationService _localizationService;
@@ -48,6 +48,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     private readonly AppUpdateMonitor _updateMonitor;
     private bool _isSubscribed;
     private WinhanceMode _lastMode;
+    private AppFilter _savedFilter;
 
     public SoftwareAppsViewModel(
         WindowsAppsViewModel windowsAppsViewModel,
@@ -96,6 +97,8 @@ public partial class SoftwareAppsViewModel : BaseViewModel
 
     // A config review chooses an action for the ticked apps instead of running one.
     public bool IsActionButtonVisible => !IsInReviewMode;
+
+    public bool CanFilterUpdates => _applicationModeService.Capabilities().AppliesToSystem;
 
     [ObservableProperty]
     public partial string SearchText { get; set; }
@@ -345,16 +348,17 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     public bool IsFilterInstalled => CurrentFilter == AppFilter.Installed;
     public bool IsFilterUpdates => CurrentFilter == AppFilter.UpdatesAvailable;
 
-    // All and Installed apply to both tabs and are remembered. Updates available exists on External Software only and
-    // lasts for the session, so Windows Apps keeps the filter it had.
+    // All and Installed apply to both tabs and are remembered. Updates available applies to both tabs for the session
+    // only, so _savedFilter keeps the remembered non-updates filter for mode switches.
     // The saved filter is restored first, so a later first load of either tab cannot overwrite this choice with it.
     public void SetFilter(AppFilter value)
     {
         EnsureSubscriptions();
+        WindowsAppsViewModel.Filter = value;
         ExternalAppsViewModel.Filter = value;
         if (value != AppFilter.UpdatesAvailable)
         {
-            WindowsAppsViewModel.Filter = value;
+            _savedFilter = value;
             _userPreferencesService.SetPreferenceAsync(UserPreferenceKeys.SoftwareAppsFilter, value.ToString()).FireAndForget(_logService);
         }
         NotifyFilterChanged();
@@ -502,11 +506,12 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         WindowsAppsViewModel.AuthorsIntent = capabilities.AuthorsIntent;
         ExternalAppsViewModel.AuthorsIntent = capabilities.AuthorsIntent;
 
-        // Updates are this PC's, so a mode that picks apps for a file goes back to the remembered filter, which Windows
-        // Apps still holds.
-        if (!capabilities.AppliesToSystem && ExternalAppsViewModel.Filter == AppFilter.UpdatesAvailable)
+        // Updates are this PC's, so a mode that picks apps for a file goes back to the remembered filter.
+        if (!capabilities.AppliesToSystem && (WindowsAppsViewModel.Filter == AppFilter.UpdatesAvailable
+            || ExternalAppsViewModel.Filter == AppFilter.UpdatesAvailable))
         {
-            ExternalAppsViewModel.Filter = WindowsAppsViewModel.Filter;
+            WindowsAppsViewModel.Filter = _savedFilter;
+            ExternalAppsViewModel.Filter = _savedFilter;
             NotifyFilterChanged();
         }
 
@@ -580,9 +585,9 @@ public partial class SoftwareAppsViewModel : BaseViewModel
             ? nameof(AppFilter.Installed)
             : nameof(AppFilter.All);
         var savedFilter = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsFilter, legacyFilter);
-        var filter = savedFilter == nameof(AppFilter.Installed) ? AppFilter.Installed : AppFilter.All;
-        WindowsAppsViewModel.Filter = filter;
-        ExternalAppsViewModel.Filter = filter;
+        _savedFilter = savedFilter == nameof(AppFilter.Installed) ? AppFilter.Installed : AppFilter.All;
+        WindowsAppsViewModel.Filter = _savedFilter;
+        ExternalAppsViewModel.Filter = _savedFilter;
         NotifyFilterChanged();
 
         WindowsAppsViewModel.PropertyChanged += ChildViewModel_PropertyChanged;
@@ -787,6 +792,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         if (externalLoaded && !ExternalAppsViewModel.HasUpdates && WindowsAppsViewModel.HasUpdates)
         {
             IsWindowsAppsTabSelected = true;
+            SetFilter(AppFilter.UpdatesAvailable);
             return;
         }
 
@@ -805,9 +811,6 @@ public partial class SoftwareAppsViewModel : BaseViewModel
             || ExternalAppsViewModel.HasUpdates || !WindowsAppsViewModel.HasUpdates)
             return;
 
-        // Windows Apps holds the remembered filter, which External Software gets back when it is left.
-        ExternalAppsViewModel.Filter = WindowsAppsViewModel.Filter;
-        NotifyFilterChanged();
         IsWindowsAppsTabSelected = true;
     }
 

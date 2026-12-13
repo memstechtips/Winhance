@@ -975,6 +975,31 @@ public class SoftwareAppsViewModelTests
     }
 
     [Fact]
+    public async Task ShowAppUpdates_WhenOnlyWindowsAppsHasUpdates_OpensWindowsAppsWithTheUpdatesFilterOn()
+    {
+        var sut = CreateSut();
+        var winApp = WindowsAppRow(sut);
+        winApp.IsInstalled = true;
+        winApp.Installed = new InstalledApp("key:clipchamp", "Clipchamp", InstalledAppKind.StoreApp)
+        {
+            Version = "1.0", AvailableVersion = "2.0", UpdateVia = PackageSources.MsStore, CatalogId = "clipchamp",
+        };
+
+        sut.ShowAppUpdates();
+        await sut.InitializeExternalAppsAsync();
+
+        sut.IsWindowsAppsTabSelected.Should().BeTrue();
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
+        sut.IsFilterUpdates.Should().BeTrue();
+
+        sut.ShowAppUpdates();
+
+        sut.IsWindowsAppsTabSelected.Should().BeTrue();
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
+        sut.IsFilterUpdates.Should().BeTrue();
+    }
+
+    [Fact]
     public void ModeChanged_WhenEnteringBuilder_SwapsTheUpdatesFilterForTheSavedOne()
     {
         _userPreferencesService.Setup(u => u.GetPreference(UserPreferenceKeys.SoftwareAppsFilter, It.IsAny<string>()))
@@ -985,9 +1010,31 @@ public class SoftwareAppsViewModelTests
         GivenBuilder(BuilderTarget.Config);
         _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
 
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.Installed);
         sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.Installed);
         sut.IsFilterUpdates.Should().BeFalse();
         sut.IsFilterInstalled.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CanFilterUpdates_TracksWhetherModeAppliesToSystem()
+    {
+        var sut = CreateSut();
+        sut.SetFilter(AppFilter.All);
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        sut.CanFilterUpdates.Should().BeTrue();
+
+        GivenBuilder(BuilderTarget.Config);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        sut.CanFilterUpdates.Should().BeFalse();
+        changed.Should().Contain(nameof(sut.CanFilterUpdates));
+
+        _applicationModeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.ConfigReview);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        sut.CanFilterUpdates.Should().BeFalse();
     }
 
     [Fact]
@@ -1113,23 +1160,28 @@ public class SoftwareAppsViewModelTests
     }
 
     [Fact]
-    public void SetFilter_WithUpdatesAvailable_FiltersExternalSoftwareOnlyAndDoesNotSaveIt()
+    public void SetFilter_WithUpdatesAvailable_FiltersBothTabsAndDoesNotSaveIt()
     {
         var sut = CreateSut();
         sut.SetFilter(AppFilter.Installed);
-        sut.SelectExternalAppsTab();
+        sut.SelectWindowsAppsTab();
 
         sut.SetFilter(AppFilter.UpdatesAvailable);
 
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
         sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
-        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.Installed);
         sut.IsFilterUpdates.Should().BeTrue();
         _userPreferencesService.Verify(u => u.SetPreferenceAsync(UserPreferenceKeys.SoftwareAppsFilter, "UpdatesAvailable"), Times.Never);
 
-        sut.SelectWindowsAppsTab();
+        sut.SelectExternalAppsTab();
+        sut.IsFilterUpdates.Should().BeTrue();
 
+        GivenBuilder(BuilderTarget.Config);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.Installed);
+        sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.Installed);
         sut.IsFilterInstalled.Should().BeTrue();
-        sut.IsFilterUpdates.Should().BeFalse();
     }
 
     [Fact]

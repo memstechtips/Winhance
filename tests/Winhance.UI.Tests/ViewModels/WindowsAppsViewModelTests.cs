@@ -43,7 +43,7 @@ public class WindowsAppsViewModelTests
             .ReturnsAsync(new InstalledAppsScan([], true, new Dictionary<string, bool>()));
     }
 
-    private WindowsAppsViewModel CreateSut(IAppIconResolver? iconResolver = null) => new(
+    private WindowsAppsViewModel CreateSut(IAppIconResolver? iconResolver = null, IIgnoredAppUpdatesService? ignoredAppUpdates = null) => new(
         _windowsAppsService.Object,
         _installedAppsService.Object,
         _appInstallationService.Object,
@@ -54,7 +54,8 @@ public class WindowsAppsViewModelTests
         _localizationService.Object,
         _dispatcherService.Object,
         _themeService.Object,
-        iconResolver);
+        iconResolver,
+        ignoredAppUpdates);
 
     private ItemDefinition CreateTestItem(string id, string name = "Test App",
         string[]? appxPackageName = null, bool isInstalled = false) => new()
@@ -767,6 +768,69 @@ public class WindowsAppsViewModelTests
     }
 
     [Fact]
+    public async Task Filter_UpdatesAvailable_ListsOnlyAppsWithUpdatesAndDropsEmptySections()
+    {
+        var items = new List<ItemDefinition>
+        {
+            CreateTestItem("store", "Microsoft Store"),
+            CreateTestItem("calc", "Calculator"),
+            CreateTestItem("cap", "Capability", appxPackageName: []) with { CapabilityName = "Cap~~~~" },
+            CreateTestItem("feature", "Feature", appxPackageName: []) with { OptionalFeatureName = "Feature" },
+        };
+        var sut = await LoadedWithScanAsync(items, Row("store", "1.0", "2.0"), Row("calc", "1.0", null));
+
+        sut.Filter = AppFilter.UpdatesAvailable;
+
+        AppIds(sut).Should().Equal("store");
+        sut.Sections.Select(s => s.GroupName).Should().Equal("Apps");
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("store");
+    }
+
+    [Fact]
+    public async Task RefreshUpdatesAsync_WithUpdatesAvailableFilter_DropsUpdatedAppFromItemsViewAndSections()
+    {
+        var store = CreateTestItem("store", "Microsoft Store");
+        var sut = await LoadedWithScanAsync([store], Row("store", "1.0", "2.0"));
+        sut.Filter = AppFilter.UpdatesAvailable;
+        AppIds(sut).Should().Equal("store");
+
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.Windows, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan([Row("store", "2.0", null)], true, new Dictionary<string, bool> { ["store"] = true }));
+
+        await sut.RefreshUpdatesAsync();
+
+        sut.Sections.Should().BeEmpty();
+        sut.ItemsView.Cast<AppItemViewModel>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task OnIgnoredAppUpdatesChanged_WithUpdatesAvailableFilter_RefreshesItemsViewAndSections()
+    {
+        var ignored = new Mock<IIgnoredAppUpdatesService>();
+        var isIgnored = false;
+        ignored.Setup(i => i.IsIgnored(It.IsAny<string?>(), It.IsAny<string?>())).Returns(() => isIgnored);
+        _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync(new List<ItemDefinition> { CreateTestItem("store", "Microsoft Store") });
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), It.IsAny<StatusRules>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan([Row("store", "1.0", "2.0")], true, new Dictionary<string, bool> { ["store"] = true }));
+        var sut = CreateSut(ignoredAppUpdates: ignored.Object);
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+        sut.Filter = AppFilter.UpdatesAvailable;
+        AppIds(sut).Should().Equal("store");
+
+        isIgnored = true;
+        ignored.Raise(i => i.Changed += null, EventArgs.Empty);
+
+        sut.Sections.Should().BeEmpty();
+        sut.ItemsView.Cast<AppItemViewModel>().Should().BeEmpty();
+
+        isIgnored = false;
+        ignored.Raise(i => i.Changed += null, EventArgs.Empty);
+
+        AppIds(sut).Should().Equal("store");
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("store");
+    }
+
+    [Fact]
     public async Task Sections_SplitAppsCapabilitiesAndOptionalFeatures_UnderLocalizedHeaders()
     {
         _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync(new List<ItemDefinition>
@@ -792,7 +856,7 @@ public class WindowsAppsViewModelTests
         await sut.LoadAppsAndCheckInstallationStatusAsync();
         var loaded = sut.Sections;
 
-        sut.Filter = AppFilter.UpdatesAvailable;
+        sut.Filter = AppFilter.All;
         sut.SortMode = AppSortMode.NameAsc;
         await sut.RecheckInstallationStatusAsync();
 

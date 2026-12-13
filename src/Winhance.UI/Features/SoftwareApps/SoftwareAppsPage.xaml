@@ -1000,7 +1000,7 @@
                         <RadioMenuFlyoutItem GroupName="AppsFilter"
                                              Text="{x:Bind ViewModel.FilterUpdatesText, Mode=OneWay}"
                                              IsChecked="{x:Bind ViewModel.IsFilterUpdates, Mode=OneWay}"
-                                             Visibility="{x:Bind ViewModel.IsExternalAppsTabSelected, Mode=OneWay}"
+                                             Visibility="{x:Bind ViewModel.CanFilterUpdates, Mode=OneWay}"
                                              Click="FilterUpdates_Click"/>
                         <MenuFlyoutSeparator/>
                         <MenuFlyoutItem x:Name="ExportListMenuItem"
