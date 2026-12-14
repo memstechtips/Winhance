@@ -7,9 +7,9 @@ public sealed record Setting
     public required string Id { get; init; }                         // the contract: configs + loc keys key off this
     public required Display Display { get; init; }
 
-    public IReadOnlyList<PowerContext> Contexts { get; init; } = new[] { PowerContext.Always };
-    public IReadOnlyList<Target> Targets { get; init; } = System.Array.Empty<Target>();
-    public IReadOnlyList<SettingState> States { get; init; } = System.Array.Empty<SettingState>();
+    public IReadOnlyList<PowerContext> Contexts { get; init; } = [PowerContext.Always];
+    public IReadOnlyList<Target> Targets { get; init; } = [];
+    public IReadOnlyList<SettingState> States { get; init; } = [];
 
     public Numeric? Numeric { get; init; }
 
@@ -22,15 +22,15 @@ public sealed record Setting
     // A Selection's presets spelled out as typed fields, one per target key, in rows (one DNS server per row): picking
     // a preset fills them, and typing a value no preset has is the Custom state. Edited behind the card's pencil and
     // applied together.
-    public IReadOnlyList<IReadOnlyList<Field>> Fields { get; init; } = System.Array.Empty<IReadOnlyList<Field>>();
+    public IReadOnlyList<IReadOnlyList<Field>> Fields { get; init; } = [];
 
     // The Action mechanism: a stateless one-shot whose Effects run on click. Empty for every detected setting -
     // toggles and selections carry their effects per state.
-    public IReadOnlyList<Effect> Effects { get; init; } = System.Array.Empty<Effect>();
+    public IReadOnlyList<Effect> Effects { get; init; } = [];
 
     // Scripts for what no state carries. The answer file fills their placeholders ({{value}}, {{servers}}) from the
     // choice and runs them on the new install; a script-only Selection also runs them live for a Custom value.
-    public IReadOnlyList<ScriptEffect> CustomStateScripts { get; init; } = System.Array.Empty<ScriptEffect>();
+    public IReadOnlyList<ScriptEffect> CustomStateScripts { get; init; } = [];
 
     public IStateDetector? Detector { get; init; }
 

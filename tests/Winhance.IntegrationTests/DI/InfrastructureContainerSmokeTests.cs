@@ -39,7 +39,6 @@ public class InfrastructureContainerSmokeTests
     [InlineData(typeof(IComboBoxResolver))]
     [InlineData(typeof(ISettingApplicationService))]
     [InlineData(typeof(IConfigImportState))]
-    [InlineData(typeof(IInitializationService))]
     [InlineData(typeof(IScheduledTaskService))]
     [InlineData(typeof(IScheduledTaskStateService))]
     [InlineData(typeof(IVersionService))]

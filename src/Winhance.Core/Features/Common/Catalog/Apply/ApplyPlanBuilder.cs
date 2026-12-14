@@ -30,8 +30,8 @@ public static class ApplyPlanBuilder
 
         foreach (var target in setting.Targets)
         {
-            if (build is { } b && target.AppliesTo.Count > 0 && !target.AppliesTo.Any(r => r.Contains(b)))
-                continue; // target not live on this build
+            if (build is { } b && !target.IsActiveOn(b))
+                continue;
 
             switch (target)
             {
@@ -57,60 +57,30 @@ public static class ApplyPlanBuilder
                         var sv = resetWrites && !resetNamed && RegTarget.IsPolicyPath(path) ? StateValue.Absent : declared;
                         if (reg.PerNetworkInterface || reg.PerMonitor)
                         {
-                            // Expand-and-write-each: enumerate the parent key's sub-keys and apply the same write to
-                            // each. Enumeration is deferred to the writer; emit the per-sub-key intent.
-                            if (sv.DeleteOnWrite)
-                                ops.Add(new RegistryPerSubkeyDeleteOp(reg, path));
-                            else if (sv.WritePayload is { } subPayload)
-                                ops.Add(new RegistryPerSubkeyWriteOp(reg, path, subPayload));
+                            if (sv.DeleteOnWrite) ops.Add(new RegistryPerSubkeyDeleteOp(reg, path));
+                            else if (sv.WritePayload is { } subPayload) ops.Add(new RegistryPerSubkeyWriteOp(reg, path, subPayload));
                         }
                         else if (reg.CompositeStringKey is { } compositeKey)
-                        {
-                            // Set (or remove, when the payload is null) one sub-key inside the packed string;
-                            // the read-merge-write of the other sub-keys happens in the writer.
                             ops.Add(new RegistryCompositeSetOp(reg, path, compositeKey, sv.WritePayload?.ToString()));
-                        }
                         else if (reg.BitMask is { } bitMask && reg.ByteIndex is { } bitByteIndex)
-                        {
-                            // Surgical bit edit within a REG_BINARY byte: the payload's truthiness is the bit state.
-                            bool setBit = sv.WritePayload is { } bp && Convert.ToBoolean(bp);
-                            ops.Add(new RegistryBitSetOp(reg, path, bitByteIndex, bitMask, setBit));
-                        }
+                            ops.Add(new RegistryBitSetOp(reg, path, bitByteIndex, bitMask, BoolPayload(sv)));
                         else if (reg.ByteOnly && reg.ByteIndex is { } byteIndex)
-                        {
-                            // Single-byte overwrite within a REG_BINARY value: the payload is the byte to write.
-                            byte value = sv.WritePayload is { } yp ? Convert.ToByte(yp) : (byte)0;
-                            ops.Add(new RegistryByteSetOp(reg, path, byteIndex, value));
-                        }
+                            ops.Add(new RegistryByteSetOp(reg, path, byteIndex, sv.WritePayload is { } yp ? Convert.ToByte(yp) : (byte)0));
                         else if (reg.ListItem is { } listItem)
-                        {
-                            // Adds or removes one entry; the writer keeps every other entry in the list.
-                            bool present = sv.WritePayload is { } lp && Convert.ToBoolean(lp);
-                            ops.Add(new RegistryListItemSetOp(reg, path, reg.ListPrefix, listItem, present));
-                        }
+                            ops.Add(new RegistryListItemSetOp(reg, path, reg.ListPrefix, listItem, BoolPayload(sv)));
                         else if (reg.StringFlagMask is { } flagMask)
-                        {
-                            // Surgical flag edit within a decimal-string flags value: payload truthiness = flag state.
-                            bool setFlag = sv.WritePayload is { } fp && Convert.ToBoolean(fp);
-                            ops.Add(new RegistryStringFlagSetOp(reg, path, flagMask, reg.StringFlagAbsentBase, setFlag));
-                        }
+                            ops.Add(new RegistryStringFlagSetOp(reg, path, flagMask, reg.StringFlagAbsentBase, BoolPayload(sv)));
                         else
                         {
-                            // Plain value path. A lockable target (LockWhenValue set) is unlocked before the write
-                            // and re-locked after, but only when the written value is the protective LockWhenValue.
-                            if (reg.LockWhenValue is not null)
-                                ops.Add(new RegistryUnlockKeyOp(reg, path));
-                            if (sv.DeleteOnWrite)
-                                ops.Add(new RegistryDeleteOp(reg, path));
+                            if (reg.LockWhenValue is not null) ops.Add(new RegistryUnlockKeyOp(reg, path));
+                            if (sv.DeleteOnWrite) ops.Add(new RegistryDeleteOp(reg, path));
                             else if (sv.WritePayload is { } payload)
                             {
                                 ops.Add(new RegistryWriteOp(reg, path, payload));
                                 if (reg.LockWhenValue is { } lockVal && Convert.ToInt64(payload) == lockVal)
                                     ops.Add(new RegistryLockKeyOp(reg, path));
                             }
-                            else if (sv.AcceptsAnyPresent)
-                                ops.Add(new RegistryEnsureKeyOp(reg, path));
-                            // else: nothing concrete to write (defensive; the validator should prevent this)
+                            else if (sv.AcceptsAnyPresent) ops.Add(new RegistryEnsureKeyOp(reg, path));
                         }
                     }
                     break;
@@ -138,12 +108,13 @@ public static class ApplyPlanBuilder
             && DnsServers(setting, key => state.Set.GetValueOrDefault(key)?.WritePayload) is { } servers)
             ops.Add(new DnsSetOp(servers));
 
-        // Effects run after the registry/task state is in place.
         foreach (var effect in state.Effects)
             ops.Add(new EffectOp(effect));
 
         return ops;
     }
+
+    private static bool BoolPayload(StateValue sv) => sv.WritePayload is { } p && Convert.ToBoolean(p);
 
     // Synthesizes a transient state mapping each captured ValueName to a write (or a delete for a null value); registry
     // targets only - the resolver gates this to pure registry selections.
@@ -229,7 +200,7 @@ public static class ApplyPlanBuilder
         var ops = new List<ApplyOp>();
         foreach (var target in setting.Targets)
         {
-            if (build is { } b && target.AppliesTo.Count > 0 && !target.AppliesTo.Any(r => r.Contains(b)))
+            if (build is { } b && !target.IsActiveOn(b))
                 continue;
             if (target is not RegTarget reg || reg.ReadOnly)
                 continue;

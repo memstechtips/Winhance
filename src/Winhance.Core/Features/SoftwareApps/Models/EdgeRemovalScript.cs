@@ -65,31 +65,7 @@ param([string]$Image = '',
       [string]$SystemRoot = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet',
       [string]$UserRoot = 'HKEY_CURRENT_USER')
 
-If (-not $Image -and !([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]'Administrator')) {
-    Try { Start-Process PowerShell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File ""{0}""' -f $PSCommandPath) -Verb RunAs }
-    Catch { Write-Host 'Failed to run as Administrator. Please rerun with elevated privileges.' }
-    Exit
-}
-
-" + (removeWebView2 ? FullModeLine : "$RemoveWebView2 = $false") + @"
-
-$Offline = $Image -ne ''
-$logFolder = 'C:\ProgramData\Winhance\Logs'
-$logFile = ""$logFolder\EdgeRemovalLog.txt""
-$logHint = if ($Offline) { '' } else { "" See $logFile for details."" }
-if (-not $Offline) { New-Item -ItemType Directory -Path $logFolder -Force | Out-Null }
-
-function Write-Log([string]$Message) {
-    if ($Offline) { Write-Host $Message; return }
-    $timestamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-    if ((Test-Path $logFile) -and (Get-Item $logFile).Length -gt 512000) {
-        Remove-Item $logFile -Force -ErrorAction SilentlyContinue
-        ""$timestamp - Log rotated - previous log exceeded 500KB"" | Out-File -FilePath $logFile
-    }
-    ""$timestamp - $Message"" | Out-File -FilePath $logFile -Append
-    Write-Host $Message
-}
-
+" + RemovalScriptPreamble.ElevationAndLogging("EdgeRemovalLog.txt", "\r\n\r\n" + (removeWebView2 ? FullModeLine : "$RemoveWebView2 = $false") + "\r\n", includeLogHint: true) + @"
 function Invoke-Reg { reg.exe @args 2>&1 | Out-Null }
 
 $root = if ($Offline) { $Image.TrimEnd('\') } else { $env:SystemDrive }
@@ -192,10 +168,9 @@ function Remove-EdgeShortcuts {
 
 function Install-EdgeProtocolRedirect {
     Write-Log 'Installing Edge protocol redirect using OpenWebSearch'
-    $scriptsDir = $owsDir
-    New-Item -ItemType Directory -Path $scriptsDir -Force -ErrorAction SilentlyContinue | Out-Null
+    New-Item -ItemType Directory -Path $owsDir -Force -ErrorAction SilentlyContinue | Out-Null
 
-    $stubTargetPath = ""$scriptsDir\ie_to_edge_stub.exe""
+    $stubTargetPath = ""$owsDir\ie_to_edge_stub.exe""
     if (!(Test-Path $stubTargetPath)) {
         Write-Log ""Warning: ie_to_edge_stub.exe not found at $stubTargetPath (should have been copied before Edge removal)""
         return
@@ -631,21 +606,15 @@ if (-not $Offline -and -not (Test-ChromiumEdgeInstalled)) {
 
 if (-not $Offline) {
     Write-Log 'Checking for Edge scheduled tasks'
-    try {
-        foreach ($task in Get-ScheduledTask -TaskName '*Edge*' -ErrorAction SilentlyContinue) {
-            # EdgeUpdate's own tasks keep WebView2 updated unless WebView2 is being removed too
-            if ($task.TaskName -eq 'EdgeRemoval' -or ($task.TaskName -like ""MicrosoftEdgeUpdate*"" -and -not $RemoveWebView2)) {
-                Write-Log ""Skipping task: $($task.TaskName)""
-                continue
-            }
-            try {
-                Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction SilentlyContinue
-                Write-Log ""Deleted scheduled task: $($task.TaskName)""
-            }
-            catch { Write-Log ""Failed to delete scheduled task: $($task.TaskName) - $($_.Exception.Message)"" }
+    foreach ($task in Get-ScheduledTask -TaskName '*Edge*' -ErrorAction SilentlyContinue) {
+        # EdgeUpdate's own tasks keep WebView2 updated unless WebView2 is being removed too
+        if ($task.TaskName -eq 'EdgeRemoval' -or ($task.TaskName -like ""MicrosoftEdgeUpdate*"" -and -not $RemoveWebView2)) {
+            Write-Log ""Skipping task: $($task.TaskName)""
+            continue
         }
+        Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction SilentlyContinue
+        Write-Log ""Deleted scheduled task: $($task.TaskName)""
     }
-    catch { Write-Log ""Failed to check scheduled tasks: $($_.Exception.Message)"" }
 }
 
 Write-Log ""Done.$logHint""

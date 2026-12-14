@@ -18,22 +18,7 @@ public class StringOrStringArrayConverter : JsonConverter<string[]?>
         }
 
         if (reader.TokenType == JsonTokenType.StartArray)
-        {
-            var list = new List<string>();
-            while (reader.Read())
-            {
-                if (reader.TokenType == JsonTokenType.EndArray)
-                    break;
-
-                if (reader.TokenType == JsonTokenType.String)
-                {
-                    var item = reader.GetString();
-                    if (item != null)
-                        list.Add(item);
-                }
-            }
-            return list.ToArray();
-        }
+            return [.. JsonSerializer.Deserialize<string?[]>(ref reader, options)?.OfType<string>() ?? []];
 
         throw new JsonException($"Unexpected token type {reader.TokenType} when reading string array.");
     }

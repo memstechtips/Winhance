@@ -7,10 +7,12 @@ namespace Winhance.Core.Features.Common.Catalog;
 // an OS-specific mechanism.
 public abstract record Target(string Key)
 {
-    public IReadOnlyList<BuildRange> AppliesTo { get; init; } = System.Array.Empty<BuildRange>();
+    public IReadOnlyList<BuildRange> AppliesTo { get; init; } = [];
 
     // What a keyed selection's target writes for the chosen key; Key for every other setting.
     public OptionValue From { get; init; }
+
+    public bool IsActiveOn(WinBuild build) => AppliesTo.Count == 0 || AppliesTo.Any(r => r.Contains(build));
 }
 
 // Multiple Paths = a mirror (write all, read the first non-null).

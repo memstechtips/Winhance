@@ -34,9 +34,6 @@ internal sealed class OfflineServicingService(
     internal static string StagingWimFor(string workingDirectory, IFileSystemService files) =>
         files.CombinePath(MountRootFor(workingDirectory, files), "WinhanceMount.wim");
 
-    public bool HasStagedItems(string workingDirectory) =>
-        DriverStaging.IsStaged(files, workingDirectory) || UpdateStaging.IsStaged(files, workingDirectory);
-
     // DISM refuses a mount folder off a fixed drive ("mount to a volume on a fixed drive", for a share and a mapped
     // letter alike) and on FAT32 ("does not support reparse points"), measured on 26H2. A root it cannot read gets
     // the benefit of the doubt: the mount itself still falls back to setup if it fails.

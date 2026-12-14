@@ -7,8 +7,6 @@ namespace Winhance.Core.Features.WimUtil.Interfaces;
 // cannot go in stays staged with its answer-file step, so Setup does it instead.
 public interface IOfflineServicingService
 {
-    bool HasStagedItems(string workingDirectory);
-
     bool CanMountFor(string workingDirectory);
 
     // The phases ServiceAsync will run for this request, in order; reads the working folder but changes nothing.

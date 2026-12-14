@@ -11,32 +11,29 @@ public static class OtherInstalledItem
 {
     public const string GroupName = "Other Installed Apps";
 
-    public static ItemDefinition Create(InstalledApp app) => app.Kind == InstalledAppKind.StoreApp
-        ? new ItemDefinition
+    public static ItemDefinition Create(InstalledApp app)
+    {
+        var item = new ItemDefinition
         {
             Id = app.Key,
             Name = app.Name,
             Description = app.Publisher ?? string.Empty,
             GroupName = GroupName,
-            AppxPackageName = [app.PackageName!],
-            DetectedVia = DetectionSource.AppX,
-            IsInstalled = true,
-        }
-        : new ItemDefinition
-        {
-            Id = app.Key,
-            Name = app.Name,
-            Description = app.Publisher ?? string.Empty,
-            GroupName = GroupName,
-            RegistrySubKeyName = app.RegistryKeyName,
-            WinGetPackageId = app.WinGetId is { } winGetId ? [winGetId] : null,
-            MsStoreId = app.MsStoreId,
-            ChocoPackageId = app.InstalledByChocolatey ? app.ChocoId : null,
-            DetectedVia = app.InstalledByChocolatey ? DetectionSource.Chocolatey
-                : app.WinGetId is not null || app.MsStoreId is not null ? DetectionSource.WinGet
-                : DetectionSource.Registry,
             IsInstalled = true,
         };
+        return app.Kind == InstalledAppKind.StoreApp
+            ? item with { AppxPackageName = [app.PackageName!], DetectedVia = DetectionSource.AppX }
+            : item with
+            {
+                RegistrySubKeyName = app.RegistryKeyName,
+                WinGetPackageId = app.WinGetId is { } winGetId ? [winGetId] : null,
+                MsStoreId = app.MsStoreId,
+                ChocoPackageId = app.InstalledByChocolatey ? app.ChocoId : null,
+                DetectedVia = app.InstalledByChocolatey ? DetectionSource.Chocolatey
+                    : app.WinGetId is not null || app.MsStoreId is not null ? DetectionSource.WinGet
+                    : DetectionSource.Registry,
+            };
+    }
 
     // The id a config file or answer file saves the app under, null when no package manager offers it. Chocolatey
     // never appears: the scan only knows a Chocolatey id for catalog apps.

@@ -5,9 +5,6 @@ namespace Winhance.Core.Features.Common.Events;
 // decides what "go there" means - only it knows which of its sections holds the setting.
 public class SettingLinkRequestedEvent : IDomainEvent
 {
-    public DateTime Timestamp { get; } = DateTime.UtcNow;
-    public Guid EventId { get; } = Guid.NewGuid();
-
     public required string SettingId { get; init; }
 
     // What the search box is filtered by once there.

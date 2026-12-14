@@ -17,7 +17,6 @@ public class SettingsLoadingServiceTests
 {
     private readonly Mock<ICatalogSettingStateProvider> _mockSettingStateProvider = new();
     private readonly Mock<ILogService> _mockLogService = new();
-    private readonly Mock<IInitializationService> _mockInitializationService = new();
     private readonly Mock<ICatalogSettingsRegistry> _mockCatalogSettingsRegistry = new();
     private readonly Mock<ICatalogScopeProvider> _mockScopeProvider = new();
     private readonly Mock<IWindowsVersionService> _mockWindowsVersionService = new();
@@ -46,7 +45,6 @@ public class SettingsLoadingServiceTests
         _sut = new SettingsLoadingService(
             _mockSettingStateProvider.Object,
             _mockLogService.Object,
-            _mockInitializationService.Object,
             _mockCatalogSettingsRegistry.Object,
             _mockScopeProvider.Object,
             _mockWindowsVersionService.Object,
@@ -145,44 +143,6 @@ public class SettingsLoadingServiceTests
             "TestFeature", "Loading...", null);
 
         result.Should().HaveCount(1);
-    }
-
-    [Fact]
-    public async Task LoadConfiguredSettingsAsync_StartsAndCompletesFeatureInitialization()
-    {
-
-        _mockCatalogSettingsRegistry
-            .Setup(r => r.GetByFeature("TestFeature", It.IsAny<CatalogScope>()))
-            .Returns(new List<Setting>());
-
-        _mockSettingStateProvider
-            .Setup(d => d.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
-            .ReturnsAsync(new Dictionary<string, SettingStateResult>());
-
-        _mockUserPreferencesService
-            .Setup(u => u.GetPreference(It.IsAny<string>(), false))
-            .Returns(false);
-
-        await _sut.LoadConfiguredSettingsAsync(
-            "TestFeature", "Loading...", null);
-
-        _mockInitializationService.Verify(i => i.StartFeatureInitialization("TestFeature"), Times.Once);
-        _mockInitializationService.Verify(i => i.CompleteFeatureInitialization("TestFeature"), Times.Once);
-    }
-
-    [Fact]
-    public async Task LoadConfiguredSettingsAsync_WhenExceptionThrown_CompletesInitializationAndRethrows()
-    {
-
-        _mockCatalogSettingsRegistry
-            .Setup(r => r.GetByFeature("TestFeature", It.IsAny<CatalogScope>()))
-            .Throws(new Exception("Registry error"));
-
-        var act = () => _sut.LoadConfiguredSettingsAsync(
-            "TestFeature", "Loading...", null);
-
-        await act.Should().ThrowAsync<Exception>().WithMessage("Registry error");
-        _mockInitializationService.Verify(i => i.CompleteFeatureInitialization("TestFeature"), Times.Once);
     }
 
     [Fact]

@@ -12,7 +12,6 @@ public class SettingsLoadingService : ISettingsLoadingService
 {
     private readonly ICatalogSettingStateProvider _settingStateProvider;
     private readonly ILogService _logService;
-    private readonly IInitializationService _initializationService;
     private readonly ICatalogSettingsRegistry _catalogSettingsRegistry;
     private readonly ICatalogScopeProvider _scopeProvider;
     private readonly IWindowsVersionService _windowsVersionService;
@@ -25,7 +24,6 @@ public class SettingsLoadingService : ISettingsLoadingService
     public SettingsLoadingService(
         ICatalogSettingStateProvider settingStateProvider,
         ILogService logService,
-        IInitializationService initializationService,
         ICatalogSettingsRegistry catalogSettingsRegistry,
         ICatalogScopeProvider scopeProvider,
         IWindowsVersionService windowsVersionService,
@@ -37,7 +35,6 @@ public class SettingsLoadingService : ISettingsLoadingService
     {
         _settingStateProvider = settingStateProvider;
         _logService = logService;
-        _initializationService = initializationService;
         _catalogSettingsRegistry = catalogSettingsRegistry;
         _scopeProvider = scopeProvider;
         _windowsVersionService = windowsVersionService;
@@ -53,28 +50,16 @@ public class SettingsLoadingService : ISettingsLoadingService
         string progressMessage,
         ISettingsFeatureViewModel? parentViewModel = null)
     {
-        try
-        {
-            _logService.Log(LogLevel.Info, $"Starting to load settings for '{featureModuleId}'");
-            _initializationService.StartFeatureInitialization(featureModuleId);
-
-            var settingsList = _catalogSettingsRegistry.GetByFeature(featureModuleId, _scopeProvider.Current);
-            var settingViewModels = await BuildViewModelsAsync(featureModuleId, settingsList, parentViewModel);
-
-            _logService.Log(LogLevel.Info, $"Finished loading {settingViewModels.Count} settings for '{featureModuleId}'");
-            return settingViewModels;
-        }
-        finally
-        {
-            _initializationService.CompleteFeatureInitialization(featureModuleId);
-        }
+        _logService.Log(LogLevel.Info, $"Starting to load settings for '{featureModuleId}'");
+        var settingsList = _catalogSettingsRegistry.GetByFeature(featureModuleId, _scopeProvider.Current);
+        var settingViewModels = await BuildViewModelsAsync(featureModuleId, settingsList, parentViewModel);
+        _logService.Log(LogLevel.Info, $"Finished loading {settingViewModels.Count} settings for '{featureModuleId}'");
+        return settingViewModels;
     }
 
     public IReadOnlyList<string> GetFeatureSettingIds(string featureModuleId) =>
         _catalogSettingsRegistry.GetByFeature(featureModuleId, _scopeProvider.Current).Select(s => s.Id).ToList();
 
-    // No Start/CompleteFeatureInitialization here: the feature is already initialized, and completing it a
-    // second time would re-fire the startup handshake for a handful of cards.
     public async Task<IReadOnlyList<SettingItemViewModel>> LoadSettingsSubsetAsync(
         string featureModuleId,
         IReadOnlyCollection<string> settingIds,

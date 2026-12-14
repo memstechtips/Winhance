@@ -1,10 +1,13 @@
-using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Enums;
 
 namespace Winhance.Core.Features.SoftwareApps.Models;
 
-public record ItemDefinition : BaseDefinition
+public record ItemDefinition
 {
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string Description { get; init; }
+    public string? GroupName { get; init; }
     // What the Windows Apps table shows in its Type column. Every Windows Apps & Features item states it; external
     // apps leave it null.
     public WindowsAppKind? Kind { get; init; }

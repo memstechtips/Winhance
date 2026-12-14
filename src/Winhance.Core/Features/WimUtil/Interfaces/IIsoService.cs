@@ -5,8 +5,6 @@ namespace Winhance.Core.Features.WimUtil.Interfaces;
 
 public interface IIsoService
 {
-    Task<bool> ValidateIsoFileAsync(string isoPath);
-
     Task<bool> ExtractIsoAsync(
         string isoPath,
         string workingDirectory,

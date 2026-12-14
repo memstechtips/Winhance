@@ -34,21 +34,14 @@ public static class TechnicalDetailsBuilder
         if (setting.States.Count == 0) return BuildNumericMatrix(ctx);
 
         var targets = setting.Targets.Where(t => t is RegTarget or TaskTarget or PowerCfgTarget or DnsTarget or AutounattendTarget).ToList();
-        // No target means no column to build, but the OPTIONS are still real and still carry
-        // their roles. Dropping them left a panel listing one "When set to X" code block per
-        // option with no way to tell which X is recommended, which is the Windows default, or
-        // which one the system is on -- the one thing every other panel states. Same rows as the
-        // full path below builds, with no cells to put in them.
+        // Keep option rows even with no targets so role badges and current state still surface.
         if (targets.Count == 0)
-            return HasDocumentableContent(ctx)
-                ? Matrix(ctx, [], [], OptionRows(ctx, perContext: false, _ => []))
-                : null;
+            return MatrixIfDocumentable(ctx, OptionRows(ctx, perContext: false, _ => []));
 
         var columns = new List<MatrixColumn>();
         var groups = new List<MatrixColumnGroup>();
 
-        var regTargets = targets.OfType<RegTarget>().ToList();
-        AddRegistryColumns(ctx, regTargets, columns, groups);
+        var orderedRegTargets = AddRegistryColumns(ctx, targets.OfType<RegTarget>().ToList(), columns, groups);
 
         var taskTargets = targets.OfType<TaskTarget>().ToList();
         foreach (var task in taskTargets)
@@ -71,9 +64,7 @@ public static class TechnicalDetailsBuilder
             });
         }
 
-        // Powercfg. One column, not one per context: an option writes the same value plugged in as
-        // it does on battery. What differs per context is WHICH option is current, recommended or
-        // default, and that is carried on the role badges instead.
+        // One power column: AC/DC writes share the value; per-context differences show on role badges.
         var powerTargets = targets.OfType<PowerCfgTarget>().ToList();
         foreach (var pcfg in powerTargets)
         {
@@ -85,28 +76,13 @@ public static class TechnicalDetailsBuilder
                 Kind = MatrixColumnKind.Power,
                 Chips = PowerChips(ctx, pcfg),
             });
-            groups.Add(new MatrixColumnGroup
-            {
-                Label = ctx.Text(TechnicalDetailKeys.GroupPower, "Power setting"),
-                Kind = MatrixGroupKind.Power,
-                Description = ctx.Text(TechnicalDetailKeys.DescPower,
-                    "Read from your active power plan to determine which option is active, and written with powercfg when you apply one."),
-                Paths =
-                [
-                    new MatrixPath(pcfg.SubgroupGuid, ctx.Text(TechnicalDetailKeys.PowerCfgSubgroup, "Subgroup")),
-                    new MatrixPath(pcfg.SettingGuid, ctx.Text(TechnicalDetailKeys.PowerCfgSetting, "Setting")),
-                ],
-                StartColumn = start,
-                ColumnSpan = 1,
-            });
+            groups.Add(PowerGroup(ctx, pcfg, start));
         }
 
         var dnsTargets = targets.OfType<DnsTarget>().ToList();
         AddDnsColumns(ctx, dnsTargets, columns, groups);
 
-        var elementTargets = targets.OfType<AutounattendElement>().ToList();
-        var architectureTargets = targets.OfType<AutounattendArchitecture>().ToList();
-        AddAnswerFileColumns(ctx, elementTargets, architectureTargets, columns, groups);
+        var (elementTargets, architectureTargets) = AddAnswerFileColumns(ctx, columns, groups);
 
         // Script / .reg columns: a check per option rather than a chip crowding the option name.
         bool anyScript = setting.States.Any(s => s.Effects.OfType<ScriptEffect>().Any());
@@ -135,13 +111,6 @@ public static class TechnicalDetailsBuilder
             });
         }
 
-        var orderedRegTargets = regTargets
-            .GroupBy(PathKey, StringComparer.OrdinalIgnoreCase)
-            .SelectMany(g => g)
-            .ToList();
-
-        // Only a powercfg setting has a per-context answer to "which option is active". Everything
-        // else has one answer whatever the machine is running on.
         bool perContext = powerTargets.Count > 0;
 
         var options = OptionRows(ctx, perContext, i =>
@@ -252,9 +221,6 @@ public static class TechnicalDetailsBuilder
             chips.Add(ctx.Chip(TechnicalDetailKeys.ChipHardwareControlled, "hardware may override",
                 TechnicalDetailKeys.ChipHardwareControlledTooltip,
                 "Your PC's firmware or drivers can override this, so Windows may not honour the value."));
-        // No "separate on battery" chip. On a machine with a battery the role badges already say
-        // "(On Battery)" where the contexts differ, and on one without there is no battery for anything
-        // to be separate on.
         return chips;
     }
 
@@ -274,8 +240,7 @@ public static class TechnicalDetailsBuilder
         switch (apply.Restart)
         {
             case RestartProcess process:
-                // Winhance defers this: applying raises the bar at the bottom of the window and the user
-                // restarts when ready, so the chip must not claim Winhance restarts the process for you.
+                // Winhance defers process restarts to a banner, so do not claim automatic restart.
                 chips.Add(new MatrixChip(
                     ctx.Format(TechnicalDetailKeys.ApplyRestartChip, "{0} restart", process.Name),
                     ctx.Format(TechnicalDetailKeys.ApplyRestartChipDeferred,
@@ -293,10 +258,7 @@ public static class TechnicalDetailsBuilder
         return chips;
     }
 
-    // Links and Controls are authored PER STATE, so they are grouped by the option that causes them rather
-    // than flattened into the setting's chip strip beside its apply behaviour. Both shapes read as one fact --
-    // that picking this option changes another setting too -- so which one the catalog reached for is not
-    // something the reader has to care about, and they share a row.
+    // Links and Controls share one per-option band since both express that picking an option changes another setting.
     private static IReadOnlyList<MatrixOptionLinks> BuildOptionLinks(BuildContext ctx)
     {
         var rows = new List<MatrixOptionLinks>();
@@ -346,26 +308,19 @@ public static class TechnicalDetailsBuilder
         return rows;
     }
 
-    // An Action carries no States: one row, the action itself. Its writes hang off Setting.Effects, so each column
-    // is a RegTarget synthesised per RegistryWriteEffect - the same mapping ApplyPlanBuilder.BuildAction uses, so
-    // the table cannot document a shape the engine does not perform.
+    // Mirrors ApplyPlanBuilder.BuildAction so columns reflect actual writes.
     private static OptionMatrix? BuildActionMatrix(BuildContext ctx)
     {
         var setting = ctx.Setting;
         var writes = setting.Effects.OfType<RegistryWriteEffect>().ToList();
 
-        // A script-only Action (start-menu-clean-10) has no registry write to make a column from, and a row
-        // with no cells would be a label floating in an empty table. It keeps the target-less shape it has
-        // today: its chips, its notes and its script.
         if (writes.Count == 0)
-            return HasDocumentableContent(ctx) ? Matrix(ctx, [], [], []) : null;
+            return MatrixIfDocumentable(ctx);
 
         var columns = new List<MatrixColumn>();
         var groups = new List<MatrixColumnGroup>();
         var ordered = new List<RegistryWriteEffect>();
 
-        // Grouped by path, as the target-driven table groups by path list. An effect names ONE path - there is
-        // no mirror shape on an effect - so each group carries the single path its columns write to.
         foreach (var byPath in writes.GroupBy(w => w.Path, StringComparer.OrdinalIgnoreCase))
         {
             var start = columns.Count;
@@ -378,10 +333,7 @@ public static class TechnicalDetailsBuilder
             {
                 Label = ctx.Text(TechnicalDetailKeys.GroupRegistry, "Registry"),
                 Kind = MatrixGroupKind.Registry,
-                // No description. The registry one says the value is READ to determine which option is active,
-                // which is untrue of an Action - it is never detected - and no existing string says "written
-                // only". The per-column "written, not read" chip states it instead, with the explanation on
-                // its tooltip, which is where the panel puts per-column facts anyway.
+                // Actions are write-only; per-column chips carry that instead of DescRegistry.
                 Paths = [new MatrixPath(byPath.Key, ctx.Text(TechnicalDetailKeys.LabelPath, "Path"))],
                 StartColumn = start,
                 ColumnSpan = columns.Count - start,
@@ -389,18 +341,12 @@ public static class TechnicalDetailsBuilder
             });
         }
 
-        // The row is the action, labelled with the setting's own name - the words on the button the user just
-        // pressed - rather than a new "apply this action" string, which would mean editing 29 language files.
-        // No role badges: current, recommended and Windows-default all answer "which option is this setting
-        // on", and a one-shot is not on one.
         var row = new MatrixOption
         {
             Label = ctx.Text(setting.Display.Name),
             Cells = [.. ordered.Select(write => new MatrixCell(FormatConcreteValue(write.Value)))],
         };
 
-        // No live-readings row either: it exists to say what is on the machine when detection matched no
-        // option, and an Action is never detected, so there is no reading to report.
         return Matrix(ctx, groups, columns, [row]);
     }
 
@@ -413,13 +359,11 @@ public static class TechnicalDetailsBuilder
             AppliesTo = write.AppliesTo,
         };
 
-    // No options to make rows from, so the rows are the values worth naming: the Windows default, the Winhance
-    // recommendation and the current value - per power context, the same rule the powercfg options follow.
     private static OptionMatrix? BuildNumericMatrix(BuildContext ctx)
     {
         var setting = ctx.Setting;
         if (setting.Numeric is not { } numeric)
-            return HasDocumentableContent(ctx) ? Matrix(ctx, [], [], []) : null;
+            return MatrixIfDocumentable(ctx);
 
         var pcfg = setting.Targets.OfType<PowerCfgTarget>().FirstOrDefault();
         var regTargets = setting.Targets.OfType<RegTarget>().ToList();
@@ -429,9 +373,7 @@ public static class TechnicalDetailsBuilder
         var units = numeric.Units ?? pcfg?.Units ?? string.Empty;
         var separate = pcfg is not null && SeparateContexts(ctx);
 
-        // Every notable value, tagged with the role and context that make it notable. Grouping by
-        // value afterwards is what merges "recommended plugged in" and "recommended on battery" into
-        // one unqualified badge when they happen to agree.
+        // Grouping by value merges matching AC/DC roles into one unqualified badge.
         var marks = new List<(int Value, RoleSlot Slot, PowerContext Context)>();
         void Mark(int? value, RoleSlot slot, PowerContext context)
         {
@@ -495,7 +437,7 @@ public static class TechnicalDetailsBuilder
                     Chips = [.. PowerChips(ctx, pcfg), RangeChip(ctx, numeric, units)],
                 },
             };
-            return Matrix(ctx, PowerGroups(ctx, pcfg, columnSpan: 1), columns, options);
+            return Matrix(ctx, [PowerGroup(ctx, pcfg, 0)], columns, options);
         }
 
         var regColumns = new List<MatrixColumn>();
@@ -535,9 +477,8 @@ public static class TechnicalDetailsBuilder
         var regTargets = ctx.Setting.Targets.OfType<RegTarget>().ToList();
         var elementTargets = ctx.Setting.Targets.OfType<AutounattendElement>().ToList();
         var reference = ReferenceList(ctx);
-        // A list that only feeds a script still documents that script.
         if (regTargets.Count == 0 && elementTargets.Count == 0 && reference.Count == 0)
-            return HasDocumentableContent(ctx) ? Matrix(ctx, [], [], []) : null;
+            return MatrixIfDocumentable(ctx);
 
         var chip = ctx.Chip(
             TechnicalDetailKeys.ChipKeyedOptions, "options come from Windows",
@@ -546,7 +487,7 @@ public static class TechnicalDetailsBuilder
 
         var columns = new List<MatrixColumn>();
         var groups = new List<MatrixColumnGroup>();
-        AddAnswerFileColumns(ctx, elementTargets, ctx.Setting.Targets.OfType<AutounattendArchitecture>().ToList(), columns, groups);
+        AddAnswerFileColumns(ctx, columns, groups);
         AddRegistryColumns(ctx, regTargets, columns, groups, chip);
 
         var rows = new List<MatrixOption>();
@@ -671,18 +612,20 @@ public static class TechnicalDetailsBuilder
 
     // Grouped by the FULL path list: grouping on the first path alone would collapse two mirrors that share a first
     // path but differ in the second.
-    private static void AddRegistryColumns(
+    private static List<RegTarget> AddRegistryColumns(
         BuildContext ctx,
         IReadOnlyList<RegTarget> regTargets,
         List<MatrixColumn> columns,
         List<MatrixColumnGroup> groups,
         MatrixChip? extraChip = null)
     {
+        var ordered = new List<RegTarget>(regTargets.Count);
         foreach (var byPaths in regTargets.GroupBy(PathKey, StringComparer.OrdinalIgnoreCase))
         {
             var start = columns.Count;
             foreach (var reg in byPaths)
             {
+                ordered.Add(reg);
                 var column = RegistryColumn(ctx, reg);
                 columns.Add(extraChip is null ? column : column with { Chips = [.. column.Chips, extraChip] });
             }
@@ -697,22 +640,23 @@ public static class TechnicalDetailsBuilder
                         "Read from this PC to work out the current state; never written.")
                     : ctx.Text(TechnicalDetailKeys.DescRegistry,
                         "Read to determine which option is active, and written when you apply one."),
-                // Every path, not just the first: a mirrored value really is written to all of them.
+                // List all mirrored paths so the header reflects every write location.
                 Paths = [.. byPaths.First().Paths.Select(path => new MatrixPath(path, pathLabel))],
                 StartColumn = start,
                 ColumnSpan = columns.Count - start,
                 OpenRegeditTooltip = ctx.Text(TechnicalDetailKeys.OpenRegedit, "Open in Registry Editor"),
             });
         }
+        return ordered;
     }
 
-    private static void AddAnswerFileColumns(
+    private static (List<AutounattendElement> Elements, List<AutounattendArchitecture> Architectures) AddAnswerFileColumns(
         BuildContext ctx,
-        IReadOnlyList<AutounattendElement> elements,
-        IReadOnlyList<AutounattendArchitecture> architectures,
         List<MatrixColumn> columns,
         List<MatrixColumnGroup> groups)
     {
+        var elements = ctx.Setting.Targets.OfType<AutounattendElement>().ToList();
+        var architectures = ctx.Setting.Targets.OfType<AutounattendArchitecture>().ToList();
         foreach (var element in elements)
         {
             var start = columns.Count;
@@ -756,32 +700,14 @@ public static class TechnicalDetailsBuilder
                 ColumnSpan = 1,
             });
         }
+        return (elements, architectures);
     }
 
-    private static OptionMatrix BuildTextMatrix(BuildContext ctx)
-    {
-        var textBox = ctx.Setting.TextBox!;
-        var columns = new List<MatrixColumn>();
-        var groups = new List<MatrixColumnGroup>();
-        AddAnswerFileColumns(
-            ctx,
-            ctx.Setting.Targets.OfType<AutounattendElement>().ToList(),
-            ctx.Setting.Targets.OfType<AutounattendArchitecture>().ToList(),
-            columns,
-            groups);
-        AddSlideshowColumns(ctx, columns, groups);
-
-        var written = columns.Count;
-        AddRegistryColumns(ctx, ctx.Setting.Targets.OfType<RegTarget>().ToList(), columns, groups);
-
-        var rows = new List<MatrixOption>
-        {
-            LabelledRow(ctx.Text(TechnicalDetailKeys.LabelRule, "Allowed form"), textBox.Rule.Pattern, written, columns.Count),
-            LabelledRow(ctx.Default, textBox.Default ?? string.Empty, written, columns.Count),
-        };
-
-        return Matrix(ctx, groups, columns, rows);
-    }
+    private static OptionMatrix BuildTextMatrix(BuildContext ctx) => BuildFieldMatrix(ctx, includeSlideshow: true, cols =>
+    [
+        LabelledRow(ctx.Text(TechnicalDetailKeys.LabelRule, "Allowed form"), ctx.Setting.TextBox!.Rule.Pattern, cols.Written, cols.Total),
+        LabelledRow(ctx.Default, ctx.Setting.TextBox.Default ?? string.Empty, cols.Written, cols.Total),
+    ]);
 
     // Windows keeps each family's servers as one comma-separated value and encryption as a flag under each server.
     // The paths name the adapter and server, so there is no single key to open.
@@ -862,26 +788,21 @@ public static class TechnicalDetailsBuilder
         }
     }
 
-    private static OptionMatrix BuildListMatrix(BuildContext ctx)
+    private static OptionMatrix BuildListMatrix(BuildContext ctx) => BuildFieldMatrix(ctx, includeSlideshow: false, cols =>
+        [.. ctx.Setting.List!.Fields.Select(field => LabelledRow(ctx.Text(field.Label), FieldCell(field), cols.Written, cols.Total))]);
+
+    private static OptionMatrix BuildFieldMatrix(
+        BuildContext ctx, bool includeSlideshow, Func<(int Written, int Total), List<MatrixOption>> buildRows)
     {
-        var list = ctx.Setting.List!;
         var columns = new List<MatrixColumn>();
         var groups = new List<MatrixColumnGroup>();
-        AddAnswerFileColumns(
-            ctx,
-            ctx.Setting.Targets.OfType<AutounattendElement>().ToList(),
-            ctx.Setting.Targets.OfType<AutounattendArchitecture>().ToList(),
-            columns,
-            groups);
+        AddAnswerFileColumns(ctx, columns, groups);
+        if (includeSlideshow)
+            AddSlideshowColumns(ctx, columns, groups);
 
         var written = columns.Count;
         AddRegistryColumns(ctx, ctx.Setting.Targets.OfType<RegTarget>().ToList(), columns, groups);
-
-        var rows = list.Fields
-            .Select(field => LabelledRow(ctx.Text(field.Label), FieldCell(field), written, columns.Count))
-            .ToList();
-
-        return Matrix(ctx, groups, columns, rows);
+        return Matrix(ctx, groups, columns, buildRows((written, columns.Count)));
     }
 
     private static string FieldCell(Field field) => field.Rule is { } rule
@@ -898,23 +819,20 @@ public static class TechnicalDetailsBuilder
         ],
     };
 
-    private static List<MatrixColumnGroup> PowerGroups(BuildContext ctx, PowerCfgTarget pcfg, int columnSpan) =>
-    [
-        new()
-        {
-            Label = ctx.Text(TechnicalDetailKeys.GroupPower, "Power setting"),
-            Kind = MatrixGroupKind.Power,
-            Description = ctx.Text(TechnicalDetailKeys.DescPower,
-                "Read from your active power plan to determine which option is active, and written with powercfg when you apply one."),
-            Paths =
-            [
-                new MatrixPath(pcfg.SubgroupGuid, ctx.Text(TechnicalDetailKeys.PowerCfgSubgroup, "Subgroup")),
-                new MatrixPath(pcfg.SettingGuid, ctx.Text(TechnicalDetailKeys.PowerCfgSetting, "Setting")),
-            ],
-            StartColumn = 0,
-            ColumnSpan = columnSpan,
-        },
-    ];
+    private static MatrixColumnGroup PowerGroup(BuildContext ctx, PowerCfgTarget pcfg, int startColumn) => new()
+    {
+        Label = ctx.Text(TechnicalDetailKeys.GroupPower, "Power setting"),
+        Kind = MatrixGroupKind.Power,
+        Description = ctx.Text(TechnicalDetailKeys.DescPower,
+            "Read from your active power plan to determine which option is active, and written with powercfg when you apply one."),
+        Paths =
+        [
+            new MatrixPath(pcfg.SubgroupGuid, ctx.Text(TechnicalDetailKeys.PowerCfgSubgroup, "Subgroup")),
+            new MatrixPath(pcfg.SettingGuid, ctx.Text(TechnicalDetailKeys.PowerCfgSetting, "Setting")),
+        ],
+        StartColumn = startColumn,
+        ColumnSpan = 1,
+    };
 
     private static OptionMatrix Matrix(
         BuildContext ctx,
@@ -933,16 +851,10 @@ public static class TechnicalDetailsBuilder
         ValueNameLabel = ctx.Text(TechnicalDetailKeys.LabelValueName, "Value name"),
         ValueTypeLabel = ctx.Text(TechnicalDetailKeys.LabelValueType, "Value type"),
         TaskLabel = ctx.Text(TechnicalDetailKeys.LabelTask, "Task"),
-        // Suppressed on the same reasoning as the description below. With neither columns nor
-        // options the word heads nothing at all, and on a setting documented purely by its side
-        // effects it was the whole content of the header band.
         SettingLabel = columns.Count == 0 && options.Count == 0
             ? string.Empty
             : ctx.Text(TechnicalDetailKeys.SectionOptions, "Options"),
-        // Only true when there IS a grid to the right. A setting documented purely by its scripts
-        // and side effects has no columns, and the sentence would describe something not on screen.
-        // Action, TextBox and List are the other exclusions: their tables have a grid but no options, so
-        // "selecting an option" describes something the user cannot do - one presses a button, the others type.
+        // Suppress options description when there is no grid or no selectable options.
         SettingDescription = columns.Count == 0
             || ctx.Setting.Control is ControlKind.Action or ControlKind.TextBox or ControlKind.List
             ? string.Empty
@@ -953,9 +865,6 @@ public static class TechnicalDetailsBuilder
         OptionLinksHeading = ctx.Text(TechnicalDetailKeys.OptionLinksHeading, "Also sets"),
         Notes = BuildNotes(ctx),
         CodeBlocks = BuildCodeBlocks(ctx),
-        // A setting that asks before it runs does these only if you say yes -- the "also apply recommended
-        // settings" prompt on the Start menu and taskbar cleaners. Confirmation is what makes them
-        // conditional, so it is what picks the heading.
         NotesHeading = ctx.Setting.Apply.RequiresConfirmation
             ? ctx.Text(TechnicalDetailKeys.NotesHeadingConditional,
                 "Also happens when you apply, if you agree to the prompt")
@@ -971,9 +880,13 @@ public static class TechnicalDetailsBuilder
         DefaultTooltip = ctx.Text(TechnicalDetailKeys.DefaultTooltip, "How Windows ships out of the box"),
     };
 
-    private static bool HasDocumentableContent(BuildContext ctx) =>
-        ctx.Setting.ReadWhileWritingAnswerFile || BuildRequirements(ctx).Count > 0 || BuildOptionLinks(ctx).Count > 0
-        || BuildNotes(ctx).Count > 0 || BuildCodeBlocks(ctx).Count > 0;
+    private static OptionMatrix? MatrixIfDocumentable(BuildContext ctx, IReadOnlyList<MatrixOption>? options = null)
+    {
+        var matrix = Matrix(ctx, [], [], options ?? []);
+        return ctx.Setting.ReadWhileWritingAnswerFile || matrix.Requirements.Count > 0
+            || matrix.HasOptionLinks || matrix.HasNotes || matrix.HasCode
+            ? matrix : null;
+    }
 
     // Catalogs author task states as Of(true)/Of(false), so the bool payload is the answer; a state that deletes the
     // target counts as disabled.
@@ -1002,9 +915,7 @@ public static class TechnicalDetailsBuilder
         {
             switch (effect)
             {
-                // An Action's registry writes are the action itself and have a column each in the table above.
-                // Repeating them here would say the action's own work "also happens when you apply", which makes
-                // this band read as a list of side effects.
+                // Action registry writes already have columns above; omit them from side-effect notes.
                 case RegistryWriteEffect when isAction:
                     break;
                 case RegistryWriteEffect write:
@@ -1035,28 +946,20 @@ public static class TechnicalDetailsBuilder
         return notes;
     }
 
-    // The one place that can say WHICH settings the confirmation checkbox applies, by name and target state - the
-    // same source as the apply funnel: the feature's settings minus the trigger, each at its Recommended state.
-    // Core-only: ICatalogSettingsRegistry indexes SettingCatalog.ByFeature, which is Core. The registry additionally
-    // gates on hardware and powercfg existence, which Core cannot see; no feature owning an Action has a setting
-    // gated on either, so the two lists agree. The OS-build gate IS applied here.
+    // Lists the sibling settings applied at Recommended when the confirmation checkbox is checked.
     private static void AddConfirmCheckboxNotes(BuildContext ctx, List<MatrixNote> notes)
     {
         var setting = ctx.Setting;
         if (setting.Control != ControlKind.Action || !setting.Apply.RequiresConfirmation) return;
 
-        // No checkbox string means the prompt has no checkbox, so there is nothing to describe. Text
-        // hands back the fallback on a miss, so an empty fallback makes the miss testable.
         if (ctx.Text($"Setting_{setting.Id}_ConfirmCheckbox", string.Empty).Length == 0) return;
 
-        var featureId = FeatureIdOf(setting.Id);
-        if (featureId is null || !SettingCatalog.ByFeature.TryGetValue(featureId, out var siblings)) return;
+        if (!SettingCatalog.FeatureById.TryGetValue(setting.Id, out var featureId)
+            || !SettingCatalog.ByFeature.TryGetValue(featureId, out var siblings)) return;
 
         foreach (var sibling in siblings)
         {
             if (sibling.Id == setting.Id) continue;
-            // RecommendedSettingsApplier skips Actions - a one-shot carries no recommendable state - so
-            // promising one here would name a setting the tick will not apply.
             if (sibling.Control == ControlKind.Action) continue;
             if (!sibling.Availability.Allows(ctx.Build)) continue;
 
@@ -1068,9 +971,7 @@ public static class TechnicalDetailsBuilder
         }
     }
 
-    // Resolved the same two ways the applier resolves it, so the panel cannot promise a state the apply would not
-    // reach: two-state kinds via the build-aware TwoState.GetRecommended, selections via the first UNCONDITIONAL
-    // Recommended role. Null for the powercfg sliders, whose recommended value is built in Infrastructure.
+    // Null for powercfg sliders, whose recommended value is built in Infrastructure.
     private static string? RecommendedStateLabel(BuildContext ctx, Setting setting)
     {
         if (TwoState.Is(setting.Control))
@@ -1091,14 +992,6 @@ public static class TechnicalDetailsBuilder
         return null;
     }
 
-    private static string? FeatureIdOf(string settingId)
-    {
-        foreach (var (featureId, settings) in SettingCatalog.ByFeature)
-            foreach (var setting in settings)
-                if (setting.Id == settingId) return featureId;
-        return null;
-    }
-
     // Columns and cells are built by two separate passes over the same grouping, so both must key on this. NUL joins
     // the paths because it is the one character a registry path cannot contain; a space would make ["A B"] and
     // ["A", "B"] the same key.
@@ -1108,9 +1001,6 @@ public static class TechnicalDetailsBuilder
     {
         var chips = new List<MatrixChip>();
         if (reg.IsGroupPolicy)
-            // The tooltip leads with what the user will actually see, because they WILL see it: once
-            // a policy value is set, Windows Settings starts reporting the matching option as managed
-            // and greys it out, which reads like something has taken over the PC.
             chips.Add(ctx.Chip(TechnicalDetailKeys.ChipGroupPolicy, "Group Policy",
                 TechnicalDetailKeys.ChipGroupPolicyTooltip,
                 "A Group Policy value. Windows treats these as managed settings, so the matching option in "
@@ -1128,8 +1018,6 @@ public static class TechnicalDetailsBuilder
             chips.Add(ctx.Chip(TechnicalDetailKeys.ChipReadOnly, "read, not written",
                 TechnicalDetailKeys.ChipReadOnlyTooltip,
                 "Winhance reads this value to work out the current state or to fill in this card, and never writes it."));
-        // No "mirrored" chip: the group header above this column lists every path the value is written to,
-        // each with its own button - a better answer than a chip saying "there is more than one place".
         if (reg.ByteIndex is int byteIndex)
             chips.Add(ctx.ChipFormat(TechnicalDetailKeys.ChipPartOfValue, "byte {0}", byteIndex,
                 TechnicalDetailKeys.ChipPartOfValueTooltip,
@@ -1228,9 +1116,6 @@ public static class TechnicalDetailsBuilder
     private static IReadOnlyList<MatrixCodeBlock> BuildCodeBlocks(BuildContext ctx)
     {
         var blocks = new List<MatrixCodeBlock>();
-        // Separate descriptions rather than one shared line: a script is RUN, a .reg file is
-        // IMPORTED, and a sentence vague enough to cover both would tell the reader less. Both
-        // strings already exist in all 29 language files, so this costs no new key.
         Collect(CodeKind.PowerShell,
             ctx.Text(TechnicalDetailKeys.SectionScripts, "PowerShell"),
             ctx.Text(TechnicalDetailKeys.SectionScriptsDescription,
@@ -1339,38 +1224,24 @@ public static class TechnicalDetailsBuilder
                 yield return (i, effect);
     }
 
-    private sealed class BuildContext
+    private sealed class BuildContext(Setting setting, SettingStateSnapshot snapshot, ILocalizationService loc, WinBuild build)
     {
-        private readonly ILocalizationService _loc;
+        public Setting Setting { get; } = setting;
+        public SettingStateSnapshot Snapshot { get; } = snapshot;
+        public WinBuild Build { get; } = build;
 
-        public BuildContext(Setting setting, SettingStateSnapshot snapshot, ILocalizationService loc, WinBuild build)
-        {
-            Setting = setting;
-            Snapshot = snapshot;
-            Build = build;
-            _loc = loc;
-
-            Current = Text(TechnicalDetailKeys.Current, "Current");
-            Recommended = Text(TechnicalDetailKeys.Recommended, "Recommended");
-            Default = Text(TechnicalDetailKeys.Default, "Default");
-
-            IsRegContentDriven = setting.Effects.OfType<RegContentEffect>().Any()
-                || setting.States.Any(s => s.Effects.OfType<RegContentEffect>().Any());
-        }
-
-        public Setting Setting { get; }
-        public SettingStateSnapshot Snapshot { get; }
-        public WinBuild Build { get; }
-
-        public string Current { get; }
-        public string Recommended { get; }
-        public string Default { get; }
+        public string Current { get; } = TextFrom(loc, TechnicalDetailKeys.Current, "Current");
+        public string Recommended { get; } = TextFrom(loc, TechnicalDetailKeys.Recommended, "Recommended");
+        public string Default { get; } = TextFrom(loc, TechnicalDetailKeys.Default, "Default");
 
         // A .reg-import setting's RegTargets are detection probes, not what it writes.
-        public bool IsRegContentDriven { get; }
+        public bool IsRegContentDriven { get; } = setting.Effects.OfType<RegContentEffect>().Any()
+            || setting.States.Any(s => s.Effects.OfType<RegContentEffect>().Any());
 
-        public string Text(string key, string fallback) =>
-            _loc.TryGetString(key, out var value) && !string.IsNullOrEmpty(value) ? value : fallback;
+        private static string TextFrom(ILocalizationService loc, string key, string fallback) =>
+            loc.TryGetString(key, out var value) && !string.IsNullOrEmpty(value) ? value : fallback;
+
+        public string Text(string key, string fallback) => TextFrom(loc, key, fallback);
 
         // A generated key is always in en.json and the service falls back to English, so the fallback never shows.
         public string Text(LocKey key) => Text(key.Value, key.Value);

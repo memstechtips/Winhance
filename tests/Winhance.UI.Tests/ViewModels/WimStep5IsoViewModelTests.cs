@@ -1114,7 +1114,6 @@ public class WimStep5IsoViewModelTests
     private void ArrangeImageMode(bool staged = true)
     {
         _sut.IsBuiltIntoImage = true;
-        _mockOfflineServicingService.Setup(o => o.HasStagedItems("C:\\WorkDir")).Returns(staged);
         _mockOfflineServicingService
             .Setup(o => o.PhasesFor(It.IsAny<OfflineBuildRequest>()))
             .Returns(staged ? StagedPhases : Array.Empty<ServicingPhase>());

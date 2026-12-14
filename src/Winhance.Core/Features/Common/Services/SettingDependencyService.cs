@@ -7,7 +7,9 @@ using Winhance.Core.Features.Common.Selections;
 
 namespace Winhance.Core.Features.Common.Services;
 
-public sealed class SettingDependencyService : ISettingDependencyService
+public sealed class SettingDependencyService(
+    IApplicationModeService applicationModeService,
+    ICatalogSettingStateProvider settingStateProvider) : ISettingDependencyService
 {
     private sealed record IncomingRequirement(Setting Dependent, LocKey DependentState, Link Link);
 
@@ -47,17 +49,6 @@ public sealed class SettingDependencyService : ISettingDependencyService
         }
     }
 
-    private readonly IApplicationModeService _applicationModeService;
-    private readonly ICatalogSettingStateProvider _settingStateProvider;
-
-    public SettingDependencyService(
-        IApplicationModeService applicationModeService,
-        ICatalogSettingStateProvider settingStateProvider)
-    {
-        _applicationModeService = applicationModeService;
-        _settingStateProvider = settingStateProvider;
-    }
-
     public bool HasRequiresInvolvement(string settingId) =>
         !string.IsNullOrEmpty(settingId) && InvolvedIds.Contains(SettingIdAliases.Normalize(settingId));
 
@@ -80,19 +71,15 @@ public sealed class SettingDependencyService : ISettingDependencyService
         if (!InvolvedIds.Contains(id) || SettingCatalog.Find(id) is not { } setting)
             return null;
 
-        bool isBuilder = _applicationModeService.Capabilities().AuthorsIntent;
-        if (isBuilder && !_applicationModeService.IsIncluded(id))
+        bool isBuilder = applicationModeService.Capabilities().AuthorsIntent;
+        if (isBuilder && !applicationModeService.IsIncluded(id))
             return null;
 
-        var candidateIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var state in setting.States)
-        {
-            foreach (var link in state.Links)
-            {
-                if (link.Kind == LinkKind.Requires)
-                    candidateIds.Add(SettingIdAliases.Normalize(link.OtherId));
-            }
-        }
+        var candidateIds = setting.States
+            .SelectMany(s => s.Links)
+            .Where(l => l.Kind == LinkKind.Requires)
+            .Select(l => SettingIdAliases.Normalize(l.OtherId))
+            .ToHashSet(StringComparer.Ordinal);
 
         if (DependentsByPrerequisite.TryGetValue(id, out var incomingList))
         {
@@ -101,7 +88,7 @@ public sealed class SettingDependencyService : ISettingDependencyService
         }
 
         var states = new Dictionary<string, LocKey?>(StringComparer.Ordinal);
-        if (isBuilder && _applicationModeService.GetBuilderEdit(id) is { } selfEdit)
+        if (isBuilder && applicationModeService.GetBuilderEdit(id) is { } selfEdit)
             states[id] = ResolveChoiceLabel(setting, selfEdit.Value);
         else if (knownState is { } ks)
             states[id] = ks;
@@ -111,13 +98,13 @@ public sealed class SettingDependencyService : ISettingDependencyService
         var toDetect = new List<Setting>();
         foreach (var candidateId in candidateIds)
         {
-            if (isBuilder && !_applicationModeService.IsIncluded(candidateId))
+            if (isBuilder && !applicationModeService.IsIncluded(candidateId))
                 continue;
 
             if (SettingCatalog.Find(candidateId) is not { } candidate)
                 continue;
 
-            if (isBuilder && _applicationModeService.GetBuilderEdit(candidateId) is { } edit)
+            if (isBuilder && applicationModeService.GetBuilderEdit(candidateId) is { } edit)
                 states[candidateId] = ResolveChoiceLabel(candidate, edit.Value);
             else
                 toDetect.Add(candidate);
@@ -125,7 +112,7 @@ public sealed class SettingDependencyService : ISettingDependencyService
 
         if (toDetect.Count > 0)
         {
-            var detected = await _settingStateProvider.GetStatesAsync(toDetect).ConfigureAwait(false);
+            var detected = await settingStateProvider.GetStatesAsync(toDetect).ConfigureAwait(false);
             foreach (var item in toDetect)
             {
                 if (detected.TryGetValue(item.Id, out var result))
@@ -176,7 +163,7 @@ public sealed class SettingDependencyService : ISettingDependencyService
         _ => null,
     };
 
-    private static LocKey? ResolveAcDcLabel(Setting setting, int acIndex, int dcIndex)
+    public static LocKey? ResolveAcDcLabel(Setting setting, int acIndex, int dcIndex)
     {
         if (acIndex >= 0 && acIndex < setting.States.Count && setting.States[acIndex].Links.Any(l => l.Kind == LinkKind.Requires))
             return setting.States[acIndex].Label;

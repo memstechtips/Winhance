@@ -971,7 +971,6 @@ public class WimUtilViewModelTests : IDisposable
         _sut.Step5.OutputIsoPath = "D:\\Output\\test.iso";
         _mockTaskProgressService.Setup(t => t.CurrentTaskCancellationSource).Returns(new CancellationTokenSource());
         _mockTaskProgressService.Setup(t => t.CreateDetailedProgress()).Returns(new Progress<TaskProgressDetail>());
-        _mockOfflineServicingService.Setup(o => o.HasStagedItems(workDir)).Returns(true);
         _mockOfflineServicingService
             .Setup(o => o.ServiceAsync(It.Is<OfflineBuildRequest>(r => r.WorkingDirectory == workDir), It.IsAny<IProgress<TaskProgressDetail>>(), It.IsAny<IProgress<ServicingPhaseUpdate>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new OfflineServicingResult(drivers, ServicedItemOutcome.Added));
@@ -1006,7 +1005,6 @@ public class WimUtilViewModelTests : IDisposable
         _sut.Step5.OutputIsoPath = "D:\\Output\\test.iso";
         _mockTaskProgressService.Setup(t => t.CurrentTaskCancellationSource).Returns(new CancellationTokenSource());
         _mockTaskProgressService.Setup(t => t.CreateDetailedProgress()).Returns(new Progress<TaskProgressDetail>());
-        _mockOfflineServicingService.Setup(o => o.HasStagedItems(workDir)).Returns(true);
         _mockOfflineServicingService
             .Setup(o => o.ServiceAsync(It.IsAny<OfflineBuildRequest>(), It.IsAny<IProgress<TaskProgressDetail>>(), It.IsAny<IProgress<ServicingPhaseUpdate>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new OfflineServicingResult(ServicedItemOutcome.Added, ServicedItemOutcome.Added));

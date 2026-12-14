@@ -38,8 +38,6 @@ public static class InfrastructureServicesExtensions
 
         services.AddSingleton<IEventBus, EventBus>();
 
-        services.AddSingleton<IInitializationService, Winhance.Core.Features.Common.Services.InitializationService>();
-
         services.AddSingleton<IFileSystemService, FileSystemService>();
         services.AddSingleton<IPortableDataCopy, Winhance.Infrastructure.Features.Common.Utilities.PortableDataCopy>();
 

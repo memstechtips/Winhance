@@ -16,8 +16,7 @@ public static class TechnicalDetailKeys
     public const string ColumnOption = "TechnicalDetails_Column_Option";
     public const string ColumnRole = "TechnicalDetails_Column_Role";
 
-    // Captions naming what each part of the table is showing. Without them the panel puts a path, a
-    // value name and value data on screen and leaves the reader to infer which is which.
+    // Path captions so readers can distinguish paths, value names, and data.
     public const string LabelPath = "TechnicalDetails_Label_Path";
     public const string LabelValueName = "TechnicalDetails_Label_ValueName";
     public const string LabelValueType = "TechnicalDetails_Label_ValueType";
@@ -28,8 +27,7 @@ public static class TechnicalDetailKeys
     public const string NotWritten = "TechnicalDetails_NotWritten";
     public const string ColumnPowerValue = "TechnicalDetails_Column_PowerValue";
 
-    // One line per group saying what Winhance does with those locations. Without it "Registry" is a
-    // noun with no verb: the reader cannot tell whether the values are read, written, or both.
+    // Group verbs stating whether values are read, written, or both.
     public const string DescRegistry = "TechnicalDetails_Desc_Registry";
     public const string DescRegistryReadOnly = "TechnicalDetails_Desc_RegistryReadOnly";
     public const string DescScheduledTask = "TechnicalDetails_Desc_ScheduledTask";
@@ -41,8 +39,7 @@ public static class TechnicalDetailKeys
     public const string ColumnPowerPlanScheme = "TechnicalDetails_Column_PowerPlanScheme";
     public const string ColumnPowerPlanStatus = "TechnicalDetails_Column_PowerPlanStatus";
 
-    // A numeric setting takes any number in a range rather than a fixed list, so the range itself is
-    // the thing to state. {0} is a bare "min-max units" string, kept language-neutral with a dash.
+    // {0} is a bare "min-max units" string, kept language-neutral with a dash.
     public const string ChipNumericRange = "TechnicalDetails_Chip_NumericRange";
     public const string ChipNumericRangeTooltip = "TechnicalDetails_Chip_NumericRange_Tooltip";
     public const string ChipKeyedOptions = "TechnicalDetails_Chip_KeyedOptions";
@@ -87,8 +84,7 @@ public static class TechnicalDetailKeys
     public const string ChipApplyOnlyTooltip = "TechnicalDetails_Chip_ApplyOnly_Tooltip";
     public const string ChipReadOnly = "TechnicalDetails_Chip_ReadOnly";
     public const string ChipReadOnlyTooltip = "TechnicalDetails_Chip_ReadOnly_Tooltip";
-    // No Mirrored chip: the group header lists every path the value is written to, each with its own
-    // button, which is a better answer than a chip saying "there is more than one place".
+    // No Mirrored chip: the group header lists every mirror path directly.
     public const string ChipPerNetworkInterface = "TechnicalDetails_Chip_PerNetworkInterface";
     public const string ChipPerNetworkInterfaceTooltip = "TechnicalDetails_Chip_PerNetworkInterface_Tooltip";
     public const string ChipPerMonitor = "TechnicalDetails_Chip_PerMonitor";
@@ -138,8 +134,7 @@ public static class TechnicalDetailKeys
 
     public const string CodeWhenSetTo = "TechnicalDetails_Code_WhenSetTo";
 
-    // An option can carry two scripts of which only one runs, or one that runs later than the rest; without these
-    // two blocks under one option read as "both run when you pick it".
+    // Disambiguates options with multiple setup scripts or post-setup timing.
     public const string CodeWhenSetToWithApps = "TechnicalDetails_Code_WhenSetTo_WithApps";
     public const string CodeWhenSetToWithoutApps = "TechnicalDetails_Code_WhenSetTo_WithoutApps";
     public const string CodeWhenSetToAfterSetup = "TechnicalDetails_Code_WhenSetTo_AfterSetup";
@@ -155,8 +150,7 @@ public static class TechnicalDetailKeys
     public const string ApplyReboot = "TechnicalDetails_Apply_Reboot";
     public const string ApplyRebootDetail = "TechnicalDetails_Apply_RebootDetail";
 
-    // The requirement chips. Separate from the two above because these take the process or service
-    // name as {0}, and because the process wording had to stop claiming Winhance restarts it for you.
+    // {0} is the process or service name.
     public const string ApplyRestartChip = "TechnicalDetails_Apply_RestartChip";
     public const string ApplyRestartChipDeferred = "TechnicalDetails_Apply_RestartChip_Deferred";
     public const string ApplyRestartChipService = "TechnicalDetails_Apply_RestartChip_Service";

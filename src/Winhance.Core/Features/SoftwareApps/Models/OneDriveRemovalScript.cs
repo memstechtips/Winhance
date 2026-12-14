@@ -34,30 +34,8 @@ param([string]$Image = '',
       [string]$SoftwareRoot = 'HKEY_LOCAL_MACHINE\SOFTWARE',
       [string]$UserRoot = 'HKEY_CURRENT_USER')
 
-If (-not $Image -and !([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]'Administrator')) {
-    Try { Start-Process PowerShell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File ""{0}""' -f $PSCommandPath) -Verb RunAs }
-    Catch { Write-Host 'Failed to run as Administrator. Please rerun with elevated privileges.' }
-    Exit
-}
-
-$Offline = $Image -ne ''
-$logFolder = 'C:\ProgramData\Winhance\Logs'
-$logFile = ""$logFolder\OneDriveRemovalLog.txt""
-$logHint = if ($Offline) { '' } else { "" See $logFile for details."" }
-if (-not $Offline) { New-Item -ItemType Directory -Path $logFolder -Force | Out-Null }
+" + RemovalScriptPreamble.ElevationAndLogging("OneDriveRemovalLog.txt", includeLogHint: true) + @"
 $root = if ($Offline) { $Image.TrimEnd('\') } else { $env:SystemDrive }
-
-function Write-Log([string]$Message) {
-    if ($Offline) { Write-Host $Message; return }
-    $timestamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-    if ((Test-Path $logFile) -and (Get-Item $logFile).Length -gt 512000) {
-        Remove-Item $logFile -Force -ErrorAction SilentlyContinue
-        ""$timestamp - Log rotated - previous log exceeded 500KB"" | Out-File -FilePath $logFile
-    }
-    ""$timestamp - $Message"" | Out-File -FilePath $logFile -Append
-    Write-Host $Message
-}
-
 # A mounted image has no reboot to wait for, so only a live run queues deletions
 function Schedule-DeleteOnReboot([string]$Path) {
     if (-not ([System.Management.Automation.PSTypeName]'Win32.Kernel32').Type) {
@@ -136,11 +114,7 @@ if (-not $Offline) { Stop-Process -Name '*OneDrive*' -Force -ErrorAction Silentl
 $oneDriveClsid = '{018D5C66-4533-4307-9B53-224DE2ED1FE6}'
 
 function Get-PsRegistryPath([string]$Key) {
-    if ($Key -match '^HKEY_') { return ""Registry::$Key"" }
-    if ($Key -match '^HKU\\(.+)$') { return ""Registry::HKEY_USERS\$($matches[1])"" }
-    if ($Key -match '^HKLM\\(.+)$') { return ""Registry::HKEY_LOCAL_MACHINE\$($matches[1])"" }
-    if ($Key -match '^HKCU\\(.+)$') { return ""Registry::HKEY_CURRENT_USER\$($matches[1])"" }
-    return ""Registry::$Key""
+    'Registry::' + ($Key -replace '^HKU\\', 'HKEY_USERS\' -replace '^HKLM\\', 'HKEY_LOCAL_MACHINE\' -replace '^HKCU\\', 'HKEY_CURRENT_USER\')
 }
 
 $discoveredClsids = @($oneDriveClsid)
@@ -325,18 +299,12 @@ if ($remaining -and -not $Offline) {
 # 3.5: Delete OneDrive scheduled tasks
 if (-not $Offline) {
     Write-Log 'Checking for OneDrive scheduled tasks'
-    try {
-        foreach ($task in Get-ScheduledTask -TaskName 'OneDrive*' -ErrorAction SilentlyContinue) {
-            if ($task.TaskPath -ne '\' -or $task.TaskName -notmatch '^OneDrive (Standalone Update Task|Reporting Task|Startup Task)(-S-1-[0-9-]+)?$') { continue }
-            if (-not ($task.Actions | Where-Object { $_.Execute -and [IO.Path]::GetFileName($_.Execute.Trim('""')) -in 'OneDrive.exe','OneDriveStandaloneUpdater.exe','OneDriveSetup.exe' })) { continue }
-            try {
-                Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction SilentlyContinue
-                Write-Log ""Deleted scheduled task: $($task.TaskName)""
-            }
-            catch { Write-Log ""Failed to delete scheduled task: $($task.TaskName) - $($_.Exception.Message)"" }
-        }
+    foreach ($task in Get-ScheduledTask -TaskName 'OneDrive*' -ErrorAction SilentlyContinue) {
+        if ($task.TaskPath -ne '\' -or $task.TaskName -notmatch '^OneDrive (Standalone Update Task|Reporting Task|Startup Task)(-S-1-[0-9-]+)?$') { continue }
+        if (-not ($task.Actions | Where-Object { $_.Execute -and [IO.Path]::GetFileName($_.Execute.Trim('""')) -in 'OneDrive.exe','OneDriveStandaloneUpdater.exe','OneDriveSetup.exe' })) { continue }
+        Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction SilentlyContinue
+        Write-Log ""Deleted scheduled task: $($task.TaskName)""
     }
-    catch { Write-Log ""Failed to check scheduled tasks: $($_.Exception.Message)"" }
 }
 
 # 3.6: Configure default user registry to prevent OneDrive auto-install

@@ -12,7 +12,7 @@ public static class CatalogDiscovery
         {
             foreach (var target in setting.Targets)
             {
-                if (target.AppliesTo.Count > 0 && !target.AppliesTo.Any(r => r.Contains(context.CurrentBuild)))
+                if (!target.IsActiveOn(context.CurrentBuild))
                     continue;
                 if (target is RegTarget reg && !reg.ApplyOnly && RegTargetReader.Read(reg, context).KindMismatch)
                     return SettingDetection.Malformed(DescribeKindMismatch(reg, context));
@@ -26,8 +26,8 @@ public static class CatalogDiscovery
         bool allRegistry = true;
         foreach (var target in setting.Targets)
         {
-            if (target.AppliesTo.Count > 0 && !target.AppliesTo.Any(r => r.Contains(context.CurrentBuild)))
-                continue; // target not live on this build
+            if (!target.IsActiveOn(context.CurrentBuild))
+                continue;
 
             activeKeys.Add(target.Key);
 
@@ -35,11 +35,7 @@ public static class CatalogDiscovery
             {
                 var reading = RegTargetReader.Read(reg, context);
 
-                // A value stored under a type its target cannot reduce is malformed, not "some state we
-                // don't recognize". Short-circuit BEFORE either matcher runs: this covers the
-                // single-value precedence path and the whole-pattern path with one check, and keeps both
-                // matchers pure. ApplyOnly targets are excluded - they are written but never read, so
-                // their stored type does not affect what the user sees.
+                // Short-circuit malformed values on readable targets before running either matcher.
                 if (reading.KindMismatch && !reg.ApplyOnly)
                     return SettingDetection.Malformed(DescribeKindMismatch(reg, context));
 
@@ -68,12 +64,7 @@ public static class CatalogDiscovery
             }
         }
 
-        // Registry-only settings resolve the way Windows does: the highest-precedence target that is present
-        // decides the state (a group-policy or Overrides target outranks the preference key; mirror/sync keys flagged
-        // ApplyOnly are written but not read). This applies ONLY to the "single authoritative value" shape -
-        // exactly one read target that is not an override. Two or more independent preference keys
-        // are AND-semantics (each discriminates a different state, e.g. apps-theme AND system-theme) and keep
-        // whole-pattern matching, as do all non-registry mechanisms.
+        // Single non-override read target uses precedence; multi-key registry and non-registry use full matching.
         bool precedenceShaped = regReadTargets.Count(t => !IsOverride(t)) == 1;
         if (allRegistry && regReadTargets.Count > 0 && precedenceShaped)
             return SettingDetection.FromLabel(DetectByPrecedence(setting.States, readings, regReadTargets));
@@ -157,7 +148,7 @@ public static class CatalogDiscovery
     {
         foreach (var target in setting.Targets)
         {
-            if (target.AppliesTo.Count > 0 && !target.AppliesTo.Any(r => r.Contains(context.CurrentBuild)))
+            if (!target.IsActiveOn(context.CurrentBuild))
                 continue;
             if (target is PowerCfgTarget power)
                 return context.PowerCfgValue(power.SubgroupGuid, power.SettingGuid, powerContext);
