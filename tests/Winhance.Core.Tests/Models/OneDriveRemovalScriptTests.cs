@@ -170,4 +170,34 @@ public class OneDriveRemovalScriptTests
         script[..takeown].TrimEnd().Should().EndWith("if ($path -ne $userMadePath) {");
         script.IndexOf("Remove-Item $path -Recurse -Force", StringComparison.Ordinal).Should().BeGreaterThan(takeown);
     }
+
+    [Fact]
+    public void ScriptVersion_IsTwoPointOne()
+    {
+        OneDriveRemovalScript.ScriptVersion.Should().Be("2.1");
+    }
+
+    [Fact]
+    public void GetScript_CleansExplorerNavigationPaneAndRunValuesInLiveAndOfflineRuns()
+    {
+        var script = OneDriveRemovalScript.GetScript();
+        var step31 = script[script.IndexOf("# 3.1:", StringComparison.Ordinal)..script.IndexOf("# 3.2:", StringComparison.Ordinal)];
+
+        step31.Should().Contain("{018D5C66-4533-4307-9B53-224DE2ED1FE6}");
+        step31.Should().Contain("SyncRootManager");
+        step31.Should().Contain("OneDrive!*");
+        step31.Should().Contain("NamespaceCLSID");
+        step31.Should().Contain("Classes\\CLSID\\$oneDriveClsid");
+        step31.Should().Contain("Classes\\WOW6432Node\\CLSID\\$oneDriveClsid");
+        step31.Should().Contain("Explorer\\Desktop\\NameSpace\\$oneDriveClsid");
+        step31.Should().Contain("^OneDrive(\\s+-|$)");
+        step31.Should().Contain("HideDesktopIcons\\NewStartPanel");
+        step31.Should().Contain("HideDesktopIcons\\ClassicStartMenu");
+        step31.Should().Contain("reg.exe delete $hideKey /v $clsid /f");
+        step31.Should().Contain("reg.exe delete $runKey /v $runValue /f");
+        step31.Should().Contain("Remove-OneDriveClassesKeys \"$UserRoot\\Software\\Classes\" $clsids");
+        step31.Should().Contain("UsrClass.dat");
+        step31.Should().Contain("HKU\\WinhanceTempClasses");
+        step31.Should().Contain("${sid}_Classes");
+    }
 }

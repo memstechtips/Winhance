@@ -20,12 +20,14 @@ public class InstalledStatusTests
         IEnumerable<string>? appx = null,
         IEnumerable<string>? winGet = null,
         IEnumerable<string>? choco = null,
-        InstalledWindowsComponents? components = null) => new(
+        InstalledWindowsComponents? components = null,
+        bool oneDrivePinnedInExplorer = false) => new(
             entries?.ToList() ?? [],
             (appx ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase),
             winGet?.ToHashSet(StringComparer.OrdinalIgnoreCase),
             (choco ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase),
-            components);
+            components,
+            oneDrivePinnedInExplorer);
 
     private static UninstallEntry Entry(string keyName, string displayName = "", bool system = false) =>
         new(keyName, false, displayName, "uninstall.exe") { IsSystemComponent = system };
@@ -229,6 +231,127 @@ public class InstalledStatusTests
         var feature = new ItemDefinition { Id = "feat", Name = "Feature", Description = "", OptionalFeatureName = "Recall" };
 
         WindowsStatus(Sources(components: new InstalledWindowsComponents(null, null)), feature)["feat"].Should().BeFalse();
+    }
+
+    [Fact]
+    public void Windows_ExistingDetectionPath_IsInstalled()
+    {
+        var app = new ItemDefinition
+        {
+            Id = "windows-app-onedrive",
+            Name = "OneDrive",
+            Description = "",
+            DetectionPaths = [Path.GetTempPath()],
+        };
+
+        WindowsStatus(Sources(), app)["windows-app-onedrive"].Should().BeTrue();
+    }
+
+    [Fact]
+    public void Windows_MissingDetectionPath_IsNotInstalled()
+    {
+        var app = new ItemDefinition
+        {
+            Id = "windows-app-onedrive",
+            Name = "OneDrive",
+            Description = "",
+            DetectionPaths = NonExistentDetectionPath,
+        };
+
+        WindowsStatus(Sources(), app)["windows-app-onedrive"].Should().BeFalse();
+    }
+
+    [Fact]
+    public void Windows_OneDrivePinnedInExplorer_MarksOnlyOneDriveInstalled()
+    {
+        var oneDrive = Appx("windows-app-onedrive", "Microsoft.OneDriveSync");
+        var other = Appx("windows-app-other", "Microsoft.Other");
+
+        var result = WindowsStatus(Sources(oneDrivePinnedInExplorer: true), oneDrive, other);
+
+        result["windows-app-onedrive"].Should().BeTrue();
+        result["windows-app-other"].Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_CanonicalClsidPinnedInHkcu_ReturnsTrue()
+    {
+        const string clsid = "{018D5C66-4533-4307-9B53-224DE2ED1FE6}";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace"))
+            .Returns([clsid]);
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(1);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_CanonicalClsidUnpinnedInHkcu_ReturnsFalse()
+    {
+        const string clsid = "{018D5C66-4533-4307-9B53-224DE2ED1FE6}";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace"))
+            .Returns([clsid]);
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(0);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_Absent_ReturnsFalse()
+    {
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace"))
+            .Returns([]);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_PerAccountOneDrivePinned_ReturnsTrue()
+    {
+        const string personalClsid = "{11111111-2222-3333-4444-555555555555}";
+        const string hkcuNameSpace = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(hkcuNameSpace)).Returns([personalClsid]);
+        registry.Setup(r => r.GetValue($@"{hkcuNameSpace}\{personalClsid}", "")).Returns("OneDrive - Personal");
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{personalClsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(1);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_UnrelatedNameSpaceEntry_IsIgnored()
+    {
+        const string spotlightClsid = "{2CC5CA98-6485-489A-920E-B3E88A6CCCE3}";
+        const string hkcuNameSpace = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(hkcuNameSpace)).Returns([spotlightClsid]);
+        registry.Setup(r => r.GetValue($@"{hkcuNameSpace}\{spotlightClsid}", "")).Returns("Windows Spotlight");
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{spotlightClsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(1);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_HklmNameSpaceWithHkcuZeroOverride_ReturnsFalse()
+    {
+        const string clsid = "{018D5C66-4533-4307-9B53-224DE2ED1FE6}";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace"))
+            .Returns([]);
+        registry.Setup(r => r.KeyExists($@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\{clsid}"))
+            .Returns(true);
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(0);
+        registry.Setup(r => r.GetValue($@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(1);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeFalse();
     }
 
     [Theory]

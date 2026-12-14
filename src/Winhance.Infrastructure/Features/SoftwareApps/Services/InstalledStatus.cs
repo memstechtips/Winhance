@@ -12,7 +12,8 @@ internal sealed record ScanSources(
     IReadOnlySet<string> AppxNames,
     IReadOnlySet<string>? WinGetIds,
     IReadOnlySet<string> ChocoInstalled,
-    InstalledWindowsComponents? Components)
+    InstalledWindowsComponents? Components,
+    bool OneDrivePinnedInExplorer = false)
 {
     // A system component is hidden from Apps & Features, so only its key name can claim it.
     internal IReadOnlySet<string> RegistryKeyNames { get; } = RegistryEntries.Select(e => e.KeyName).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -42,18 +43,54 @@ internal static class InstalledStatus
         // WebView2 has no AppX package, so a Windows app with only an uninstall key counts too
         var apps = definitions.Where(d => d.AppxPackageName?.Length > 0
             || (string.IsNullOrEmpty(d.CapabilityName) && string.IsNullOrEmpty(d.OptionalFeatureName)
-                && (!string.IsNullOrEmpty(d.RegistrySubKeyName) || !string.IsNullOrEmpty(d.RegistryDisplayName)))).ToList();
+                && (!string.IsNullOrEmpty(d.RegistrySubKeyName) || !string.IsNullOrEmpty(d.RegistryDisplayName) || d.DetectionPaths?.Length > 0))).ToList();
         foreach (var app in apps)
         {
             result[app.Id] = app.AppxPackageName?.Any(sources.AppxNames.Contains) == true
                 || MatchesWinGet(app, sources.WinGetIds)
                 // A Click-to-Run install (OneNote) is neither AppX nor winget; its uninstall key is its only trace.
                 || (!string.IsNullOrEmpty(app.RegistrySubKeyName) && sources.RegistryKeyNames.Any(k => MatchesPattern(k, app.RegistrySubKeyName)))
-                || (!string.IsNullOrEmpty(app.RegistryDisplayName) && sources.RegistryDisplayNames.Any(n => MatchesPattern(n, app.RegistryDisplayName)));
+                || (!string.IsNullOrEmpty(app.RegistryDisplayName) && sources.RegistryDisplayNames.Any(n => MatchesPattern(n, app.RegistryDisplayName)))
+                || app.DetectionPaths?.Any(path => PathExists(Environment.ExpandEnvironmentVariables(path))) == true
+                || (sources.OneDrivePinnedInExplorer && string.Equals(app.Id, "windows-app-onedrive", StringComparison.OrdinalIgnoreCase));
         }
 
         logService.LogInformation($"Windows status: {result.Count(r => r.Value)} of the {result.Count} checked are installed");
         return result;
+    }
+
+    private const string OneDriveClsid = "{018D5C66-4533-4307-9B53-224DE2ED1FE6}";
+
+    internal static bool IsOneDrivePinnedInExplorer(IWindowsRegistryService registry)
+    {
+        const string hkcuNameSpace = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace";
+        foreach (var subKey in registry.GetSubKeyNames(hkcuNameSpace))
+        {
+            var isOneDriveEntry = string.Equals(subKey, OneDriveClsid, StringComparison.OrdinalIgnoreCase);
+            if (!isOneDriveEntry)
+            {
+                var defaultName = registry.GetValue($@"{hkcuNameSpace}\{subKey}", "") as string;
+                isOneDriveEntry = defaultName is not null
+                    && (string.Equals(defaultName, "OneDrive", StringComparison.OrdinalIgnoreCase)
+                        || defaultName.StartsWith("OneDrive - ", StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (isOneDriveEntry && IsClsidPinned(registry, subKey))
+                return true;
+        }
+
+        return registry.KeyExists($@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\{OneDriveClsid}")
+            && IsClsidPinned(registry, OneDriveClsid);
+    }
+
+    private static bool IsClsidPinned(IWindowsRegistryService registry, string clsid)
+    {
+        var hkcuValue = registry.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree");
+        if (hkcuValue is int hkcuPinned)
+            return hkcuPinned != 0;
+
+        var hklmValue = registry.GetValue($@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree");
+        return hklmValue is int hklmPinned && hklmPinned != 0;
     }
 
     internal static Dictionary<string, bool> External(IReadOnlyList<ItemDefinition> definitions, ScanSources sources, ILogService logService)

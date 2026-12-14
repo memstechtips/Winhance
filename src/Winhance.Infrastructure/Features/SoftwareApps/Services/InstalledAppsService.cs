@@ -79,7 +79,9 @@ internal sealed class InstalledAppsService(
     {
         // Taken before reading, so a scan already running when the update finished never judges it.
         var updated = Interlocked.Exchange(ref _lastUpdated, null);
-        var registryRead = Task.Run(() => UninstallRegistryReader.ReadBoth(registry), cancellationToken);
+        var registryRead = Task.Run(() => (
+            Uninstall: UninstallRegistryReader.ReadBoth(registry),
+            OneDrivePinnedInExplorer: InstalledStatus.IsOneDrivePinnedInExplorer(registry)), cancellationToken);
         var storePackages = appxPackageSource.GetStorePackagesAsync(cancellationToken);
         var winGet = ReadWinGetAsync(cancellationToken);
         var chocoInstalled = chocolateyService.GetInstalledPackageIdsAsync(cancellationToken);
@@ -90,7 +92,7 @@ internal sealed class InstalledAppsService(
         var storeUpdates = CheckStoreCatalogAsync(storePackages, catalog, cancellationToken);
         await Task.WhenAll(registryRead, storePackages, winGet, chocoInstalled, chocoOutdated, components, storeUpdates).ConfigureAwait(false);
 
-        var (allEntries, programs) = registryRead.Result;
+        var (allEntries, programs) = registryRead.Result.Uninstall;
         var winGetPackages = winGet.Result?.Packages;
         var apps = InstalledAppsBuilder.Build(programs, storePackages.Result, winGetPackages ?? [], chocoInstalled.Result,
             chocoOutdated.Result ?? new Dictionary<string, string>(), catalog, storeUpdates.Result, line => logService.LogDebug($"Update sources: {line}"));
@@ -102,7 +104,7 @@ internal sealed class InstalledAppsService(
         var appxNames = storePackages.Result.Count > 0
             ? storePackages.Result.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : await appxPackageSource.GetInstalledPackageNamesAsync(cancellationToken).ConfigureAwait(false);
-        var sources = new ScanSources(allEntries, appxNames, winGet.Result?.Ids, chocoInstalled.Result, components.Result);
+        var sources = new ScanSources(allEntries, appxNames, winGet.Result?.Ids, chocoInstalled.Result, components.Result, registryRead.Result.OneDrivePinnedInExplorer);
 
         // winget's list comes over COM only. A PC without winget has nothing to ask there, so Chocolatey alone answers.
         var chocolateyAlone = !winGetBootstrapper.IsSystemWinGetAvailable

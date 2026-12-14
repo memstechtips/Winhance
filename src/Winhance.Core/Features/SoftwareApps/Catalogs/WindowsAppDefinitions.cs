@@ -685,6 +685,12 @@ public static class WindowsAppDefinitions
                     AppxPackageName = ["Microsoft.OneDriveSync", "Microsoft.OneDrive.Photos"],
                     RegistrySubKeyName = "OneDriveSetup.exe",
                     WinGetPackageId = ["Microsoft.OneDrive"],
+                    DetectionPaths =
+                    [
+                        @"%LOCALAPPDATA%\Microsoft\OneDrive\OneDrive.exe",
+                        @"%ProgramFiles%\Microsoft OneDrive\OneDrive.exe",
+                        @"%ProgramFiles(x86)%\Microsoft OneDrive\OneDrive.exe",
+                    ],
                     CanBeReinstalled = true,
                     RemovalScript = () => OneDriveRemovalScript.GetScript(),
                     RemovalScriptName = OneDriveRemovalScript.ScriptName
