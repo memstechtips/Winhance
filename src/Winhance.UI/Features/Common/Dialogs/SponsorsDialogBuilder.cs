@@ -581,7 +581,7 @@ internal class SponsorsDialogBuilder
     {
         _supportClicked = true;
         string source = _mode == SponsorsDialogMode.Exit ? "app-exit" : "app";
-        Windows.System.Launcher.LaunchUriAsync(new Uri(SupportUrl + source)).AsTask().FireAndForget(_logService);
+        Windows.System.Launcher.LaunchUriAsync(new Uri(SupportUrl + source + "#supporter")).AsTask().FireAndForget(_logService);
     }
 
     private void ConfigureMode()
