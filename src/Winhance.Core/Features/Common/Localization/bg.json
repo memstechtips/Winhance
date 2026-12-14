@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Изисква",
   "Setting_Dependency_Requires": "{0} трябва да бъде {1}, за да работи тази настройка.",
   "Setting_Dependency_RequiredBy": "{0} изисква тази настройка да бъде {1}.",
-  "Setting_Dependency_GoTo": "Отиди на {0}",
   "TechnicalDetails_Rel_Enables": "Активира",
   "TechnicalDetails_Rel_Controls": "Комплекти",
   "TechnicalDetails_Apply_Confirmation": "Иска потвърждение преди изпълнение",

@@ -59,6 +59,39 @@ public class RelationshipResolverReverseTests
     }
 
     [Fact]
+    public void ResolveReverseCascade_DefaultOnDependent_DisablesDependentWithoutReset()
+    {
+        var improveInking = SettingCatalog.Find("privacy-improve-inking-typing")!;
+        var actions = RelationshipResolver.ResolveReverseCascade(
+            "privacy-diagnostics",
+            LocKey.Common.Disabled,
+            new[] { improveInking },
+            id => id == "privacy-improve-inking-typing" ? LocKey.Common.Enabled : LocKey.Common.Disabled,
+            default);
+
+        Assert.Contains(actions, x => x.SettingId == "privacy-improve-inking-typing" && x.StateLabel == LocKey.Common.Disabled && !x.IsReset);
+    }
+
+    [Fact]
+    public void ResolveForward_ShippedImproveInkingTypingEnabled_RequiresDiagnosticsEnabled()
+    {
+        var improveInking = SettingCatalog.Find("privacy-improve-inking-typing")!;
+        var enableActions = RelationshipResolver.ResolveForward(
+            improveInking,
+            LocKey.Common.Enabled,
+            _ => LocKey.Common.Disabled);
+
+        Assert.Contains(enableActions, x => x.SettingId == "privacy-diagnostics" && x.StateLabel == LocKey.Common.Enabled);
+
+        var disableActions = RelationshipResolver.ResolveForward(
+            improveInking,
+            LocKey.Common.Disabled,
+            _ => LocKey.Common.Disabled);
+
+        Assert.Empty(disableActions);
+    }
+
+    [Fact]
     public void ResolveReverseSync_AllChildrenMatchAnOption_SnapsParent()
     {
         var parent = S("p", new[]

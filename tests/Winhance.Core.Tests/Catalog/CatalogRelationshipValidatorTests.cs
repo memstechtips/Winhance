@@ -245,4 +245,24 @@ public class CatalogRelationshipValidatorTests
 
         Assert.Empty(errors);
     }
+
+    [Fact]
+    public void ShippedCatalog_OffStates_NeverDeclareRequiresLinks()
+    {
+        var offStatesWithRequires = SettingCatalog.All
+            .Where(s => TwoState.Is(s.Control))
+            .SelectMany(s => s.States
+                .Where(st => st.Label == TwoState.OffLabel(s.Control) && st.Links.Any(l => l.Kind == LinkKind.Requires))
+                .Select(st => $"{s.Id} ({st.Label.Value})"))
+            .ToList();
+
+        Assert.Empty(offStatesWithRequires);
+
+        var hybridSleep = SettingCatalog.Find("power-hybrid-sleep");
+        Assert.NotNull(hybridSleep);
+        var hybridOff = hybridSleep!.States.Single(s => s.Label == LocKey.Template.OnOffOption0);
+        var hybridOn = hybridSleep.States.Single(s => s.Label == LocKey.Template.OnOffOption1);
+        Assert.DoesNotContain(hybridOff.Links, l => l.Kind == LinkKind.Requires);
+        Assert.Contains(hybridOn.Links, l => l.Kind == LinkKind.Requires && l.OtherId == "power-hibernation-enable");
+    }
 }

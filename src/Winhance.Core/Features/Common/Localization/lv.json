@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Nepieciešams",
   "Setting_Dependency_Requires": "Lai šis iestatījums darbotos, {0} ir jābūt {1}.",
   "Setting_Dependency_RequiredBy": "{0} pieprasa, lai šis iestatījums būtu {1}.",
-  "Setting_Dependency_GoTo": "Doties uz {0}",
   "TechnicalDetails_Rel_Enables": "Iespējo",
   "TechnicalDetails_Rel_Controls": "Iestata",
   "TechnicalDetails_Apply_Confirmation": "Pirms izpildes lūdz apstiprinājumu",

@@ -140,4 +140,59 @@ public class SettingDependencyServiceTests
 
         conflict.Should().Be(new SettingDependencyConflict(PrerequisiteId, LocKey.Common.Enabled, IsDependentSide: true));
     }
+
+    [Theory]
+    [InlineData(WinhanceMode.Normal)]
+    [InlineData(WinhanceMode.Builder)]
+    public async Task GetConflictAsync_WhenImproveInkingAndDiagnosticsAreBothOff_ReturnsNullOnBothSides(WinhanceMode mode)
+    {
+        const string inkingId = "privacy-improve-inking-typing";
+        const string diagnosticsId = "privacy-diagnostics";
+
+        _modeService.Setup(m => m.CurrentMode).Returns(mode);
+        if (mode == WinhanceMode.Builder)
+        {
+            _modeService.Setup(m => m.GetBuilderEdit(inkingId))
+                .Returns(new SettingChoice(inkingId, new ChoiceValue.Toggle(false)));
+            _modeService.Setup(m => m.GetBuilderEdit(diagnosticsId))
+                .Returns(new SettingChoice(diagnosticsId, new ChoiceValue.Toggle(false)));
+        }
+        else
+        {
+            _stateProvider
+                .Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+                .ReturnsAsync((IReadOnlyList<Setting> settings) => settings.ToDictionary(
+                    s => s.Id,
+                    _ => new SettingStateResult
+                    {
+                        Success = true,
+                        Outcome = SettingDetectionOutcome.Resolved,
+                        IsEnabled = false,
+                    }));
+        }
+
+        var sut = CreateSut();
+
+        (await sut.GetConflictAsync(inkingId, LocKey.Common.Disabled)).Should().BeNull();
+        (await sut.GetConflictAsync(diagnosticsId, LocKey.Common.Disabled)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetConflictAsync_WhenImproveInkingEnabledAndDiagnosticsOff_ReturnsConflictOnBothSides()
+    {
+        const string inkingId = "privacy-improve-inking-typing";
+        const string diagnosticsId = "privacy-diagnostics";
+
+        _modeService.Setup(m => m.GetBuilderEdit(inkingId))
+            .Returns(new SettingChoice(inkingId, new ChoiceValue.Toggle(true)));
+        _modeService.Setup(m => m.GetBuilderEdit(diagnosticsId))
+            .Returns(new SettingChoice(diagnosticsId, new ChoiceValue.Toggle(false)));
+
+        var sut = CreateSut();
+
+        (await sut.GetConflictAsync(inkingId))
+            .Should().Be(new SettingDependencyConflict(diagnosticsId, LocKey.Common.Enabled, IsDependentSide: true));
+        (await sut.GetConflictAsync(diagnosticsId))
+            .Should().Be(new SettingDependencyConflict(inkingId, LocKey.Common.Enabled, IsDependentSide: false));
+    }
 }

@@ -143,16 +143,14 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDependencyWarning))]
-    public partial string? DependencyWarningMessage { get; private set; }
-
-    [ObservableProperty]
-    public partial string? DependencyActionText { get; private set; }
+    public partial InlineLinkText? DependencyWarning { get; private set; }
 
     private string? _dependencyTargetSettingId;
     private string? _dependencyTargetSettingName;
     private SettingDependencyConflict? _currentDependencyConflict;
+    private int _dependencyRefreshVersion;
 
-    public bool HasDependencyWarning => !string.IsNullOrEmpty(DependencyWarningMessage);
+    public bool HasDependencyWarning => DependencyWarning is not null;
 
     // x:Bind re-runs a function when one of its arguments changes.
     public bool ShowsCardBanners(bool hasStatusBanner, bool hasReviewBanners, bool showWallpaperExportBanner, bool hasDependencyWarning) =>
@@ -2486,6 +2484,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         // The SettingAppliedEvent bounce lands while IsApplying is still true and the new value is not stored yet,
         // so its rebuild shows the previous state. This one runs after the value is set.
         RefreshTechnicalDetails();
+        RefreshDependencyWarningAsync().FireAndForget(_logService);
 
         if (result.Outcome == SettingWriteOutcome.Applied)
             ShowRestartBannerIfNeeded();
@@ -2970,6 +2969,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             ComputeBadgeState();
             UpdateStatusBanner(value);
             RefreshTechnicalDetails();
+            RefreshDependencyWarningAsync().FireAndForget(_logService);
 
             if (result.Outcome == SettingWriteOutcome.Applied && !IsNoOpSelection(Setting, value))
                 ShowRestartBannerIfNeeded();
@@ -3061,6 +3061,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         MarkChangedThisSession();
         ComputeBadgeState();
         RefreshTechnicalDetails();
+        RefreshDependencyWarningAsync().FireAndForget(_logService);
 
         if (result.Outcome == SettingWriteOutcome.Applied)
             ShowRestartBannerIfNeeded();
@@ -3559,8 +3560,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         HasBadgeData = hasTwoStateData || hasSelectionData || hasNumericData || hasPowerCfgData;
     }
 
-    [RelayCommand(CanExecute = nameof(CanNavigateToDependency))]
-    private Task NavigateToDependencyAsync()
+    private void NavigateToDependency()
     {
         if (!string.IsNullOrEmpty(_dependencyTargetSettingId) && !string.IsNullOrEmpty(_dependencyTargetSettingName))
         {
@@ -3570,19 +3570,20 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
                 SettingName = _dependencyTargetSettingName,
             });
         }
-        return Task.CompletedTask;
     }
-
-    private bool CanNavigateToDependency() =>
-        !string.IsNullOrEmpty(_dependencyTargetSettingId) && !string.IsNullOrEmpty(_dependencyTargetSettingName);
 
     public async Task RefreshDependencyWarningAsync()
     {
         if (_dependencyService is null || !_dependencyService.HasRequiresInvolvement(SettingId))
             return;
 
+        var version = Interlocked.Increment(ref _dependencyRefreshVersion);
         var conflict = await _dependencyService.GetConflictAsync(SettingId, CurrentKnownStateLabel());
-        _dispatcherService.RunOnUIThread(() => ApplyDependencyConflict(conflict));
+        _dispatcherService.RunOnUIThread(() =>
+        {
+            if (version == Volatile.Read(ref _dependencyRefreshVersion))
+                ApplyDependencyConflict(conflict);
+        });
     }
 
     private void OnBuilderStateChanged(object? sender, string changedSettingId)
@@ -3593,7 +3594,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
     private void OnSettingAppliedForDependency(SettingAppliedEvent evt)
     {
-        if (_dependencyService?.AreRelated(SettingId, evt.SettingId) == true)
+        if (!IsApplying && _dependencyService?.AreRelated(SettingId, evt.SettingId) == true)
             RefreshDependencyWarningAsync().FireAndForget(_logService);
     }
 
@@ -3604,6 +3605,15 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
         if (!AuthorsIntent && Outcome != SettingDetectionOutcome.Resolved)
             return null;
+
+        if (InputType == InputType.Selection && SupportsSeparateACDC)
+        {
+            if (AcValue >= 0 && AcValue < setting.States.Count && setting.States[AcValue].Links.Any(l => l.Kind == LinkKind.Requires))
+                return setting.States[AcValue].Label;
+            if (HasBattery && DcValue >= 0 && DcValue < setting.States.Count && setting.States[DcValue].Links.Any(l => l.Kind == LinkKind.Requires))
+                return setting.States[DcValue].Label;
+            return AcValue >= 0 && AcValue < setting.States.Count ? setting.States[AcValue].Label : null;
+        }
 
         return InputType switch
         {
@@ -3621,22 +3631,19 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         {
             _dependencyTargetSettingId = null;
             _dependencyTargetSettingName = null;
-            DependencyActionText = null;
-            DependencyWarningMessage = null;
-            NavigateToDependencyCommand.NotifyCanExecuteChanged();
+            DependencyWarning = null;
             return;
         }
 
         var otherName = _localizationService.GetStringOrDefault(otherSetting.Display.Name.Value, otherSetting.Id);
         var requiredStateName = _localizationService.GetStringOrDefault(conflict.RequiredState.Value, conflict.RequiredState.Value);
+        var template = conflict.IsDependentSide
+            ? _localizationService.GetStringOrDefault("Setting_Dependency_Requires", "{0} must be {1} for this setting to work.")
+            : _localizationService.GetStringOrDefault("Setting_Dependency_RequiredBy", "{0} requires this setting to be {1}.");
 
         _dependencyTargetSettingId = otherSetting.Id;
         _dependencyTargetSettingName = otherName;
-        DependencyActionText = _localizationService.GetStringOrDefault("Setting_Dependency_GoTo", "Go to {0}", otherName);
-        DependencyWarningMessage = conflict.IsDependentSide
-            ? _localizationService.GetStringOrDefault("Setting_Dependency_Requires", "{0} must be {1} for this setting to work.", otherName, requiredStateName)
-            : _localizationService.GetStringOrDefault("Setting_Dependency_RequiredBy", "{0} requires this setting to be {1}.", otherName, requiredStateName);
-        NavigateToDependencyCommand.NotifyCanExecuteChanged();
+        DependencyWarning = InlineLinkText.FromTemplate(template, otherName, requiredStateName, NavigateToDependency);
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)

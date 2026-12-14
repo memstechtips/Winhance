@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "必要",
   "Setting_Dependency_Requires": "この設定を機能させるには、{0} を {1} にする必要があります。",
   "Setting_Dependency_RequiredBy": "{0} では、この設定を {1} にする必要があります。",
-  "Setting_Dependency_GoTo": "{0} に移動",
   "TechnicalDetails_Rel_Enables": "有効化",
   "TechnicalDetails_Rel_Controls": "設定",
   "TechnicalDetails_Apply_Confirmation": "実行前に確認を求めます",

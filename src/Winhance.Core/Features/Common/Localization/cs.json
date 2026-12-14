@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Vyžaduje",
   "Setting_Dependency_Requires": "Aby toto nastavení fungovalo, musí být {0} {1}.",
   "Setting_Dependency_RequiredBy": "{0} vyžaduje, aby toto nastavení bylo {1}.",
-  "Setting_Dependency_GoTo": "Přejít na {0}",
   "TechnicalDetails_Rel_Enables": "Povoluje",
   "TechnicalDetails_Rel_Controls": "Nastaví",
   "TechnicalDetails_Apply_Confirmation": "Před spuštěním požádá o potvrzení",

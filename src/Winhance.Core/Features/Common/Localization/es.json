@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Requiere",
   "Setting_Dependency_Requires": "{0} debe estar en {1} para que esta configuración funcione.",
   "Setting_Dependency_RequiredBy": "{0} requiere que esta configuración esté en {1}.",
-  "Setting_Dependency_GoTo": "Ir a {0}",
   "TechnicalDetails_Rel_Enables": "Habilita",
   "TechnicalDetails_Rel_Controls": "Establece",
   "TechnicalDetails_Apply_Confirmation": "Pide confirmación antes de ejecutarse",

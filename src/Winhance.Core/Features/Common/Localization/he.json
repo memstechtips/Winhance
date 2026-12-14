@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "דורש",
   "Setting_Dependency_Requires": "{0} חייב להיות {1} כדי שהגדרה זו תעבוד.",
   "Setting_Dependency_RequiredBy": "{0} דורש שהגדרה זו תהיה {1}.",
-  "Setting_Dependency_GoTo": "עבור אל {0}",
   "TechnicalDetails_Rel_Enables": "מפעיל",
   "TechnicalDetails_Rel_Controls": "מגדיר",
   "TechnicalDetails_Apply_Confirmation": "מבקש אישור לפני ההפעלה",

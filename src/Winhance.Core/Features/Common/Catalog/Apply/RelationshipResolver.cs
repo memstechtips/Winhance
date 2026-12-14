@@ -32,7 +32,8 @@ public static class RelationshipResolver
         return actions;
     }
 
-    // Only dependents currently away from their default are reset.
+    // Moves any dependent whose current state's Requires link just broke onto a safe state (its WindowsDefault
+    // when that default does not itself carry the broken requirement, otherwise its off/fallback state).
     public static IReadOnlyList<ApplyAction> ResolveReverseCascade(
         string changedSettingId, LocKey newStateLabel,
         IReadOnlyList<Setting> allSettings, Func<string, LocKey?> currentStateOf, WinBuild build)
@@ -41,27 +42,53 @@ public static class RelationshipResolver
 
         foreach (var dependent in allSettings)
         {
-            // The dependent's Requires live on its states; it relies on changedSettingId only if its CURRENT
-            // state declares that Requires (the links sit on the active/non-default states, and a dependent away
-            // from its default is exactly one in such a state).
             var currentLabel = currentStateOf(dependent.Id);
             var currentState = currentLabel is null
                 ? null
                 : dependent.States.FirstOrDefault(s => s.Label == currentLabel);
-            bool broken = currentState?.Links.Any(l =>
-                l.Kind == LinkKind.Requires &&
-                l.OtherId == changedSettingId &&
-                l.ReverseCascade &&
-                l.RequiredState != newStateLabel) ?? false;
-            if (!broken)
+            if (currentState is null || !HasBrokenReverseCascade(currentState, changedSettingId, newStateLabel))
                 continue;
 
-            if (dependent.States.FirstOrDefault(s => s.HasRole(RoleKind.WindowsDefault, build))?.Label is { } defaultState
-                && currentStateOf(dependent.Id) != defaultState)
-                actions.Add(new ApplyAction(dependent.Id, defaultState, IsReset: true));
+            var defaultState = dependent.States.FirstOrDefault(s => s.HasRole(RoleKind.WindowsDefault, build));
+            if (defaultState is not null
+                && !defaultState.IsDetectOnly
+                && !HasBrokenReverseCascade(defaultState, changedSettingId, newStateLabel))
+            {
+                if (currentLabel != defaultState.Label)
+                    actions.Add(new ApplyAction(dependent.Id, defaultState.Label, IsReset: true));
+                continue;
+            }
+
+            var safeState = FindSafeDeactivationState(dependent, changedSettingId, newStateLabel);
+            if (safeState is not null && currentLabel != safeState.Label)
+                actions.Add(new ApplyAction(dependent.Id, safeState.Label, IsReset: false));
         }
 
         return actions;
+    }
+
+    private static bool HasBrokenReverseCascade(SettingState state, string changedSettingId, LocKey newStateLabel) =>
+        state.Links.Any(l =>
+            l.Kind == LinkKind.Requires &&
+            l.OtherId == changedSettingId &&
+            l.ReverseCascade &&
+            l.RequiredState != newStateLabel);
+
+    private static SettingState? FindSafeDeactivationState(Setting dependent, string changedSettingId, LocKey newStateLabel)
+    {
+        bool IsSafe(SettingState state) =>
+            !state.IsDetectOnly && !HasBrokenReverseCascade(state, changedSettingId, newStateLabel);
+
+        if (TwoState.Is(dependent.Control))
+        {
+            var offLabel = TwoState.OffLabel(dependent.Control);
+            var offState = dependent.States.FirstOrDefault(s => s.Label == offLabel);
+            if (offState is not null && IsSafe(offState))
+                return offState;
+        }
+
+        return dependent.States.FirstOrDefault(s => s.IsFallback && IsSafe(s))
+            ?? dependent.States.FirstOrDefault(IsSafe);
     }
 
     // Snap the parent to the first state whose Controls are all satisfied, else to its neutral state; a parent already

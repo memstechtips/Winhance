@@ -172,8 +172,18 @@ public sealed class SettingDependencyService : ISettingDependencyService
         ChoiceValue.CheckBox box => TwoState.Label(ControlKind.CheckBox, box.Checked),
         ChoiceValue.Option option when option.Index >= 0 && option.Index < setting.States.Count
             => setting.States[option.Index].Label,
+        ChoiceValue.AcDcOption acDc => ResolveAcDcLabel(setting, acDc.AcIndex, acDc.DcIndex),
         _ => null,
     };
+
+    private static LocKey? ResolveAcDcLabel(Setting setting, int acIndex, int dcIndex)
+    {
+        if (acIndex >= 0 && acIndex < setting.States.Count && setting.States[acIndex].Links.Any(l => l.Kind == LinkKind.Requires))
+            return setting.States[acIndex].Label;
+        if (dcIndex >= 0 && dcIndex < setting.States.Count && setting.States[dcIndex].Links.Any(l => l.Kind == LinkKind.Requires))
+            return setting.States[dcIndex].Label;
+        return acIndex >= 0 && acIndex < setting.States.Count ? setting.States[acIndex].Label : null;
+    }
 
     private static LocKey? ResolveDetectedLabel(Setting setting, SettingStateResult result)
     {

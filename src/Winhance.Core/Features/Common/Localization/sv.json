@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Kräver",
   "Setting_Dependency_Requires": "{0} måste vara {1} för att den här inställningen ska fungera.",
   "Setting_Dependency_RequiredBy": "{0} kräver att den här inställningen är {1}.",
-  "Setting_Dependency_GoTo": "Gå till {0}",
   "TechnicalDetails_Rel_Enables": "Aktiverar",
   "TechnicalDetails_Rel_Controls": "Anger",
   "TechnicalDetails_Apply_Confirmation": "Ber om bekräftelse innan det körs",

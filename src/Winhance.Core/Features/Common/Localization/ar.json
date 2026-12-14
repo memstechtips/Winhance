@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "يتطلب",
   "Setting_Dependency_Requires": "يجب أن يكون {0} {1} لكي يعمل هذا الإعداد.",
   "Setting_Dependency_RequiredBy": "يتطلب {0} أن يكون هذا الإعداد {1}.",
-  "Setting_Dependency_GoTo": "الانتقال إلى {0}",
   "TechnicalDetails_Rel_Enables": "يُمكّن",
   "TechnicalDetails_Rel_Controls": "يضبط",
   "TechnicalDetails_Apply_Confirmation": "يطلب تأكيدك قبل التنفيذ",

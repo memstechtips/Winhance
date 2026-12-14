@@ -100,6 +100,7 @@ public static class NotificationOptimizationsCatalog
                 {
                     Label = LocKey.Common.Enabled,
                     Roles = new[] { StateRole.WindowsDefault },
+                    Links = new[] { new Link("privacy-lock-screen", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue>
                     {
                         ["NOC_GLOBAL_SETTING_ALLOW_TOASTS_ABOVE_LOCK"] = Of(1).OrAbsent(),
@@ -111,7 +112,6 @@ public static class NotificationOptimizationsCatalog
                     Label = LocKey.Common.Disabled,
                     Roles = new[] { StateRole.Recommended },
                     IsFallback = true,
-                    Links = new[] { new Link("privacy-lock-screen", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue>
                     {
                         ["NOC_GLOBAL_SETTING_ALLOW_TOASTS_ABOVE_LOCK"] = Of(0),
@@ -142,6 +142,7 @@ public static class NotificationOptimizationsCatalog
                 {
                     Label = LocKey.Common.Enabled,
                     Roles = new[] { StateRole.WindowsDefault },
+                    Links = new[] { new Link("privacy-lock-screen", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue> { ["NOC_GLOBAL_SETTING_ALLOW_CRITICAL_TOASTS_ABOVE_LOCK"] = Of(1).OrAbsent() },
                 },
                 new SettingState
@@ -149,7 +150,6 @@ public static class NotificationOptimizationsCatalog
                     Label = LocKey.Common.Disabled,
                     Roles = new[] { StateRole.Recommended },
                     IsFallback = true,
-                    Links = new[] { new Link("privacy-lock-screen", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue> { ["NOC_GLOBAL_SETTING_ALLOW_CRITICAL_TOASTS_ABOVE_LOCK"] = Of(0) },
                 },
             },

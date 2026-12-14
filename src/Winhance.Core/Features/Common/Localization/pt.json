@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Requer",
   "Setting_Dependency_Requires": "{0} tem de estar {1} para esta definição funcionar.",
   "Setting_Dependency_RequiredBy": "{0} requer que esta definição esteja {1}.",
-  "Setting_Dependency_GoTo": "Ir para {0}",
   "TechnicalDetails_Rel_Enables": "Ativa",
   "TechnicalDetails_Rel_Controls": "Define",
   "TechnicalDetails_Apply_Confirmation": "Pede confirmação antes de ser executado",

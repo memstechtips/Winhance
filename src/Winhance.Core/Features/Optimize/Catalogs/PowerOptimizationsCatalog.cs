@@ -276,7 +276,7 @@ public static class PowerOptimizationsCatalog
             States = PowerOptions.SelectionStates(PowerOptions.OnOff, 1, 1, 1, 1, new[]
             {
                 new Link("power-hibernation-enable", LinkKind.Requires, LocKey.Common.Enabled),
-            }),
+            }, linksForValue: 1),
         },
         new()
         {
@@ -300,16 +300,16 @@ public static class PowerOptimizationsCatalog
                 {
                     Label = LocKey.Common.Enabled,
                     Roles = new[] { StateRole.WindowsDefault },
+                    Links = new[]
+                    {
+                        new Link("power-hibernation-enable", LinkKind.Requires, LocKey.Common.Enabled),
+                    },
                     Set = new Dictionary<string, StateValue> { ["HiberbootEnabled"] = StateValue.Of(1).OrAbsent() },
                 },
                 new SettingState
                 {
                     Label = LocKey.Common.Disabled,
                     Roles = new[] { StateRole.Recommended },
-                    Links = new[]
-                    {
-                        new Link("power-hibernation-enable", LinkKind.Requires, LocKey.Common.Enabled),
-                    },
                     Set = new Dictionary<string, StateValue> { ["HiberbootEnabled"] = StateValue.Of(0) },
                     IsFallback = true,
                 },
@@ -395,16 +395,16 @@ public static class PowerOptimizationsCatalog
                 new SettingState
                 {
                     Label = LocKey.Common.Enabled,
+                    Links = new[]
+                    {
+                        new Link("power-hibernation-enable", LinkKind.Requires, LocKey.Common.Enabled),
+                    },
                     Set = new Dictionary<string, StateValue> { ["ShowHibernateOption"] = StateValue.Of(1) },
                 },
                 new SettingState
                 {
                     Label = LocKey.Common.Disabled,
                     Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
-                    Links = new[]
-                    {
-                        new Link("power-hibernation-enable", LinkKind.Requires, LocKey.Common.Enabled),
-                    },
                     Set = new Dictionary<string, StateValue> { ["ShowHibernateOption"] = StateValue.Of(0).OrAbsent() },
                     IsFallback = true,
                 },
@@ -1317,16 +1317,16 @@ public static class PowerOptimizationsCatalog
                 {
                     Label = LocKey.Common.Enabled,
                     Roles = new[] { StateRole.WindowsDefault },
+                    Links = new[]
+                    {
+                        new Link("privacy-lock-screen", LinkKind.Requires, LocKey.Common.Enabled),
+                    },
                     Set = new Dictionary<string, StateValue> { ["ShowLockOption"] = StateValue.Absent },
                 },
                 new SettingState
                 {
                     Label = LocKey.Common.Disabled,
                     Roles = new[] { StateRole.Recommended },
-                    Links = new[]
-                    {
-                        new Link("privacy-lock-screen", LinkKind.Requires, LocKey.Common.Enabled),
-                    },
                     Set = new Dictionary<string, StateValue> { ["ShowLockOption"] = StateValue.Of(0) },
                     IsFallback = true,
                 },

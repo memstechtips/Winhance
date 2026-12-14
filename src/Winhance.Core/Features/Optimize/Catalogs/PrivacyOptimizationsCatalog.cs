@@ -1400,6 +1400,7 @@ public static class PrivacyOptimizationsCatalog
                 {
                     Label = LocKey.Common.Enabled,
                     Roles = new[] { StateRole.WindowsDefault },
+                    Links = new[] { new Link("privacy-diagnostics", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue>
                     {
                         ["Enabled"] = Of(1).OrAbsent(),
@@ -1411,7 +1412,6 @@ public static class PrivacyOptimizationsCatalog
                     Label = LocKey.Common.Disabled,
                     Roles = new[] { StateRole.Recommended },
                     IsFallback = true,
-                    Links = new[] { new Link("privacy-diagnostics", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue>
                     {
                         ["Enabled"] = Of(0),

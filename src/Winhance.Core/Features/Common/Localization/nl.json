@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Vereist",
   "Setting_Dependency_Requires": "{0} moet {1} zijn om deze instelling te laten werken.",
   "Setting_Dependency_RequiredBy": "{0} vereist dat deze instelling {1} is.",
-  "Setting_Dependency_GoTo": "Ga naar {0}",
   "TechnicalDetails_Rel_Enables": "Schakelt in",
   "TechnicalDetails_Rel_Controls": "Stelt in",
   "TechnicalDetails_Apply_Confirmation": "Vraagt om bevestiging voordat het wordt uitgevoerd",

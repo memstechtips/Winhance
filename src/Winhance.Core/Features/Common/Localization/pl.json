@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Wymaga",
   "Setting_Dependency_Requires": "{0} musi mieć stan {1}, aby to ustawienie działało.",
   "Setting_Dependency_RequiredBy": "{0} wymaga, aby to ustawienie miało stan {1}.",
-  "Setting_Dependency_GoTo": "Przejdź do {0}",
   "TechnicalDetails_Rel_Enables": "Włącza",
   "TechnicalDetails_Rel_Controls": "Ustawia",
   "TechnicalDetails_Apply_Confirmation": "Prosi o potwierdzenie przed uruchomieniem",

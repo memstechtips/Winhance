@@ -272,13 +272,12 @@
                 x:Name="DependencyWarningBanner"
                 x:Load="{x:Bind HasDependencyWarning, Mode=OneWay}"
                 Style="{StaticResource JoinedSettingCardBannerStyle}"
-                Severity="Warning"
-                Message="{x:Bind DependencyWarningMessage, Mode=OneWay}">
-                <InfoBar.ActionButton>
-                    <Button
-                        Content="{x:Bind DependencyActionText, Mode=OneWay}"
-                        Command="{x:Bind NavigateToDependencyCommand}"/>
-                </InfoBar.ActionButton>
+                Severity="Warning">
+                <TextBlock
+                    helpers:InlineLink.Content="{x:Bind DependencyWarning, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    VerticalAlignment="Center"
+                    Margin="0,10,12,10"/>
             </commonControls:QuietInfoBar>
             <commonControls:QuietInfoBar
                 x:Name="WallpaperExportBanner"

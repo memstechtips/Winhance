@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Vereis",
   "Setting_Dependency_Requires": "{0} moet {1} wees vir hierdie instelling om te werk.",
   "Setting_Dependency_RequiredBy": "{0} vereis dat hierdie instelling {1} moet wees.",
-  "Setting_Dependency_GoTo": "Gaan na {0}",
   "TechnicalDetails_Rel_Enables": "Aktiveer",
   "TechnicalDetails_Rel_Controls": "Stel",
   "TechnicalDetails_Apply_Confirmation": "Vra jou om te bevestig voordat dit loop",

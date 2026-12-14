@@ -8,6 +8,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
 using Winhance.TestSupport;
+using Winhance.UI.Features.Common.Helpers;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Optimize.ViewModels;
@@ -76,8 +77,16 @@ public class SettingItemViewModelDependencyTests
     }
 
     [Fact]
-    public async Task RefreshDependencyWarningAsync_WhenDependentConflictDetected_SetsWarningAndNavigates()
+    public async Task RefreshDependencyWarningAsync_WhenDependentConflictDetected_SetsInlineLinkAndNavigates()
     {
+        _localization.Setup(l => l.GetString("Setting_Dependency_Requires"))
+            .Returns("{0} must be {1} for this setting to work.");
+        _localization.Setup(l => l.GetString("Setting_privacy-location-services_Name"))
+            .Returns("Location Services");
+        _localization.Setup(l => l.GetString("Common_Enabled"))
+            .Returns("Enabled");
+        _localization.MirrorTryGetString();
+
         _dependency.Setup(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>()))
             .ReturnsAsync(new SettingDependencyConflict(PrerequisiteId, LocKey.Common.Enabled, IsDependentSide: true));
 
@@ -86,18 +95,21 @@ public class SettingItemViewModelDependencyTests
         await vm.RefreshDependencyWarningAsync();
 
         vm.HasDependencyWarning.Should().BeTrue();
-        vm.DependencyWarningMessage.Should().NotBeNullOrEmpty();
-        vm.DependencyActionText.Should().NotBeNullOrEmpty();
-        vm.NavigateToDependencyCommand.CanExecute(null).Should().BeTrue();
+        vm.DependencyWarning.Should().NotBeNull();
+        vm.DependencyWarning!.Before.Should().BeEmpty();
+        vm.DependencyWarning.Link.Should().Be("Location Services");
+        vm.DependencyWarning.After.Should().Be(" must be Enabled for this setting to work.");
+        vm.DependencyWarning.PlainText.Should().Be("Location Services must be Enabled for this setting to work.");
+        vm.DependencyWarning.OnClick.Should().NotBeNull();
 
-        await vm.NavigateToDependencyCommand.ExecuteAsync(null);
+        vm.DependencyWarning.OnClick!.Invoke();
 
         _eventBus.Verify(e => e.Publish(It.Is<SettingLinkRequestedEvent>(
-            evt => evt.SettingId == PrerequisiteId && !string.IsNullOrEmpty(evt.SettingName))), Times.Once);
+            evt => evt.SettingId == PrerequisiteId && evt.SettingName == "Location Services")), Times.Once);
     }
 
     [Fact]
-    public async Task RefreshDependencyWarningAsync_WhenPrerequisiteConflictDetected_SetsWarningAndNavigates()
+    public async Task RefreshDependencyWarningAsync_WhenPrerequisiteConflictDetected_SetsInlineLinkAndNavigates()
     {
         _dependency.Setup(d => d.GetConflictAsync(PrerequisiteId, It.IsAny<LocKey?>()))
             .ReturnsAsync(new SettingDependencyConflict(DependentId, LocKey.Common.Enabled, IsDependentSide: false));
@@ -107,16 +119,17 @@ public class SettingItemViewModelDependencyTests
         await vm.RefreshDependencyWarningAsync();
 
         vm.HasDependencyWarning.Should().BeTrue();
-        vm.NavigateToDependencyCommand.CanExecute(null).Should().BeTrue();
+        vm.DependencyWarning.Should().NotBeNull();
+        vm.DependencyWarning!.OnClick.Should().NotBeNull();
 
-        await vm.NavigateToDependencyCommand.ExecuteAsync(null);
+        vm.DependencyWarning.OnClick!.Invoke();
 
         _eventBus.Verify(e => e.Publish(It.Is<SettingLinkRequestedEvent>(
             evt => evt.SettingId == DependentId && !string.IsNullOrEmpty(evt.SettingName))), Times.Once);
     }
 
     [Fact]
-    public async Task RefreshDependencyWarningAsync_WhenConflictCleared_ClearsBannerAndDisablesCommand()
+    public async Task RefreshDependencyWarningAsync_WhenConflictCleared_ClearsBanner()
     {
         _dependency.SetupSequence(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>()))
             .ReturnsAsync(new SettingDependencyConflict(PrerequisiteId, LocKey.Common.Enabled, IsDependentSide: true))
@@ -129,9 +142,7 @@ public class SettingItemViewModelDependencyTests
 
         await vm.RefreshDependencyWarningAsync();
         vm.HasDependencyWarning.Should().BeFalse();
-        vm.DependencyWarningMessage.Should().BeNull();
-        vm.DependencyActionText.Should().BeNull();
-        vm.NavigateToDependencyCommand.CanExecute(null).Should().BeFalse();
+        vm.DependencyWarning.Should().BeNull();
     }
 
     [Fact]
@@ -146,5 +157,19 @@ public class SettingItemViewModelDependencyTests
         await Task.Delay(50);
 
         vm.HasDependencyWarning.Should().BeTrue();
+    }
+
+    [Fact]
+    public void InlineLinkText_FromTemplate_PreservesLocalizedWordOrder()
+    {
+        var link = InlineLinkText.FromTemplate(
+            "Aby toto nastavení fungovalo, musí být {0} {1}.",
+            "Služby určování polohy",
+            "Povoleno");
+
+        link.Before.Should().Be("Aby toto nastavení fungovalo, musí být ");
+        link.Link.Should().Be("Služby určování polohy");
+        link.After.Should().Be(" Povoleno.");
+        link.PlainText.Should().Be("Aby toto nastavení fungovalo, musí být Služby určování polohy Povoleno.");
     }
 }

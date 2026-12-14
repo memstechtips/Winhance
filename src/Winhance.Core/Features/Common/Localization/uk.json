@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Потребує",
   "Setting_Dependency_Requires": "Щоб цей параметр працював, {0} має бути у стані {1}.",
   "Setting_Dependency_RequiredBy": "{0} вимагає, щоб цей параметр був у стані {1}.",
-  "Setting_Dependency_GoTo": "Перейти до {0}",
   "TechnicalDetails_Rel_Enables": "Вмикає",
   "TechnicalDetails_Rel_Controls": "Задає",
   "TechnicalDetails_Apply_Confirmation": "Запитує підтвердження перед запуском",

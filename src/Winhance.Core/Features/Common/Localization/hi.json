@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "आवश्यक है",
   "Setting_Dependency_Requires": "इस सेटिंग के काम करने के लिए {0} का {1} होना आवश्यक है।",
   "Setting_Dependency_RequiredBy": "{0} के लिए इस सेटिंग का {1} होना आवश्यक है।",
-  "Setting_Dependency_GoTo": "{0} पर जाएँ",
   "TechnicalDetails_Rel_Enables": "सक्षम करता है",
   "TechnicalDetails_Rel_Controls": "सेट करता है",
   "TechnicalDetails_Apply_Confirmation": "चलने से पहले पुष्टि माँगता है",

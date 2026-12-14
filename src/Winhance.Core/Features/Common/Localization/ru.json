@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Требует",
   "Setting_Dependency_Requires": "Для работы этого параметра {0} должно быть в состоянии {1}.",
   "Setting_Dependency_RequiredBy": "Для {0} требуется, чтобы этот параметр был в состоянии {1}.",
-  "Setting_Dependency_GoTo": "Перейти к {0}",
   "TechnicalDetails_Rel_Enables": "Включает",
   "TechnicalDetails_Rel_Controls": "Задаёт",
   "TechnicalDetails_Apply_Confirmation": "Запрашивает подтверждение перед запуском",

@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "需要",
   "Setting_Dependency_Requires": "{0} 必須為 {1}，此設定才能運作。",
   "Setting_Dependency_RequiredBy": "{0} 要求此設定為 {1}。",
-  "Setting_Dependency_GoTo": "前往 {0}",
   "TechnicalDetails_Rel_Enables": "啟用",
   "TechnicalDetails_Rel_Controls": "設定",
   "TechnicalDetails_Apply_Confirmation": "執行前請求你確認",

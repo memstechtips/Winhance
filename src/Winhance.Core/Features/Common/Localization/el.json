@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Απαιτεί",
   "Setting_Dependency_Requires": "Το {0} πρέπει να είναι {1} για να λειτουργήσει αυτή η ρύθμιση.",
   "Setting_Dependency_RequiredBy": "Το {0} απαιτεί αυτή η ρύθμιση να είναι {1}.",
-  "Setting_Dependency_GoTo": "Μετάβαση στο {0}",
   "TechnicalDetails_Rel_Enables": "Ενεργοποιεί",
   "TechnicalDetails_Rel_Controls": "Ορίζει",
   "TechnicalDetails_Apply_Confirmation": "Ζητά επιβεβαίωση πριν εκτελεστεί",

@@ -1518,6 +1518,7 @@ public static class GamingAndPerformanceOptimizationsCatalog
                 {
                     Label = LocKey.Common.Enabled,
                     Roles = new[] { StateRole.WindowsDefault },
+                    Links = new[] { new Link("gaming-virtualization-based-security", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue>
                     {
                         ["Enabled"] = Of(1),
@@ -1531,7 +1532,6 @@ public static class GamingAndPerformanceOptimizationsCatalog
                     Label = LocKey.Common.Disabled,
                     Roles = new[] { StateRole.Recommended },
                     IsFallback = true,
-                    Links = new[] { new Link("gaming-virtualization-based-security", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue>
                     {
                         ["Enabled"] = Of(0),

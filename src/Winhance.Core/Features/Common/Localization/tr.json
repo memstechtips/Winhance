@@ -2630,7 +2630,6 @@
   "TechnicalDetails_Rel_Requires": "Gerektirir",
   "Setting_Dependency_Requires": "Bu ayarın çalışması için {0} ayarının {1} olması gerekir.",
   "Setting_Dependency_RequiredBy": "{0}, bu ayarın {1} olmasını gerektirir.",
-  "Setting_Dependency_GoTo": "{0} ayarına git",
   "TechnicalDetails_Rel_Enables": "Etkinleştirir",
   "TechnicalDetails_Rel_Controls": "Ayarlar",
   "TechnicalDetails_Apply_Confirmation": "Çalışmadan önce onay ister",
