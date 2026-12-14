@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Winhance.Core.Features.Common.Services;
 using Winhance.UI.Features.Common.Controls;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Customize.ViewModels;
@@ -14,22 +13,8 @@ public sealed partial class CustomizePage : SectionPage
 
     public CustomizePage()
     {
-        try
-        {
-            StartupLogger.Log("Constructor starting...");
-            this.InitializeComponent();
-            StartupLogger.Log("InitializeComponent done, getting ViewModel...");
-
-            ViewModel = App.Services.GetRequiredService<CustomizeViewModel>();
-
-            InitializeSectionPage(Shell);
-
-            StartupLogger.Log("ViewModel obtained, constructor complete");
-        }
-        catch (Exception ex)
-        {
-            StartupLogger.Log($"Constructor EXCEPTION: {ex}");
-            throw;
-        }
+        this.InitializeComponent();
+        ViewModel = App.Services.GetRequiredService<CustomizeViewModel>();
+        InitializeSectionPage(Shell);
     }
 }

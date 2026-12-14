@@ -223,7 +223,7 @@ public sealed class AppUpdateMonitor : IDisposable
             if (installs && !await UpdateAllAsync(updates))
                 return false;
 
-            await preferences.SetPreferenceAsync(UserPreferenceKeys.LastAppUpdateCheck, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
+            await preferences.SetPreferenceAsync(UserPreferenceKeys.LastAppUpdateCheck, time.GetUtcNow().UtcDateTime.ToString("o", CultureInfo.InvariantCulture));
             var pending = installs ? UpdatableRows().Count() : updates.Count;
             Finished?.Invoke(this, new AppUpdateOutcome(pending, installs && pending > 0));
             if (updates.Count == 0)
@@ -305,7 +305,7 @@ public sealed class AppUpdateMonitor : IDisposable
             while (await timer.WaitForNextTickAsync(cancellationToken))
             {
                 timer.Period = Tick;
-                if (IsDue(preferences, DateTime.UtcNow))
+                if (IsDue(preferences, time.GetUtcNow().UtcDateTime))
                     await CheckAsync(manual: false);
                 await CheckWinhanceUpdateAsync();
             }
@@ -317,12 +317,12 @@ public sealed class AppUpdateMonitor : IDisposable
 
     private async Task CheckWinhanceUpdateAsync()
     {
-        if (!WinhanceCheckIsDue(preferences, DateTime.UtcNow))
+        if (!WinhanceCheckIsDue(preferences, time.GetUtcNow().UtcDateTime))
             return;
 
         try
         {
-            var (done, version) = await CheckWinhanceAsync(versionService, preferences, DateTime.UtcNow);
+            var (done, version) = await CheckWinhanceAsync(versionService, preferences, time.GetUtcNow().UtcDateTime);
             if (done)
                 WinhanceUpdateChecked?.Invoke(this, version);
         }

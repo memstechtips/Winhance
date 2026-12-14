@@ -329,35 +329,33 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
         return false;
     }
 
+    private async Task<(bool Confirmed, bool SaveScripts)> ConfirmRemovalAsync(List<AppItemViewModel> selectedItems)
+    {
+        var r = await _dialogService.ShowConfirmationAsync(AppOperationConfirmation.Build(
+            AppOperation.Remove,
+            selectedItems.Select(a => a.Definition),
+            _localizationService.GetString("Dialog_SaveRemovalScripts"),
+            _localizationService,
+            _localizationService.GetString("Dialog_SaveRemovalScripts_Description")));
+        return (r.Confirmed, r.CheckboxChecked);
+    }
+
     public async Task<(bool Confirmed, bool SaveScripts)> ShowRemovalSummaryAndConfirm()
     {
         var selectedItems = Items.Where(a => a.IsSelected).ToList();
-        if (selectedItems.Count == 0) return (true, true);
-
-        var checkboxText = _localizationService.GetString("Dialog_SaveRemovalScripts");
-        var r = await _dialogService.ShowConfirmationAsync(
-            AppOperationConfirmation.Build(AppOperation.Remove, selectedItems.Select(a => a.Definition), checkboxText, _localizationService, _localizationService.GetString("Dialog_SaveRemovalScripts_Description")));
-        bool confirmed = r.Confirmed;
-        bool checkboxChecked = r.CheckboxChecked;
-        return (confirmed, checkboxChecked);
+        return selectedItems.Count == 0 ? (true, true) : await ConfirmRemovalAsync(selectedItems);
     }
 
     public async Task RemoveApps(bool skipConfirmation = false, bool saveRemovalScripts = true)
     {
         var selectedItems = Items.Where(a => a.IsSelected).ToList();
         if (selectedItems.Count == 0) return;
-
         if (!skipConfirmation)
         {
-            var checkboxText = _localizationService.GetString("Dialog_SaveRemovalScripts");
-            var r = await _dialogService.ShowConfirmationAsync(
-                AppOperationConfirmation.Build(AppOperation.Remove, selectedItems.Select(a => a.Definition), checkboxText, _localizationService, _localizationService.GetString("Dialog_SaveRemovalScripts_Description")));
-            bool confirmed = r.Confirmed;
-            bool checkboxChecked = r.CheckboxChecked;
+            var (confirmed, saveScripts) = await ConfirmRemovalAsync(selectedItems);
             if (!confirmed) return;
-            saveRemovalScripts = checkboxChecked;
+            saveRemovalScripts = saveScripts;
         }
-
         await RemoveAppsInternalAsync(selectedItems, saveRemovalScripts);
     }
 
@@ -372,15 +370,9 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
                 _localizationService.GetString("WindowsApps_NoSelection_Title"));
             return;
         }
-
-        var checkboxText = _localizationService.GetString("Dialog_SaveRemovalScripts");
-        var r = await _dialogService.ShowConfirmationAsync(
-            AppOperationConfirmation.Build(AppOperation.Remove, selectedItems.Select(a => a.Definition), checkboxText, _localizationService, _localizationService.GetString("Dialog_SaveRemovalScripts_Description")));
-        bool confirmed = r.Confirmed;
-        bool saveScripts = r.CheckboxChecked;
-        if (!confirmed) return;
-
-        await RemoveAppsInternalAsync(selectedItems, saveScripts);
+        var (confirmed, saveScripts) = await ConfirmRemovalAsync(selectedItems);
+        if (confirmed)
+            await RemoveAppsInternalAsync(selectedItems, saveScripts);
     }
 
     private async Task RemoveAppsInternalAsync(List<AppItemViewModel> selectedItems, bool saveRemovalScripts = true)

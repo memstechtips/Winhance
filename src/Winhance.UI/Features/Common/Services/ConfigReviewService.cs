@@ -698,17 +698,17 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
 
             case ControlKind.Selection:
             {
-                var comboResult = BuildComboBoxOptions(setting, currentState.CurrentValue);
-                var currentIndex = comboResult.SelectedValue is int resolvedIdx ? resolvedIdx
-                    : (currentState.CurrentValue is int idx ? idx : -1);
+                var currentIndex = currentState.CurrentValue is int idx
+                    ? idx
+                    : (setting.States.Count > 0 ? 0 : -1);
                 if (configItem.CustomStateValues != null)
                 {
                     if (ConfigFileMapper.CustomValuesMatch(configItem, currentState.Readings))
                         return (false, string.Empty, string.Empty, null, null);
-                    var currentRawKey = DisplayKeyForStateIndex(setting, comboResult, currentIndex);
+                    var currentRawKey = DisplayKeyForStateIndex(setting, currentIndex);
                     var currentDisplayName = currentRawKey != null
                         ? LocalizeComboBoxDisplayText(currentRawKey)
-                        : await GetComboBoxDisplayNameFromCatalogAsync(setting, currentIndex, currentState).ConfigureAwait(false);
+                        : (currentIndex >= 0 ? currentIndex.ToString() : UnknownValueText);
                     var configDisplayName = _localizationService.GetStringOrDefault(LocKey.Common.CustomState.Value, "Custom");
                     if (!string.Equals(currentDisplayName, configDisplayName, StringComparison.OrdinalIgnoreCase))
                         return (true, currentDisplayName, configDisplayName, currentRawKey, LocKey.Common.CustomState.Value);
@@ -721,8 +721,8 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                 var configIndex = configItem.SelectedIndex.Value;
                 if (currentIndex != configIndex)
                 {
-                    var rawCurrentKey = DisplayKeyForStateIndex(setting, comboResult, currentIndex);
-                    var rawConfigKey = DisplayKeyForStateIndex(setting, comboResult, configIndex);
+                    var rawCurrentKey = DisplayKeyForStateIndex(setting, currentIndex);
+                    var rawConfigKey = DisplayKeyForStateIndex(setting, configIndex);
                     var currentDisplayName = rawCurrentKey != null
                         ? LocalizeComboBoxDisplayText(rawCurrentKey) : currentIndex.ToString();
                     var configDisplayName = rawConfigKey != null
@@ -755,89 +755,10 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     private static string? LabelOn(SettingStateResult state, string? key) =>
         state.DynamicOptions?.FirstOrDefault(o => string.Equals(o.Value, key, StringComparison.OrdinalIgnoreCase))?.Label;
 
-    private ComboBoxSetupResult BuildComboBoxOptions(Setting setting, object? currentValue)
-    {
-        var result = new ComboBoxSetupResult();
-
-        // Only DisplayText (from State.Label) and SelectedValue are read by the review diff (ComputeEagerDiffAsync /
-        // GetComboBoxDisplayNameFromCatalogAsync); Tooltip/IsRecommended/IsDefault/IsSubjectivePreference are
-        // populated for the option object but are NOT read in this flow.
-        if (setting.States.Count == 0)
-            return result;
-
-        int currentIndex = currentValue is int idx ? idx : 0;
-        var isCustomState = currentIndex == ComboBoxConstants.CustomStateIndex;
-        var states = setting.States;
-
-        for (int i = 0; i < states.Count; i++)
-        {
-            // Twin of SettingViewModelFactory.BuildCatalogSelectionOptions: a detect-only state is not a
-            // choice, so it is not an option. SKIP, NEVER RENUMBER - each surviving option keeps its own
-            // STATE index as its Value, which is what a saved config's SelectedIndex means. Read the list
-            // back through OptionForStateIndex, never by position.
-            if (states[i].IsDetectOnly)
-                continue;
-            result.Options.Add(new ComboBoxDisplayOption(
-                _localizationService.GetString(states[i].Label),
-                i,
-                states[i].Tooltip is { } tip ? _localizationService.GetString(tip) : null)
-            {
-                IsRecommended = states[i].HasRole(RoleKind.Recommended),
-                IsDefault = states[i].HasRole(RoleKind.WindowsDefault),
-                IsSubjectivePreference = setting.Display.IsSubjectivePreference,
-            });
-        }
-
-        // No synthetic "Custom" entry: every read of Options is guarded by `index >= 0` and the sentinel is
-        // -1, so such an entry would be unreachable - and a hardcoded English "Custom" is not translatable.
-        // SelectedValue carries the sentinel, which is what callers read.
-        result.SelectedValue = isCustomState ? ComboBoxConstants.CustomStateIndex : currentIndex;
-        result.Success = true;
-        return result;
-    }
-
-    // Options are keyed by STATE index, not list position: BuildComboBoxOptions skips detect-only states without
-    // renumbering, so a positional read would return the wrong option as soon as a skipped state is not the last one.
-    private static ComboBoxDisplayOption? OptionForStateIndex(ComboBoxSetupResult result, int stateIndex) =>
-        stateIndex < 0 ? null : result.Options.FirstOrDefault(o => o.Value is int v && v == stateIndex);
-
-    // A DETECT-ONLY state has no option but is a real, named state; rendering its bare index would print "2" where
-    // the card shows "Mixed".
-    private static string? DisplayKeyForStateIndex(Setting setting, ComboBoxSetupResult result, int stateIndex)
-    {
-        if (OptionForStateIndex(result, stateIndex) is { } option)
-            return option.DisplayText;
-        return stateIndex >= 0 && stateIndex < setting.States.Count && setting.States[stateIndex].IsDetectOnly
+    private static string? DisplayKeyForStateIndex(Setting setting, int stateIndex) =>
+        stateIndex >= 0 && stateIndex < setting.States.Count
             ? setting.States[stateIndex].Label.Value
             : null;
-    }
-
-    private async Task<string> GetComboBoxDisplayNameFromCatalogAsync(
-        Setting setting,
-        int index,
-        SettingStateResult currentState)
-    {
-        try
-        {
-            var result = BuildComboBoxOptions(setting, currentState.CurrentValue);
-            if (DisplayKeyForStateIndex(setting, result, index) is { } key)
-            {
-                return LocalizeComboBoxDisplayText(key);
-            }
-
-            if (index < 0 && result.SelectedValue is int resolvedIndex
-                && DisplayKeyForStateIndex(setting, result, resolvedIndex) is { } resolvedKey)
-            {
-                return LocalizeComboBoxDisplayText(resolvedKey);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logService.Log(LogLevel.Warning,
-                $"Failed to get combo box display name for '{setting.Id}' index {index}: {ex.Message}");
-        }
-        return index >= 0 ? index.ToString() : UnknownValueText;
-    }
 
     private const string UnknownValueKey = "ConfigReview_UnknownValue";
 

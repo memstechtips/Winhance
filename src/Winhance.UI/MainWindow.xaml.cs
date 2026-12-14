@@ -743,14 +743,7 @@ public sealed partial class MainWindow : Window
         {
             _dispatcherService.Enqueue(() =>
             {
-                var tooltip = ViewModel.WindowsFilterTooltip;
-                var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(WindowsFilterButton)
-                           ?? Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(WindowsFilterButton);
-                peer?.RaiseNotificationEvent(
-                    Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.ActionCompleted,
-                    Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.ImportantMostRecent,
-                    tooltip,
-                    "FilterStateChanged");
+                DialogAccessibilityHelper.AnnounceToNarrator(WindowsFilterButton, ViewModel.WindowsFilterTooltip, "FilterStateChanged");
             });
         }
         else if (e.PropertyName == nameof(MainWindowViewModel.IsOtsInfoBarOpen) && ViewModel is { } vm)
@@ -788,11 +781,8 @@ public sealed partial class MainWindow : Window
             {
                 _reviewModeBar = ShowPart(_reviewModeBar, rm.IsInReviewMode, 1, () => FitsToWindow(new ReviewModeBar(rm)));
                 UIElement source = (UIElement?)_reviewModeBar ?? RootGrid;
-                var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(source)
-                           ?? Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(source);
-                peer?.RaiseNotificationEvent(
-                    Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.ActionCompleted,
-                    Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.ImportantMostRecent,
+                DialogAccessibilityHelper.AnnounceToNarrator(
+                    source,
                     rm.IsInReviewMode ? $"{rm.ReviewModeTitleText}. {rm.ReviewModeDescriptionText}" : "Config Review Mode ended",
                     rm.IsInReviewMode ? "ReviewModeEntered" : "ReviewModeExited");
             });
@@ -953,15 +943,7 @@ public sealed partial class MainWindow : Window
         {
             var name = AutomationProperties.GetName(button);
             if (!string.IsNullOrEmpty(name))
-            {
-                var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(button)
-                           ?? Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(button);
-                peer?.RaiseNotificationEvent(
-                    Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.ActionCompleted,
-                    Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.ImportantMostRecent,
-                    name,
-                    "TitleBarAction");
-            }
+                DialogAccessibilityHelper.AnnounceToNarrator(button, name, "TitleBarAction");
         });
 
         args.Handled = true;

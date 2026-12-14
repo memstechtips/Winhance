@@ -29,6 +29,7 @@ using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Common.Services;
 using Winhance.UI.Features.Common.ViewModels;
+using Winhance.UI.Helpers;
 
 namespace Winhance.UI.Features.Optimize.ViewModels;
 
@@ -2176,15 +2177,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             return;
 
         if (e.AddedItems.Count > 0 && e.AddedItems[0] is ComboBoxDisplayOption option)
-        {
-            var peer = FrameworkElementAutomationPeer.FromElement(comboBox)
-                       ?? FrameworkElementAutomationPeer.CreatePeerForElement(comboBox);
-            peer?.RaiseNotificationEvent(
-                AutomationNotificationKind.ActionCompleted,
-                AutomationNotificationProcessing.CurrentThenMostRecent,
-                option.DisplayText,
-                "ComboBoxSelection");
-        }
+            DialogAccessibilityHelper.AnnounceToNarrator(
+                comboBox, option.DisplayText, "ComboBoxSelection", AutomationNotificationProcessing.CurrentThenMostRecent);
     }
 
     // Using DropDownClosed instead of SelectionChanged because SelectionChanged fires during initialization

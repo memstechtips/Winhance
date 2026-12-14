@@ -2,7 +2,6 @@ using FluentAssertions;
 using Microsoft.UI.Xaml.Controls;
 using Moq;
 using Winhance.Core.Features.Common.Catalog;
-using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;

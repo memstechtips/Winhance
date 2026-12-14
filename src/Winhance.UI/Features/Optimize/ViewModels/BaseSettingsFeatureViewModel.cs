@@ -475,14 +475,7 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
             // Cleared before the read, so an authoring exit that lands while this load is in flight still counts.
             NeedsRebuild = false;
 
-            if (Settings?.Any() == true)
-            {
-                foreach (var setting in Settings.OfType<IDisposable>())
-                {
-                    setting?.Dispose();
-                }
-                Settings.Clear();
-            }
+            ClearAndDisposeSettings();
 
             var loadedSettings = await _settingsLoadingService.LoadConfiguredSettingsAsync(
                 ModuleId,
@@ -513,14 +506,7 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
 
             _settingsLoaded = false;
 
-            if (Settings?.Any() == true)
-            {
-                foreach (var setting in Settings.OfType<IDisposable>())
-                {
-                    setting?.Dispose();
-                }
-                Settings.Clear();
-            }
+            ClearAndDisposeSettings();
 
             await LoadSettingsAsync();
 
@@ -898,14 +884,7 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
             _relatedRefreshTimer?.Stop();
             _relatedRefreshTimer = null;
 
-            if (Settings != null)
-            {
-                foreach (var setting in Settings.OfType<IDisposable>())
-                {
-                    setting?.Dispose();
-                }
-                Settings.Clear();
-            }
+            ClearAndDisposeSettings();
 
             _searchDebounceTimer?.Stop();
             _searchDebounceTimer = null;
@@ -917,5 +896,13 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
         }
 
         base.Dispose(disposing);
+    }
+
+    private void ClearAndDisposeSettings()
+    {
+        if (Settings is not { Count: > 0 }) return;
+        foreach (var setting in Settings.OfType<IDisposable>())
+            setting?.Dispose();
+        Settings.Clear();
     }
 }

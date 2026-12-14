@@ -3,7 +3,6 @@ using CommunityToolkit.WinUI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
@@ -12,6 +11,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Helpers;
 using Winhance.UI.Features.Optimize.ViewModels;
 using Winhance.Core.Features.Common.Extensions;
+using Winhance.UI.Helpers;
 
 namespace Winhance.UI.Features.Common.Controls;
 
@@ -306,17 +306,8 @@ public sealed partial class SettingsListView : UserControl
             announcement = $"{announcement}. {details}";
         }
 
-        // Raise on the focused element so Narrator picks it up
         if (focused is UIElement focusedUi)
-        {
-            var peer = FrameworkElementAutomationPeer.FromElement(focusedUi)
-                       ?? FrameworkElementAutomationPeer.CreatePeerForElement(focusedUi);
-            peer?.RaiseNotificationEvent(
-                AutomationNotificationKind.ActionCompleted,
-                AutomationNotificationProcessing.ImportantMostRecent,
-                announcement,
-                "TechnicalDetailsToggle");
-        }
+            DialogAccessibilityHelper.AnnounceToNarrator(focusedUi, announcement, "TechnicalDetailsToggle");
     }
 
     private static void OnGroupedSettingsSourceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

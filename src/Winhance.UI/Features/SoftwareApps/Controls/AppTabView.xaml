@@ -304,11 +304,6 @@
         <!-- Removes the header-to-row separator line -->
         <SolidColorBrush x:Key="GridLinesBrush" Color="Transparent"/>
 
-        <!-- Removes cell focus visuals (white/black rectangles on click) -->
-        <SolidColorBrush x:Key="DataGridCellFocusVisualPrimaryBrush" Color="Transparent"/>
-        <SolidColorBrush x:Key="DataGridCellFocusVisualSecondaryBrush" Color="Transparent"/>
-        <SolidColorBrush x:Key="DataGridCurrencyVisualPrimaryBrush" Color="Transparent"/>
-
         <!-- DataGridRow style with accent selection border.
              Uses standard WinUI 3 brushes instead of DataGrid-internal theme resources
              (DataGridRow*BackgroundColor etc. are not in scope at page level). -->

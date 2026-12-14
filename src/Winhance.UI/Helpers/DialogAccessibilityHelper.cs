@@ -8,13 +8,17 @@ namespace Winhance.UI.Helpers;
 
 internal static class DialogAccessibilityHelper
 {
-    public static void AnnounceToNarrator(UIElement element, string announcement, string activityId = "DialogNotification")
+    public static void AnnounceToNarrator(
+        UIElement element,
+        string announcement,
+        string activityId = "DialogNotification",
+        AutomationNotificationProcessing processing = AutomationNotificationProcessing.ImportantMostRecent)
     {
         var peer = FrameworkElementAutomationPeer.FromElement(element)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(element);
         peer?.RaiseNotificationEvent(
             AutomationNotificationKind.ActionCompleted,
-            AutomationNotificationProcessing.ImportantMostRecent,
+            processing,
             announcement,
             activityId);
     }

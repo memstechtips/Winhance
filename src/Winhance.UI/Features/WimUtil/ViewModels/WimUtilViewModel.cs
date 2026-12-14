@@ -346,16 +346,8 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         AnswerFileCheck.PropertyChanged += OnAnswerFileCheckChanged;
         _session.ChangesChanged += OnSessionChangesChanged;
 
-        // Propagate Step1's initial WorkingDirectory to sub-VMs.
-        // The constructor assignment above fires before subscriptions,
-        // so without this, sub-VMs never receive the default value.
-        var initialWorkingDir = Step1.WorkingDirectory;
-        ImageFormat.WorkingDirectory = initialWorkingDir;
-        Step2.WorkingDirectory = initialWorkingDir;
-        Step3.WorkingDirectory = initialWorkingDir;
-        Step4.WorkingDirectory = initialWorkingDir;
-        Step5.WorkingDirectory = initialWorkingDir;
-        PushServicingMode();
+        // Constructor assignment happens before subscriptions, so push the initial directory now.
+        PropagateWorkingDirectory(Step1.WorkingDirectory);
     }
 
     public void OnNavigatedTo()
@@ -566,24 +558,21 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
     // is. Applied once per completed extraction; restarting extraction resets it.
     private void RefreshStepExpansion()
     {
-        if (Step1.IsExtractionComplete)
-        {
-            if (_autoExpandApplied) return;
-            _autoExpandApplied = true;
+        bool expand = Step1.IsExtractionComplete;
+        if (expand && _autoExpandApplied) return;
+        _autoExpandApplied = expand;
+        if (!expand) Step1State.IsExpanded = true;
+        Step2State.IsExpanded = Step3State.IsExpanded = Step4State.IsExpanded = expand;
+    }
 
-            Step2State.IsExpanded = true;
-            Step3State.IsExpanded = true;
-            Step4State.IsExpanded = true;
-        }
-        else
-        {
-            _autoExpandApplied = false;
-
-            Step1State.IsExpanded = true;
-            Step2State.IsExpanded = false;
-            Step3State.IsExpanded = false;
-            Step4State.IsExpanded = false;
-        }
+    private void PropagateWorkingDirectory(string wd)
+    {
+        ImageFormat.WorkingDirectory = wd;
+        Step2.WorkingDirectory = wd;
+        Step3.WorkingDirectory = wd;
+        Step4.WorkingDirectory = wd;
+        Step5.WorkingDirectory = wd;
+        PushServicingMode();
     }
 
     private void OnMediaReady(object? sender, EventArgs e) => Step2.PickUpMediaAnswerFileAsync().FireAndForget(_logService);
@@ -595,13 +584,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
             switch (e.PropertyName)
             {
                 case nameof(WimStep1ViewModel.WorkingDirectory):
-                    var wd = Step1.WorkingDirectory;
-                    ImageFormat.WorkingDirectory = wd;
-                    Step2.WorkingDirectory = wd;
-                    Step3.WorkingDirectory = wd;
-                    Step4.WorkingDirectory = wd;
-                    Step5.WorkingDirectory = wd;
-                    PushServicingMode();
+                    PropagateWorkingDirectory(Step1.WorkingDirectory);
                     // The old report described a file in the previous working directory.
                     AnswerFileCheck.Publish(null, null);
                     break;

@@ -456,37 +456,28 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
         await InstallAppsInternalAsync(selectedItems);
     }
 
+    private async Task<List<AppItemViewModel>?> RequireSelectionAsync(string emptyMessageKey)
+    {
+        var selected = Items.Where(a => a.IsSelected).ToList();
+        if (selected.Count > 0) return selected;
+        await _dialogService.ShowWarningAsync(
+            _localizationService.GetString(emptyMessageKey),
+            _localizationService.GetString("ExternalApps_NoSelection_Title"));
+        return null;
+    }
+
     [RelayCommand]
     public async Task InstallAppsAsync()
     {
-        var selectedItems = Items.Where(a => a.IsSelected).ToList();
-        if (selectedItems.Count == 0)
-        {
-            await _dialogService.ShowWarningAsync(
-                _localizationService.GetString("ExternalApps_NoSelection_Install"),
-                _localizationService.GetString("ExternalApps_NoSelection_Title"));
-            return;
-        }
-
-        if (!await ConfirmInstallAsync(selectedItems))
-            return;
-
+        if (await RequireSelectionAsync("ExternalApps_NoSelection_Install") is not { } selectedItems) return;
+        if (!await ConfirmInstallAsync(selectedItems)) return;
         await InstallAppsInternalAsync(selectedItems);
     }
 
-    // What the Install button runs: ticked apps with an update are updated, the rest go through install. Updates run
-    // first so the install's own refresh is the last word on which rows stay ticked. Only installs are confirmed.
-    // Cancelling the updates cancels the installs too.
+    // Ticked apps with an update update first; only non-update installs prompt. Cancelling updates cancels installs.
     public async Task InstallOrUpdateSelectedAsync()
     {
-        var selectedItems = Items.Where(a => a.IsSelected).ToList();
-        if (selectedItems.Count == 0)
-        {
-            await _dialogService.ShowWarningAsync(
-                _localizationService.GetString("ExternalApps_NoSelection_Install"),
-                _localizationService.GetString("ExternalApps_NoSelection_Title"));
-            return;
-        }
+        if (await RequireSelectionAsync("ExternalApps_NoSelection_Install") is not { } selectedItems) return;
 
         var toUpdate = selectedItems.Where(a => a.HasUpdate).ToList();
         var toInstall = selectedItems.Except(toUpdate).ToList();
@@ -686,14 +677,7 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
     [RelayCommand]
     public async Task UninstallAppsAsync()
     {
-        var selectedItems = Items.Where(a => a.IsSelected).ToList();
-        if (selectedItems.Count == 0)
-        {
-            await _dialogService.ShowWarningAsync(
-                _localizationService.GetString("ExternalApps_NoSelection_Uninstall"),
-                _localizationService.GetString("ExternalApps_NoSelection_Title"));
-            return;
-        }
+        if (await RequireSelectionAsync("ExternalApps_NoSelection_Uninstall") is not { } selectedItems) return;
 
         var itemNames = selectedItems.Select(a => a.Name).ToList();
         var r = await _dialogService.ShowConfirmationAsync(

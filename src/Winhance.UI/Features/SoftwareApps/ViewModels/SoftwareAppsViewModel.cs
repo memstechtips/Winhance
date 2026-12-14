@@ -309,29 +309,11 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     private string ColumnHeaderPublisher => _localizationService.GetStringOrDefault("SoftwareApps_Column_Publisher", "Publisher");
     private string ColumnHeaderPackageId => _localizationService.GetStringOrDefault("SoftwareApps_Column_PackageId", "Package ID");
 
-    public string ReviewWindowsAppsBannerText
-    {
-        get
-        {
-            if (IsWindowsAppsInstallAction)
-                return _localizationService.GetString("Review_Mode_Action_Install");
-            if (IsWindowsAppsRemoveAction)
-                return _localizationService.GetString("Review_Mode_Action_Remove");
-            return _localizationService.GetString("Review_Mode_Select_Action");
-        }
-    }
+    public string ReviewWindowsAppsBannerText => ReviewTabBannerText(IsWindowsAppsInstallAction, IsWindowsAppsRemoveAction);
+    public string ReviewExternalAppsBannerText => ReviewTabBannerText(IsExternalAppsInstallAction, IsExternalAppsRemoveAction);
 
-    public string ReviewExternalAppsBannerText
-    {
-        get
-        {
-            if (IsExternalAppsInstallAction)
-                return _localizationService.GetString("Review_Mode_Action_Install");
-            if (IsExternalAppsRemoveAction)
-                return _localizationService.GetString("Review_Mode_Action_Remove");
-            return _localizationService.GetString("Review_Mode_Select_Action");
-        }
-    }
+    private string ReviewTabBannerText(bool install, bool remove) => _localizationService.GetString(
+        install ? "Review_Mode_Action_Install" : remove ? "Review_Mode_Action_Remove" : "Review_Mode_Select_Action");
 
     public string RemoveButtonText => _localizationService.GetString("SoftwareApps_Button_UninstallSelected");
 
@@ -380,26 +362,28 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         ActiveTab.SearchText = value;
     }
 
-    partial void OnIsWindowsAppsTabSelectedChanged(bool value)
-    {
-        if (value)
-        {
-            IsExternalAppsTabSelected = false;
-            WindowsAppsViewModel.SearchText = SearchText;
-            ExternalAppsViewModel.SearchText = string.Empty;
-        }
-        NotifyFilterChanged();
-        UpdateButtonStates();
-    }
+    private bool _switchingTab;
 
-    partial void OnIsExternalAppsTabSelectedChanged(bool value)
+    partial void OnIsWindowsAppsTabSelectedChanged(bool value) => OnTabSelectedChanged(isWindows: true, value);
+    partial void OnIsExternalAppsTabSelectedChanged(bool value) => OnTabSelectedChanged(isWindows: false, value);
+
+    private void OnTabSelectedChanged(bool isWindows, bool value)
     {
+        if (_switchingTab) return;
         if (value)
         {
-            IsWindowsAppsTabSelected = false;
-            ExternalAppsViewModel.SearchText = SearchText;
-            WindowsAppsViewModel.SearchText = string.Empty;
-            InitializeExternalAppsAsync().FireAndForget(_logService);
+            _switchingTab = true;
+            try
+            {
+                if (isWindows) IsExternalAppsTabSelected = false;
+                else IsWindowsAppsTabSelected = false;
+            }
+            finally { _switchingTab = false; }
+
+            ActiveTab.SearchText = SearchText;
+            (isWindows ? (AppListViewModelBase)ExternalAppsViewModel : WindowsAppsViewModel).SearchText = string.Empty;
+            if (!isWindows)
+                InitializeExternalAppsAsync().FireAndForget(_logService);
         }
         NotifyFilterChanged();
         UpdateButtonStates();
@@ -474,15 +458,18 @@ public partial class SoftwareAppsViewModel : BaseViewModel
 
     public bool IsRemoveAccent => IsAutounattendTarget && IsWindowsAppsTabSelected;
 
-    public string BuilderWindowsAppsBannerText =>
-        _applicationModeService.CurrentBuilderTarget == BuilderTarget.Autounattend
-            ? (_localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Autounattend_WindowsApps", "Checked apps will be removed from the Windows image during installation."))
-            : (_localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Config", "These selections are saved to the config. You choose whether to install or uninstall them when you import."));
+    public string BuilderWindowsAppsBannerText => BuilderTabBannerText(
+        "SoftwareApps_Builder_Banner_Autounattend_WindowsApps",
+        "Checked apps will be removed from the Windows image during installation.");
 
-    public string BuilderExternalAppsBannerText =>
+    public string BuilderExternalAppsBannerText => BuilderTabBannerText(
+        "SoftwareApps_Builder_Banner_Autounattend_ExternalApps",
+        "Checked apps will be installed for everyone on the new PC after setup.");
+
+    private string BuilderTabBannerText(string autounattendKey, string autounattendFallback) =>
         _applicationModeService.CurrentBuilderTarget == BuilderTarget.Autounattend
-            ? (_localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Autounattend_ExternalApps", "Checked apps will be installed for everyone on the new PC after setup."))
-            : (_localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Config", "These selections are saved to the config. You choose whether to install or uninstall them when you import."));
+            ? _localizationService.GetStringOrDefault(autounattendKey, autounattendFallback)
+            : _localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Config", "These selections are saved to the config. You choose whether to install or uninstall them when you import.");
 
     private void OnApplicationModeChanged(object? sender, EventArgs e)
     {

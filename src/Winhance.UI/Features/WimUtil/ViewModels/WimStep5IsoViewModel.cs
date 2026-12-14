@@ -483,13 +483,8 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
                 {
                     SelectOutputCard.IsEnabled = false;
 
-                    _taskProgressService.StartTask(_localizationService.GetString("WIMUtil_Status_CreatingIso"), true);
-                    var progress = _taskProgressService.CreateDetailedProgress();
-                    var token = _taskProgressService.CurrentTaskCancellationSource!.Token;
-                    answerFileChanged = await RunImageBuildAsync(plan, progress, token);
-                    await EnsureFinalGeneratedAnswerFileAsync(plan, answerFileChanged);
-                    _mediaCard.IsProcessing = true;
-                    var replacements = await PrepareBootFilesAsync(token);
+                    (answerFileChanged, var progress, var token, var replacements) =
+                        await StartMediaWriteAsync(plan, "WIMUtil_Status_CreatingIso");
 
                     var success = await _isoService.CreateIsoAsync(WorkingDirectory, OutputIsoPath, replacements, progress, token);
                     _taskProgressService.CompleteTask();
@@ -532,12 +527,9 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
                 }
                 catch (InsufficientDiskSpaceException spaceEx)
                 {
-                    _taskProgressService.FailTask();
                     SelectOutputCard.IsEnabled = true;
                     SelectOutputCard.Description = string.Format(_localizationService.GetString("WIMUtil_Status_InsufficientDiskSpace"), spaceEx.DriveName);
-                    await _dialogService.ShowWarningAsync(
-                        string.Format(_localizationService.GetString("WIMUtil_Msg_InsufficientSpace_Create"), spaceEx.DriveName, spaceEx.RequiredGB.ToString("F2"), spaceEx.AvailableGB.ToString("F2"), (spaceEx.RequiredGB - spaceEx.AvailableGB).ToString("F2")),
-                        string.Format(_localizationService.GetString("WIMUtil_Status_InsufficientDiskSpace"), spaceEx.DriveName));
+                    await ShowInsufficientSpaceWarningAsync(spaceEx);
                 }
             }, ex =>
             {
@@ -1203,15 +1195,8 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
         {
             SelectUsbCard.IsEnabled = false;
 
-            _taskProgressService.StartTask(_localizationService.GetString("WIMUtil_Status_WritingUsb"), true);
-            var progress = _taskProgressService.CreateDetailedProgress();
-            var token = _taskProgressService.CurrentTaskCancellationSource!.Token;
-
-            // Before the writer erases the stick, so a servicing failure leaves the drive as it was.
-            answerFileChanged = await RunImageBuildAsync(plan, progress, token);
-            await EnsureFinalGeneratedAnswerFileAsync(plan, answerFileChanged);
-            _mediaCard.IsProcessing = true;
-            var replacements = await PrepareBootFilesAsync(token);
+            (answerFileChanged, var progress, var token, var replacements) =
+                await StartMediaWriteAsync(plan, "WIMUtil_Status_WritingUsb");
 
             await Task.Run(() => _usbMediaWriter.Write(target, WorkingDirectory, replacements, progress, token), token);
             _taskProgressService.CompleteTask();
@@ -1228,12 +1213,9 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
         }
         catch (InsufficientDiskSpaceException spaceEx)
         {
-            _taskProgressService.FailTask();
             SelectUsbCard.HasFailed = true;
             ShowUsbDescription("WIMUtil_Status_InsufficientDiskSpace", spaceEx.DriveName);
-            await _dialogService.ShowWarningAsync(
-                string.Format(_localizationService.GetString("WIMUtil_Msg_InsufficientSpace_Create"), spaceEx.DriveName, spaceEx.RequiredGB.ToString("F2"), spaceEx.AvailableGB.ToString("F2"), (spaceEx.RequiredGB - spaceEx.AvailableGB).ToString("F2")),
-                string.Format(_localizationService.GetString("WIMUtil_Status_InsufficientDiskSpace"), spaceEx.DriveName));
+            await ShowInsufficientSpaceWarningAsync(spaceEx);
         }
         catch (UsbMediaErasedException erased) when (erased.WasCancelled)
         {
@@ -1278,6 +1260,31 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
         if (answerFileChanged && !plan.RequiresStrictAnswerFile)
             await RecheckServicedAnswerFileAsync();
         return written;
+    }
+
+    private async Task<(bool AnswerFileChanged, IProgress<TaskProgressDetail> Progress, CancellationToken Token, BootFileReplacements Replacements)> StartMediaWriteAsync(
+        BuildPlan plan, string statusKey)
+    {
+        _taskProgressService.StartTask(_localizationService.GetString(statusKey), true);
+        var progress = _taskProgressService.CreateDetailedProgress();
+        var token = _taskProgressService.CurrentTaskCancellationSource!.Token;
+        // Complete offline image work before writing to ISO or erasing USB media.
+        var answerFileChanged = await RunImageBuildAsync(plan, progress, token);
+        await EnsureFinalGeneratedAnswerFileAsync(plan, answerFileChanged);
+        _mediaCard.IsProcessing = true;
+        var replacements = await PrepareBootFilesAsync(token);
+        return (answerFileChanged, progress, token, replacements);
+    }
+
+    private Task ShowInsufficientSpaceWarningAsync(InsufficientDiskSpaceException spaceEx)
+    {
+        _taskProgressService.FailTask();
+        var title = string.Format(_localizationService.GetString("WIMUtil_Status_InsufficientDiskSpace"), spaceEx.DriveName);
+        var msg = string.Format(
+            _localizationService.GetString("WIMUtil_Msg_InsufficientSpace_Create"),
+            spaceEx.DriveName, spaceEx.RequiredGB.ToString("F2"), spaceEx.AvailableGB.ToString("F2"),
+            (spaceEx.RequiredGB - spaceEx.AvailableGB).ToString("F2"));
+        return _dialogService.ShowWarningAsync(msg, title);
     }
 }
 

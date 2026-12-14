@@ -421,27 +421,8 @@ public class ConfigApplicationExecutionService(
                 {
                     bool featureSuccess = true;
 
-                    if (actionItems.Count > 0)
-                    {
-                        var actionSection = new ConfigSection
-                        {
-                            IsIncluded = true,
-                            Items = actionItems
-                        };
-
-                        logService.Log(LogLevel.Info, $"Executing {actionItems.Count} action command(s) for {capturedFeatureName}");
-
-                        var success = await bridgeService.ApplyConfigurationSectionAsync(
-                            actionSection,
-                            $"{groupName}.{capturedFeatureName}",
-                            confirmationHandler);
-
-                        if (!success)
-                        {
-                            featureSuccess = false;
-                            logService.Log(LogLevel.Warning, $"Failed to apply action commands for {capturedFeatureName}");
-                        }
-                    }
+                    if (actionItems.Count > 0 && !await ExecuteActionSectionAsync(groupName, capturedFeatureName, actionItems, confirmationHandler))
+                        featureSuccess = false;
 
                     if (!isActionOnly)
                     {
@@ -481,27 +462,11 @@ public class ConfigApplicationExecutionService(
 
             featureTasks.Add(Task.Run(async () =>
             {
-                if (capturedActionItems.Count > 0)
+                if (capturedActionItems.Count > 0 && !await ExecuteActionSectionAsync(
+                    groupName, capturedFeatureName, capturedActionItems, confirmationHandler, " (not in config file)"))
                 {
-                    var actionSection = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = capturedActionItems
-                    };
-
-                    logService.Log(LogLevel.Info, $"Executing {capturedActionItems.Count} action command(s) for {capturedFeatureName} (not in config file)");
-
-                    var success = await bridgeService.ApplyConfigurationSectionAsync(
-                        actionSection,
-                        $"{groupName}.{capturedFeatureName}",
-                        confirmationHandler);
-
-                    if (!success)
-                    {
-                        logService.Log(LogLevel.Warning, $"Failed to apply action commands for {capturedFeatureName}");
-                        onFeatureCompleted?.Invoke(capturedFeatureName);
-                        return false;
-                    }
+                    onFeatureCompleted?.Invoke(capturedFeatureName);
+                    return false;
                 }
                 else
                 {
@@ -561,6 +526,21 @@ public class ConfigApplicationExecutionService(
         }
 
         return items;
+    }
+
+    private async Task<bool> ExecuteActionSectionAsync(
+        string groupName,
+        string featureName,
+        List<ConfigurationItem> actionItems,
+        Func<string, object?, Task<(bool confirmed, bool checkboxResult)>> confirmationHandler,
+        string logSuffix = "")
+    {
+        var actionSection = new ConfigSection { IsIncluded = true, Items = actionItems };
+        logService.Log(LogLevel.Info, $"Executing {actionItems.Count} action command(s) for {featureName}{logSuffix}");
+        var success = await bridgeService.ApplyConfigurationSectionAsync(actionSection, $"{groupName}.{featureName}", confirmationHandler);
+        if (!success)
+            logService.Log(LogLevel.Warning, $"Failed to apply action commands for {featureName}");
+        return success;
     }
 
     private string BuildImportBatchHeader()

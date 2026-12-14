@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.UI.Features.Optimize.ViewModels;
+using Winhance.UI.Helpers;
 
 namespace Winhance.UI.Features.Common.Controls;
 
@@ -65,46 +65,18 @@ public sealed partial class SettingsCardItem : UserControl
 
         if (e.PropertyName == nameof(SettingItemViewModel.IsApplying))
         {
-            var peer = FrameworkElementAutomationPeer.FromElement(this)
-                       ?? FrameworkElementAutomationPeer.CreatePeerForElement(this);
-
-            if (vm.IsApplying)
-            {
-                peer?.RaiseNotificationEvent(
-                    AutomationNotificationKind.ActionCompleted,
-                    AutomationNotificationProcessing.ImportantMostRecent,
-                    $"Applying {vm.Name}",
-                    "SettingApplying");
-            }
-            else
-            {
-                var stateText = GetSettingStateText(vm);
-                peer?.RaiseNotificationEvent(
-                    AutomationNotificationKind.ActionCompleted,
-                    AutomationNotificationProcessing.ImportantMostRecent,
-                    $"{vm.Name} is now {stateText}",
-                    "SettingApplied");
-            }
+            var (text, activity) = vm.IsApplying
+                ? ($"Applying {vm.Name}", "SettingApplying")
+                : ($"{vm.Name} is now {GetSettingStateText(vm)}", "SettingApplied");
+            DialogAccessibilityHelper.AnnounceToNarrator(this, text, activity);
         }
         else if (e.PropertyName == nameof(SettingItemViewModel.IsReviewApproved) && vm.IsReviewApproved)
         {
-            var peer = FrameworkElementAutomationPeer.FromElement(this)
-                       ?? FrameworkElementAutomationPeer.CreatePeerForElement(this);
-            peer?.RaiseNotificationEvent(
-                AutomationNotificationKind.ActionCompleted,
-                AutomationNotificationProcessing.ImportantMostRecent,
-                $"{vm.Name}: Apply",
-                "ReviewApproved");
+            DialogAccessibilityHelper.AnnounceToNarrator(this, $"{vm.Name}: Apply", "ReviewApproved");
         }
         else if (e.PropertyName == nameof(SettingItemViewModel.IsReviewRejected) && vm.IsReviewRejected)
         {
-            var peer = FrameworkElementAutomationPeer.FromElement(this)
-                       ?? FrameworkElementAutomationPeer.CreatePeerForElement(this);
-            peer?.RaiseNotificationEvent(
-                AutomationNotificationKind.ActionCompleted,
-                AutomationNotificationProcessing.ImportantMostRecent,
-                $"{vm.Name}: Don't apply",
-                "ReviewRejected");
+            DialogAccessibilityHelper.AnnounceToNarrator(this, $"{vm.Name}: Don't apply", "ReviewRejected");
         }
     }
 

@@ -2,10 +2,10 @@ using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Winhance.Core.Features.Common.Interfaces;
 using WinRT.Interop;
 using Winhance.Core.Features.Common.Extensions;
+using Winhance.UI.Helpers;
 
 namespace Winhance.UI.Features.Common.Views;
 
@@ -78,17 +78,6 @@ public sealed partial class ConfigImportOverlayWindow : Window
     {
         OverlayStatusText.Text = status;
         OverlayDetailText.Text = detail ?? string.Empty;
-        AnnounceStatus(status);
-    }
-
-    private void AnnounceStatus(string text)
-    {
-        var peer = FrameworkElementAutomationPeer.FromElement(OverlayStatusText)
-                   ?? FrameworkElementAutomationPeer.CreatePeerForElement(OverlayStatusText);
-        peer?.RaiseNotificationEvent(
-            AutomationNotificationKind.ActionCompleted,
-            AutomationNotificationProcessing.ImportantMostRecent,
-            text,
-            "OverlayStatus");
+        DialogAccessibilityHelper.AnnounceToNarrator(OverlayStatusText, status, "OverlayStatus");
     }
 }
