@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Management.Deployment;
+using WindowsPackageManager.Interop;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Helpers;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
@@ -481,7 +482,7 @@ internal class WinGetDetectionService : IWinGetDetectionService
         var missing = new List<string>();
         foreach (var packageId in packageIds)
         {
-            var findResult = FindWinGetPackages(catalog, PackageMatchField.Id, PackageFieldMatchOption.EqualsCaseInsensitive, packageId, limit: 1, useSelector: false);
+            var findResult = FindWinGetPackages(_comSession.Factory, catalog, PackageMatchField.Id, PackageFieldMatchOption.EqualsCaseInsensitive, packageId, limit: 1, useSelector: false);
             if (findResult.Status == FindPackagesResultStatus.Ok && findResult.Matches.Count == 0)
                 missing.Add(packageId);
         }
@@ -495,7 +496,7 @@ internal class WinGetDetectionService : IWinGetDetectionService
         if (!_comSession.IsReady() || ConnectToWinGetSource(_comSession.PackageManager, "WinGet search") is not { } catalog)
             return [];
 
-        var findResult = FindWinGetPackages(catalog, PackageMatchField.CatalogDefault, PackageFieldMatchOption.ContainsCaseInsensitive, query, SearchResultLimit, useSelector: true);
+        var findResult = FindWinGetPackages(_comSession.Factory, catalog, PackageMatchField.CatalogDefault, PackageFieldMatchOption.ContainsCaseInsensitive, query, SearchResultLimit, useSelector: true);
         if (findResult.Status != FindPackagesResultStatus.Ok)
         {
             _logService?.LogWarning($"WinGet search for '{query}' returned {findResult.Status}");
@@ -515,12 +516,12 @@ internal class WinGetDetectionService : IWinGetDetectionService
         return matches;
     }
 
-    private FindPackagesResult FindWinGetPackages(
-        PackageCatalog catalog, PackageMatchField field, PackageFieldMatchOption option, string value, uint limit, bool useSelector)
+    private static FindPackagesResult FindWinGetPackages(
+        WindowsPackageManagerFactory factory, PackageCatalog catalog, PackageMatchField field, PackageFieldMatchOption option, string value, uint limit, bool useSelector)
     {
-        var findOptions = _comSession.Factory.CreateFindPackagesOptions();
+        var findOptions = factory.CreateFindPackagesOptions();
         findOptions.ResultLimit = limit;
-        var filter = _comSession.Factory.CreatePackageMatchFilter();
+        var filter = factory.CreatePackageMatchFilter();
         filter.Field = field;
         filter.Option = option;
         filter.Value = value;

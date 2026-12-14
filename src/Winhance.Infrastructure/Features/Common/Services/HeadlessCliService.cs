@@ -317,8 +317,7 @@ internal sealed class HeadlessCliService(
         if (selectedWindowsIds.Count > 0)
         {
             var toRemove = new List<ItemDefinition>();
-            var selectedIds = selectedWindowsIds;
-            foreach (var appId in selectedIds)
+            foreach (var appId in selectedWindowsIds)
             {
                 ct.ThrowIfCancellationRequested();
                 var app = await windowsAppsService.GetAppByIdAsync(appId).ConfigureAwait(false);
