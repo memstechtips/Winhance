@@ -1347,4 +1347,138 @@ public class SoftwareAppsViewModelTests
         sut.CanInstallItems.Should().BeFalse();
         _installedAppsService.Verify(s => s.UpdateAsync(It.IsAny<InstalledApp>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact]
+    public async Task CanExportSelected_TracksActiveTabSelectionAndStaysEnabledInBuilderMode()
+    {
+        GivenBuilder(BuilderTarget.Config);
+        var sut = await CreateSutWithApps(UpToDate("Git"));
+        var winApp = WindowsAppRow(sut);
+        sut.CanExportSelected.Should().BeFalse();
+        sut.ExportSelectedListCommand.CanExecute(null).Should().BeFalse();
+
+        Row(sut, "Git").IsSelected = true;
+        sut.CanExportSelected.Should().BeTrue();
+        sut.ExportSelectedListCommand.CanExecute(null).Should().BeTrue();
+
+        sut.SelectWindowsAppsTab();
+        sut.CanExportSelected.Should().BeFalse();
+
+        sut.WindowsAppsViewModel.ChangeSelection(() => winApp.IsSelected = true);
+        sut.CanExportSelected.Should().BeTrue();
+
+        sut.SelectExternalAppsTab();
+        sut.CanExportSelected.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ExportSelectedList_OnWindowsApps_ExportsOnlyCheckedRowsWithSelectedFilenameAndTitle()
+    {
+        var sut = await CreateSutWithApps();
+        sut.SelectWindowsAppsTab();
+        var alpha = new AppItemViewModel(
+            new ItemDefinition { Id = "win-a", Name = "AlphaApp", Description = "", GroupName = "System", AppxPackageName = ["Alpha.App"] },
+            _localizationService.Object, _dispatcherService.Object, _themeService.Object);
+        var beta = new AppItemViewModel(
+            new ItemDefinition { Id = "win-b", Name = "BetaApp", Description = "", GroupName = "System", AppxPackageName = ["Beta.App"] },
+            _localizationService.Object, _dispatcherService.Object, _themeService.Object);
+        sut.WindowsAppsViewModel.Items.Add(alpha);
+        sut.WindowsAppsViewModel.Items.Add(beta);
+        sut.WindowsAppsViewModel.ChangeSelection(() => alpha.IsSelected = true);
+
+        string? pickerTitle = null;
+        string? defaultFileName = null;
+        _filePicker.Setup(p => p.PickSavePath(It.IsAny<string>(), "CSV Files", "*.csv", It.IsAny<string>(), "csv"))
+            .Callback((string title, string _, string _, string fileName, string _) =>
+            {
+                pickerTitle = title;
+                defaultFileName = fileName;
+            })
+            .Returns(@"C:\selected-win.csv");
+        string? written = null;
+        _fileSystemService.Setup(f => f.WriteAllTextAsync(@"C:\selected-win.csv", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, string contents, CancellationToken _) => written = contents)
+            .Returns(Task.CompletedTask);
+
+        await sut.ExportSelectedListCommand.ExecuteAsync(null);
+
+        pickerTitle.Should().Be("SoftwareApps_ExportSelected_DialogTitle");
+        defaultFileName.Should().StartWith("Winhance_WindowsApps_Selected_").And.EndWith(".csv");
+        written.Should().StartWith("\uFEFF" + string.Join(',', sut.WindowsAppsColumns().Select(c => c.Header)) + "\r\n");
+        written.Should().Contain("AlphaApp");
+        written.Should().NotContain("BetaApp");
+    }
+
+    [Fact]
+    public async Task ExportSelectedList_OnExternalApps_ExportsOnlyCheckedRowsIncludingUninstalledPackageSearchItem()
+    {
+        var sut = await CreateSutWithCatalogApp("7-Zip", UpToDate("Git"));
+        var searchItem = new AppItemViewModel(
+            new ItemDefinition
+            {
+                Id = WinGetPackageItem.IdPrefix + "Mozilla.Firefox",
+                Name = "Firefox",
+                Description = "",
+                GroupName = "WinGet",
+                WinGetPackageId = ["Mozilla.Firefox"],
+                IsInstalled = false,
+            },
+            _extLocalizationService.Object,
+            _extDispatcherService.Object,
+            _themeService.Object);
+        sut.ExternalAppsViewModel.Items.Add(searchItem);
+
+        Row(sut, "7-Zip").IsSelected = false;
+        Row(sut, "Git").IsSelected = true;
+        searchItem.IsSelected = true;
+
+        string? pickerTitle = null;
+        string? defaultFileName = null;
+        _filePicker.Setup(p => p.PickSavePath(It.IsAny<string>(), "CSV Files", "*.csv", It.IsAny<string>(), "csv"))
+            .Callback((string title, string _, string _, string fileName, string _) =>
+            {
+                pickerTitle = title;
+                defaultFileName = fileName;
+            })
+            .Returns(@"C:\selected-ext.csv");
+        string? written = null;
+        _fileSystemService.Setup(f => f.WriteAllTextAsync(@"C:\selected-ext.csv", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, string contents, CancellationToken _) => written = contents)
+            .Returns(Task.CompletedTask);
+
+        await sut.ExportSelectedListCommand.ExecuteAsync(null);
+
+        pickerTitle.Should().Be("SoftwareApps_ExportSelected_DialogTitle");
+        defaultFileName.Should().StartWith("Winhance_ExternalApps_Selected_").And.EndWith(".csv");
+        written.Should().StartWith("\uFEFF" + string.Join(',', sut.ExternalAppsColumns().Select(c => c.Header)) + "\r\n");
+        written.Should().Contain("Git");
+        written.Should().Contain("Firefox").And.Contain("Mozilla.Firefox");
+        written.Should().NotContain("7-Zip");
+    }
+
+    [Fact]
+    public async Task ExportSelectedList_WhenNoneSelectedOrPickerCancelled_DoesNothing()
+    {
+        var sut = await CreateSutWithApps(UpToDate("Git"));
+
+        await sut.ExportSelectedListCommand.ExecuteAsync(null);
+        _filePicker.Verify(p => p.PickSavePath(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+
+        Row(sut, "Git").IsSelected = true;
+        await sut.ExportSelectedListCommand.ExecuteAsync(null);
+        _filePicker.Verify(p => p.PickSavePath(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        _fileSystemService.Verify(f => f.WriteAllTextAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task LanguageChanged_RaisesPropertyChangedForExportSelectedListText()
+    {
+        var sut = await CreateSutWithApps();
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        _parentLocalizationService.Raise(l => l.LanguageChanged += null, EventArgs.Empty);
+
+        changed.Should().Contain(nameof(sut.ExportSelectedListText));
+    }
 }

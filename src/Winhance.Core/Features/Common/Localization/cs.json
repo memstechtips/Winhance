@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Zobrazit pouze aplikace s aktualizacemi",
   "SoftwareApps_ExportList": "Exportovat seznam jako CSV",
   "SoftwareApps_ExportList_DialogTitle": "Exportovat seznam aplikací",
+  "SoftwareApps_ExportSelected": "Exportovat vybrané jako CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Exportovat vybrané aplikace",
   "Setting_autounattend-stage-apps_Description": "Winhance při vytvoření souboru stáhne vaše instalátory externího softwaru na médium, takže je nový počítač nainstaluje bez internetu. Zrušte toto zaškrtnutí a nový počítač je stáhne po instalaci.",
   "Builder_Save_OwnInstallersNotOnMedia": "Vaše vlastní instalátory zatím nejsou na žádném médiu. Zkopírujete je vytvořením z Nástroje pro instalační média Windows.",
   "Builder_Save_SavingAnswerFile": "Ukládání souboru odpovědí...",

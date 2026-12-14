@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "업데이트가 있는 앱만 표시",
   "SoftwareApps_ExportList": "목록을 CSV로 내보내기",
   "SoftwareApps_ExportList_DialogTitle": "앱 목록 내보내기",
+  "SoftwareApps_ExportSelected": "선택한 항목을 CSV로 내보내기",
+  "SoftwareApps_ExportSelected_DialogTitle": "선택한 앱 내보내기",
   "Setting_autounattend-stage-apps_Description": "파일을 생성할 때 Winhance가 외부 소프트웨어 설치 프로그램을 미디어에 다운로드하므로 새 PC가 인터넷 없이 설치합니다. 선택을 해제하면 새 PC가 설정 후에 다운로드합니다.",
   "Builder_Save_OwnInstallersNotOnMedia": "내 설치 프로그램이 아직 어떤 미디어에도 없습니다. 복사하려면 Windows 설치 미디어 유틸리티에서 생성하세요.",
   "Builder_Save_SavingAnswerFile": "응답 파일 저장 중...",

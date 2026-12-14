@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Показувати лише програми з оновленнями",
   "SoftwareApps_ExportList": "Експортувати список у CSV",
   "SoftwareApps_ExportList_DialogTitle": "Експорт списку програм",
+  "SoftwareApps_ExportSelected": "Експортувати вибрані у CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Експорт вибраних програм",
   "Setting_autounattend-stage-apps_Description": "Winhance завантажує інсталятори ваших зовнішніх програм на носій під час створення файлу, тож новий комп'ютер встановлює їх без інтернету. Зніміть цей прапорець, і новий комп'ютер завантажить їх після налаштування.",
   "Builder_Save_OwnInstallersNotOnMedia": "Ваших власних інсталяторів ще немає на жодному носії. Створіть файл в утиліті інсталяційного носія Windows, щоб скопіювати їх.",
   "Builder_Save_SavingAnswerFile": "Збереження файлу відповідей...",

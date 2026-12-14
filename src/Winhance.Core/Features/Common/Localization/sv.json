@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Visa bara appar med uppdateringar",
   "SoftwareApps_ExportList": "Exportera listan som CSV",
   "SoftwareApps_ExportList_DialogTitle": "Exportera applista",
+  "SoftwareApps_ExportSelected": "Exportera valda som CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Exportera valda appar",
   "Setting_autounattend-stage-apps_Description": "Winhance laddar ner installationsprogrammen för dina externa program till mediet när du skapar filen, så att den nya datorn installerar dem utan internet. Avmarkera det här så laddar den nya datorn ner dem efter installationen.",
   "Builder_Save_OwnInstallersNotOnMedia": "Dina egna installationsprogram finns inte på något medium än. Generera från Windows installationsmedieverktyg för att kopiera dem.",
   "Builder_Save_SavingAnswerFile": "Sparar svarsfilen...",

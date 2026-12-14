@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Wys slegs toepassings met bywerkings",
   "SoftwareApps_ExportList": "Voer lys uit as CSV",
   "SoftwareApps_ExportList_DialogTitle": "Voer toepassingslys uit",
+  "SoftwareApps_ExportSelected": "Voer gekose uit as CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Voer gekose toepassings uit",
   "Setting_autounattend-stage-apps_Description": "Winhance laai jou Eksterne Sagteware-installeerders op die media af wanneer jy die lêer genereer, sodat die nuwe rekenaar dit sonder internet installeer. Ontmerk dit en die nuwe rekenaar laai dit ná opstelling af.",
   "Builder_Save_OwnInstallersNotOnMedia": "Jou eie installeerders is nog nie op enige media nie. Genereer vanaf die Windows Installasie Media Nutsmiddel om dit te kopieer.",
   "Builder_Save_SavingAnswerFile": "Stoor die antwoordlêer...",

@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "إظهار التطبيقات التي لها تحديثات فقط",
   "SoftwareApps_ExportList": "تصدير القائمة بتنسيق CSV",
   "SoftwareApps_ExportList_DialogTitle": "تصدير قائمة التطبيقات",
+  "SoftwareApps_ExportSelected": "تصدير المحدد بتنسيق CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "تصدير التطبيقات المحددة",
   "Setting_autounattend-stage-apps_Description": "ينزّل Winhance مثبّتات البرامج الخارجية الخاصة بك إلى الوسائط عند إنشاء الملف، فيثبّتها الكمبيوتر الجديد دون إنترنت. ألغِ تحديد هذا الخيار وسينزّلها الكمبيوتر الجديد بعد الإعداد.",
   "Builder_Save_OwnInstallersNotOnMedia": "مثبّتاتك الخاصة ليست على أي وسائط بعد. أنشئ من أداة وسائط تثبيت Windows لنسخها.",
   "Builder_Save_SavingAnswerFile": "جارٍ حفظ ملف الإجابة...",

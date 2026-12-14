@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Rodyti tik programėles su naujinimais",
   "SoftwareApps_ExportList": "Eksportuoti sąrašą kaip CSV",
   "SoftwareApps_ExportList_DialogTitle": "Eksportuoti programų sąrašą",
+  "SoftwareApps_ExportSelected": "Eksportuoti pasirinktus kaip CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Eksportuoti pasirinktas programas",
   "Setting_autounattend-stage-apps_Description": "„Winhance“ atsisiunčia jūsų išorinės programinės įrangos diegimo programas į laikmeną, kai sukuriate failą, todėl naujame kompiuteryje jos įdiegiamos be interneto. Panaikinkite šį pažymėjimą, ir naujas kompiuteris jas atsisiųs baigus sąranką.",
   "Builder_Save_OwnInstallersNotOnMedia": "Jūsų diegimo programų dar nėra jokioje laikmenoje. Sukurkite iš Windows diegimo medijos įrankio, kad jos būtų nukopijuotos.",
   "Builder_Save_SavingAnswerFile": "Atsakymo failas išsaugomas...",

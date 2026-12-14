@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "نمایش فقط برنامه‌های دارای به‌روزرسانی",
   "SoftwareApps_ExportList": "صادر کردن فهرست به صورت CSV",
   "SoftwareApps_ExportList_DialogTitle": "صادر کردن فهرست برنامه‌ها",
+  "SoftwareApps_ExportSelected": "صادر کردن موارد انتخاب شده به صورت CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "صادر کردن برنامه‌های انتخاب شده",
   "Setting_autounattend-stage-apps_Description": "Winhance هنگام ساخت فایل، نصب‌کننده‌های نرم‌افزار خارجی شما را روی رسانه دانلود می‌کند تا رایانه جدید بدون اینترنت آن‌ها را نصب کند. این گزینه را بردارید تا رایانه جدید آن‌ها را پس از راه‌اندازی دانلود کند.",
   "Builder_Save_OwnInstallersNotOnMedia": "نصب‌کننده‌های خودتان هنوز روی هیچ رسانه‌ای نیستند. برای کپی کردن آن‌ها از ابزار رسانه نصب Windows فایل بسازید.",
   "Builder_Save_SavingAnswerFile": "در حال ذخیره فایل پاسخ...",

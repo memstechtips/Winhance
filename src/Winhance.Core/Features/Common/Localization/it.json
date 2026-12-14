@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Mostra solo le app con aggiornamenti",
   "SoftwareApps_ExportList": "Esporta elenco come CSV",
   "SoftwareApps_ExportList_DialogTitle": "Esporta elenco app",
+  "SoftwareApps_ExportSelected": "Esporta selezionati come CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Esporta app selezionate",
   "Setting_autounattend-stage-apps_Description": "Winhance scarica i programmi di installazione dei tuoi software esterni sul supporto quando generi il file, così il nuovo PC li installa senza internet. Deseleziona questa opzione e il nuovo PC li scaricherà dopo la configurazione.",
   "Builder_Save_OwnInstallersNotOnMedia": "I tuoi programmi di installazione non sono ancora su nessun supporto. Genera dall'Utilità per supporti di installazione di Windows per copiarli.",
   "Builder_Save_SavingAnswerFile": "Salvataggio del file di risposte...",

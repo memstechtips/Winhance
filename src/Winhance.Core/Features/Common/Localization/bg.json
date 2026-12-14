@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Показване само на приложения с актуализации",
   "SoftwareApps_ExportList": "Експортиране на списък като CSV",
   "SoftwareApps_ExportList_DialogTitle": "Експортиране на списък с приложения",
+  "SoftwareApps_ExportSelected": "Експортиране на избраните като CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Експортиране на избраните приложения",
   "Setting_autounattend-stage-apps_Description": "Winhance изтегля инсталаторите на външния софтуер върху носителя, когато генерирате файла, така че новият компютър да ги инсталира без интернет. Махнете отметката и новият компютър ще ги изтегли след настройката.",
   "Builder_Save_OwnInstallersNotOnMedia": "Вашите инстал файлове все още не са записани на никакъв носител. Създай с помощта на Windows Installation Media Utility, за да ги копира.",
   "Builder_Save_SavingAnswerFile": "Запазване на файла с отговори...",

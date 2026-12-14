@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "仅显示有更新的应用",
   "SoftwareApps_ExportList": "将列表导出为 CSV",
   "SoftwareApps_ExportList_DialogTitle": "导出应用列表",
+  "SoftwareApps_ExportSelected": "将所选项目导出为 CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "导出所选应用",
   "Setting_autounattend-stage-apps_Description": "生成文件时，Winhance 会把你的外部软件安装程序下载到介质上，这样新电脑无需联网就能安装它们。取消勾选后，新电脑会在设置完成后再下载。",
   "Builder_Save_OwnInstallersNotOnMedia": "你自己的安装程序还不在任何介质上。请从 Windows 安装介质实用程序生成，以复制它们。",
   "Builder_Save_SavingAnswerFile": "正在保存应答文件...",

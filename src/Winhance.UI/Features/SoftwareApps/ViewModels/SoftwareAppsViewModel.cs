@@ -24,7 +24,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         nameof(InstallOptionsButtonText), nameof(ViewModeTableTooltip), nameof(ViewModeCardTooltip), nameof(ViewModeCompactTooltip),
         nameof(ViewMenuText), nameof(SortInstalledFirstText), nameof(SortNameAscText), nameof(SortNameDescText),
         nameof(SortTableHintText), nameof(FilterAllText), nameof(FilterInstalledText), nameof(FilterUpdatesText),
-        nameof(ExportListText), nameof(ColumnHeaderUpdate), nameof(ColumnHeaderName), nameof(ColumnHeaderDescription),
+        nameof(ExportListText), nameof(ExportSelectedListText), nameof(ColumnHeaderUpdate), nameof(ColumnHeaderName), nameof(ColumnHeaderDescription),
         nameof(ColumnHeaderType), nameof(ColumnHeaderStatus), nameof(ColumnHeaderInstallable), nameof(ColumnHeaderGroup),
         nameof(ColumnHeaderVersion), nameof(ColumnHeaderInstalledOn), nameof(ColumnHeaderSize),
         nameof(ReviewWindowsAppsBannerText), nameof(ReviewExternalAppsBannerText),
@@ -157,6 +157,10 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     [ObservableProperty]
     public partial bool CanRemoveItems { get; set; }
 
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExportSelectedListCommand))]
+    public partial bool CanExportSelected { get; set; }
+
     public bool IsWindowsAppsActionChosen => IsWindowsAppsInstallAction || IsWindowsAppsRemoveAction;
     public bool IsExternalAppsActionChosen => IsExternalAppsInstallAction || IsExternalAppsRemoveAction;
 
@@ -278,6 +282,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     public string FilterUpdatesText => _localizationService.GetString("SoftwareApps_ShowUpdatesOnly");
 
     public string ExportListText => _localizationService.GetString("SoftwareApps_ExportList");
+    public string ExportSelectedListText => _localizationService.GetString("SoftwareApps_ExportSelected");
 
     public string SortTableHintText => _localizationService.GetStringOrDefault("SoftwareApps_Sort_TableHint", "Sort with the column headers");
 
@@ -552,6 +557,10 @@ public partial class SoftwareAppsViewModel : BaseViewModel
             CanRemoveItems = false;
         }
 
+        CanExportSelected = IsWindowsAppsTabSelected
+            ? WindowsAppsViewModel.HasSelectedItems
+            : ExternalAppsViewModel.HasSelectedItems;
+
         OnPropertyChanged(nameof(PrimaryActionText));
         InstallSelectedItemsCommand.NotifyCanExecuteChanged();
         RemoveSelectedItemsCommand.NotifyCanExecuteChanged();
@@ -725,21 +734,34 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     // month apart compare line by line. A package search result lives only as long as its search, so it is left out
     // unless the PC has it.
     [RelayCommand]
-    private async Task ExportListAsync()
+    private Task ExportListAsync() => ExportCsvAsync(selectedOnly: false);
+
+    [RelayCommand(CanExecute = nameof(CanExportSelected))]
+    private Task ExportSelectedListAsync() => ExportCsvAsync(selectedOnly: true);
+
+    private async Task ExportCsvAsync(bool selectedOnly)
     {
+        var rows = IsWindowsAppsTabSelected
+            ? (selectedOnly ? WindowsAppsViewModel.Items.Where(a => a.IsSelected).ToList() : WindowsAppsViewModel.Items.ToList())
+            : (selectedOnly ? ExternalAppsViewModel.Items.Where(a => a.IsSelected).ToList() : ExternalAppsViewModel.Items.Where(IsExported).ToList());
+        if (selectedOnly && rows.Count == 0)
+            return;
+
         var tab = IsWindowsAppsTabSelected ? "WindowsApps" : "ExternalApps";
+        var defaultFileName = selectedOnly
+            ? $"Winhance_{tab}_Selected_{DateTime.Now:yyyyMMdd}.csv"
+            : $"Winhance_{tab}_{DateTime.Now:yyyyMMdd}.csv";
         var path = _filePicker.PickSavePath(
-            _localizationService.GetString("SoftwareApps_ExportList_DialogTitle"),
+            _localizationService.GetString(selectedOnly ? "SoftwareApps_ExportSelected_DialogTitle" : "SoftwareApps_ExportList_DialogTitle"),
             "CSV Files",
             "*.csv",
-            $"Winhance_{tab}_{DateTime.Now:yyyyMMdd}.csv",
+            defaultFileName,
             "csv");
         if (path is null)
             return;
 
-        var csv = IsWindowsAppsTabSelected
-            ? AppListCsv.Build(WindowsAppsColumns(), WindowsAppsViewModel.Items)
-            : AppListCsv.Build(ExternalAppsColumns(), ExternalAppsViewModel.Items.Where(IsExported));
+        var columns = IsWindowsAppsTabSelected ? WindowsAppsColumns() : ExternalAppsColumns();
+        var csv = AppListCsv.Build(columns, rows);
         try
         {
             // Without the byte-order mark Excel reads the file in the ANSI code page and garbles non-English names.

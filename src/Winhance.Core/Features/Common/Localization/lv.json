@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Rādīt tikai programmas ar atjauninājumiem",
   "SoftwareApps_ExportList": "Eksportēt sarakstu kā CSV",
   "SoftwareApps_ExportList_DialogTitle": "Eksportēt programmu sarakstu",
+  "SoftwareApps_ExportSelected": "Eksportēt atlasītos kā CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Eksportēt atlasītās programmas",
   "Setting_autounattend-stage-apps_Description": "Winhance lejupielādē jūsu ārējās programmatūras instalētājus datu nesējā, kad ģenerējat failu, tāpēc jaunajā datorā tie tiek instalēti bez interneta. Noņemiet šo atzīmi, un jaunais dators tos lejupielādēs pēc iestatīšanas.",
   "Builder_Save_OwnInstallersNotOnMedia": "Jūsu instalētāju vēl nav nevienā datu nesējā. Ģenerējiet no Windows instalācijas multivides utilītas, lai tos nokopētu.",
   "Builder_Save_SavingAnswerFile": "Atbilžu fails tiek saglabāts...",

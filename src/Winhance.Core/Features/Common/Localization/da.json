@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Vis kun apps med opdateringer",
   "SoftwareApps_ExportList": "Eksporter liste som CSV",
   "SoftwareApps_ExportList_DialogTitle": "Eksporter appliste",
+  "SoftwareApps_ExportSelected": "Eksporter valgte som CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Eksporter valgte apps",
   "Setting_autounattend-stage-apps_Description": "Winhance downloader installationsprogrammerne til din eksterne software til mediet, når du genererer filen, så den nye pc installerer dem uden internet. Fjern markeringen, så downloader den nye pc dem efter installationen.",
   "Builder_Save_OwnInstallersNotOnMedia": "Dine egne installationsprogrammer er endnu ikke på noget medie. Generer fra Windows Installation Media Utility for at kopiere dem.",
   "Builder_Save_SavingAnswerFile": "Gemmer svarfilen...",

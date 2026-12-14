@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Csak a frissíthető alkalmazások megjelenítése",
   "SoftwareApps_ExportList": "Lista exportálása CSV-ként",
   "SoftwareApps_ExportList_DialogTitle": "Alkalmazáslista exportálása",
+  "SoftwareApps_ExportSelected": "Kiválasztottak exportálása CSV-ként",
+  "SoftwareApps_ExportSelected_DialogTitle": "Kiválasztott alkalmazások exportálása",
   "Setting_autounattend-stage-apps_Description": "A Winhance a fájl létrehozásakor a médiára tölti a külső szoftverek telepítőit, így az új PC internet nélkül telepíti őket. Ha törli a jelölést, az új PC a beállítás után tölti le őket.",
   "Builder_Save_OwnInstallersNotOnMedia": "A saját telepítői még egyik adathordozón sincsenek rajta. A másoláshoz generáljon a Windows telepítőmédia segédprogramból.",
   "Builder_Save_SavingAnswerFile": "A válaszfájl mentése...",

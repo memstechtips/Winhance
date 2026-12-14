@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Εμφάνιση μόνο εφαρμογών με ενημερώσεις",
   "SoftwareApps_ExportList": "Εξαγωγή λίστας ως CSV",
   "SoftwareApps_ExportList_DialogTitle": "Εξαγωγή λίστας εφαρμογών",
+  "SoftwareApps_ExportSelected": "Εξαγωγή επιλεγμένων ως CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Εξαγωγή επιλεγμένων εφαρμογών",
   "Setting_autounattend-stage-apps_Description": "Το Winhance κατεβάζει τα προγράμματα εγκατάστασης του εξωτερικού λογισμικού σας στο μέσο όταν δημιουργείτε το αρχείο, ώστε ο νέος υπολογιστής να τα εγκαταστήσει χωρίς internet. Αν το απενεργοποιήσετε, ο νέος υπολογιστής τα κατεβάζει μετά την εγκατάσταση.",
   "Builder_Save_OwnInstallersNotOnMedia": "Τα δικά σας προγράμματα εγκατάστασης δεν βρίσκονται ακόμα σε κανένα μέσο. Δημιουργήστε από το Βοηθητικό Πρόγραμμα Μέσων Εγκατάστασης Windows για να τα αντιγράψετε.",
   "Builder_Save_SavingAnswerFile": "Αποθήκευση του αρχείου απαντήσεων...",

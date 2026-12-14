@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Yalnızca güncelleştirmesi olan uygulamaları göster",
   "SoftwareApps_ExportList": "Listeyi CSV olarak dışarı aktar",
   "SoftwareApps_ExportList_DialogTitle": "Uygulama listesini dışarı aktar",
+  "SoftwareApps_ExportSelected": "Seçilileri CSV olarak dışarı aktar",
+  "SoftwareApps_ExportSelected_DialogTitle": "Seçili uygulamaları dışarı aktar",
   "Setting_autounattend-stage-apps_Description": "Winhance, dosyayı oluşturduğunuzda Harici Yazılım yükleyicilerinizi ortama indirir; böylece yeni bilgisayar bunları internet olmadan yükler. Bunun işaretini kaldırırsanız yeni bilgisayar bunları kurulumdan sonra indirir.",
   "Builder_Save_OwnInstallersNotOnMedia": "Kendi yükleyicileriniz henüz hiçbir ortamda yok. Kopyalamak için Windows Yükleme Medyası Aracı'ndan oluşturun.",
   "Builder_Save_SavingAnswerFile": "Yanıt dosyası kaydediliyor...",

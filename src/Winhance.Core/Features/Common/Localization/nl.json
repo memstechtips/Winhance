@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Alleen apps met updates weergeven",
   "SoftwareApps_ExportList": "Lijst exporteren als CSV",
   "SoftwareApps_ExportList_DialogTitle": "Applijst exporteren",
+  "SoftwareApps_ExportSelected": "Geselecteerde exporteren als CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Geselecteerde apps exporteren",
   "Setting_autounattend-stage-apps_Description": "Winhance downloadt je installatieprogramma's voor externe software naar de media wanneer je het bestand genereert, zodat de nieuwe pc ze zonder internet installeert. Schakel dit uit en de nieuwe pc downloadt ze na de installatie.",
   "Builder_Save_OwnInstallersNotOnMedia": "Je eigen installatieprogramma's staan nog op geen enkele media. Genereer vanuit het Windows Installatiemedia Hulpprogramma om ze te kopiëren.",
   "Builder_Save_SavingAnswerFile": "Het antwoordbestand opslaan...",

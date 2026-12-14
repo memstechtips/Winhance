@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "更新があるアプリのみ表示",
   "SoftwareApps_ExportList": "リストを CSV としてエクスポート",
   "SoftwareApps_ExportList_DialogTitle": "アプリ一覧のエクスポート",
+  "SoftwareApps_ExportSelected": "選択した項目を CSV としてエクスポート",
+  "SoftwareApps_ExportSelected_DialogTitle": "選択したアプリのエクスポート",
   "Setting_autounattend-stage-apps_Description": "ファイルを生成すると、Winhanceが外部ソフトウェアのインストーラーをメディアにダウンロードするため、新しいPCはインターネットなしでインストールできます。チェックを外すと、新しいPCはセットアップ後にダウンロードします。",
   "Builder_Save_OwnInstallersNotOnMedia": "自分のインストーラーはまだどのメディアにもありません。コピーするには、Windowsインストールメディアユーティリティで生成してください。",
   "Builder_Save_SavingAnswerFile": "応答ファイルを保存しています...",

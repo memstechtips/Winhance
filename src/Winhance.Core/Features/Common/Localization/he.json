@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "הצג רק אפליקציות עם עדכונים",
   "SoftwareApps_ExportList": "ייצוא הרשימה כ-CSV",
   "SoftwareApps_ExportList_DialogTitle": "ייצוא רשימת האפליקציות",
+  "SoftwareApps_ExportSelected": "ייצוא הפריטים שנבחרו כ-CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "ייצוא האפליקציות שנבחרו",
   "Setting_autounattend-stage-apps_Description": "Winhance מוריד את תוכניות ההתקנה של התוכנות החיצוניות שלך למדיה בעת יצירת הקובץ, כך שהמחשב החדש מתקין אותן ללא אינטרנט. בטל את הסימון והמחשב החדש יוריד אותן לאחר ההגדרה.",
   "Builder_Save_OwnInstallersNotOnMedia": "תוכניות ההתקנה שלך עדיין לא נמצאות באף מדיה. צור מתוך כלי השירות למדיית התקנה של Windows כדי להעתיק אותן.",
   "Builder_Save_SavingAnswerFile": "שומר את קובץ התשובות...",

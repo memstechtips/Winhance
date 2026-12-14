@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Chỉ hiển thị ứng dụng có bản cập nhật",
   "SoftwareApps_ExportList": "Xuất danh sách ra tệp CSV",
   "SoftwareApps_ExportList_DialogTitle": "Xuất danh sách ứng dụng",
+  "SoftwareApps_ExportSelected": "Xuất các mục đã chọn ra tệp CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Xuất các ứng dụng đã chọn",
   "Setting_autounattend-stage-apps_Description": "Winhance tải trình cài đặt phần mềm bên ngoài của bạn vào phương tiện khi bạn tạo tệp, nên máy mới sẽ cài đặt chúng mà không cần internet. Bỏ chọn mục này thì máy mới sẽ tải chúng sau khi thiết lập.",
   "Builder_Save_OwnInstallersNotOnMedia": "Trình cài đặt của riêng bạn chưa có trên phương tiện nào. Hãy tạo từ Tiện ích phương tiện cài đặt Windows để sao chép chúng.",
   "Builder_Save_SavingAnswerFile": "Đang lưu tệp trả lời...",

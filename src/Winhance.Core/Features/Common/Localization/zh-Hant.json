@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "僅顯示有更新的應用程式",
   "SoftwareApps_ExportList": "將清單匯出為 CSV",
   "SoftwareApps_ExportList_DialogTitle": "匯出應用程式清單",
+  "SoftwareApps_ExportSelected": "將選取的項目匯出為 CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "匯出選取的應用程式",
   "Setting_autounattend-stage-apps_Description": "產生檔案時，Winhance 會將您的外部軟體安裝程式下載到媒體上，這樣新電腦不需連線網際網路就能安裝它們。取消勾選後，新電腦會在設定完成後再下載。",
   "Builder_Save_OwnInstallersNotOnMedia": "您自己的安裝程式還不在任何媒體上。請從 Windows 安裝媒體工具產生，以複製它們。",
   "Builder_Save_SavingAnswerFile": "正在儲存回應檔案...",

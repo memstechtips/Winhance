@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Show apps with updates only",
   "SoftwareApps_ExportList": "Export list as CSV",
   "SoftwareApps_ExportList_DialogTitle": "Export app list",
+  "SoftwareApps_ExportSelected": "Export selected as CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Export selected apps",
   "Setting_autounattend-stage-apps_Description": "Winhance downloads your External Software installers onto the media when you generate the file, so the new PC installs them without internet. Untick this and the new PC downloads them after setup.",
   "Builder_Save_OwnInstallersNotOnMedia": "Your own installers are not on any media yet. Generate from the Windows Installation Media Utility to copy them.",
   "Builder_Save_SavingAnswerFile": "Saving the answer file...",

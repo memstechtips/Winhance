@@ -1006,6 +1006,9 @@
                         <MenuFlyoutItem x:Name="ExportListMenuItem"
                                         Text="{x:Bind ViewModel.ExportListText, Mode=OneWay}"
                                         Command="{x:Bind ViewModel.ExportListCommand}"/>
+                        <MenuFlyoutItem x:Name="ExportSelectedListMenuItem"
+                                        Text="{x:Bind ViewModel.ExportSelectedListText, Mode=OneWay}"
+                                        Command="{x:Bind ViewModel.ExportSelectedListCommand}"/>
                     </MenuFlyout>
                 </DropDownButton.Flyout>
             </DropDownButton>

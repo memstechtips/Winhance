@@ -2762,6 +2762,8 @@
   "SoftwareApps_ShowUpdatesOnly": "Pokaż tylko aplikacje z aktualizacjami",
   "SoftwareApps_ExportList": "Eksportuj listę jako CSV",
   "SoftwareApps_ExportList_DialogTitle": "Eksportuj listę aplikacji",
+  "SoftwareApps_ExportSelected": "Eksportuj wybrane jako CSV",
+  "SoftwareApps_ExportSelected_DialogTitle": "Eksportuj wybrane aplikacje",
   "Setting_autounattend-stage-apps_Description": "Winhance pobiera instalatory Twojego oprogramowania zewnętrznego na nośnik podczas generowania pliku, dzięki czemu nowy komputer instaluje je bez internetu. Odznacz tę opcję, a nowy komputer pobierze je po konfiguracji.",
   "Builder_Save_OwnInstallersNotOnMedia": "Twoich własnych instalatorów nie ma jeszcze na żadnym nośniku. Wygeneruj w Narzędziu do nośników instalacyjnych systemu Windows, aby je skopiować.",
   "Builder_Save_SavingAnswerFile": "Zapisywanie pliku odpowiedzi...",
