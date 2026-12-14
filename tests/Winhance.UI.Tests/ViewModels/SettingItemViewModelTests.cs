@@ -2023,4 +2023,19 @@ public class SettingItemViewModelTests
 
         _mockSettingApplicationService.Verify(s => s.ApplySettingAsync(It.IsAny<ApplySettingRequest>()), Times.Never);
     }
+
+    [Fact]
+    public void ApplyingDoesNotChangeTheOutcome_SoTheFeatureBannerSurvivesTheApply()
+    {
+        var vm = CreateSut(_defaultConfig with
+        {
+            InputType = InputType.Selection,
+            Outcome = SettingDetectionOutcome.Custom,
+        });
+
+        vm.IsApplying = true;
+
+        vm.Outcome.Should().Be(SettingDetectionOutcome.Custom);
+        vm.OverlayVisibilityFor(vm.Outcome).Should().Be(Microsoft.UI.Xaml.Visibility.Visible);
+    }
 }

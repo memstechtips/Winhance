@@ -20,6 +20,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.Common.Services;
 using Winhance.Core.Features.Common.TechnicalDetails;
 using Winhance.UI.Features.Common.Controls;
 using Winhance.UI.Features.Common.Converters;
@@ -387,65 +388,30 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             : $"Set to Default ({value})";
     }
 
-    // Tooltips — computed live so language changes flow through OnLanguageChanged.
-    // NumericRange pcfg values are raw system units (e.g. Seconds); tooltips show display units.
-    public string RecommendedValueTooltip =>
-        NumericRecommendedValue is int rec
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToRecommended_Tooltip", ConvertFromSystemUnits(rec))
-            : string.Empty;
+    private static string QuickSetTooltipKey(bool recommended) =>
+        recommended ? "InfoBadge_Numeric_SetToRecommended_Tooltip" : "InfoBadge_Numeric_SetToDefault_Tooltip";
 
-    public string DefaultValueTooltip =>
-        NumericDefaultValue is int def
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToDefault_Tooltip", ConvertFromSystemUnits(def))
-            : string.Empty;
+    private string NumericTooltip(int? systemValue, bool recommended) => systemValue is int v
+        ? FormatValueTooltip(QuickSetTooltipKey(recommended), ConvertFromSystemUnits(v))
+        : string.Empty;
 
-    public string RecommendedAcValueTooltip =>
-        AcRecommendedValue is int rec
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToRecommended_Tooltip", ConvertFromSystemUnits(rec))
-            : string.Empty;
+    private string SelectionTooltip(int? index, bool recommended) => OptionDisplayText(index) is { } label
+        ? FormatValueTooltip(QuickSetTooltipKey(recommended), label)
+        : string.Empty;
 
-    public string DefaultAcValueTooltip =>
-        AcDefaultValue is int def
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToDefault_Tooltip", ConvertFromSystemUnits(def))
-            : string.Empty;
+    public string RecommendedValueTooltip => NumericTooltip(NumericRecommendedValue, true);
+    public string DefaultValueTooltip => NumericTooltip(NumericDefaultValue, false);
+    public string RecommendedAcValueTooltip => NumericTooltip(AcRecommendedValue, true);
+    public string DefaultAcValueTooltip => NumericTooltip(AcDefaultValue, false);
+    public string RecommendedDcValueTooltip => NumericTooltip(DcRecommendedValue, true);
+    public string DefaultDcValueTooltip => NumericTooltip(DcDefaultValue, false);
 
-    public string RecommendedDcValueTooltip =>
-        DcRecommendedValue is int rec
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToRecommended_Tooltip", ConvertFromSystemUnits(rec))
-            : string.Empty;
-
-    public string DefaultDcValueTooltip =>
-        DcDefaultValue is int def
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToDefault_Tooltip", ConvertFromSystemUnits(def))
-            : string.Empty;
-
-    // Accessibility names (issue #647 follow-up).
-    // The quick-set buttons inside SettingsCardItem inherit no context from their
-    // parent SettingsCard, so Narrator was announcing only the action ("Set to
-    // Recommended button") without saying which setting it applied to. These helpers
-    // compose "<Setting name>: <action>" (and "<Setting name> (Plugged In|On Battery):
-    // <action>" for Dual AC/DC variants) for AutomationProperties.Name. Visible
-    // ToolTipService.ToolTip strings stay short (action only).
-    //
-    // x:Bind function syntax re-evaluates when the argument's PropertyChanged fires (language change).
-
-    public string A11yName(string? action) =>
-        string.IsNullOrEmpty(action) ? Name : $"{Name}: {action}";
-
-    public string A11yAcName(string? action) =>
-        string.IsNullOrEmpty(action)
-            ? $"{Name} ({PluggedInText})"
-            : $"{Name} ({PluggedInText}): {action}";
-
-    public string A11yDcName(string? action) =>
-        string.IsNullOrEmpty(action)
-            ? $"{Name} ({OnBatteryText})"
-            : $"{Name} ({OnBatteryText}): {action}";
-
-    // Direct AutomationProperties.Name source for the AC/DC input controls
-    // (ComboBox / NumberBox) inside Dual templates — disambiguates the two
-    // sibling controls within one setting. Single-AC/DC templates bind to Name
-    // directly.
+    // Quick-set buttons and Dual AC/DC inputs sit inside SettingsCardItem without parent context, so these qualify Narrator names.
+    public string A11yName(string? action) => string.IsNullOrEmpty(action) ? Name : $"{Name}: {action}";
+    public string A11yAcName(string? action) => FormatModeA11yName(PluggedInText, action);
+    public string A11yDcName(string? action) => FormatModeA11yName(OnBatteryText, action);
+    private string FormatModeA11yName(string mode, string? action) =>
+        string.IsNullOrEmpty(action) ? $"{Name} ({mode})" : $"{Name} ({mode}): {action}";
     public string AcInputAutomationName => $"{Name} ({PluggedInText})";
     public string DcInputAutomationName => $"{Name} ({OnBatteryText})";
 
@@ -464,67 +430,28 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         }
     }
 
-    [RelayCommand]
-    private void SetNumericToRecommended()
+    private void ApplyNumericQuickSet(int? systemValue, bool resetToDefault)
     {
-        if (NumericRecommendedValue is int v)
-        {
-            var display = ConvertFromSystemUnits(v);
-            NumericValue = display;
-            HandleValueChangedAsync(display).FireAndForget(_logService);
-        }
+        if (systemValue is not int v) return;
+        var display = ConvertFromSystemUnits(v);
+        NumericValue = display;
+        HandleValueChangedAsync(display, resetToDefault).FireAndForget(_logService);
     }
 
-    [RelayCommand]
-    private void SetNumericToDefault()
+    private void ApplyAcDcNumericQuickSet(int? systemValue, bool isAc, bool resetToDefault)
     {
-        if (NumericDefaultValue is int v)
-        {
-            var display = ConvertFromSystemUnits(v);
-            NumericValue = display;
-            HandleValueChangedAsync(display, resetToDefault: true).FireAndForget(_logService);
-        }
+        if (systemValue is not int v) return;
+        var display = ConvertFromSystemUnits(v);
+        if (isAc) AcNumericValue = display; else DcNumericValue = display;
+        HandleACDCNumericChangedAsync(resetToDefault).FireAndForget(_logService);
     }
 
-    [RelayCommand]
-    private void SetAcNumericToRecommended()
-    {
-        if (AcRecommendedValue is int v)
-        {
-            AcNumericValue = ConvertFromSystemUnits(v);
-            HandleACDCNumericChangedAsync().FireAndForget(_logService);
-        }
-    }
-
-    [RelayCommand]
-    private void SetAcNumericToDefault()
-    {
-        if (AcDefaultValue is int v)
-        {
-            AcNumericValue = ConvertFromSystemUnits(v);
-            HandleACDCNumericChangedAsync(resetToDefault: true).FireAndForget(_logService);
-        }
-    }
-
-    [RelayCommand]
-    private void SetDcNumericToRecommended()
-    {
-        if (DcRecommendedValue is int v)
-        {
-            DcNumericValue = ConvertFromSystemUnits(v);
-            HandleACDCNumericChangedAsync().FireAndForget(_logService);
-        }
-    }
-
-    [RelayCommand]
-    private void SetDcNumericToDefault()
-    {
-        if (DcDefaultValue is int v)
-        {
-            DcNumericValue = ConvertFromSystemUnits(v);
-            HandleACDCNumericChangedAsync(resetToDefault: true).FireAndForget(_logService);
-        }
-    }
+    [RelayCommand] private void SetNumericToRecommended() => ApplyNumericQuickSet(NumericRecommendedValue, false);
+    [RelayCommand] private void SetNumericToDefault() => ApplyNumericQuickSet(NumericDefaultValue, true);
+    [RelayCommand] private void SetAcNumericToRecommended() => ApplyAcDcNumericQuickSet(AcRecommendedValue, true, false);
+    [RelayCommand] private void SetAcNumericToDefault() => ApplyAcDcNumericQuickSet(AcDefaultValue, true, true);
+    [RelayCommand] private void SetDcNumericToRecommended() => ApplyAcDcNumericQuickSet(DcRecommendedValue, false, false);
+    [RelayCommand] private void SetDcNumericToDefault() => ApplyAcDcNumericQuickSet(DcDefaultValue, false, true);
 
     public bool? TwoStateRecommended =>
         Setting is { } s ? TwoState.GetRecommended(s, _build) : null;
@@ -534,15 +461,9 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
     private string TwoStateText(bool state) => state ? OnText : OffText;
 
-    public string TwoStateRecommendedTooltip =>
-        TwoStateRecommended is bool s
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToRecommended_Tooltip", TwoStateText(s))
-            : string.Empty;
-
-    public string TwoStateDefaultTooltip =>
-        TwoStateDefault is bool s
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToDefault_Tooltip", TwoStateText(s))
-            : string.Empty;
+    public string TwoStateRecommendedTooltip => TwoStateTooltip(TwoStateRecommended, true);
+    public string TwoStateDefaultTooltip => TwoStateTooltip(TwoStateDefault, false);
+    private string TwoStateTooltip(bool? target, bool rec) => target is bool b ? FormatValueTooltip(QuickSetTooltipKey(rec), TwoStateText(b)) : string.Empty;
 
     public bool ShowTwoStateQuickSetButtons
     {
@@ -607,15 +528,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         return ComboBoxOptions[i].DisplayText;
     }
 
-    public string SelectionRecommendedTooltip =>
-        OptionDisplayText(SelectionRecommendedIndex) is { } label
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToRecommended_Tooltip", label)
-            : string.Empty;
-
-    public string SelectionDefaultTooltip =>
-        OptionDisplayText(SelectionDefaultIndex) is { } label
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToDefault_Tooltip", label)
-            : string.Empty;
+    public string SelectionRecommendedTooltip => SelectionTooltip(SelectionRecommendedIndex, true);
+    public string SelectionDefaultTooltip => SelectionTooltip(SelectionDefaultIndex, false);
 
     public bool ShowSelectionQuickSetButtons
     {
@@ -654,25 +568,10 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
     public int? DcSelectionDefaultIndex =>
         Setting is { } s ? FindStateIndexWithRole(s, RoleKind.WindowsDefault, PowerContext.DC) : null;
 
-    public string AcSelectionRecommendedTooltip =>
-        OptionDisplayText(AcSelectionRecommendedIndex) is { } label
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToRecommended_Tooltip", label)
-            : string.Empty;
-
-    public string AcSelectionDefaultTooltip =>
-        OptionDisplayText(AcSelectionDefaultIndex) is { } label
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToDefault_Tooltip", label)
-            : string.Empty;
-
-    public string DcSelectionRecommendedTooltip =>
-        OptionDisplayText(DcSelectionRecommendedIndex) is { } label
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToRecommended_Tooltip", label)
-            : string.Empty;
-
-    public string DcSelectionDefaultTooltip =>
-        OptionDisplayText(DcSelectionDefaultIndex) is { } label
-            ? FormatValueTooltip("InfoBadge_Numeric_SetToDefault_Tooltip", label)
-            : string.Empty;
+    public string AcSelectionRecommendedTooltip => SelectionTooltip(AcSelectionRecommendedIndex, true);
+    public string AcSelectionDefaultTooltip => SelectionTooltip(AcSelectionDefaultIndex, false);
+    public string DcSelectionRecommendedTooltip => SelectionTooltip(DcSelectionRecommendedIndex, true);
+    public string DcSelectionDefaultTooltip => SelectionTooltip(DcSelectionDefaultIndex, false);
 
     public bool ShowAcSelectionQuickSetButtons
     {
@@ -696,45 +595,17 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         }
     }
 
-    [RelayCommand]
-    private void SetAcSelectionToRecommended()
+    private void ApplyAcDcSelectionQuickSet(int? index, bool isAc, bool resetToDefault)
     {
-        if (AcSelectionRecommendedIndex is int i)
-        {
-            AcValue = i;
-            HandleACDCSelectionChangedAsync().FireAndForget(_logService);
-        }
+        if (index is not int i) return;
+        if (isAc) AcValue = i; else DcValue = i;
+        HandleACDCSelectionChangedAsync(resetToDefault).FireAndForget(_logService);
     }
 
-    [RelayCommand]
-    private void SetAcSelectionToDefault()
-    {
-        if (AcSelectionDefaultIndex is int i)
-        {
-            AcValue = i;
-            HandleACDCSelectionChangedAsync(resetToDefault: true).FireAndForget(_logService);
-        }
-    }
-
-    [RelayCommand]
-    private void SetDcSelectionToRecommended()
-    {
-        if (DcSelectionRecommendedIndex is int i)
-        {
-            DcValue = i;
-            HandleACDCSelectionChangedAsync().FireAndForget(_logService);
-        }
-    }
-
-    [RelayCommand]
-    private void SetDcSelectionToDefault()
-    {
-        if (DcSelectionDefaultIndex is int i)
-        {
-            DcValue = i;
-            HandleACDCSelectionChangedAsync(resetToDefault: true).FireAndForget(_logService);
-        }
-    }
+    [RelayCommand] private void SetAcSelectionToRecommended() => ApplyAcDcSelectionQuickSet(AcSelectionRecommendedIndex, true, false);
+    [RelayCommand] private void SetAcSelectionToDefault() => ApplyAcDcSelectionQuickSet(AcSelectionDefaultIndex, true, true);
+    [RelayCommand] private void SetDcSelectionToRecommended() => ApplyAcDcSelectionQuickSet(DcSelectionRecommendedIndex, false, false);
+    [RelayCommand] private void SetDcSelectionToDefault() => ApplyAcDcSelectionQuickSet(DcSelectionDefaultIndex, false, true);
 
     // Set by ComputeBadgeState; a card without badge data never matches, so a bulk action still counts it.
     [ObservableProperty]
@@ -1585,17 +1456,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
     private bool IsPowerCfgSetting =>
         Setting?.Targets.OfType<PowerCfgTarget>().Any() == true;
 
-    // Detection-outcome presentation.
-    //
-    // The overlay does not REPLACE the ToggleSwitch, it covers it. The switch is always measured, so the
-    // toggle column is one width on every row (that is what keeps the Quick-Set buttons aligned); when the
-    // setting is unresolved the switch is simply made invisible and inert underneath the overlay.
-    //
-    // Everything below is driven from Outcome through ONE map, because the same icon and text appear in
-    // three places (the overlay knob, the selection adornment, the banner) and three hard-coded copies
-    // would eventually disagree. All of it is consumed with x:Bind function-call syntax in
-    // the card templates, which re-evaluates whenever Outcome raises PropertyChanged - the same pattern
-    // the A11yName(...) bindings already use.
+    // Overlay covers an always-measured ToggleSwitch so the column width never shifts.
 
     // Every non-Resolved outcome shows it, so a bad state is always visible and the toggle column keeps one
     // footprint; only whether it RESPONDS differs (IsActionable).
@@ -1631,13 +1492,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             _localizationService.GetStringOrDefault("Common_MalformedState", "Wrong format"),
         SettingDetectionOutcome.Undetermined =>
             _localizationService.GetStringOrDefault("Common_UndeterminedState", "Couldn't read"),
-        // One wording for every setting, and not "User Defined": that asserts a cause we cannot know - a
-        // debloat tool, an OEM image or a policy could equally have set the value. The banner carries the
-        // reassuring tone ("you can leave it as it is"); this label only has to be accurate. "Custom" itself
-        // is reserved for states the catalog genuinely offers as a CHOICE (system tray icons, visual effects,
-        // ads), so a detected value we cannot place says "Not recognized" instead - one word, one meaning.
-        // With the value beside it where there is one to show: a regional format leaves date pictures no option
-        // list can cover, and "Not recognized" alone leaves the user with no way to see what is actually set.
+        // "Not recognized" avoids assuming user intent; "Custom" is reserved for explicit catalog choices.
         _ => UnrecognizedValueText ?? _localizationService.GetStringOrDefault("Common_CustomState", "Not recognized"),
     };
 
@@ -1707,14 +1562,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         return _localizationService.GetStringOrDefault(prefix + (isTwoState ? "Toggle" : "Selection"), string.Empty);
     }
 
-    // Per-MODE resolution. A Separate-mode powercfg setting edits two values (AC and DC) that can be
-    // unrecognized independently: the sleep-after setting can sit on a catalog option while plugged in
-    // and on some arbitrary number on battery. Outcome is a setting-level verdict from the AC read, so
-    // asking it alone would have left a DC-only problem invisible.
-    //
-    // Rule: a failure to READ is setting-wide (we could not talk to powercfg at all), but a value we do
-    // not recognize is per-mode. Everything the shared input controls need is resolved here rather than
-    // in XAML, so the ten templates cannot drift apart.
+    // Per-mode outcome: read failures (Undetermined) are setting-wide, unrecognized values are per-mode.
 
     // Undetermined wins setting-wide; otherwise a mode whose resolved index is the Custom sentinel is unrecognized in its own right.
     public SettingDetectionOutcome OutcomeForMode(SettingInputMode mode)
@@ -1734,12 +1582,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         };
     }
 
-    // A DETECT-ONLY current state borrows the overlay for a second job. The overlay exists because a
-    // control with nothing selected renders an empty content area; that is exactly the situation here,
-    // for the opposite reason - not "we could not place this value" but "this value IS a known state that
-    // is not on the list". So it draws the state's own NAME, with no outcome icon and no tooltip: nothing
-    // is wrong, and a fault marker would say otherwise. No synthetic option is added to the dropdown -
-    // it would be pickable.
+    // Detect-only states display their name via the overlay without a fault icon or pickable dropdown item.
 
     public Microsoft.UI.Xaml.Visibility OverlayVisibilityForMode(SettingInputMode mode) =>
         IsDetectOnlyForMode(mode)
@@ -1888,10 +1731,6 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         outcome == SettingDetectionOutcome.Resolved
             ? Microsoft.UI.Xaml.Visibility.Collapsed
             : Microsoft.UI.Xaml.Visibility.Visible;
-
-    // Opacity, not Visibility, so the element stays measured and its host cannot collapse mid-apply; the outcome
-    // is untouched, so the feature's banner stays until the apply lands.
-    public double OverlayOpacity => IsApplying ? 0d : 1d;
 
     public string CustomStateText => OverlayStateTextFor(Outcome);
 
@@ -2370,56 +2209,26 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             HandleValueChangedAsync((int)e.NewValue).FireAndForget(_logService);
     }
 
-    public void OnACComboBoxDropDownClosed(object sender)
+    public void OnACComboBoxDropDownClosed(object sender) => HandleAcDcComboClosed(sender, isAc: true);
+    public void OnDCComboBoxDropDownClosed(object sender) => HandleAcDcComboClosed(sender, isAc: false);
+
+    private void HandleAcDcComboClosed(object sender, bool isAc)
     {
-        if (sender is ComboBox cb && cb.SelectedIndex >= 0)
-        {
-            AcValue = cb.SelectedIndex;
-            HandleACDCSelectionChangedAsync().FireAndForget(_logService);
-        }
+        if (sender is not ComboBox cb || cb.SelectedIndex < 0) return;
+        if (isAc) AcValue = cb.SelectedIndex; else DcValue = cb.SelectedIndex;
+        HandleACDCSelectionChangedAsync().FireAndForget(_logService);
     }
 
-    public void OnDCComboBoxDropDownClosed(object sender)
+    public void OnACNumberBoxValueChanged(NumberBoxValueChangedEventArgs e) { if (!double.IsNaN(e.NewValue)) AcNumericInputChanged((int)e.NewValue); }
+    public void OnDCNumberBoxValueChanged(NumberBoxValueChangedEventArgs e) { if (!double.IsNaN(e.NewValue)) DcNumericInputChanged((int)e.NewValue); }
+    public void AcNumericInputChanged(int value) => ApplyAcDcNumericInput(value, isAc: true);
+    public void DcNumericInputChanged(int value) => ApplyAcDcNumericInput(value, isAc: false);
+
+    // Split out for unit tests; equal check skips spurious NumberBox ValueChanged replays on OneWay rebind.
+    private void ApplyAcDcNumericInput(int value, bool isAc)
     {
-        if (sender is ComboBox cb && cb.SelectedIndex >= 0)
-        {
-            DcValue = cb.SelectedIndex;
-            HandleACDCSelectionChangedAsync().FireAndForget(_logService);
-        }
-    }
-
-    public void OnACNumberBoxValueChanged(NumberBoxValueChangedEventArgs e)
-    {
-        if (!double.IsNaN(e.NewValue))
-            AcNumericInputChanged((int)e.NewValue);
-    }
-
-    public void OnDCNumberBoxValueChanged(NumberBoxValueChangedEventArgs e)
-    {
-        if (!double.IsNaN(e.NewValue))
-            DcNumericInputChanged((int)e.NewValue);
-    }
-
-    // Split from the event handler above because NumberBoxValueChangedEventArgs cannot be constructed in a test.
-    // The box re-raises ValueChanged every time its OneWay binding re-pushes the number it already holds, which
-    // is what happens when the DC input appears after the hardware filter reveals other-hardware settings. The
-    // value did not change, so there is nothing to write - and in Builder mode a write here recorded a setting
-    // the user never touched. HandleValueChangedAsync makes the same check for the single-value input.
-    public void AcNumericInputChanged(int value)
-    {
-        if (value == AcNumericValue)
-            return;
-
-        AcNumericValue = value;
-        HandleACDCNumericChangedAsync().FireAndForget(_logService);
-    }
-
-    public void DcNumericInputChanged(int value)
-    {
-        if (value == DcNumericValue)
-            return;
-
-        DcNumericValue = value;
+        if (value == (isAc ? AcNumericValue : DcNumericValue)) return;
+        if (isAc) AcNumericValue = value; else DcNumericValue = value;
         HandleACDCNumericChangedAsync().FireAndForget(_logService);
     }
 
@@ -2479,15 +2288,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             Outcome = SettingDetectionOutcome.Resolved;
             UpdateDetectionOutcomeBanner();
         }
-        MarkChangedThisSession();
-        ComputeBadgeState();
-        // The SettingAppliedEvent bounce lands while IsApplying is still true and the new value is not stored yet,
-        // so its rebuild shows the previous state. This one runs after the value is set.
-        RefreshTechnicalDetails();
-        RefreshDependencyWarningAsync().FireAndForget(_logService);
-
-        if (result.Outcome == SettingWriteOutcome.Applied)
-            ShowRestartBannerIfNeeded();
+        CompleteWrite(result.Outcome == SettingWriteOutcome.Applied);
     }
 
     // Cancel is the default (safe Enter) and keeps the current value. A pick applies EXACTLY once via
@@ -2965,14 +2766,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
                 }
             }
 
-            MarkChangedThisSession();
-            ComputeBadgeState();
             UpdateStatusBanner(value);
-            RefreshTechnicalDetails();
-            RefreshDependencyWarningAsync().FireAndForget(_logService);
-
-            if (result.Outcome == SettingWriteOutcome.Applied && !IsNoOpSelection(Setting, value))
-                ShowRestartBannerIfNeeded();
+            CompleteWrite(result.Outcome == SettingWriteOutcome.Applied && !IsNoOpSelection(Setting, value));
             return true;
         }
         finally
@@ -3058,13 +2853,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         // "Select an option" banner (mirrors the toggle/selection paths).
         Outcome = SettingDetectionOutcome.Resolved;
         UpdateDetectionOutcomeBanner();
-        MarkChangedThisSession();
-        ComputeBadgeState();
-        RefreshTechnicalDetails();
-        RefreshDependencyWarningAsync().FireAndForget(_logService);
-
-        if (result.Outcome == SettingWriteOutcome.Applied)
-            ShowRestartBannerIfNeeded();
+        CompleteWrite(result.Outcome == SettingWriteOutcome.Applied);
     }
 
     private async Task HandleACDCNumericChangedAsync(bool resetToDefault = false)
@@ -3096,11 +2885,18 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             return;
         }
 
+        CompleteWrite(result.Outcome == SettingWriteOutcome.Applied, refreshDependencies: false);
+    }
+
+    private void CompleteWrite(bool showRestartBanner, bool refreshDependencies = true)
+    {
         MarkChangedThisSession();
         ComputeBadgeState();
+        // SettingAppliedEvent bounces before the new state is stored; rebuild details now.
         RefreshTechnicalDetails();
-
-        if (result.Outcome == SettingWriteOutcome.Applied)
+        if (refreshDependencies)
+            RefreshDependencyWarningAsync().FireAndForget(_logService);
+        if (showRestartBanner)
             ShowRestartBannerIfNeeded();
     }
 
@@ -3410,102 +3206,51 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
         if (perModeBadges)
         {
-            AddAcDcRecommendedPills(row);
-            AddAcDcDefaultPills(row);
+            AddAcDcPills(row, SettingBadgeKind.Recommended, AcRecommendedValue, DcRecommendedValue, AcSelectionRecommendedIndex, DcSelectionRecommendedIndex);
+            AddAcDcPills(row, SettingBadgeKind.Default, AcDefaultValue, DcDefaultValue, AcSelectionDefaultIndex, DcSelectionDefaultIndex);
         }
         else
         {
-            if (HasAnyRecommendedData())
+            if (HasAnyRoleData(RoleKind.Recommended, TwoStateRecommended, NumericRecommendedValue, AcRecommendedValue, AcSelectionRecommendedIndex, DcRecommendedValue, DcSelectionRecommendedIndex))
             {
                 var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Recommended);
                 row.Add(new BadgePillState(SettingBadgeKind.Recommended, IsHighlighted: matchesRecommended, label, tooltip));
             }
 
-            if (HasAnyDefaultData())
+            if (HasAnyRoleData(RoleKind.WindowsDefault, TwoStateDefault, NumericDefaultValue, AcDefaultValue, AcSelectionDefaultIndex, DcDefaultValue, DcSelectionDefaultIndex))
             {
                 var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Default);
                 row.Add(new BadgePillState(SettingBadgeKind.Default, IsHighlighted: matchesDefault, label, tooltip));
             }
 
-            // NO Custom pill, deliberately. It would say two things at once - "detection couldn't place this" and
-            // "this value is neither Recommended nor Default" - and both are said better elsewhere: the first by the
-            // control's own icon plus its banner, which name WHICH kind of problem instead of flattening all three to
-            // the word "Custom"; the second by Recommended and Default sitting dim together, which already says
-            // "at neither". A Custom pill would also collide with "Custom" the detection outcome, and every control
-            // type and mechanism - registry, powercfg, scheduled task - behaves identically with no special case
-            // for the numeric up-down, where any value is legitimately the user's own.
+            // No Custom pill: dim Recommended/Default badges indicate a custom value without colliding with Outcome.Custom.
         }
 
         BadgeRow = row;
     }
 
-    // Per-mode pills read via the AC/DC accessors (selection: AcSelectionRecommendedIndex
-    // etc., off context-scoped state roles; numeric: AcRecommendedValue etc., reconstructed to system units).
-    private void AddAcDcRecommendedPills(List<BadgePillState> row)
+    private void AddAcDcPills(List<BadgePillState> row, SettingBadgeKind kind, int? acNum, int? dcNum, int? acIdx, int? dcIdx)
     {
         bool isNumeric = InputType == InputType.NumericRange;
-        if ((isNumeric ? AcRecommendedValue.HasValue : AcSelectionRecommendedIndex.HasValue))
+        foreach (var (mode, target, current) in new[]
         {
-            bool match = isNumeric
-                ? AcNumericValue == ConvertFromSystemUnits(AcRecommendedValue!.Value)
-                : AcValue == AcSelectionRecommendedIndex!.Value;
-            var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Recommended, SettingBadgeMode.AC);
-            row.Add(new BadgePillState(SettingBadgeKind.Recommended, match, label, tooltip, SettingBadgeMode.AC));
-        }
-        if ((isNumeric ? DcRecommendedValue.HasValue : DcSelectionRecommendedIndex.HasValue))
+            (SettingBadgeMode.AC, isNumeric ? acNum : acIdx, isNumeric ? AcNumericValue : AcValue),
+            (SettingBadgeMode.DC, isNumeric ? dcNum : dcIdx, isNumeric ? DcNumericValue : DcValue),
+        })
         {
-            bool match = isNumeric
-                ? DcNumericValue == ConvertFromSystemUnits(DcRecommendedValue!.Value)
-                : DcValue == DcSelectionRecommendedIndex!.Value;
-            var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Recommended, SettingBadgeMode.DC);
-            row.Add(new BadgePillState(SettingBadgeKind.Recommended, match, label, tooltip, SettingBadgeMode.DC));
+            if (target is not int t) continue;
+            bool match = current == (isNumeric ? ConvertFromSystemUnits(t) : t);
+            var (label, tooltip) = ResolvePillStrings(kind, mode);
+            row.Add(new BadgePillState(kind, match, label, tooltip, mode));
         }
     }
 
-    private void AddAcDcDefaultPills(List<BadgePillState> row)
-    {
-        bool isNumeric = InputType == InputType.NumericRange;
-        if ((isNumeric ? AcDefaultValue.HasValue : AcSelectionDefaultIndex.HasValue))
-        {
-            bool match = isNumeric
-                ? AcNumericValue == ConvertFromSystemUnits(AcDefaultValue!.Value)
-                : AcValue == AcSelectionDefaultIndex!.Value;
-            var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Default, SettingBadgeMode.AC);
-            row.Add(new BadgePillState(SettingBadgeKind.Default, match, label, tooltip, SettingBadgeMode.AC));
-        }
-        if ((isNumeric ? DcDefaultValue.HasValue : DcSelectionDefaultIndex.HasValue))
-        {
-            bool match = isNumeric
-                ? DcNumericValue == ConvertFromSystemUnits(DcDefaultValue!.Value)
-                : DcValue == DcSelectionDefaultIndex!.Value;
-            var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Default, SettingBadgeMode.DC);
-            row.Add(new BadgePillState(SettingBadgeKind.Default, match, label, tooltip, SettingBadgeMode.DC));
-        }
-    }
-
-    private bool HasAnyRecommendedData()
-    {
-        if (Setting == null) return false;
-        bool isTwoState = InputType == InputType.Toggle || InputType == InputType.CheckBox;
-        if (isTwoState) return TwoStateRecommended.HasValue;
-        if (InputType == InputType.Selection && !IsPowerCfgSetting)
-            return Setting.States.Any(st => st.HasRole(RoleKind.Recommended, _build));
-        return NumericRecommendedValue.HasValue
-            || AcRecommendedValue.HasValue || AcSelectionRecommendedIndex.HasValue
-            || DcRecommendedValue.HasValue || DcSelectionRecommendedIndex.HasValue;
-    }
-
-    private bool HasAnyDefaultData()
-    {
-        if (Setting == null) return false;
-        bool isTwoState = InputType == InputType.Toggle || InputType == InputType.CheckBox;
-        if (isTwoState) return TwoStateDefault.HasValue;
-        if (InputType == InputType.Selection && !IsPowerCfgSetting)
-            return Setting.States.Any(st => st.HasRole(RoleKind.WindowsDefault, _build));
-        return NumericDefaultValue.HasValue
-            || AcDefaultValue.HasValue || AcSelectionDefaultIndex.HasValue
-            || DcDefaultValue.HasValue || DcSelectionDefaultIndex.HasValue;
-    }
+    private bool HasAnyRoleData(RoleKind kind, bool? twoState, int? num, int? acNum, int? acIdx, int? dcNum, int? dcIdx) =>
+        Setting != null && (InputType is InputType.Toggle or InputType.CheckBox
+            ? twoState.HasValue
+            : InputType == InputType.Selection && !IsPowerCfgSetting
+                ? Setting.States.Any(st => st.HasRole(kind, _build))
+                : num.HasValue || acNum.HasValue || acIdx.HasValue || dcNum.HasValue || dcIdx.HasValue);
 
     private (string Label, string Tooltip) ResolvePillStrings(SettingBadgeKind kind, SettingBadgeMode mode = SettingBadgeMode.None)
     {
@@ -3607,13 +3352,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             return null;
 
         if (InputType == InputType.Selection && SupportsSeparateACDC)
-        {
-            if (AcValue >= 0 && AcValue < setting.States.Count && setting.States[AcValue].Links.Any(l => l.Kind == LinkKind.Requires))
-                return setting.States[AcValue].Label;
-            if (HasBattery && DcValue >= 0 && DcValue < setting.States.Count && setting.States[DcValue].Links.Any(l => l.Kind == LinkKind.Requires))
-                return setting.States[DcValue].Label;
-            return AcValue >= 0 && AcValue < setting.States.Count ? setting.States[AcValue].Label : null;
-        }
+            return SettingDependencyService.ResolveAcDcLabel(setting, AcValue, HasBattery ? DcValue : -1);
 
         return InputType switch
         {
