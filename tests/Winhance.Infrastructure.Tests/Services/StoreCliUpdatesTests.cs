@@ -48,8 +48,8 @@ public class StoreCliUpdatesTests
     {
         const string stdout = """
             not json at all
-            {"schemaVersion":1,"command":"updates","type":"item","data":{"packageId":"Microsoft.YourPhone_8wekyb3d8bbwe","version":"0.26102.184.0","status":"StoreUpdateAvailable"}}
-            {"schemaVersion":1,"command":"updates","type":"item","data":{"packageId":"Microsoft.ScreenSketch_8wekyb3d8bbwe","version":"Unknown","status":"storeupdateavailable"}}
+            {"schemaVersion":1,"command":"updates","type":"item","data":{"packageId":"Microsoft.YourPhone_8wekyb3d8bbwe","storeId":"9NMPJ99VJBWV","version":"0.26102.184.0","status":"StoreUpdateAvailable"}}
+            {"schemaVersion":1,"command":"updates","type":"item","data":{"packageId":"Microsoft.ScreenSketch_8wekyb3d8bbwe","storeId":null,"version":"Unknown","status":"storeupdateavailable"}}
             {"schemaVersion":1,"command":"updates","type":"item","data":{"packageId":"Microsoft.WindowsCalculator_8wekyb3d8bbwe","version":"11.2502.2.0","status":"AlreadyUpToDate"}}
             {"schemaVersion":1,"command":"updates","type":"item","data":{"packageId":"Contoso.External_8wekyb3d8bbwe","version":"1.0.0.0","status":"ExternalUpdateAvailable"}}
             {"schemaVersion":1,"command":"updates","type":"item","data":{"packageId":"","version":"1.0.0.0","status":"StoreUpdateAvailable"}}
@@ -61,8 +61,8 @@ public class StoreCliUpdatesTests
 
         parsed.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Microsoft.YourPhone_8wekyb3d8bbwe"] = new("0.26102.184.0", null),
-            ["Microsoft.ScreenSketch_8wekyb3d8bbwe"] = new(null, null),
+            ["Microsoft.YourPhone_8wekyb3d8bbwe"] = new("0.26102.184.0", null, "9NMPJ99VJBWV"),
+            ["Microsoft.ScreenSketch_8wekyb3d8bbwe"] = new(null, null, null),
         });
     }
 }

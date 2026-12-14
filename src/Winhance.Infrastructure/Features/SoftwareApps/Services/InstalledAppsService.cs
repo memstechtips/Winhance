@@ -83,13 +83,14 @@ internal sealed class InstalledAppsService(
             Uninstall: UninstallRegistryReader.ReadBoth(registry),
             OneDrivePinnedInExplorer: InstalledStatus.IsOneDrivePinnedInExplorer(registry)), cancellationToken);
         var storePackages = appxPackageSource.GetStorePackagesAsync(cancellationToken);
+        var storeCliUpdates = storeCatalogService.GetCliUpdatesAsync(cancellationToken);
         var winGet = ReadWinGetAsync(cancellationToken);
         var chocoInstalled = chocolateyService.GetInstalledPackageIdsAsync(cancellationToken);
         var chocoOutdated = chocolateyService.GetOutdatedPackagesAsync(cancellationToken);
         var windowsCatalog = WindowsAppDefinitions.GetWindowsApps().Items;
         var components = withComponents ? ReadComponentsAsync() : Task.FromResult<InstalledWindowsComponents?>(null);
         var catalog = ExternalAppDefinitions.GetExternalApps().Items.Concat(windowsCatalog).ToList();
-        var storeUpdates = CheckStoreCatalogAsync(storePackages, catalog, cancellationToken);
+        var storeUpdates = CheckStoreCatalogAsync(storePackages, winGet, catalog, storeCliUpdates, cancellationToken);
         await Task.WhenAll(registryRead, storePackages, winGet, chocoInstalled, chocoOutdated, components, storeUpdates).ConfigureAwait(false);
 
         var (allEntries, programs) = registryRead.Result.Uninstall;
@@ -160,12 +161,20 @@ internal sealed class InstalledAppsService(
         return new InstalledWindowsComponents(null, null);
     }
 
-    // Starts once the AppX list is in, beside winget's slower walk.
+    // Starts DisplayCatalog once AppX and winget complete, and merges it with the parallel Store CLI scan.
     private async Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> CheckStoreCatalogAsync(
-        Task<IReadOnlyList<StorePackage>> storePackages, IReadOnlyList<ItemDefinition> catalog, CancellationToken cancellationToken)
+        Task<IReadOnlyList<StorePackage>> storePackages,
+        Task<(IReadOnlyList<WinGetInstalledPackage>? Packages, HashSet<string> Ids)?> winGet,
+        IReadOnlyList<ItemDefinition> catalog,
+        Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> storeCliUpdates,
+        CancellationToken cancellationToken)
     {
         var packages = await storePackages.ConfigureAwait(false);
-        return await storeCatalogService.GetUpdatesAsync(InstalledAppsBuilder.StoreCatalogApps(packages, catalog), cancellationToken).ConfigureAwait(false);
+        var winGetResult = await winGet.ConfigureAwait(false);
+        var catalogApps = InstalledAppsBuilder.StoreCatalogApps(packages, catalog, winGetResult?.Packages);
+        var catalogTask = storeCatalogService.GetCatalogUpdatesAsync(catalogApps, cancellationToken);
+        await Task.WhenAll(catalogTask, storeCliUpdates).ConfigureAwait(false);
+        return StoreCatalogService.MergeUpdates(catalogTask.Result, storeCliUpdates.Result);
     }
 
     public async Task<OperationResult<bool>> UpdateAsync(InstalledApp app, CancellationToken cancellationToken = default)
@@ -200,8 +209,8 @@ internal sealed class InstalledAppsService(
             || apps.FirstOrDefault(a => a.Key == updated.Key) is not { HasUpdate: true } still)
             return;
 
-        logService.LogWarning($"{still.Name} still has an update after {updated.UpdateVia} reported updating it to {updated.AvailableVersion ?? "latest"}: "
-            + $"installed {still.Version}, offered {still.AvailableVersion ?? "latest"} via {still.UpdateVia}");
+        logService.LogWarning($"{still.Name} still has an update after {updated.UpdateVia} reported updating it to {updated.AvailableVersion ?? "unknown"}: "
+            + $"installed {still.Version}, offered {still.AvailableVersion ?? "unknown"} via {still.UpdateVia}");
     }
 
     private static (bool, string?, bool) FromInstall(PackageInstallResult result) => (result.Success, result.ErrorMessage, result.RegistrationDeferred);

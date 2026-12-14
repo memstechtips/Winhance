@@ -171,7 +171,7 @@ public class StoreCatalogServiceTests
         _interactiveUser.Setup(u => u.GetInteractiveUserFolderPath(Environment.SpecialFolder.LocalApplicationData)).Returns(localAppData);
         _fileSystem.Setup(f => f.FileExists(exePath)).Returns(true);
         var setup = _interactiveUser.Setup(u => u.RunProcessAsShellUserAsync(
-            exePath, "updates --format jsonl", null, null, It.IsAny<CancellationToken>(), 0, null));
+            exePath, "updates --format jsonl", null, null, It.IsAny<CancellationToken>(), 10_000, null));
         if (failure is not null)
             setup.ThrowsAsync(failure);
         else
@@ -252,5 +252,72 @@ public class StoreCatalogServiceTests
         var act = () => sut.GetUpdatesAsync([], cancelled.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task GetCatalogUpdatesAsync_WhenAppsExceedTwenty_ChunksBigIdsByTwentyAndMergesBatches()
+    {
+        var apps = Enumerable.Range(1, 25)
+            .Select(i => new StoreCatalogApp($"9NTEST0000{i:D2}", $"Contoso.App{i:D2}_8wekyb3d8bbwe"))
+            .ToList();
+        Installed(
+            "Contoso.App01_1.0.0.0_neutral_~_8wekyb3d8bbwe",
+            "Contoso.App25_1.0.0.0_neutral_~_8wekyb3d8bbwe");
+        _handler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .Callback<HttpRequestMessage, CancellationToken>((request, _) => _requests.Add(request))
+            .ReturnsAsync((HttpRequestMessage request, CancellationToken _) =>
+            {
+                var query = request.RequestUri!.Query;
+                return query.Contains("9NTEST000001")
+                    ? Ok(Catalog(Package(apps[0].FamilyName, "2.0.0.0")))
+                    : Ok(Catalog(Package(apps[24].FamilyName, "3.0.0.0")));
+            });
+        var sut = new StoreCatalogService(new HttpClient(_handler.Object), _registry.Object, _interactiveUser.Object, _fileSystem.Object, _log.Object);
+
+        var updates = await sut.GetCatalogUpdatesAsync(apps);
+
+        _requests.Should().HaveCount(2);
+        Uri.UnescapeDataString(_requests[0].RequestUri!.Query).Split("bigIds=")[1].Split('&')[0].Split(',').Should().HaveCount(20);
+        Uri.UnescapeDataString(_requests[1].RequestUri!.Query).Split("bigIds=")[1].Split('&')[0].Split(',').Should().HaveCount(5);
+        updates.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+        {
+            [apps[0].FamilyName] = new("1.0.0.0", "2.0.0.0"),
+            [apps[24].FamilyName] = new("1.0.0.0", "3.0.0.0"),
+        });
+    }
+
+    [Fact]
+    public async Task GetCliUpdatesAsync_PassesBoundedTenSecondTimeoutToInteractiveRunner()
+    {
+        var exePath = SetupStoreCli(new InteractiveProcessResult(0, string.Empty, string.Empty));
+        var sut = Sut(Ok(Catalog()));
+
+        await sut.GetCliUpdatesAsync();
+
+        _interactiveUser.Verify(u => u.RunProcessAsShellUserAsync(
+            exePath, "updates --format jsonl", null, null, It.IsAny<CancellationToken>(), 10_000, null), Times.Once);
+    }
+
+    [Fact]
+    public void MergeUpdates_PrefersCatalogUpdateAndAddsCliOnlyApps()
+    {
+        var catalog = new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+        {
+            [CalcFamily] = new("2021.2502.2.0", "2021.2607.0.0"),
+        };
+        var cli = new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+        {
+            [CalcFamily] = new("2021.2502.2.0", null, "9WZDNCRFHVN5"),
+            [NotepadFamily] = new("11.2500.0.0", null, "9MSMLRH6LZF3"),
+        };
+
+        var merged = StoreCatalogService.MergeUpdates(catalog, cli);
+
+        merged.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+        {
+            [CalcFamily] = new("2021.2502.2.0", "2021.2607.0.0"),
+            [NotepadFamily] = new("11.2500.0.0", null, "9MSMLRH6LZF3"),
+        });
     }
 }

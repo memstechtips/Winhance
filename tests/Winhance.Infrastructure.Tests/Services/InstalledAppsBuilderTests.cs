@@ -173,7 +173,7 @@ public class InstalledAppsBuilderTests
         app.UpdateVia.Should().Be(PackageSources.MsStore);
         app.AvailableVersion.Should().BeNull();
         app.Version.Should().Be("11.2502.2.0");
-        traced.Should().ContainSingle().Which.Should().Contain("Store CLI 11.2502.2.0 -> latest, update via MsStore");
+        traced.Should().ContainSingle().Which.Should().Contain("Store CLI 11.2502.2.0 -> unknown, update via MsStore");
     }
 
     [Fact]
@@ -545,6 +545,52 @@ public class InstalledAppsBuilderTests
         var apps = Build(programs: [Program("b", "VLC media player"), Program("a", "7-Zip")], store: [Store("Microsoft.Paint", "Paint")]);
 
         apps.Select(a => a.Name).Should().Equal("7-Zip", "Paint", "VLC media player");
+    }
+
+    [Fact]
+    public void StoreCatalogApps_IncludesNonCatalogWinGetMsStorePackagesAndDeduplicates()
+    {
+        var store = new[]
+        {
+            Store("Microsoft.WindowsCalculator", "Calculator"),
+            Store("Contoso.Player", "Contoso Player"),
+            Store("Contoso.External", "Contoso External"),
+            Store("Contoso.Framework", "Framework") with { IsFramework = true },
+        };
+        var catalog = new[]
+        {
+            new ItemDefinition { Id = "calc", Name = "Calculator", Description = "", AppxPackageName = ["Microsoft.WindowsCalculator"], MsStoreId = "9WZDNCRFHVN5" },
+        };
+        var winGet = new[]
+        {
+            new WinGetInstalledPackage("9NCONTOSO001", "Contoso Player", "1.0.0.0", "msstore", null) { PackageFamilyNames = ["Contoso.Player_8wekyb3d8bbwe"] },
+            new WinGetInstalledPackage("Contoso.External", "Contoso External", "1.0.0.0", "winget", null) { PackageFamilyNames = ["Contoso.External_8wekyb3d8bbwe"] },
+        };
+
+        var result = InstalledAppsBuilder.StoreCatalogApps(store, catalog, winGet);
+
+        result.Should().BeEquivalentTo(
+        [
+            new StoreCatalogApp("9WZDNCRFHVN5", "Microsoft.WindowsCalculator_8wekyb3d8bbwe"),
+            new StoreCatalogApp("9NCONTOSO001", "Contoso.Player_8wekyb3d8bbwe"),
+        ]);
+    }
+
+    [Fact]
+    public void Build_StoreCliUpdateWithStoreIdFallback_SetsMsStoreIdAndUpdateVia()
+    {
+        var apps = Build(
+            store: [Store("Contoso.Unlisted", "Contoso Unlisted")],
+            storeUpdates: new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Contoso.Unlisted_8wekyb3d8bbwe"] = new("1.0.0.0", null, "9NUNLISTED01"),
+            });
+
+        var app = apps.Should().ContainSingle().Subject;
+        app.MsStoreId.Should().Be("9NUNLISTED01");
+        app.UpdateVia.Should().Be(PackageSources.MsStore);
+        app.AvailableVersion.Should().BeNull();
+        app.HasUpdate.Should().BeTrue();
     }
 }
 

@@ -892,11 +892,11 @@ public class AppItemViewModelTests
     }
 
     [Fact]
-    public void StoreCliUpdate_WithoutAvailableVersion_UsesLatestLabelAndTooltip()
+    public void StoreCliUpdate_WithoutAvailableVersion_UsesUnknownVersionLabelAndTooltip()
     {
         _mockLocalization
-            .Setup(l => l.GetString("Card_Pill_UpdateAvailable_Latest_Tooltip", "11.2610.25.0"))
-            .Returns("A newer version is available. You have 11.2610.25.0.");
+            .Setup(l => l.GetString("Card_Pill_UpdateAvailable_UnknownVersion_Tooltip", "11.2610.25.0"))
+            .Returns("A newer version is available, but its version number could not be determined. You have 11.2610.25.0.");
         var def = new ItemDefinition { Id = "snip", Name = "Snipping Tool", Description = "", IsInstalled = true };
         var vm = CreateViewModel(def, new InstalledApp("appx:Microsoft.ScreenSketch_8wekyb3d8bbwe", "Snipping Tool", InstalledAppKind.StoreApp)
         {
@@ -906,8 +906,8 @@ public class AppItemViewModelTests
         });
 
         vm.HasUpdate.Should().BeTrue();
-        vm.AvailableVersion.Should().Be("AppUpdate_LatestVersion");
-        vm.UpdateAvailableTooltip.Should().Be("A newer version is available. You have 11.2610.25.0.");
+        vm.AvailableVersion.Should().Be("AppUpdate_UnknownVersion");
+        vm.UpdateAvailableTooltip.Should().Be("A newer version is available, but its version number could not be determined. You have 11.2610.25.0.");
     }
 
     // PNG-ish junk: the tests only inspect BitmapImage.UriSource.LocalPath, so the decoder never runs over these bytes.

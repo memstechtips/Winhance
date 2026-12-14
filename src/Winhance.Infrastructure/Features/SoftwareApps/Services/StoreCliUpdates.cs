@@ -63,7 +63,15 @@ internal static class StoreCliUpdates
                         installedVersion = v;
                 }
 
-                updates[packageId] = new StoreCatalogUpdate(installedVersion, null);
+                string? storeId = null;
+                if (data.TryGetProperty("storeId", out var storeIdProp) && storeIdProp.ValueKind == JsonValueKind.String)
+                {
+                    var s = storeIdProp.GetString()?.Trim();
+                    if (!string.IsNullOrEmpty(s))
+                        storeId = s;
+                }
+
+                updates[packageId] = new StoreCatalogUpdate(installedVersion, null, storeId);
             }
             catch (JsonException)
             {

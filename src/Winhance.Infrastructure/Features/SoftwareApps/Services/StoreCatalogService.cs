@@ -16,8 +16,9 @@ internal sealed class StoreCatalogService(
     ILogService logService) : IStoreCatalogService
 {
     private const string Endpoint = "https://displaycatalog.mp.microsoft.com/v7.0/products";
+    private const int MaxBigIdsPerRequest = 20;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan CliTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan CliTimeout = TimeSpan.FromSeconds(10);
 
     public async Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> GetUpdatesAsync(IReadOnlyList<StoreCatalogApp> apps, CancellationToken cancellationToken = default)
     {
@@ -25,14 +26,21 @@ internal sealed class StoreCatalogService(
         var cliTask = GetCliUpdatesAsync(cancellationToken);
         await Task.WhenAll(catalogTask, cliTask).ConfigureAwait(false);
 
-        var updates = new Dictionary<string, StoreCatalogUpdate>(catalogTask.Result, StringComparer.OrdinalIgnoreCase);
-        foreach (var (familyName, update) in cliTask.Result)
+        return MergeUpdates(catalogTask.Result, cliTask.Result);
+    }
+
+    internal static IReadOnlyDictionary<string, StoreCatalogUpdate> MergeUpdates(
+        IReadOnlyDictionary<string, StoreCatalogUpdate> catalog,
+        IReadOnlyDictionary<string, StoreCatalogUpdate> cli)
+    {
+        var updates = new Dictionary<string, StoreCatalogUpdate>(catalog, StringComparer.OrdinalIgnoreCase);
+        foreach (var (familyName, update) in cli)
             updates.TryAdd(familyName, update);
 
         return updates;
     }
 
-    private async Task<Dictionary<string, StoreCatalogUpdate>> GetCatalogUpdatesAsync(IReadOnlyList<StoreCatalogApp> apps, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> GetCatalogUpdatesAsync(IReadOnlyList<StoreCatalogApp> apps, CancellationToken cancellationToken = default)
     {
         var updates = new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);
         if (apps.Count == 0)
@@ -41,19 +49,19 @@ internal sealed class StoreCatalogService(
         try
         {
             var installed = InstalledStoreVersions.Read(registry);
-            var ids = string.Join(',', apps.Select(a => a.StoreId).Distinct(StringComparer.OrdinalIgnoreCase));
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            limit.CancelAfter(RequestTimeout);
+            var available = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+            var distinctIds = apps.Select(a => a.StoreId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-            using var response = await httpClient.GetAsync($"{Endpoint}?bigIds={ids}&market=US&languages=en-us", limit.Token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            foreach (var batch in distinctIds.Chunk(MaxBigIdsPerRequest))
             {
-                logService.LogWarning($"Store catalog answered HTTP {(int)response.StatusCode}");
-                return updates;
+                var batchAvailable = await FetchCatalogBatchAsync(batch, cancellationToken).ConfigureAwait(false);
+                foreach (var (familyName, version) in batchAvailable)
+                {
+                    if (!available.TryGetValue(familyName, out var existing) || version > existing)
+                        available[familyName] = version;
+                }
             }
 
-            await using var body = await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
-            var available = StoreCatalogPackages.PickVersionByFamily(body, OsArchitecture, PackedVersion.FromVersion(Environment.OSVersion.Version));
             foreach (var app in apps)
             {
                 if (available.TryGetValue(app.FamilyName, out var pick) && installed.TryGetValue(app.FamilyName, out var current) && pick > current)
@@ -73,7 +81,36 @@ internal sealed class StoreCatalogService(
         }
     }
 
-    private async Task<Dictionary<string, StoreCatalogUpdate>> GetCliUpdatesAsync(CancellationToken cancellationToken)
+    private async Task<Dictionary<string, ulong>> FetchCatalogBatchAsync(string[] storeIds, CancellationToken cancellationToken)
+    {
+        var ids = string.Join(',', storeIds);
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limit.CancelAfter(RequestTimeout);
+
+            using var response = await httpClient.GetAsync($"{Endpoint}?bigIds={ids}&market=US&languages=en-us", limit.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                logService.LogWarning($"Store catalog answered HTTP {(int)response.StatusCode}");
+                return new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            await using var body = await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
+            return StoreCatalogPackages.PickVersionByFamily(body, OsArchitecture, PackedVersion.FromVersion(Environment.OSVersion.Version));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logService.LogWarning($"Store catalog check failed: {ex.Message}");
+            return new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    public async Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> GetCliUpdatesAsync(CancellationToken cancellationToken = default)
     {
         var exePath = StoreCliUpdates.FindExecutablePath(interactiveUser, fileSystem);
         if (exePath is null)
@@ -88,7 +125,7 @@ internal sealed class StoreCatalogService(
                 exePath,
                 "updates --format jsonl",
                 cancellationToken: limit.Token,
-                timeoutMs: 0).ConfigureAwait(false);
+                timeoutMs: (int)CliTimeout.TotalMilliseconds).ConfigureAwait(false);
             if (result is null)
             {
                 logService.LogDebug("Store CLI update check skipped: no interactive shell user token.");

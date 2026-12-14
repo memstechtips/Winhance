@@ -67,15 +67,36 @@ internal static class InstalledAppsBuilder
         return apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    // The Store apps the catalog curates a Store id for, which is what the Store catalog can be asked about.
-    internal static List<StoreCatalogApp> StoreCatalogApps(IReadOnlyList<StorePackage> storePackages, IReadOnlyList<ItemDefinition> catalog) =>
-        storePackages
+    // The Store apps Winhance can ask the Store catalog about, from the curated catalog or winget's msstore mapping.
+    internal static List<StoreCatalogApp> StoreCatalogApps(
+        IReadOnlyList<StorePackage> storePackages,
+        IReadOnlyList<ItemDefinition> catalog,
+        IReadOnlyList<WinGetInstalledPackage>? winGetPackages = null)
+    {
+        var byFamilyName = new Dictionary<string, WinGetInstalledPackage>(StringComparer.OrdinalIgnoreCase);
+        if (winGetPackages is not null)
+        {
+            foreach (var package in winGetPackages)
+            {
+                foreach (var family in package.PackageFamilyNames)
+                    byFamilyName.TryAdd(family, package);
+            }
+        }
+
+        return storePackages
             .Where(p => !p.IsFramework && !p.IsResource && !p.IsSystem)
-            .Select(p => (p.FamilyName, StoreId: FindDefinition(p, catalog)?.MsStoreId))
+            .Select(p =>
+            {
+                var winGet = byFamilyName.GetValueOrDefault(p.FamilyName);
+                var storeId = FindDefinition(p, catalog, winGet)?.MsStoreId
+                    ?? (winGet?.SourceName == WinGetSources.MsStore && !string.IsNullOrWhiteSpace(winGet.Id) ? winGet.Id : null);
+                return (p.FamilyName, StoreId: storeId);
+            })
             .Where(x => x.StoreId is not null)
             .DistinctBy(x => x.FamilyName, StringComparer.OrdinalIgnoreCase)
             .Select(x => new StoreCatalogApp(x.StoreId!, x.FamilyName))
             .ToList();
+    }
 
     private static ItemDefinition? FindDefinition(StorePackage package, IReadOnlyList<ItemDefinition> catalog, WinGetInstalledPackage? winGet = null) =>
         catalog.FirstOrDefault(d =>
@@ -116,7 +137,7 @@ internal static class InstalledAppsBuilder
         Action<string>? trace)
     {
         var winGetId = winGet?.SourceName == WinGetSources.WinGet ? winGet.Id : definition?.WinGetPackageId?.FirstOrDefault();
-        var msStoreId = winGet?.SourceName == WinGetSources.MsStore ? winGet.Id : definition?.MsStoreId;
+        var msStoreId = winGet?.SourceName == WinGetSources.MsStore ? winGet.Id : definition?.MsStoreId ?? storeUpdate?.StoreId;
         var chocoId = definition?.ChocoPackageId;
         var installedByChocolatey = chocoId is not null && chocoInstalled.Contains(chocoId);
         // winget names the version "Unknown" when the Uninstall key has no DisplayVersion, and still flags an update. The
@@ -145,7 +166,7 @@ internal static class InstalledAppsBuilder
                 : storeUpdate.AvailableVersion is null ? "Store CLI" : "Store bundle";
             trace?.Invoke($"{app.Name}: AppX {app.Version}, winget {winGet?.Id ?? "none"} ({winGet?.SourceName ?? "no source"}) "
                 + $"{winGet?.Version ?? "?"} -> {winGet?.AvailableVersion ?? "none"}, {storeSource} {storeUpdate?.InstalledVersion ?? "?"} -> "
-                + $"{(storeUpdate is null ? "none" : storeUpdate.AvailableVersion ?? "latest")}, update via {updateVia} {availableVersion ?? ""}".TrimEnd());
+                + $"{(storeUpdate is null ? "none" : storeUpdate.AvailableVersion ?? "unknown")}, update via {updateVia} {availableVersion ?? ""}".TrimEnd());
         }
         return app with
         {

@@ -87,4 +87,4 @@ public sealed record StorePackage(string Name, string FamilyName, string Display
 // AvailableVersion is null when the Store CLI reports an update without publishing the target version number.
 public sealed record StoreCatalogApp(string StoreId, string FamilyName);
 
-public sealed record StoreCatalogUpdate(string? InstalledVersion, string? AvailableVersion);
+public sealed record StoreCatalogUpdate(string? InstalledVersion, string? AvailableVersion, string? StoreId = null);

@@ -172,7 +172,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
 
     public string AvailableVersion => !string.IsNullOrEmpty(Installed?.AvailableVersion)
         ? Installed.AvailableVersion
-        : HasAvailableUpdate ? _localizationService.GetString("AppUpdate_LatestVersion") : string.Empty;
+        : HasAvailableUpdate ? _localizationService.GetString("AppUpdate_UnknownVersion") : string.Empty;
 
     public DateTime? InstalledOn => Installed?.InstalledOn;
 
@@ -186,7 +186,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
 
     public string UpdateAvailableTooltip => !string.IsNullOrEmpty(Installed?.AvailableVersion)
         ? _localizationService.GetString("Card_Pill_UpdateAvailable_Tooltip", Version, Installed.AvailableVersion)
-        : _localizationService.GetString("Card_Pill_UpdateAvailable_Latest_Tooltip", Version);
+        : _localizationService.GetString("Card_Pill_UpdateAvailable_UnknownVersion_Tooltip", Version);
 
     public string UpdatesIgnoredLabel => _localizationService.GetString("Card_Pill_UpdatesIgnored");
 
