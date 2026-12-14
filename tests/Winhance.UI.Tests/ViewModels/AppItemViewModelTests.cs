@@ -175,7 +175,7 @@ public class AppItemViewModelTests
         changedProperties.Should().BeEquivalentTo(
             nameof(vm.IsInstalled), nameof(vm.InstalledStatusText), nameof(vm.InstalledStatusTooltip), nameof(vm.HasUpdate),
             nameof(vm.IsInstalledUpToDate), nameof(vm.AvailableVersion), nameof(vm.ShowUpdateIgnoredBadge), nameof(vm.CanToggleIgnoreUpdates),
-            nameof(vm.StatusColumnText), nameof(vm.StatusIcon), nameof(vm.StatusTooltip));
+            nameof(vm.StatusColumnText), nameof(vm.StatusIcon), nameof(vm.StatusIconVariant), nameof(vm.StatusTooltip));
     }
 
     [Fact]
@@ -611,6 +611,7 @@ public class AppItemViewModelTests
         vm.Installed = new InstalledApp("a", "A", InstalledAppKind.Program) { UpdateVia = PackageSources.WinGet };
 
         changed.Count(n => n == nameof(vm.StatusIcon)).Should().Be(2);
+        changed.Count(n => n == nameof(vm.StatusIconVariant)).Should().Be(2);
         changed.Count(n => n == nameof(vm.StatusTooltip)).Should().Be(2);
     }
 
@@ -852,6 +853,7 @@ public class AppItemViewModelTests
         vm.ShowUpdateIgnoredBadge.Should().BeFalse();
         vm.IsInstalledUpToDate.Should().BeFalse();
         vm.StatusColumnText.Should().Be("Card_Pill_UpdateAvailable");
+        vm.StatusIconVariant.Should().Be(IconVariant.Color);
 
         vm.IsUpdateIgnored = true;
 
@@ -860,11 +862,17 @@ public class AppItemViewModelTests
         vm.ShowUpdateIgnoredBadge.Should().BeTrue();
         vm.IsInstalledUpToDate.Should().BeFalse();
         vm.StatusColumnText.Should().Be("Card_Pill_UpdatesIgnored");
+        vm.StatusIcon.Should().Be(Icon.Prohibited);
+        vm.StatusIconVariant.Should().Be(IconVariant.Regular);
         vm.IgnoreUpdatesMenuText.Should().Be("SoftwareApps_Menu_AllowUpdates");
         vm.CanToggleIgnoreUpdates.Should().BeTrue();
 
         vm.AuthorsIntent = true;
         vm.CanToggleIgnoreUpdates.Should().BeFalse();
+
+        vm.IsUpdateIgnored = false;
+        vm.StatusIcon.Should().Be(Icon.Clock);
+        vm.StatusIconVariant.Should().Be(IconVariant.Color);
     }
 
     [Fact]

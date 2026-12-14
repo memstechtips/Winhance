@@ -755,7 +755,7 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" Margin="0,1,0,0">
-                                                    <fluentIcons:FluentIcon Icon="{x:Bind StatusIcon, Mode=OneWay}" IconVariant="Color"
+                                                    <fluentIcons:FluentIcon Icon="{x:Bind StatusIcon, Mode=OneWay}" IconVariant="{x:Bind StatusIconVariant, Mode=OneWay}"
                                                                             FontSize="{StaticResource StatusIconFontSize}" VerticalAlignment="Center"
                                                                             ToolTipService.ToolTip="{x:Bind StatusTooltip, Mode=OneWay}"/>
                                                     <Grid Width="{StaticResource CompactIconSize}" Height="{StaticResource CompactIconSize}" Margin="0,2,0,0"
@@ -953,7 +953,7 @@
                             <controls:DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate x:DataType="vm:AppItemViewModel">
                                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}" VerticalAlignment="Center">
-                                        <fluentIcons:FluentIcon Icon="{x:Bind StatusIcon, Mode=OneWay}" IconVariant="Color"
+                                        <fluentIcons:FluentIcon Icon="{x:Bind StatusIcon, Mode=OneWay}" IconVariant="{x:Bind StatusIconVariant, Mode=OneWay}"
                                                                 FontSize="{StaticResource StatusIconFontSize}" VerticalAlignment="Center"
                                                                 ToolTipService.ToolTip="{x:Bind StatusTooltip, Mode=OneWay}"/>
                                         <TextBlock Text="{x:Bind StatusColumnText, Mode=OneWay}" VerticalAlignment="Center"/>

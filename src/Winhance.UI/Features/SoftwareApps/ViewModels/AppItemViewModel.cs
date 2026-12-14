@@ -90,7 +90,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(InstalledStatusText), nameof(InstalledStatusTooltip), nameof(HasUpdate), nameof(IsInstalledUpToDate), nameof(AvailableVersion),
         nameof(ShowUpdateIgnoredBadge), nameof(CanToggleIgnoreUpdates),
-        nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusTooltip))]
+        nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusIconVariant), nameof(StatusTooltip))]
     public partial bool IsInstalled { get; set; }
 
     partial void OnIsInstalledChanged(bool value) => Definition.IsInstalled = value;
@@ -106,7 +106,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(IsInstalledUpToDate), nameof(StatusColumnText), nameof(Version), nameof(VersionSortKey), nameof(AvailableVersion),
         nameof(InstalledOn), nameof(InstalledOnText), nameof(SizeBytes), nameof(SizeText), nameof(UpdateAvailableTooltip),
-        nameof(StatusIcon), nameof(StatusTooltip))]
+        nameof(StatusIcon), nameof(StatusIconVariant), nameof(StatusTooltip))]
     public partial InstalledApp? Installed { get; set; }
 
     partial void OnInstalledChanged(InstalledApp? value) => UpdateIsSelectable();
@@ -139,7 +139,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(IsInstalledUpToDate), nameof(ShowUpdateIgnoredBadge),
-        nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusTooltip),
+        nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusIconVariant), nameof(StatusTooltip),
         nameof(IgnoreUpdatesMenuText), nameof(IgnoreUpdatesMenuIcon), nameof(CanToggleIgnoreUpdates))]
     public partial bool IsUpdateIgnored { get; set; }
 
@@ -161,6 +161,10 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
         ? Icon.Clock
         : ShowUpdateIgnoredBadge ? Icon.Prohibited
         : IsInstalled ? Icon.CheckmarkCircle : Icon.DismissCircle;
+
+    public IconVariant StatusIconVariant => !HasUpdate && ShowUpdateIgnoredBadge
+        ? IconVariant.Regular
+        : IconVariant.Color;
 
     public string StatusTooltip => HasUpdate
         ? UpdateAvailableTooltip
