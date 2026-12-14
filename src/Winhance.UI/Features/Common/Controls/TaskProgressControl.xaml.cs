@@ -165,11 +165,11 @@ public sealed partial class TaskProgressControl : UserControl
         {
             var name = control.AppName;
             if (!string.IsNullOrEmpty(name))
-                control.AnnounceStatus($"Applying: {name}");
+                DialogAccessibilityHelper.AnnounceToNarrator(control, $"Applying: {name}", "TaskProgress");
         }
         else
         {
-            control.AnnounceStatus("Operation complete");
+            DialogAccessibilityHelper.AnnounceToNarrator(control, "Operation complete", "TaskProgress");
         }
     }
 

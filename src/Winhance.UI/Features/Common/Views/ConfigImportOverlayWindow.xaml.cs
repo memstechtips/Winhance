@@ -71,7 +71,7 @@ public sealed partial class ConfigImportOverlayWindow : Window
             _logService.LogDebug($"Failed to configure overlay window: {ex.Message}");
         }
 
-        AnnounceStatus(OverlayStatusText.Text);
+        DialogAccessibilityHelper.AnnounceToNarrator(OverlayStatusText, OverlayStatusText.Text, "OverlayStatus");
     }
 
     public void UpdateStatus(string status, string? detail = null)
