@@ -1718,7 +1718,7 @@ public class BaseSettingsFeatureViewModelTests
         vm.Settings[1].ParentIsEnabled.Should().BeTrue();
 
         handler.Should().NotBeNull();
-        handler!(new SettingAppliedEvent("parent", isEnabled: false));
+        handler!(new SettingAppliedEvent("parent", false));
 
         vm.Settings[1].ParentIsEnabled.Should().BeFalse();
     }
@@ -2125,7 +2125,7 @@ public class BaseSettingsFeatureViewModelTests
         vm.Settings[0].IsVisible.Should().BeFalse();
 
         handler.Should().NotBeNull();
-        handler!(new SettingAppliedEvent("card", isEnabled: true));
+        handler!(new SettingAppliedEvent("card", true));
 
         vm.Settings[0].IsVisible.Should().BeTrue();
     }
@@ -2232,8 +2232,8 @@ public class BaseSettingsFeatureViewModelTests
         });
         await vm.LoadSettingsAsync();
 
-        handler!(new SettingAppliedEvent(child.Id, isEnabled: true));
-        handler!(new SettingAppliedEvent(child.Id, isEnabled: false));
+        handler!(new SettingAppliedEvent(child.Id, true));
+        handler!(new SettingAppliedEvent(child.Id, false));
 
         _mockDispatcherService.Verify(d => d.CreateDebounceTimer(It.IsAny<TimeSpan>(), It.IsAny<Action>()), Times.Once);
         timer.Verify(t => t.Restart(), Times.Exactly(2));
