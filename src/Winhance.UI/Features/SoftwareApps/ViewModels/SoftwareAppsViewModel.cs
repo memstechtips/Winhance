@@ -85,6 +85,8 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     public WindowsAppsViewModel WindowsAppsViewModel { get; }
     public ExternalAppsViewModel ExternalAppsViewModel { get; }
 
+    public AppListViewModelBase ActiveTab => IsWindowsAppsTabSelected ? WindowsAppsViewModel : ExternalAppsViewModel;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RemoveButtonText), nameof(IsLoading), nameof(CurrentInstallAction), nameof(CurrentRemoveAction),
         nameof(IsInstallAccent), nameof(IsRemoveAccent))]
@@ -253,7 +255,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
             if (!_applicationModeService.Capabilities().AppliesToSystem || !(IsExternalAppsTabSelected || IsWindowsAppsTabSelected))
                 return InstallButtonText;
 
-            var items = IsWindowsAppsTabSelected ? WindowsAppsViewModel.Items : ExternalAppsViewModel.Items;
+            var items = ActiveTab.Items;
             var selected = items.Where(a => a.IsSelected).ToList();
             var updates = selected.Count(a => a.HasUpdate);
             var key = updates == 0 ? "SoftwareApps_Button_InstallSelected"
@@ -331,7 +333,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
 
     public string RemoveButtonText => _localizationService.GetString("SoftwareApps_Button_UninstallSelected");
 
-    public bool IsLoading => IsWindowsAppsTabSelected ? WindowsAppsViewModel.IsLoading : ExternalAppsViewModel.IsLoading;
+    public bool IsLoading => ActiveTab.IsLoading;
 
     partial void OnViewModeChanged(SoftwareAppsViewMode value)
     {
@@ -369,19 +371,11 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         NotifyFilterChanged();
     }
 
-    private void NotifyFilterChanged() =>
-        CurrentFilter = IsWindowsAppsTabSelected ? WindowsAppsViewModel.Filter : ExternalAppsViewModel.Filter;
+    private void NotifyFilterChanged() => CurrentFilter = ActiveTab.Filter;
 
     partial void OnSearchTextChanged(string value)
     {
-        if (IsWindowsAppsTabSelected)
-        {
-            WindowsAppsViewModel.SearchText = value;
-        }
-        else
-        {
-            ExternalAppsViewModel.SearchText = value;
-        }
+        ActiveTab.SearchText = value;
     }
 
     partial void OnIsWindowsAppsTabSelectedChanged(bool value)
@@ -557,9 +551,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
             CanRemoveItems = false;
         }
 
-        CanExportSelected = IsWindowsAppsTabSelected
-            ? WindowsAppsViewModel.HasSelectedItems
-            : ExternalAppsViewModel.HasSelectedItems;
+        CanExportSelected = ActiveTab.HasSelectedItems;
 
         OnPropertyChanged(nameof(PrimaryActionText));
         InstallSelectedItemsCommand.NotifyCanExecuteChanged();
@@ -659,14 +651,8 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         if (!_applicationModeService.Capabilities().AppliesToSystem)
             return;
 
-        if (IsWindowsAppsTabSelected)
-        {
-            await WindowsAppsViewModel.InstallAppsAsync();
-        }
-        else if (IsExternalAppsTabSelected)
-        {
-            await ExternalAppsViewModel.InstallOrUpdateSelectedAsync();
-        }
+        if (IsWindowsAppsTabSelected || IsExternalAppsTabSelected)
+            await ActiveTab.InstallOrUpdateSelectedFromTabAsync();
         UpdateButtonStates();
     }
 
@@ -676,14 +662,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         if (!_applicationModeService.Capabilities().AppliesToSystem)
             return;
 
-        if (IsWindowsAppsTabSelected)
-        {
-            await WindowsAppsViewModel.RemoveAppsAsync();
-        }
-        else
-        {
-            await ExternalAppsViewModel.UninstallAppsAsync();
-        }
+        await ActiveTab.RemoveSelectedFromTabAsync();
         UpdateButtonStates();
     }
 
@@ -701,10 +680,9 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         // The tab's recheck drops the cached read and starts a new one, which the monitor's refresh of both tabs shares.
         await _dialogService.RunOrShowErrorAsync(_logService, () =>
         {
-            var recheck = IsWindowsAppsTabSelected
-                ? WindowsAppsViewModel.RecheckInstallationStatusAsync()
-                : ExternalAppsViewModel.RecheckInstallationStatusAsync();
-            var refresh = (IsWindowsAppsTabSelected ? WindowsAppsViewModel.IsInitialized : ExternalAppsViewModel.IsInitialized)
+            var active = ActiveTab;
+            var recheck = active.RecheckInstallationStatusAsync();
+            var refresh = active.IsInitialized
                 ? RefreshBothTabsAsync()
                 : Task.CompletedTask;
             return Task.WhenAll(recheck, refresh);
@@ -741,9 +719,10 @@ public partial class SoftwareAppsViewModel : BaseViewModel
 
     private async Task ExportCsvAsync(bool selectedOnly)
     {
-        var rows = IsWindowsAppsTabSelected
-            ? (selectedOnly ? WindowsAppsViewModel.Items.Where(a => a.IsSelected).ToList() : WindowsAppsViewModel.Items.ToList())
-            : (selectedOnly ? ExternalAppsViewModel.Items.Where(a => a.IsSelected).ToList() : ExternalAppsViewModel.Items.Where(IsExported).ToList());
+        var active = ActiveTab;
+        var rows = selectedOnly
+            ? active.Items.Where(a => a.IsSelected).ToList()
+            : active.Items.Where(a => IsWindowsAppsTabSelected || IsExported(a)).ToList();
         if (selectedOnly && rows.Count == 0)
             return;
 
@@ -781,8 +760,13 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         (ColumnHeaderDescription, app => app.Description),
         (ColumnHeaderType, app => app.ItemTypeDescription),
         (ColumnHeaderGroup, app => app.CategoryDisplayName),
+        (ColumnHeaderVersion, app => app.Version),
+        (ColumnHeaderUpdate, app => app.AvailableVersion),
+        (ColumnHeaderInstalledOn, app => app.InstalledOnText),
+        (ColumnHeaderSize, app => app.SizeText),
         (ColumnHeaderStatus, app => app.InstalledStatusText),
         (ColumnHeaderInstallable, app => app.ReinstallableStatusText),
+        (ColumnHeaderPublisher, app => app.Installed?.Publisher ?? string.Empty),
         (ColumnHeaderPackageId, app => app.Definition.AppxPackageName?.FirstOrDefault()
             ?? app.Definition.CapabilityName ?? app.Definition.OptionalFeatureName ?? string.Empty),
     ];

@@ -1,47 +1,25 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.WinUI.Collections;
 using FluentIcons.Common;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
-using Winhance.Core.Features.Common.Utils;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.UI.Features.Common.Interfaces;
-using Winhance.UI.Features.Common.ViewModels;
-using Winhance.UI.Features.SoftwareApps.Models;
 
 namespace Winhance.UI.Features.SoftwareApps.ViewModels;
 
-public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProvider, ISelectAllSource
+public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsItemsProvider
 {
-    private static readonly string[] VisibleRowProperties =
+    private static readonly string[] WindowsLocalizedProperties =
     [
-        nameof(IsAllSelected), nameof(IsAllSelectedInstalled), nameof(IsAllSelectedNotInstalled), nameof(IsAllSelectedWithUpdates),
-        nameof(UpdatesCount), nameof(HasUpdates), nameof(SelectAllWithUpdatesLabel),
-    ];
-
-    private static readonly string[] LocalizedProperties =
-    [
-        nameof(SelectAllLabel), nameof(SelectAllInstalledLabel), nameof(SelectAllNotInstalledLabel), nameof(SelectAllWithUpdatesLabel),
-        nameof(EnableHandedOffNoteText), nameof(RemovalDeferredNoteText), nameof(StatusText),
+        nameof(EnableHandedOffNoteText), nameof(RemovalDeferredNoteText),
     ];
 
     private readonly IWindowsAppsService _windowsAppsService;
-    private readonly IInstalledAppsService _installedAppsService;
     private readonly IAppInstallationService _appInstallationService;
     private readonly IWindowsAppUninstallService _windowsAppUninstallService;
-    private readonly ITaskProgressService _progressService;
-    private readonly ILogService _logService;
-    private readonly IDialogService _dialogService;
-    private readonly ILocalizationService _localizationService;
-    private readonly IDispatcherService _dispatcherService;
-    private readonly IThemeService _themeService;
-    private readonly IAppIconResolver? _iconResolver;
-    private readonly IIgnoredAppUpdatesService? _ignoredAppUpdates;
 
     public WindowsAppsViewModel(
         IWindowsAppsService windowsAppsService,
@@ -56,69 +34,21 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
         IThemeService themeService,
         IAppIconResolver? iconResolver = null,
         IIgnoredAppUpdatesService? ignoredAppUpdates = null)
+        : base(
+            installedAppsService,
+            progressService,
+            logService,
+            dialogService,
+            localizationService,
+            dispatcherService,
+            themeService,
+            iconResolver,
+            ignoredAppUpdates)
     {
         _windowsAppsService = windowsAppsService;
-        _installedAppsService = installedAppsService;
         _appInstallationService = appInstallationService;
         _windowsAppUninstallService = windowsAppUninstallService;
-        _progressService = progressService;
-        _logService = logService;
-        _dialogService = dialogService;
-        _localizationService = localizationService;
-        _dispatcherService = dispatcherService;
-        _themeService = themeService;
-        _iconResolver = iconResolver;
-        _ignoredAppUpdates = ignoredAppUpdates;
-
-        _localizationService.LanguageChanged += OnLanguageChanged;
-        if (_ignoredAppUpdates is not null)
-            _ignoredAppUpdates.Changed += OnIgnoredAppUpdatesChanged;
-
-        Items = new ObservableCollection<AppItemViewModel>();
-        ItemsView = new AdvancedCollectionView(Items, true);
-        ItemsView.Filter = FilterItem;
-        AppSortHelper.ApplySortDescriptions(ItemsView, SortMode);
-
-        StatusKey = string.Empty;
-        // Must come after ItemsView: OnSearchTextChanged uses it.
-        SearchText = string.Empty;
     }
-
-    public ObservableCollection<AppItemViewModel> Items { get; }
-    public AdvancedCollectionView ItemsView { get; }
-
-    [ObservableProperty]
-    public partial bool AuthorsIntent { get; set; }
-
-    partial void OnAuthorsIntentChanged(bool value)
-    {
-        foreach (var item in Items)
-            item.AuthorsIntent = value;
-    }
-
-    [ObservableProperty]
-    public partial IReadOnlyList<AppCategory> Sections { get; private set; } = [];
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsContentReady))]
-    public partial bool IsLoading { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsContentReady))]
-    public partial bool IsInitialized { get; set; }
-
-    // When a scan last read every installed app's update; a scheduled check skips a read this recent.
-    public DateTime? UpdatesReadUtc { get; private set; }
-
-    // The tab shows only its loader until this is true, on the first load and on every refresh.
-    public bool IsContentReady => IsInitialized && !IsLoading;
-
-    // Held as a key so a language switch re-reads it.
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText))]
-    public partial string StatusKey { get; private set; }
-
-    public string StatusText => StatusKey.Length == 0 ? string.Empty : _localizationService.GetString(StatusKey);
 
     // The enable runs in its own window, where Winhance cannot see how it ends.
     [ObservableProperty]
@@ -131,179 +61,36 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
 
     public string RemovalDeferredNoteText => _localizationService.GetString("WindowsApps_RemovalDeferred");
 
-    [ObservableProperty]
-    public partial string SearchText { get; set; }
-
-    [ObservableProperty]
-    public partial AppSortMode SortMode { get; set; } = AppSortMode.NameAscInstalledFirst;
-
-    partial void OnSortModeChanged(AppSortMode value)
-    {
-        AppSortHelper.ApplySortDescriptions(ItemsView, value);
-        RebuildSections();
-    }
-
-    [ObservableProperty]
-    public partial AppFilter Filter { get; set; }
-
-    partial void OnFilterChanged(AppFilter value)
-    {
-        using (ItemsView.DeferRefresh())
-        {
-            ItemsView.RefreshFilter();
-        }
-        NotifyVisibleRowsChanged();
-        RebuildSections();
-    }
-
     public string SectionAppsHeader => _localizationService.GetStringOrDefault("WindowsApps_Section_Apps", "Windows Apps");
     public string SectionCapabilitiesHeader => _localizationService.GetStringOrDefault("WindowsApps_Section_Capabilities", "Windows Capabilities");
     public string SectionOptionalFeaturesHeader => _localizationService.GetStringOrDefault("WindowsApps_Section_OptionalFeatures", "Windows Optional Features");
 
-    public string SelectAllLabel => _localizationService.GetStringOrDefault("Common_SelectAll", "Select All");
-    public string SelectAllInstalledLabel => _localizationService.GetStringOrDefault("Common_SelectAll_Installed", "Select All Installed");
-    public string SelectAllNotInstalledLabel => _localizationService.GetStringOrDefault("Common_SelectAll_NotInstalled", "Select All Not Installed");
-    public string SelectAllWithUpdatesLabel => _localizationService.GetString("Common_SelectAll_WithUpdates", UpdatesCount);
+    protected override string LoadingStatusKey => "Progress_LoadingWindowsApps";
 
-    // Only apps are updated here; capabilities and optional features have no package manager version.
-    private IEnumerable<AppItemViewModel> UpdatableItems => Items.Where(a =>
-        string.IsNullOrEmpty(a.Definition.CapabilityName) && string.IsNullOrEmpty(a.Definition.OptionalFeatureName));
+    // Windows Apps get theme adaptation (backplate crop + light/dark variant synthesis for monochrome system icons).
+    protected override bool ApplyThemeAdaptationToIcons => true;
 
-    // The select-all boxes and the update count cover the rows the filter and search show, so they match what the
-    // user sees.
-    private IEnumerable<AppItemViewModel> VisibleItems => Items.Where(a => FilterItem(a));
-    private IEnumerable<AppItemViewModel> VisibleUpdatableItems => UpdatableItems.Where(a => FilterItem(a));
+    protected override IEnumerable<string> AdditionalLocalizedProperties => WindowsLocalizedProperties;
 
-    public bool IsAllSelectedWithUpdates => SelectAllRows.AreAllSelected(VisibleUpdatableItems.Where(a => a.HasUpdate));
-    public int UpdatesCount => VisibleUpdatableItems.Count(a => a.HasUpdate);
-    public bool HasUpdates => VisibleUpdatableItems.Any(a => a.HasUpdate);
-
-    public bool IsAllSelected => SelectAllRows.AreAllSelected(VisibleItems);
-    public bool IsAllSelectedInstalled => SelectAllRows.AreAllSelected(VisibleItems.Where(a => a.IsInstalled));
-    public bool IsAllSelectedNotInstalled => SelectAllRows.AreAllSelected(VisibleItems.Where(a => !a.IsInstalled));
-
-    [RelayCommand]
-    private void ToggleSelectAll() => ChangeSelection(() => SelectAllRows.Toggle(VisibleItems));
-
-    [RelayCommand]
-    private void ToggleSelectAllInstalled() =>
-        ChangeSelection(() => SelectAllRows.Toggle(VisibleItems.Where(a => a.IsInstalled)));
-
-    [RelayCommand]
-    private void ToggleSelectAllNotInstalled() =>
-        ChangeSelection(() => SelectAllRows.Toggle(VisibleItems.Where(a => !a.IsInstalled)));
-
-    [RelayCommand]
-    private void ToggleSelectAllWithUpdates() =>
-        ChangeSelection(() => SelectAllRows.Toggle(VisibleUpdatableItems.Where(a => a.HasUpdate)));
-
-    // Each tick or status change re-scans every row for the select-all boxes, so a change across the list notifies
-    // once, at the end.
-    public void ChangeSelection(Action change)
-    {
-        _changingSelection = true;
-        try
-        {
-            change();
-        }
-        finally
-        {
-            _changingSelection = false;
-        }
-        NotifySelectionStateChanged();
-    }
-
-    private void NotifySelectionStateChanged()
-    {
-        OnPropertyChanged(nameof(HasSelectedItems));
-        NotifyVisibleRowsChanged();
-        SelectedItemsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    [ObservableProperty]
-    public partial bool IsTaskRunning { get; set; }
-
-    public event EventHandler? SelectedItemsChanged;
-
-    private bool _changingSelection;
-
-    public bool HasSelectedItems => Items.Any(a => a.IsSelected);
-
-    partial void OnSearchTextChanged(string value)
-    {
-        using (ItemsView.DeferRefresh())
-        {
-            ItemsView.RefreshFilter();
-        }
-        NotifyVisibleRowsChanged();
-        RebuildSections();
-    }
-
-    // Empty until the load finishes: listed earlier, every app still reads not installed, so the cards sort by name
-    // behind the loader and jump when the status check re-sorts them installed first.
-    private void RebuildSections()
-    {
-        IReadOnlyList<AppCategory> rebuilt = !IsInitialized ? [] :
+    protected override IReadOnlyList<AppCategory> BuildGroups() =>
         new[]
         {
-            Section("Apps", SectionAppsHeader, Icon.Apps,
-                a => string.IsNullOrEmpty(a.Definition.CapabilityName) && string.IsNullOrEmpty(a.Definition.OptionalFeatureName)),
+            Section("Apps", SectionAppsHeader, Icon.Apps, a => a.SupportsUpdates),
             Section("Capabilities", SectionCapabilitiesHeader, Icon.PuzzlePiece, a => !string.IsNullOrEmpty(a.Definition.CapabilityName)),
             Section("OptionalFeatures", SectionOptionalFeaturesHeader, Icon.StarSettings, a => !string.IsNullOrEmpty(a.Definition.OptionalFeatureName)),
         }.Where(s => s.Apps.Count > 0).ToList();
-        if (!AppCategory.SameLayout(Sections, rebuilt))
-            Sections = rebuilt;
-    }
 
     private AppCategory Section(string groupName, string header, Icon icon, Func<AppItemViewModel, bool> kind) =>
         new(groupName, header, icon, AppSortHelper.Order(Items.Where(a => kind(a) && FilterItem(a)), SortMode).ToList());
 
-    private bool FilterItem(object obj)
-    {
-        if (obj is AppItemViewModel app)
-        {
-            var passesFilter = Filter switch
-            {
-                AppFilter.Installed => app.IsInstalled,
-                AppFilter.UpdatesAvailable => app.HasUpdate,
-                _ => true,
-            };
-            return passesFilter
-                && SearchHelper.MatchesSearchTerm(SearchText, app.Name, app.Description, app.Id);
-        }
-        return true;
-    }
-
-    public Task LoadItemsAsync() => LoadAppsAndCheckInstallationStatusAsync();
-
-    private readonly object _loadGate = new();
-    private Task? _loadTask;
-
-    // Exactly once, idempotent: startup triggers this from two independent paths (StartupUiCoordinator, and
-    // first-run backup-config creation via StartupOrchestrator). An `if (IsInitialized)` guard is not enough -
-    // IsInitialized is only set when the load FINISHES - so two full passes would clobber Items and race over
-    // icon-cache .tmp files. The first caller starts the load and every other caller awaits the same Task, on
-    // the UI thread with a SynchronizationContext so continuations stay UI-affine.
-    [RelayCommand]
-    public Task LoadAppsAndCheckInstallationStatusAsync()
-    {
-        lock (_loadGate)
-        {
-            return _loadTask ??= _dispatcherService.RunOnUIThreadWithContextAsync(
-                LoadAppsAndCheckInstallationStatusCoreAsync);
-        }
-    }
-
-    private async Task LoadAppsAndCheckInstallationStatusCoreAsync()
+    protected override async Task LoadCoreAsync()
     {
         IsLoading = true;
-        StatusKey = "Progress_LoadingWindowsApps";
+        StatusKey = LoadingStatusKey;
 
         try
         {
-            foreach (var item in Items)
-                item.Dispose();
-            Items.Clear();
+            ClearItems();
 
             var allItems = await _windowsAppsService.GetAppsAsync();
             var apps = allItems.Where(x => x.AppxPackageName?.Length > 0 || (x.WinGetPackageId != null && x.WinGetPackageId.Length > 0));
@@ -327,81 +114,10 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
                 $"Install status check failed, items loaded without status ({ex.GetType().FullName}, HRESULT=0x{ex.HResult:X8}): {ex.Message}");
         }
 
-        // IsInitialized first: a handler that throws below must not leave the tab behind its loader for good.
-        try
-        {
-            IsInitialized = true;
-            RebuildSections();
-            NotifySelectionStateChanged();
-        }
-        catch (Exception ex)
-        {
-            _logService.LogWarning(
-                $"Error finalizing ({ex.GetType().FullName}, HRESULT=0x{ex.HResult:X8}): {ex.Message}");
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        FinalizeLoad();
 
         // Icons fill in after the loader clears: a cold icon cache downloads them, which can take far longer than detection.
         ResolveIconsAsync(Items.ToList()).FireAndForget(_logService);
-    }
-
-    private void LoadAppsIntoItems(IEnumerable<ItemDefinition> definitions)
-    {
-        foreach (var definition in definitions)
-        {
-            var viewModel = new AppItemViewModel(
-                definition,
-                _localizationService,
-                _dispatcherService,
-                _themeService)
-            {
-                AuthorsIntent = AuthorsIntent,
-                IsUpdateIgnored = IsUpdateIgnored(definition.Id, null),
-            };
-            viewModel.PropertyChanged += Item_PropertyChanged;
-            Items.Add(viewModel);
-        }
-    }
-
-    // A ticked row gaining or losing its update changes what the Install button will do, like a tick does. A row
-    // that changes status moves between the boxes even while unticked.
-    private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (_changingSelection)
-            return;
-        if (e.PropertyName == nameof(AppItemViewModel.IsSelected)
-            || (e.PropertyName == nameof(AppItemViewModel.HasUpdate) && sender is AppItemViewModel { IsSelected: true }))
-        {
-            NotifySelectionStateChanged();
-        }
-        else if (e.PropertyName is nameof(AppItemViewModel.HasUpdate) or nameof(AppItemViewModel.IsInstalled))
-        {
-            NotifyVisibleRowsChanged();
-        }
-    }
-
-    private void NotifyVisibleRowsChanged()
-    {
-        foreach (var name in VisibleRowProperties)
-            OnPropertyChanged(name);
-    }
-
-    // No-op when no resolver was injected. Started with FireAndForget, which logs a failure: icon resolution must
-    // never block the load flow.
-    private async Task ResolveIconsAsync(IReadOnlyList<AppItemViewModel> items)
-    {
-        if (_iconResolver is null) return;
-
-        var definitions = items.Select(item => item.Definition).ToList();
-        // Windows Apps get theme adaptation — backplate crop + light/dark
-        // variant synthesis for monochrome system icons.
-        await _iconResolver.ResolveBatchAsync(definitions, applyThemeAdaptation: true);
-
-        foreach (var item in items)
-            item.NotifyIconChanged();
     }
 
     // The install status of the given rows and the updates of the apps among them, from one read of the PC. Callers
@@ -442,76 +158,46 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
                         item.IsInstalled = isInstalled;
                 }
 
-                if (scan.UpdatesKnown)
+                var byCatalogId = scan.Apps.Where(app => app.CatalogId is not null).ToLookup(app => app.CatalogId!);
+                foreach (var item in Items.Where(a => a.SupportsUpdates).ToList())
                 {
-                    UpdatesReadUtc = DateTime.UtcNow;
-                    var byCatalogId = scan.Apps.Where(app => app.CatalogId is not null).ToLookup(app => app.CatalogId!);
-                    foreach (var item in UpdatableItems.ToList())
+                    var found = WindowsAppUpdate.Pick(byCatalogId[item.Id]);
+                    if (!item.IsInstalled)
                     {
-                        var found = WindowsAppUpdate.Pick(byCatalogId[item.Id]);
-                        item.Installed = WindowsAppUpdate.Applies(found) ? found : null;
-                        item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+                        item.Installed = null;
                     }
+                    else if (scan.UpdatesKnown)
+                    {
+                        item.Installed = found is null ? null
+                            : WindowsAppUpdate.Applies(found) ? found
+                            : found with { UpdateVia = PackageSources.None, AvailableVersion = null };
+                    }
+                    else if (found is not null)
+                    {
+                        var metadata = found with { UpdateVia = PackageSources.None, AvailableVersion = null };
+                        item.Installed = KeepKnownUpdate(item.Installed, metadata);
+                    }
+                    item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
                 }
+                if (scan.UpdatesKnown)
+                    UpdatesReadUtc = DateTime.UtcNow;
 
                 ItemsView.RefreshFilter();
             }
         });
-        RebuildSections();
+        RebuildGroups();
     }
 
     // The apps only: no capability or optional feature is asked for, so DISM does not run. The tray's refresh.
-    public Task<bool> RefreshUpdatesAsync() => ScanAsync(UpdatableItems.Select(item => item.Definition).ToList());
+    public Task<bool> RefreshUpdatesAsync() => ScanAsync(Items.Where(a => a.SupportsUpdates).Select(item => item.Definition).ToList());
 
-    private bool IsBusy => IsTaskRunning || _progressService.IsTaskRunning;
+    protected override Task RecheckCoreAsync() => ScanAsync(Items.Select(item => item.Definition).ToList());
 
-    // No confirmation: an update keeps the app and its settings. Not started when there was nothing to update or
-    // another task holds the progress bar. Ticks are the caller's to change.
-    public async Task<AppUpdateRun> UpdateAppsAsync(IReadOnlyList<AppItemViewModel> apps, bool askToCloseOpenApps = false)
-    {
-        if (apps.Count == 0 || IsBusy)
-            return default;
+    protected override Task<bool> RefreshAfterUpdateAsync() => RefreshUpdatesAsync();
 
-        IsTaskRunning = true;
-        bool cancelled;
-        try
-        {
-            cancelled = await AppUpdateRunner.RunAsync(apps, _installedAppsService, _progressService, _localizationService, _logService,
-                askToCloseOpenApps ? _dialogService : null);
-        }
-        finally
-        {
-            IsTaskRunning = false;
-        }
+    public override Task InstallOrUpdateSelectedFromTabAsync() => InstallAppsAsync();
 
-        return new AppUpdateRun(Started: true, cancelled, await RefreshUpdatesAsync());
-    }
-
-    // False before the first load finishes. The updates come from AppUpdateMonitor, which scans once for both tabs.
-    public async Task<bool> RecheckInstallationStatusAsync()
-    {
-        if (!IsInitialized)
-        {
-            StatusKey = "Progress_WaitForInitialLoad";
-            return false;
-        }
-
-        StatusKey = "Progress_LoadingWindowsApps";
-        IsLoading = true;
-
-        try
-        {
-            _installedAppsService.Invalidate();
-            await ScanAsync(Items.Select(item => item.Definition).ToList());
-            RebuildSections();
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-
-        return true;
-    }
+    public override Task RemoveSelectedFromTabAsync() => RemoveAppsAsync();
 
     [RelayCommand]
     public async Task InstallAppsAsync()
@@ -556,9 +242,7 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
 
     private async Task InstallSelectedAsync(List<AppItemViewModel> selectedItems)
     {
-        var servicingApps = selectedItems
-            .Where(a => !string.IsNullOrEmpty(a.Definition.CapabilityName) || !string.IsNullOrEmpty(a.Definition.OptionalFeatureName))
-            .ToList();
+        var servicingApps = selectedItems.Where(a => !a.SupportsUpdates).ToList();
         var installApps = selectedItems.Except(servicingApps).ToList();
         int queueTotal = installApps.Count + (servicingApps.Count > 0 ? 1 : 0);
 
@@ -738,74 +422,7 @@ public partial class WindowsAppsViewModel : BaseViewModel, IWindowsAppsItemsProv
     {
         _installedAppsService.Invalidate();
         await ScanAsync(Items.Select(item => item.Definition).ToList());
-        RebuildSections();
+        RebuildGroups();
         ClearSelections();
-    }
-
-    public static bool CanToggleIgnoreUpdates(AppItemViewModel? app) => app is { CanToggleIgnoreUpdates: true };
-
-    [RelayCommand(CanExecute = nameof(CanToggleIgnoreUpdates))]
-    public async Task ToggleIgnoreUpdatesAsync(AppItemViewModel? app)
-    {
-        if (app is null || !CanToggleIgnoreUpdates(app) || _ignoredAppUpdates is null)
-            return;
-
-        if (app.IsUpdateIgnored)
-        {
-            await _ignoredAppUpdates.AllowAsync(app.Installed?.Key ?? app.Id, app.Id);
-        }
-        else
-        {
-            var key = string.IsNullOrWhiteSpace(app.Installed?.Key) ? app.Id : app.Installed.Key;
-            await _ignoredAppUpdates.IgnoreAsync(key, app.Name);
-        }
-    }
-
-    private bool IsUpdateIgnored(string? key, string? fallbackKey) =>
-        _ignoredAppUpdates?.IsIgnored(key, fallbackKey) == true;
-
-    private void OnIgnoredAppUpdatesChanged(object? sender, EventArgs e)
-    {
-        _dispatcherService.RunOnUIThread(() =>
-        {
-            foreach (var item in Items)
-                item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
-
-            using (ItemsView.DeferRefresh())
-            {
-                ItemsView.RefreshFilter();
-            }
-            RebuildSections();
-        });
-    }
-
-    [RelayCommand]
-    public void ClearSelections() => ChangeSelection(() =>
-    {
-        foreach (var item in Items)
-            item.IsSelected = false;
-    });
-
-    private void OnLanguageChanged(object? sender, EventArgs e)
-    {
-        RebuildSections();
-        foreach (var name in LocalizedProperties)
-            OnPropertyChanged(name);
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _localizationService.LanguageChanged -= OnLanguageChanged;
-            if (_ignoredAppUpdates is not null)
-                _ignoredAppUpdates.Changed -= OnIgnoredAppUpdatesChanged;
-            foreach (var item in Items)
-            {
-                item.PropertyChanged -= Item_PropertyChanged;
-                item.Dispose();
-            }
-        }
-        base.Dispose(disposing);
     }
 }

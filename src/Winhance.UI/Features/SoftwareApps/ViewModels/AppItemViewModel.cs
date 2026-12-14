@@ -97,6 +97,9 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
 
     public bool CanBeReinstalled => Definition.CanBeReinstalled;
 
+    public bool SupportsUpdates =>
+        string.IsNullOrEmpty(Definition.CapabilityName) && string.IsNullOrEmpty(Definition.OptionalFeatureName);
+
     public bool IsOtherInstalled => GroupName == OtherInstalledItem.GroupName;
 
     // What the installed-apps scan found for this app; null until it runs, and for apps it did not find.
@@ -365,7 +368,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     // Windows capabilities and optional features have no update source, so they cannot claim "up to date".
     public string InstalledStatusTooltip => _localizationService.GetString(
         !IsInstalled ? "Card_Pill_NotInstalled_Tooltip"
-        : !string.IsNullOrEmpty(Definition.CapabilityName) || !string.IsNullOrEmpty(Definition.OptionalFeatureName)
+        : !SupportsUpdates
             ? "Card_Pill_Installed_Tooltip"
             : "Card_Pill_InstalledUpToDate_Tooltip");
 

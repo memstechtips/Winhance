@@ -68,7 +68,7 @@ public class WindowsAppsViewModelTests
     };
 
     private static IEnumerable<string> AppIds(WindowsAppsViewModel sut) =>
-        sut.Sections.SingleOrDefault(s => s.GroupName == "Apps")?.Apps.Select(a => a.Id) ?? [];
+        sut.Groups.SingleOrDefault(s => s.GroupName == "Apps")?.Apps.Select(a => a.Id) ?? [];
 
     [Fact]
     public void Constructor_SetsDefaultValues()
@@ -782,7 +782,7 @@ public class WindowsAppsViewModelTests
         sut.Filter = AppFilter.UpdatesAvailable;
 
         AppIds(sut).Should().Equal("store");
-        sut.Sections.Select(s => s.GroupName).Should().Equal("Apps");
+        sut.Groups.Select(s => s.GroupName).Should().Equal("Apps");
         sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("store");
     }
 
@@ -799,7 +799,7 @@ public class WindowsAppsViewModelTests
 
         await sut.RefreshUpdatesAsync();
 
-        sut.Sections.Should().BeEmpty();
+        sut.Groups.Should().BeEmpty();
         sut.ItemsView.Cast<AppItemViewModel>().Should().BeEmpty();
     }
 
@@ -820,7 +820,7 @@ public class WindowsAppsViewModelTests
         isIgnored = true;
         ignored.Raise(i => i.Changed += null, EventArgs.Empty);
 
-        sut.Sections.Should().BeEmpty();
+        sut.Groups.Should().BeEmpty();
         sut.ItemsView.Cast<AppItemViewModel>().Should().BeEmpty();
 
         isIgnored = false;
@@ -842,9 +842,9 @@ public class WindowsAppsViewModelTests
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
 
-        sut.Sections.Select(s => s.DisplayName).Should().Equal(
+        sut.Groups.Select(s => s.DisplayName).Should().Equal(
             "WindowsApps_Section_Apps", "WindowsApps_Section_Capabilities", "WindowsApps_Section_OptionalFeatures");
-        sut.Sections.Select(s => s.Apps.Single().Id).Should().Equal("app", "cap", "feature");
+        sut.Groups.Select(s => s.Apps.Single().Id).Should().Equal("app", "cap", "feature");
     }
 
     [Fact]
@@ -854,15 +854,15 @@ public class WindowsAppsViewModelTests
             .ReturnsAsync(new List<ItemDefinition> { CreateTestItem("a", "Alpha"), CreateTestItem("z", "Zulu") });
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
-        var loaded = sut.Sections;
+        var loaded = sut.Groups;
 
         sut.Filter = AppFilter.All;
         sut.SortMode = AppSortMode.NameAsc;
         await sut.RecheckInstallationStatusAsync();
 
-        sut.Sections.Should().BeSameAs(loaded);
+        sut.Groups.Should().BeSameAs(loaded);
         sut.SearchText = "Zulu";
-        sut.Sections.Should().NotBeSameAs(loaded);
+        sut.Groups.Should().NotBeSameAs(loaded);
         AppIds(sut).Should().Equal("z");
     }
 
@@ -877,7 +877,7 @@ public class WindowsAppsViewModelTests
 
         _localizationService.Raise(l => l.LanguageChanged += null, EventArgs.Empty);
 
-        sut.Sections[0].DisplayName.Should().Be("Apps (de)");
+        sut.Groups[0].DisplayName.Should().Be("Apps (de)");
     }
 
     [Fact]
@@ -1194,5 +1194,65 @@ public class WindowsAppsViewModelTests
 
         _installedAppsService.Verify(s => s.FindOpenAppsAsync(It.IsAny<IReadOnlyList<InstalledApp>>(), It.IsAny<CancellationToken>()), Times.Never);
         _installedAppsService.Verify(s => s.CloseAsync(It.IsAny<IReadOnlyList<InstalledApp>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Apply_WhenStoreAppIsUpToDate_RetainsMetadataWhileCapabilitiesAndUninstalledStayBlank()
+    {
+        var store = CreateTestItem("store", "Microsoft Store");
+        var uninstalled = CreateTestItem("removed", "Removed App");
+        var capability = CreateTestItem("cap", "OpenSSH Client") with { CapabilityName = "OpenSSH.Client~~~~0.0.1.0", AppxPackageName = null };
+        var installedMeta = new InstalledApp("key:store", "Microsoft Store", InstalledAppKind.StoreApp)
+        {
+            CatalogId = "store",
+            Version = "22501.1401.1.0",
+            InstalledOn = new DateTime(2025, 11, 2),
+            SizeBytes = 10 * 1024 * 1024,
+            Publisher = "Microsoft Corporation",
+            UpdateVia = PackageSources.None,
+        };
+        var staleUninstalledMeta = new InstalledApp("key:removed", "Removed App", InstalledAppKind.StoreApp)
+        {
+            CatalogId = "removed",
+            Version = "1.0.0",
+            Publisher = "Stale",
+        };
+        var capabilityScanRow = new InstalledApp("key:cap", "OpenSSH Client", InstalledAppKind.StoreApp)
+        {
+            CatalogId = "cap",
+            Version = "9.9.9",
+            Publisher = "ShouldNotAttach",
+        };
+
+        _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync([store, uninstalled, capability]);
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), It.IsAny<StatusRules>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan(
+                [installedMeta, staleUninstalledMeta, capabilityScanRow],
+                true,
+                new Dictionary<string, bool> { ["store"] = true, ["removed"] = false, ["cap"] = true }));
+
+        var sut = CreateSut();
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+        await sut.RefreshUpdatesAsync();
+
+        var storeRow = sut.Items.Single(i => i.Id == "store");
+        storeRow.HasUpdate.Should().BeFalse();
+        storeRow.Version.Should().Be("22501.1401.1.0");
+        storeRow.InstalledOnText.Should().Be(new DateTime(2025, 11, 2).ToString("d", System.Globalization.CultureInfo.CurrentCulture));
+        storeRow.SizeBytes.Should().Be(10 * 1024 * 1024);
+        storeRow.SizeText.Should().NotBeEmpty();
+        storeRow.Installed?.Publisher.Should().Be("Microsoft Corporation");
+
+        var removedRow = sut.Items.Single(i => i.Id == "removed");
+        removedRow.IsInstalled.Should().BeFalse();
+        removedRow.Installed.Should().BeNull();
+        removedRow.Version.Should().BeEmpty();
+
+        var capRow = sut.Items.Single(i => i.Id == "cap");
+        capRow.IsInstalled.Should().BeTrue();
+        capRow.Installed.Should().BeNull();
+        capRow.Version.Should().BeEmpty();
+        capRow.InstalledOnText.Should().BeEmpty();
+        capRow.SizeText.Should().BeEmpty();
     }
 }

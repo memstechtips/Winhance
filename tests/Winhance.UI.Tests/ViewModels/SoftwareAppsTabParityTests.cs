@@ -1,0 +1,224 @@
+using FluentAssertions;
+using Moq;
+using Winhance.Core.Features.Common.Interfaces;
+using Winhance.Core.Features.SoftwareApps.Interfaces;
+using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.TestSupport;
+using Winhance.UI.Features.Common.Interfaces;
+using Winhance.UI.Features.SoftwareApps.Models;
+using Winhance.UI.Features.SoftwareApps.ViewModels;
+using Xunit;
+
+namespace Winhance.UI.Tests.ViewModels;
+
+public class SoftwareAppsTabParityTests
+{
+    public const string WindowsTab = "Windows";
+    public const string ExternalTab = "External";
+
+    private sealed class FakeIgnoredAppUpdatesService : IIgnoredAppUpdatesService
+    {
+        private readonly Dictionary<string, string> _entries = new(StringComparer.OrdinalIgnoreCase);
+
+        public event EventHandler? Changed;
+
+        public bool IsIgnored(string? key, string? fallbackKey = null) =>
+            (!string.IsNullOrWhiteSpace(key) && _entries.ContainsKey(key))
+            || (!string.IsNullOrWhiteSpace(fallbackKey) && _entries.ContainsKey(fallbackKey));
+
+        public IReadOnlyList<IgnoredAppUpdateEntry> GetAll() =>
+            _entries.Select(e => new IgnoredAppUpdateEntry(e.Key, e.Value)).ToList();
+
+        public Task IgnoreAsync(string key, string displayName)
+        {
+            _entries[key] = displayName;
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+
+        public Task AllowAsync(string key, string? fallbackKey = null)
+        {
+            _entries.Remove(key);
+            if (!string.IsNullOrWhiteSpace(fallbackKey))
+                _entries.Remove(fallbackKey);
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+    }
+
+    private static ItemDefinition AppDef(string id, string name, bool isWindows) => isWindows
+        ? new ItemDefinition { Id = id, Name = name, Description = name, AppxPackageName = [$"Pkg.{id}"] }
+        : new ItemDefinition { Id = id, Name = name, Description = name, GroupName = "Browsers", WinGetPackageId = [$"Vendor.{id}"] };
+
+    private static InstalledApp ScanRow(string id, string? availableVersion) =>
+        new($"key:{id}", id, InstalledAppKind.StoreApp)
+        {
+            CatalogId = id,
+            Version = "1.0.0",
+            AvailableVersion = availableVersion,
+            UpdateVia = availableVersion is null ? PackageSources.None : PackageSources.WinGet,
+        };
+
+    private static async Task<(AppListViewModelBase Tab, FakeIgnoredAppUpdatesService Ignored)> CreateLoadedTabAsync(string tab)
+    {
+        var isWindows = tab == WindowsTab;
+        var dispatcher = new Mock<IDispatcherService>();
+        dispatcher.Setup(d => d.RunOnUIThread(It.IsAny<Action>())).Callback<Action>(a => a());
+        dispatcher.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
+            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
+            .Returns(Task.CompletedTask);
+        dispatcher.Setup(d => d.RunOnUIThreadWithContextAsync(It.IsAny<Func<Task>>()))
+            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
+            .Returns(Task.CompletedTask);
+
+        var localization = new Mock<ILocalizationService>();
+        localization.Setup(l => l.GetString(It.IsAny<string>())).Returns<string>(k => k);
+        localization.MirrorTryGetString();
+
+        var defs = new List<ItemDefinition>
+        {
+            AppDef("alpha", "Alpha", isWindows),
+            AppDef("beta", "Beta", isWindows),
+            AppDef("gamma", "Gamma", isWindows),
+        };
+        var scan = new InstalledAppsScan(
+            [ScanRow("beta", "2.0.0"), ScanRow("gamma", null)],
+            true,
+            new Dictionary<string, bool> { ["alpha"] = false, ["beta"] = true, ["gamma"] = true });
+
+        var installedService = new Mock<IInstalledAppsService>();
+        installedService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), It.IsAny<StatusRules>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(scan);
+
+        var progress = new Mock<ITaskProgressService>();
+        var log = new Mock<ILogService>();
+        var dialog = new Mock<IDialogService>();
+        var theme = new Mock<IThemeService>();
+        var ignored = new FakeIgnoredAppUpdatesService();
+
+        AppListViewModelBase vm;
+        if (isWindows)
+        {
+            var winService = new Mock<IWindowsAppsService>();
+            winService.Setup(s => s.GetAppsAsync()).ReturnsAsync(defs);
+            vm = new WindowsAppsViewModel(
+                winService.Object,
+                installedService.Object,
+                new Mock<IAppInstallationService>().Object,
+                new Mock<IWindowsAppUninstallService>().Object,
+                progress.Object, log.Object, dialog.Object, localization.Object, dispatcher.Object, theme.Object,
+                ignoredAppUpdates: ignored);
+        }
+        else
+        {
+            var extService = new Mock<IExternalAppsService>();
+            extService.Setup(s => s.GetAppsAsync()).ReturnsAsync(defs);
+            extService.Setup(s => s.GetUnavailableAppIdsAsync(It.IsAny<IEnumerable<ItemDefinition>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync([]);
+            vm = new ExternalAppsViewModel(
+                extService.Object,
+                installedService.Object,
+                new Mock<IAppInstallationService>().Object,
+                new Mock<IStagedAppInstaller>().Object,
+                new Mock<IInstallOptionsService>().Object,
+                progress.Object, log.Object, dialog.Object, localization.Object, dispatcher.Object, theme.Object,
+                ignoredAppUpdates: ignored);
+        }
+
+        await vm.LoadAppsAndCheckInstallationStatusAsync();
+        if (vm is WindowsAppsViewModel winVm)
+            await winVm.RefreshUpdatesAsync();
+
+        return (vm, ignored);
+    }
+
+    [Theory]
+    [InlineData(WindowsTab)]
+    [InlineData(ExternalTab)]
+    public async Task Filter_AllInstalledAndUpdates_ProduceMatchingVisibleRowsAndGroups(string tab)
+    {
+        var (sut, _) = await CreateLoadedTabAsync(tab);
+
+        sut.Filter = AppFilter.All;
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("beta", "gamma", "alpha");
+        sut.Groups.SelectMany(g => g.Apps).Select(a => a.Id).Should().Equal("beta", "gamma", "alpha");
+
+        sut.Filter = AppFilter.Installed;
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("beta", "gamma");
+        sut.Groups.SelectMany(g => g.Apps).Select(a => a.Id).Should().Equal("beta", "gamma");
+
+        sut.Filter = AppFilter.UpdatesAvailable;
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("beta");
+        sut.Groups.SelectMany(g => g.Apps).Select(a => a.Id).Should().Equal("beta");
+    }
+
+    [Theory]
+    [InlineData(WindowsTab)]
+    [InlineData(ExternalTab)]
+    public async Task SortMode_ReordersItemsAndGroupsConsistently(string tab)
+    {
+        var (sut, _) = await CreateLoadedTabAsync(tab);
+
+        sut.SortMode = AppSortMode.NameDesc;
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("gamma", "beta", "alpha");
+        sut.Groups.SelectMany(g => g.Apps).Select(a => a.Id).Should().Equal("gamma", "beta", "alpha");
+
+        sut.SortMode = AppSortMode.NameAsc;
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("alpha", "beta", "gamma");
+        sut.Groups.SelectMany(g => g.Apps).Select(a => a.Id).Should().Equal("alpha", "beta", "gamma");
+    }
+
+    [Theory]
+    [InlineData(WindowsTab)]
+    [InlineData(ExternalTab)]
+    public async Task SelectAllCommands_OperateOnFilteredVisibleRows(string tab)
+    {
+        var (sut, _) = await CreateLoadedTabAsync(tab);
+        sut.Filter = AppFilter.Installed;
+
+        sut.ToggleSelectAllCommand.Execute(null);
+        sut.IsAllSelected.Should().BeTrue();
+        sut.Items.Single(i => i.Id == "alpha").IsSelected.Should().BeFalse();
+        sut.Items.Where(i => i.IsInstalled).Should().OnlyContain(i => i.IsSelected);
+
+        sut.ClearSelections();
+        sut.ToggleSelectAllWithUpdatesCommand.Execute(null);
+        sut.IsAllSelectedWithUpdates.Should().BeTrue();
+        sut.Items.Single(i => i.Id == "beta").IsSelected.Should().BeTrue();
+        sut.Items.Single(i => i.Id == "gamma").IsSelected.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(WindowsTab)]
+    [InlineData(ExternalTab)]
+    public async Task ToggleIgnoreUpdatesCommand_PersistsAndClearsAcrossBothTabs(string tab)
+    {
+        var (sut, ignored) = await CreateLoadedTabAsync(tab);
+        var beta = sut.Items.Single(i => i.Id == "beta");
+        beta.HasUpdate.Should().BeTrue();
+
+        await sut.ToggleIgnoreUpdatesCommand.ExecuteAsync(beta);
+
+        beta.IsUpdateIgnored.Should().BeTrue();
+        beta.HasUpdate.Should().BeFalse();
+        ignored.IsIgnored(beta.Installed?.Key, beta.Id).Should().BeTrue();
+
+        await sut.ToggleIgnoreUpdatesCommand.ExecuteAsync(beta);
+
+        beta.IsUpdateIgnored.Should().BeFalse();
+        beta.HasUpdate.Should().BeTrue();
+        ignored.IsIgnored(beta.Installed?.Key, beta.Id).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(WindowsTab)]
+    [InlineData(ExternalTab)]
+    public async Task TableColumnSort_StoresStateOnTabBaseViewModel(string tab)
+    {
+        var (sut, _) = await CreateLoadedTabAsync(tab);
+
+        sut.TableColumnSort.Should().BeNull();
+        sut.TableColumnSort = ("VersionSortKey", true);
+        sut.TableColumnSort.Should().Be(("VersionSortKey", true));
+    }
+}

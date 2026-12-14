@@ -4,6 +4,7 @@ using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
+using Winhance.Core.Features.SoftwareApps.Enums;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.UI.Features.Common.Interfaces;
@@ -231,6 +232,48 @@ public class SoftwareAppsViewModelTests
 
         values["Publisher"].Should().Be("Mozilla");
         values["Package ID"].Should().Be("Mozilla.Firefox");
+    }
+
+    [Fact]
+    public void ExportList_WindowsColumns_IncludeTypeAndMetadataAndLeaveCapabilityBlank()
+    {
+        var sut = CreateSut();
+        var storeApp = new AppItemViewModel(
+            new ItemDefinition { Id = "calc", Name = "Calculator", Description = "", Kind = WindowsAppKind.AppxPackage, AppxPackageName = ["Microsoft.WindowsCalculator"] },
+            _localizationService.Object, _dispatcherService.Object, _themeService.Object)
+        {
+            Installed = new InstalledApp("calc", "Calculator", InstalledAppKind.StoreApp)
+            {
+                Version = "11.2502.2.0",
+                AvailableVersion = "11.2504.1.0",
+                UpdateVia = PackageSources.MsStore,
+                InstalledOn = new DateTime(2026, 1, 15),
+                SizeBytes = 2048,
+                Publisher = "Microsoft Corporation",
+            },
+        };
+        var capability = new AppItemViewModel(
+            new ItemDefinition { Id = "cap", Name = "OpenSSH", Description = "", Kind = WindowsAppKind.Capability, CapabilityName = "OpenSSH.Client~~~~0.0.1.0", IsInstalled = true },
+            _localizationService.Object, _dispatcherService.Object, _themeService.Object);
+
+        var storeValues = sut.WindowsAppsColumns().ToDictionary(c => c.Header, c => c.Value(storeApp));
+        var capValues = sut.WindowsAppsColumns().ToDictionary(c => c.Header, c => c.Value(capability));
+
+        storeValues[sut.ColumnHeaderType].Should().Be("SoftwareApps_Type_AppxPackage");
+        storeValues[sut.ColumnHeaderVersion].Should().Be("11.2502.2.0");
+        storeValues[sut.ColumnHeaderUpdate].Should().Be("11.2504.1.0");
+        storeValues[sut.ColumnHeaderInstalledOn].Should().Be(new DateTime(2026, 1, 15).ToString("d", System.Globalization.CultureInfo.CurrentCulture));
+        storeValues[sut.ColumnHeaderSize].Should().NotBeEmpty();
+        storeValues["Publisher"].Should().Be("Microsoft Corporation");
+        storeValues["Package ID"].Should().Be("Microsoft.WindowsCalculator");
+
+        capValues[sut.ColumnHeaderType].Should().Be("SoftwareApps_Type_LegacyCapability");
+
+        capValues[sut.ColumnHeaderVersion].Should().BeEmpty();
+        capValues[sut.ColumnHeaderUpdate].Should().BeEmpty();
+        capValues[sut.ColumnHeaderInstalledOn].Should().BeEmpty();
+        capValues[sut.ColumnHeaderSize].Should().BeEmpty();
+        capValues["Publisher"].Should().BeEmpty();
     }
 
     [Theory]

@@ -111,8 +111,8 @@ public class ExternalAppsViewModelTests
         sut.Items.Should().NotBeNull();
         sut.Items.Should().BeEmpty();
         sut.ItemsView.Should().NotBeNull();
-        sut.Categories.Should().NotBeNull();
-        sut.Categories.Should().BeEmpty();
+        sut.Groups.Should().NotBeNull();
+        sut.Groups.Should().BeEmpty();
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public class ExternalAppsViewModelTests
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
 
-        sut.Categories.Should().HaveCount(2);
+        sut.Groups.Should().HaveCount(2);
     }
 
     [Fact]
@@ -274,11 +274,11 @@ public class ExternalAppsViewModelTests
         await sut.LoadAppsAndCheckInstallationStatusAsync();
         sut.Filter = AppFilter.Installed;
 
-        sut.Categories.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
+        sut.Groups.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
 
         sut.Filter = AppFilter.All;
 
-        sut.Categories.Should().HaveCount(2);
+        sut.Groups.Should().HaveCount(2);
     }
 
     [Fact]
@@ -303,8 +303,8 @@ public class ExternalAppsViewModelTests
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
 
-        sut.Categories.Should().HaveCount(1);
-        var category = sut.Categories[0];
+        sut.Groups.Should().HaveCount(1);
+        var category = sut.Groups[0];
         var names = category.Apps.Select(i => i.Name).ToList();
         names.Should().BeInAscendingOrder();
         names.Should().ContainInOrder("Arc", "Chrome", "Firefox");
@@ -830,7 +830,7 @@ public class ExternalAppsViewModelTests
         await sut.SearchPackagesAsync("player", CancellationToken.None);
 
         sut.Items.Should().Contain(i => i.Id == "winget-VideoLAN.VLC").And.Contain(i => i.Id == "choco-mpv");
-        sut.Categories.Select(c => c.GroupName).Should().Equal("Browsers", WinGetPackageItem.GroupName, ChocoPackageItem.GroupName);
+        sut.Groups.Select(c => c.GroupName).Should().Equal("Browsers", WinGetPackageItem.GroupName, ChocoPackageItem.GroupName);
         sut.IsSearchingPackages.Should().BeFalse();
         sut.IsChocolateyNoteVisible.Should().BeFalse();
     }
@@ -877,7 +877,7 @@ public class ExternalAppsViewModelTests
         sut.SearchText = "zz";
 
         sut.Items.Select(i => i.Id).Should().BeEquivalentTo("app1", "winget-VideoLAN.VLC");
-        sut.Categories.Should().ContainSingle().Which.GroupName.Should().Be(WinGetPackageItem.GroupName);
+        sut.Groups.Should().ContainSingle().Which.GroupName.Should().Be(WinGetPackageItem.GroupName);
     }
 
     [Fact]
@@ -1044,7 +1044,7 @@ public class ExternalAppsViewModelTests
         firefox.Version.Should().Be("1.0");
         firefox.AvailableVersion.Should().Be("2.0");
         sut.Items.Single(i => i.Id == "reg:machine:tool").IsOtherInstalled.Should().BeTrue();
-        sut.Categories.Select(c => c.GroupName).Should().Equal("Browsers", "Compression", OtherInstalledItem.GroupName);
+        sut.Groups.Select(c => c.GroupName).Should().Equal("Browsers", "Compression", OtherInstalledItem.GroupName);
     }
 
     [Fact]
@@ -1067,7 +1067,7 @@ public class ExternalAppsViewModelTests
 
         sut.Filter = AppFilter.UpdatesAvailable;
 
-        sut.Categories.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
+        sut.Groups.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
     }
 
     [Fact]
@@ -1176,7 +1176,7 @@ public class ExternalAppsViewModelTests
     public async Task AuthorsIntent_NotifiesSelectabilityOnlyOnRowsThatCanLock()
     {
         var sut = await CreateScannedSut(Scanned("reg:machine:tool", "Tool") with { WinGetId = null }, Scanned("reg:machine:git", "Git"));
-        var categories = sut.Categories;
+        var categories = sut.Groups;
         var notified = new List<string>();
         foreach (var item in sut.Items)
             item.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppItemViewModel.IsSelectable)) notified.Add(item.Id); };
@@ -1184,7 +1184,7 @@ public class ExternalAppsViewModelTests
         sut.AuthorsIntent = true;
 
         notified.Should().Equal("reg:machine:tool");
-        sut.Categories.Should().BeSameAs(categories);
+        sut.Groups.Should().BeSameAs(categories);
     }
 
     [Fact]
@@ -1243,7 +1243,7 @@ public class ExternalAppsViewModelTests
 
         sut.IsInitialized.Should().BeTrue();
         sut.IsContentReady.Should().BeTrue();
-        sut.Categories.Should().ContainSingle();
+        sut.Groups.Should().ContainSingle();
     }
 
     [Fact]
@@ -1251,13 +1251,13 @@ public class ExternalAppsViewModelTests
     {
         var sut = await CreateScannedSut(Scanned("reg:machine:ff", "Firefox", catalogId: "app1", availableVersion: "2.0"));
         sut.Filter = AppFilter.UpdatesAvailable;
-        sut.Categories.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
+        sut.Groups.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
         _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.External, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new InstalledAppsScan([], true, new Dictionary<string, bool> { ["app1"] = false, ["app2"] = false }));
 
         await sut.RecheckInstallationStatusAsync();
 
-        sut.Categories.Should().BeEmpty();
+        sut.Groups.Should().BeEmpty();
     }
 
     [Fact]
