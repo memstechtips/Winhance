@@ -313,14 +313,11 @@ internal sealed class HeadlessCliService(
             }
         }
 
-        if (config.WindowsApps?.Items is { Count: > 0 } windowsAppItems)
+        var selectedWindowsIds = SelectedIds(config.WindowsApps);
+        if (selectedWindowsIds.Count > 0)
         {
-            var selectedIds = windowsAppItems
-                .Where(item => item is not null && item.IsSelected != false && !string.IsNullOrEmpty(item.Id))
-                .Select(item => item.Id!)
-                .ToList();
-
             var toRemove = new List<ItemDefinition>();
+            var selectedIds = selectedWindowsIds;
             foreach (var appId in selectedIds)
             {
                 ct.ThrowIfCancellationRequested();
@@ -348,69 +345,62 @@ internal sealed class HeadlessCliService(
             }
         }
 
-        if (config.ExternalApps?.Items is { Count: > 0 } externalAppItems)
+        var selectedIds = SelectedIds(config.ExternalApps);
+        if (selectedIds.Count > 0)
         {
-            var selectedIds = externalAppItems
-                .Where(item => item is not null && item.IsSelected != false && !string.IsNullOrEmpty(item.Id))
-                .Select(item => item.Id!)
-                .ToList();
+            var catalog = (await externalAppsService.GetAppsAsync().ConfigureAwait(false)).ToList();
 
-            if (selectedIds.Count > 0)
+            if (config.AppInstallOptions is { } carriedInstallOptions)
+                installOptionsService.BeginSession(carriedInstallOptions);
+
+            try
             {
-                var catalog = (await externalAppsService.GetAppsAsync().ConfigureAwait(false)).ToList();
-
-                if (config.AppInstallOptions is { } carriedInstallOptions)
-                    installOptionsService.BeginSession(carriedInstallOptions);
-
-                try
+                int installedCount = 0;
+                foreach (var appId in selectedIds)
                 {
-                    int installedCount = 0;
-                    foreach (var appId in selectedIds)
+                    ct.ThrowIfCancellationRequested();
+                    if (WinhancePackageIdentity.IsSelf(appId))
                     {
-                        ct.ThrowIfCancellationRequested();
-                        if (WinhancePackageIdentity.IsSelf(appId))
-                        {
-                            await output.WriteLineAsync($"Skipping self-installation for '{appId}'.").ConfigureAwait(false);
-                            continue;
-                        }
-
-                        var app = catalog.FirstOrDefault(item => string.Equals(item.Id, appId, StringComparison.Ordinal))
-                            ?? PackageSearchItem.FromId(appId);
-                        if (app is null)
-                        {
-                            allSucceeded = false;
-                            await error.WriteLineAsync($"External app '{appId}' was not found in catalog.").ConfigureAwait(false);
-                            continue;
-                        }
-
-                        if (WinhancePackageIdentity.IsSelf(app))
-                        {
-                            await output.WriteLineAsync($"Skipping self-installation for '{app.Name}' ({app.Id}).").ConfigureAwait(false);
-                            continue;
-                        }
-
-                        var installResult = await appInstallationService
-                            .InstallAppAsync(app, shouldRemoveFromBloatScript: false)
-                            .ConfigureAwait(false);
-                        if (!installResult.Success)
-                        {
-                            allSucceeded = false;
-                            await error.WriteLineAsync($"Failed to install '{app.Name}': {installResult.ErrorMessage}").ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            installedCount++;
-                        }
+                        await output.WriteLineAsync($"Skipping self-installation for '{appId}'.").ConfigureAwait(false);
+                        continue;
                     }
 
-                    if (installedCount > 0)
-                        await output.WriteLineAsync($"Installed {installedCount} external app(s).").ConfigureAwait(false);
+                    var app = catalog.FirstOrDefault(item => string.Equals(item.Id, appId, StringComparison.Ordinal))
+                        ?? PackageSearchItem.FromId(appId);
+                    if (app is null)
+                    {
+                        allSucceeded = false;
+                        await error.WriteLineAsync($"External app '{appId}' was not found in catalog.").ConfigureAwait(false);
+                        continue;
+                    }
+
+                    if (WinhancePackageIdentity.IsSelf(app))
+                    {
+                        await output.WriteLineAsync($"Skipping self-installation for '{app.Name}' ({app.Id}).").ConfigureAwait(false);
+                        continue;
+                    }
+
+                    var installResult = await appInstallationService
+                        .InstallAppAsync(app, shouldRemoveFromBloatScript: false)
+                        .ConfigureAwait(false);
+                    if (!installResult.Success)
+                    {
+                        allSucceeded = false;
+                        await error.WriteLineAsync($"Failed to install '{app.Name}': {installResult.ErrorMessage}").ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        installedCount++;
+                    }
                 }
-                finally
-                {
-                    if (config.AppInstallOptions is not null)
-                        installOptionsService.EndSession();
-                }
+
+                if (installedCount > 0)
+                    await output.WriteLineAsync($"Installed {installedCount} external app(s).").ConfigureAwait(false);
+            }
+            finally
+            {
+                if (config.AppInstallOptions is not null)
+                    installOptionsService.EndSession();
             }
         }
 
@@ -517,16 +507,13 @@ internal sealed class HeadlessCliService(
         }
     }
 
-    private static bool HasWinhanceConfigEnvelope(JsonElement root)
-    {
-        foreach (var property in root.EnumerateObject())
-        {
-            if (ConfigEnvelopeProperties.Contains(property.Name))
-                return true;
-        }
+    private static List<string> SelectedIds(ConfigSection? section) =>
+        section?.Items is { Count: > 0 } items
+            ? items.Where(i => i is not null && i.IsSelected != false && !string.IsNullOrEmpty(i.Id)).Select(i => i.Id!).ToList()
+            : [];
 
-        return false;
-    }
+    private static bool HasWinhanceConfigEnvelope(JsonElement root) =>
+        root.EnumerateObject().Any(p => ConfigEnvelopeProperties.Contains(p.Name));
 
     private static SelectionSet MergeSelectionSets(SelectionSet baseSet, SelectionSet overlaySet)
     {
@@ -549,6 +536,15 @@ internal sealed class HeadlessCliService(
         return merged;
     }
 
+    private static string? TryGetJsonScalarString(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString(),
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        JsonValueKind.Number => element.GetRawText(),
+        _ => null,
+    };
+
     private static bool TryParseFlatJsonValue(
         Setting setting,
         JsonElement element,
@@ -558,180 +554,106 @@ internal sealed class HeadlessCliService(
         value = null;
         errorMessage = string.Empty;
 
-        switch (setting.Control)
+        if (setting.Control == ControlKind.List)
+            return TryParseFlatJsonList(setting, element, out value, out errorMessage);
+
+        if (setting.Control == ControlKind.CheckList && element.ValueKind != JsonValueKind.String)
         {
-            case ControlKind.Toggle:
-            case ControlKind.Action:
-                if (!TryParseJsonBool(element, out bool on))
-                {
-                    errorMessage = $"Invalid boolean value '{element.GetRawText()}' for '{setting.Id}'. Use true/false or on/off.";
-                    return false;
-                }
-                value = new ChoiceValue.Toggle(on);
-                return true;
-
-            case ControlKind.CheckBox:
-                if (!TryParseJsonBool(element, out bool isChecked))
-                {
-                    errorMessage = $"Invalid boolean value '{element.GetRawText()}' for '{setting.Id}'. Use true/false or on/off.";
-                    return false;
-                }
-                value = new ChoiceValue.CheckBox(isChecked);
-                return true;
-
-            case ControlKind.Selection:
-                if (!TryParseJsonInt(element, out int index) || index < 0 || index >= setting.States.Count)
-                {
-                    errorMessage = $"Invalid option index '{element.GetRawText()}' for '{setting.Id}'. Expected 0..{setting.States.Count - 1}.";
-                    return false;
-                }
-                value = new ChoiceValue.Option(index);
-                return true;
-
-            case ControlKind.KeyedSelection:
-                if (element.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(element.GetString()))
-                {
-                    errorMessage = $"Value for '{setting.Id}' must be a non-empty string.";
-                    return false;
-                }
-                string keyedText = element.GetString()!;
-                value = new ChoiceValue.Keyed(keyedText, keyedText);
-                return true;
-
-            case ControlKind.TextBox:
-                if (element.ValueKind == JsonValueKind.String)
-                {
-                    value = new ChoiceValue.Text(element.GetString()!);
-                    return true;
-                }
-                if (element.ValueKind == JsonValueKind.Number)
-                {
-                    value = new ChoiceValue.Text(element.GetRawText());
-                    return true;
-                }
-                errorMessage = $"Invalid text value '{element.GetRawText()}' for '{setting.Id}'.";
-                return false;
-
-            case ControlKind.Slider:
-                if (!TryParseJsonInt(element, out int number))
-                {
-                    errorMessage = $"Invalid integer value '{element.GetRawText()}' for '{setting.Id}'.";
-                    return false;
-                }
-                value = new ChoiceValue.Number(number);
-                return true;
-
-            case ControlKind.CheckList:
-                if (element.ValueKind == JsonValueKind.Array)
-                {
-                    var keys = new List<string>();
-                    foreach (var item in element.EnumerateArray())
-                    {
-                        if (item.ValueKind != JsonValueKind.String)
-                        {
-                            errorMessage = $"Invalid checklist value for '{setting.Id}'. Expected an array of strings.";
-                            return false;
-                        }
-                        string entry = item.GetString()!.Trim();
-                        if (entry.Length > 0)
-                            keys.Add(entry);
-                    }
-                    value = new ChoiceValue.Keys(keys);
-                    return true;
-                }
-                if (element.ValueKind == JsonValueKind.String)
-                {
-                    var keys = element.GetString()!
-                        .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                        .ToList();
-                    value = new ChoiceValue.Keys(keys);
-                    return true;
-                }
+            if (element.ValueKind != JsonValueKind.Array)
+            {
                 errorMessage = $"Invalid checklist value '{element.GetRawText()}' for '{setting.Id}'. Expected an array of strings or comma-separated string.";
                 return false;
-
-            case ControlKind.List:
-                if (element.ValueKind != JsonValueKind.Array)
+            }
+            var keys = new List<string>();
+            foreach (var item in element.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.String)
                 {
-                    errorMessage = $"Invalid list value '{element.GetRawText()}' for '{setting.Id}'. Expected an array of objects.";
+                    errorMessage = $"Invalid checklist value for '{setting.Id}'. Expected an array of strings.";
                     return false;
                 }
-                var rows = new List<ChoiceValue.ListRow>();
-                foreach (var item in element.EnumerateArray())
-                {
-                    if (item.ValueKind != JsonValueKind.Object)
-                    {
-                        errorMessage = $"Invalid list row in '{setting.Id}'. Expected an object.";
-                        return false;
-                    }
-
-                    var rowValues = new Dictionary<string, string>(StringComparer.Ordinal);
-                    foreach (var field in item.EnumerateObject())
-                    {
-                        switch (field.Value.ValueKind)
-                        {
-                            case JsonValueKind.String:
-                                rowValues[field.Name] = field.Value.GetString()!;
-                                break;
-                            case JsonValueKind.True:
-                                rowValues[field.Name] = "true";
-                                break;
-                            case JsonValueKind.False:
-                                rowValues[field.Name] = "false";
-                                break;
-                            case JsonValueKind.Number:
-                                rowValues[field.Name] = field.Value.GetRawText();
-                                break;
-                            default:
-                                errorMessage = $"Invalid field '{field.Name}' in '{setting.Id}'. Expected a string, boolean, or number.";
-                                return false;
-                        }
-                    }
-                    rows.Add(new ChoiceValue.ListRow(rowValues));
-                }
-
-                bool savePasswords = setting.List?.Fields.Any(field =>
-                    field.Kind == FieldKind.Password
-                    && rows.Any(row => row.Values.TryGetValue(field.Key, out var secret) && secret.Length > 0)) ?? false;
-                value = new ChoiceValue.List(rows, savePasswords);
-                return true;
-
-            default:
-                errorMessage = $"Setting '{setting.Id}' ({setting.Control}) does not support flat JSON overrides.";
-                return false;
+                string entry = item.GetString()!.Trim();
+                if (entry.Length > 0)
+                    keys.Add(entry);
+            }
+            value = new ChoiceValue.Keys(keys);
+            return true;
         }
-    }
 
-    private static bool TryParseJsonBool(JsonElement element, out bool result)
-    {
-        switch (element.ValueKind)
+        if (setting.Control == ControlKind.KeyedSelection)
         {
-            case JsonValueKind.True:
-                result = true;
-                return true;
-            case JsonValueKind.False:
-                result = false;
-                return true;
-            case JsonValueKind.String:
-                return TryParseBool(element.GetString()!, out result);
-            case JsonValueKind.Number:
-                return TryParseBool(element.GetRawText(), out result);
-            default:
-                result = false;
+            if (element.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(element.GetString()))
+            {
+                errorMessage = $"Value for '{setting.Id}' must be a non-empty string.";
                 return false;
+            }
+            string keyedText = element.GetString()!;
+            value = new ChoiceValue.Keyed(keyedText, keyedText);
+            return true;
         }
+
+        if (setting.Control == ControlKind.TextBox)
+        {
+            if (element.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+            {
+                value = new ChoiceValue.Text(element.ValueKind == JsonValueKind.String ? element.GetString()! : element.GetRawText());
+                return true;
+            }
+            errorMessage = $"Invalid text value '{element.GetRawText()}' for '{setting.Id}'.";
+            return false;
+        }
+
+        if (setting.Control is not (ControlKind.Toggle or ControlKind.Action or ControlKind.CheckBox
+            or ControlKind.Selection or ControlKind.Slider or ControlKind.CheckList))
+        {
+            errorMessage = $"Setting '{setting.Id}' ({setting.Control}) does not support flat JSON overrides.";
+            return false;
+        }
+
+        string? scalar = TryGetJsonScalarString(element);
+        if (scalar is null || (setting.Control is ControlKind.Selection or ControlKind.Slider && element.ValueKind is not (JsonValueKind.Number or JsonValueKind.String)))
+            return TryParseChoiceValue(setting, element.GetRawText(), out value, out errorMessage) && false;
+
+        return TryParseChoiceValue(setting, scalar, out value, out errorMessage);
     }
 
-    private static bool TryParseJsonInt(JsonElement element, out int result)
+    private static bool TryParseFlatJsonList(Setting setting, JsonElement element, out ChoiceValue? value, out string errorMessage)
     {
-        if (element.ValueKind == JsonValueKind.Number)
-            return element.TryGetInt32(out result);
+        value = null;
+        errorMessage = string.Empty;
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            errorMessage = $"Invalid list value '{element.GetRawText()}' for '{setting.Id}'. Expected an array of objects.";
+            return false;
+        }
 
-        if (element.ValueKind == JsonValueKind.String)
-            return int.TryParse(element.GetString()!.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
+        var rows = new List<ChoiceValue.ListRow>();
+        foreach (var item in element.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                errorMessage = $"Invalid list row in '{setting.Id}'. Expected an object.";
+                return false;
+            }
 
-        result = 0;
-        return false;
+            var rowValues = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var field in item.EnumerateObject())
+            {
+                if (TryGetJsonScalarString(field.Value) is not { } cell)
+                {
+                    errorMessage = $"Invalid field '{field.Name}' in '{setting.Id}'. Expected a string, boolean, or number.";
+                    return false;
+                }
+                rowValues[field.Name] = cell;
+            }
+            rows.Add(new ChoiceValue.ListRow(rowValues));
+        }
+
+        bool savePasswords = setting.List?.Fields.Any(field =>
+            field.Kind == FieldKind.Password
+            && rows.Any(row => row.Values.TryGetValue(field.Key, out var secret) && secret.Length > 0)) ?? false;
+        value = new ChoiceValue.List(rows, savePasswords);
+        return true;
     }
 
     private static bool TryApplySettingOverride(
@@ -781,21 +703,13 @@ internal sealed class HeadlessCliService(
         {
             case ControlKind.Toggle:
             case ControlKind.Action:
-                if (!TryParseBool(rawValue, out bool on))
-                {
-                    errorMessage = $"Invalid boolean value '{rawValue}' for '{setting.Id}'. Use true/false or on/off.";
-                    return false;
-                }
-                value = new ChoiceValue.Toggle(on);
-                return true;
-
             case ControlKind.CheckBox:
-                if (!TryParseBool(rawValue, out bool isChecked))
+                if (!TryParseBool(rawValue, out bool flag))
                 {
                     errorMessage = $"Invalid boolean value '{rawValue}' for '{setting.Id}'. Use true/false or on/off.";
                     return false;
                 }
-                value = new ChoiceValue.CheckBox(isChecked);
+                value = setting.Control == ControlKind.CheckBox ? new ChoiceValue.CheckBox(flag) : new ChoiceValue.Toggle(flag);
                 return true;
 
             case ControlKind.Selection:

@@ -59,53 +59,32 @@ internal class WindowsRegistryService(ILogService logService, IInteractiveUserSe
         }
     }
 
-    public object? GetValue(string keyPath, string valueName)
+    private T ReadKey<T>(string keyPath, string operationLabel, Func<RegistryKey?, T> read, T fallback)
     {
         try
         {
             var (rootKey, subKeyPath) = ParseKeyPath(keyPath);
             using var key = rootKey.OpenSubKey(subKeyPath, false);
-            return key?.GetValue(valueName);
+            return read(key);
         }
         catch (Exception ex)
         {
-            logService.LogDebug($"Failed to get value '{keyPath}\\{valueName}': {ex.Message}");
-            return null;
+            logService.LogDebug($"Failed to {operationLabel}: {ex.Message}");
+            return fallback;
         }
     }
 
-    public string? GetUnexpandedString(string keyPath, string valueName)
-    {
-        try
-        {
-            var (rootKey, subKeyPath) = ParseKeyPath(keyPath);
-            using var key = rootKey.OpenSubKey(subKeyPath, false);
-            return key?.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
-        }
-        catch (Exception ex)
-        {
-            logService.LogDebug($"Failed to get value '{keyPath}\\{valueName}': {ex.Message}");
-            return null;
-        }
-    }
+    public object? GetValue(string keyPath, string valueName) =>
+        ReadKey(keyPath, $"get value '{keyPath}\\{valueName}'", k => k?.GetValue(valueName), null);
 
-    public RegistryValueKind? GetValueKind(string keyPath, string valueName)
-    {
-        try
-        {
-            var (rootKey, subKeyPath) = ParseKeyPath(keyPath);
-            using var key = rootKey.OpenSubKey(subKeyPath, false);
-            if (key is null)
-                return null;
-            // GetValueKind throws when the value does not exist, so check first rather than catching.
-            return key.GetValue(valueName) is null ? null : key.GetValueKind(valueName);
-        }
-        catch (Exception ex)
-        {
-            logService.LogDebug($"Failed to get value kind '{keyPath}\\{valueName}': {ex.Message}");
-            return null;
-        }
-    }
+    public string? GetUnexpandedString(string keyPath, string valueName) =>
+        ReadKey(keyPath, $"get value '{keyPath}\\{valueName}'",
+            k => k?.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string, null);
+
+    public RegistryValueKind? GetValueKind(string keyPath, string valueName) =>
+        // GetValueKind throws when missing, so check existence first rather than catching.
+        ReadKey<RegistryValueKind?>(keyPath, $"get value kind '{keyPath}\\{valueName}'",
+            k => k?.GetValue(valueName) is null ? null : k.GetValueKind(valueName), null);
 
     // Prevents accidental deletion of top-level hive branches like HKLM\SOFTWARE.
     private const int MinDeleteDepth = 2;
@@ -206,68 +185,20 @@ internal class WindowsRegistryService(ILogService logService, IInteractiveUserSe
         }
     }
 
-    public bool KeyExists(string keyPath)
-    {
-        try
-        {
-            var (rootKey, subKeyPath) = ParseKeyPath(keyPath);
-            using var key = rootKey.OpenSubKey(subKeyPath, false);
-            return key != null;
-        }
-        catch (Exception ex)
-        {
-            logService.LogDebug($"Failed to check key existence '{keyPath}': {ex.Message}");
-            return false;
-        }
-    }
+    public bool KeyExists(string keyPath) =>
+        ReadKey(keyPath, $"check key existence '{keyPath}'", k => k != null, false);
 
-    public bool ValueExists(string keyPath, string valueName)
-    {
-        try
-        {
-            var (rootKey, subKeyPath) = ParseKeyPath(keyPath);
-            using var key = rootKey.OpenSubKey(subKeyPath, false);
-            if (key == null)
-                return false;
+    public bool ValueExists(string keyPath, string valueName) =>
+        ReadKey(keyPath, $"check value existence '{keyPath}\\{valueName}'",
+            k => k != null && k.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase), false);
 
-            return key.GetValueNames().Contains(valueName, StringComparer.OrdinalIgnoreCase);
-        }
-        catch (Exception ex)
-        {
-            logService.LogDebug($"Failed to check value existence '{keyPath}\\{valueName}': {ex.Message}");
-            return false;
-        }
-    }
+    public string[] GetSubKeyNames(string keyPath) =>
+        ReadKey(keyPath, $"get subkey names for '{keyPath}'",
+            k => k?.GetSubKeyNames() ?? Array.Empty<string>(), Array.Empty<string>());
 
-    public string[] GetSubKeyNames(string keyPath)
-    {
-        try
-        {
-            var (rootKey, subKeyPath) = ParseKeyPath(keyPath);
-            using var key = rootKey.OpenSubKey(subKeyPath, false);
-            return key?.GetSubKeyNames() ?? Array.Empty<string>();
-        }
-        catch (Exception ex)
-        {
-            logService.LogDebug($"Failed to get subkey names for '{keyPath}': {ex.Message}");
-            return Array.Empty<string>();
-        }
-    }
-
-    public string[] GetValueNames(string keyPath)
-    {
-        try
-        {
-            var (rootKey, subKeyPath) = ParseKeyPath(keyPath);
-            using var key = rootKey.OpenSubKey(subKeyPath, false);
-            return key?.GetValueNames() ?? Array.Empty<string>();
-        }
-        catch (Exception ex)
-        {
-            logService.LogDebug($"Failed to get value names for '{keyPath}': {ex.Message}");
-            return Array.Empty<string>();
-        }
-    }
+    public string[] GetValueNames(string keyPath) =>
+        ReadKey(keyPath, $"get value names for '{keyPath}'",
+            k => k?.GetValueNames() ?? Array.Empty<string>(), Array.Empty<string>());
 
     // Null when the caller must REFUSE the write rather than destroy the value.
     private byte[]? ResolveBinaryEditBuffer(string keyPath, string valueName, object? currentValue, int byteIndex)
@@ -296,71 +227,52 @@ internal class WindowsRegistryService(ILogService logService, IInteractiveUserSe
         return buffer;
     }
 
-    public bool ModifyBinaryByte(string keyPath, string valueName, int byteIndex, byte newValue)
+    public bool ModifyBinaryByte(string keyPath, string valueName, int byteIndex, byte newValue) =>
+        ModifyBinary(keyPath, valueName, byteIndex, _ => newValue, $"modifying byte at index {byteIndex}");
+
+    public bool ModifyBinaryBit(string keyPath, string valueName, int byteIndex, byte bitMask, bool setBit) =>
+        ModifyBinary(keyPath, valueName, byteIndex,
+            b => setBit ? (byte)(b | bitMask) : (byte)(b & ~bitMask),
+            $"modifying bit mask 0x{bitMask:X2} at byte index {byteIndex}");
+
+    private bool ModifyBinary(string keyPath, string valueName, int byteIndex, Func<byte, byte> transform, string operation)
     {
         try
         {
-            var currentValue = GetValue(keyPath, valueName);
-            var currentBytes = ResolveBinaryEditBuffer(keyPath, valueName, currentValue, byteIndex);
+            var currentBytes = ResolveBinaryEditBuffer(keyPath, valueName, GetValue(keyPath, valueName), byteIndex);
             if (currentBytes is null)
                 return false;
 
+            byte[] modifiedBytes;
             if (currentBytes.Length <= byteIndex)
             {
-                var expandedBytes = new byte[byteIndex + 1];
-                Array.Copy(currentBytes, expandedBytes, currentBytes.Length);
-                expandedBytes[byteIndex] = newValue;
-                return SetValue(keyPath, valueName, expandedBytes, RegistryValueKind.Binary);
+                modifiedBytes = new byte[byteIndex + 1];
+                Array.Copy(currentBytes, modifiedBytes, currentBytes.Length);
+                modifiedBytes[byteIndex] = transform(0);
             }
-
-            var modifiedBytes = (byte[])currentBytes.Clone();
-            modifiedBytes[byteIndex] = newValue;
-
-            return SetValue(keyPath, valueName, modifiedBytes, RegistryValueKind.Binary);
-        }
-        catch (Exception ex)
-        {
-            logService.Log(LogLevel.Error, $"Error modifying byte at index {byteIndex} in '{keyPath}\\{valueName}': {ex.Message}");
-            return false;
-        }
-    }
-
-    public bool ModifyBinaryBit(string keyPath, string valueName, int byteIndex, byte bitMask, bool setBit)
-    {
-        try
-        {
-            var currentValue = GetValue(keyPath, valueName);
-            var currentBytes = ResolveBinaryEditBuffer(keyPath, valueName, currentValue, byteIndex);
-            if (currentBytes is null)
-                return false;
-
-            if (currentBytes.Length <= byteIndex)
-            {
-                var expandedBytes = new byte[byteIndex + 1];
-                Array.Copy(currentBytes, expandedBytes, currentBytes.Length);
-                expandedBytes[byteIndex] = setBit ? bitMask : (byte)0;
-                return SetValue(keyPath, valueName, expandedBytes, RegistryValueKind.Binary);
-            }
-
-            var modifiedBytes = (byte[])currentBytes.Clone();
-            if (setBit)
-                modifiedBytes[byteIndex] |= bitMask;
             else
-                modifiedBytes[byteIndex] &= (byte)~bitMask;
+            {
+                modifiedBytes = (byte[])currentBytes.Clone();
+                modifiedBytes[byteIndex] = transform(modifiedBytes[byteIndex]);
+            }
 
             return SetValue(keyPath, valueName, modifiedBytes, RegistryValueKind.Binary);
         }
         catch (Exception ex)
         {
-            logService.Log(LogLevel.Error, $"Error modifying bit mask 0x{bitMask:X2} at byte index {byteIndex} in '{keyPath}\\{valueName}': {ex.Message}");
+            logService.Log(LogLevel.Error, $"Error {operation} in '{keyPath}\\{valueName}': {ex.Message}");
             return false;
         }
     }
 
-    // SYSTEM and TrustedInstaller lose write so Windows cannot reset the value; Administrators keep full control so
-    // Winhance can unlock later.
-    public bool LockRegistryKey(string keyPath)
+    // Locking strips SYSTEM/TrustedInstaller write so Windows cannot reset the value while Admins keep control to unlock later.
+    public bool LockRegistryKey(string keyPath) => SetKeyLockState(keyPath, locked: true);
+
+    public bool UnlockRegistryKey(string keyPath) => SetKeyLockState(keyPath, locked: false);
+
+    private bool SetKeyLockState(string keyPath, bool locked)
     {
+        var action = locked ? "lock" : "unlock";
         try
         {
             var (rootKey, subKeyPath) = ParseKeyPath(keyPath);
@@ -371,103 +283,43 @@ internal class WindowsRegistryService(ILogService logService, IInteractiveUserSe
 
             if (key == null)
             {
-                logService.Log(LogLevel.Warning, $"Cannot lock key '{keyPath}': key not found");
+                logService.Log(LogLevel.Warning, $"Cannot {action} key '{keyPath}': key not found");
                 return false;
             }
 
             var security = key.GetAccessControl();
-
             var adminsSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
             security.SetOwner(adminsSid);
 
-            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            if (locked)
+                security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
 
-            foreach (RegistryAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
-            {
+            foreach (RegistryAccessRule rule in security.GetAccessRules(true, locked, typeof(SecurityIdentifier)))
                 security.RemoveAccessRule(rule);
-            }
 
-            security.AddAccessRule(new RegistryAccessRule(
-                adminsSid,
-                RegistryRights.FullControl,
-                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None,
-                AccessControlType.Allow));
+            if (!locked)
+                security.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
 
-            var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-            security.AddAccessRule(new RegistryAccessRule(
-                systemSid,
-                RegistryRights.ReadKey,
-                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None,
-                AccessControlType.Allow));
+            security.AddAccessRule(MakeRule(adminsSid, RegistryRights.FullControl));
+            security.AddAccessRule(MakeRule(systemSid, locked ? RegistryRights.ReadKey : RegistryRights.FullControl));
 
             key.SetAccessControl(security);
-
-            logService.Log(LogLevel.Info, $"Locked registry key '{keyPath}' to read-only for SYSTEM");
+            logService.Log(LogLevel.Info, locked
+                ? $"Locked registry key '{keyPath}' to read-only for SYSTEM"
+                : $"Unlocked registry key '{keyPath}' - restored SYSTEM full control");
             return true;
         }
         catch (Exception ex)
         {
-            logService.Log(LogLevel.Error, $"Failed to lock registry key '{keyPath}': {ex.Message}");
+            logService.Log(LogLevel.Error, $"Failed to {action} registry key '{keyPath}': {ex.Message}");
             return false;
         }
     }
 
-    public bool UnlockRegistryKey(string keyPath)
-    {
-        try
-        {
-            var (rootKey, subKeyPath) = ParseKeyPath(keyPath);
-            using var key = rootKey.OpenSubKey(
-                subKeyPath,
-                RegistryKeyPermissionCheck.ReadWriteSubTree,
-                RegistryRights.ChangePermissions | RegistryRights.ReadKey | RegistryRights.TakeOwnership);
-
-            if (key == null)
-            {
-                logService.Log(LogLevel.Warning, $"Cannot unlock key '{keyPath}': key not found");
-                return false;
-            }
-
-            var security = key.GetAccessControl();
-
-            var adminsSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-            security.SetOwner(adminsSid);
-
-            foreach (RegistryAccessRule rule in security.GetAccessRules(true, false, typeof(SecurityIdentifier)))
-            {
-                security.RemoveAccessRule(rule);
-            }
-
-            security.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
-
-            var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-            security.AddAccessRule(new RegistryAccessRule(
-                systemSid,
-                RegistryRights.FullControl,
-                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None,
-                AccessControlType.Allow));
-
-            security.AddAccessRule(new RegistryAccessRule(
-                adminsSid,
-                RegistryRights.FullControl,
-                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None,
-                AccessControlType.Allow));
-
-            key.SetAccessControl(security);
-
-            logService.Log(LogLevel.Info, $"Unlocked registry key '{keyPath}' - restored SYSTEM full control");
-            return true;
-        }
-        catch (Exception ex)
-        {
-            logService.Log(LogLevel.Error, $"Failed to unlock registry key '{keyPath}': {ex.Message}");
-            return false;
-        }
-    }
+    private static RegistryAccessRule MakeRule(SecurityIdentifier sid, RegistryRights rights) =>
+        new(sid, rights, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None, AccessControlType.Allow);
 
     private static Dictionary<string, string> ParseCompositeString(string value)
     {
@@ -498,9 +350,7 @@ internal class WindowsRegistryService(ILogService logService, IInteractiveUserSe
             if (!CreateKey(keyPath))
                 return false;
 
-            var currentComposite = ValueExists(keyPath, valueName)
-                ? (GetValue(keyPath, valueName)?.ToString() ?? "")
-                : "";
+            var currentComposite = GetValue(keyPath, valueName)?.ToString() ?? "";
 
             var pairs = ParseCompositeString(currentComposite);
 

@@ -1,10 +1,15 @@
+using System.Net;
+using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Winhance.Core.Features.Autounattend.Interfaces;
 using Winhance.Core.Features.Common.Events;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Customize.Interfaces;
 using Winhance.Core.Features.Optimize.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
+using Winhance.Core.Features.WimUtil.Interfaces;
+using Winhance.Infrastructure.Features.Autounattend.Services;
 using Winhance.Infrastructure.Features.Common.Catalog;
 using Winhance.Infrastructure.Features.Common.Events;
 using Winhance.Infrastructure.Features.Common.Services;
@@ -12,6 +17,7 @@ using Winhance.Infrastructure.Features.Customize.Services;
 using Winhance.Infrastructure.Features.Optimize.Services;
 using Winhance.Infrastructure.Features.SoftwareApps.Services;
 using Winhance.Infrastructure.Features.SoftwareApps.Services.WinGet;
+using Winhance.Infrastructure.Features.WimUtil.Services;
 
 namespace Winhance.Infrastructure.Extensions.DI;
 
@@ -122,8 +128,8 @@ public static class InfrastructureServicesExtensions
         services.AddSingleton<ISettingSnapshotSource, SettingSnapshotSource>();
         services.AddSingleton<IConfigFileWriter, ConfigFileWriter>();
         services.AddSingleton<IFileStore, FileStore>();
-        services.AddSingleton<IAutounattendWriter, Winhance.Infrastructure.Features.Autounattend.Services.AutounattendWriter>();
-        services.AddSingleton<IAutounattendReader, Winhance.Infrastructure.Features.Autounattend.Services.AutounattendReader>();
+        services.AddSingleton<IAutounattendWriter, AutounattendWriter>();
+        services.AddSingleton<IAutounattendReader, AutounattendReader>();
         services.AddSingleton<IBuilderSeedSource, BuilderSeedSource>();
 
         services.AddSingleton<IPolicyCleanupService, PolicyCleanupService>();
@@ -134,70 +140,40 @@ public static class InfrastructureServicesExtensions
 
         services.AddSingleton<IDismProcessRunner, DismProcessRunner>();
 
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IDismImageInfoReader,
-            Winhance.Infrastructure.Features.WimUtil.Services.DismImageInfoReader>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IWimImageService,
-            Winhance.Infrastructure.Features.WimUtil.Services.WimImageService>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IVirtualDiskNative,
-            Winhance.Infrastructure.Features.WimUtil.Services.VirtualDiskNative>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IIsoImageReader,
-            Winhance.Infrastructure.Features.WimUtil.Services.VirtualDiskIsoImageReader>();
-        services.AddSingleton<Func<Winhance.Infrastructure.Features.WimUtil.Services.IFileSystemImageWrapper>>(
-            _ => () => new Winhance.Infrastructure.Features.WimUtil.Services.Imapi2FileSystemImage());
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IIsoImageWriter,
-            Winhance.Infrastructure.Features.WimUtil.Services.Imapi2IsoImageWriter>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IFileCopyNative,
-            Winhance.Infrastructure.Features.WimUtil.Services.FileCopyNative>();
+        services.AddSingleton<IDismImageInfoReader, DismImageInfoReader>();
+        services.AddSingleton<IWimImageService, WimImageService>();
+        services.AddSingleton<IVirtualDiskNative, VirtualDiskNative>();
+        services.AddSingleton<IIsoImageReader, VirtualDiskIsoImageReader>();
+        services.AddSingleton<Func<IFileSystemImageWrapper>>(_ => () => new Imapi2FileSystemImage());
+        services.AddSingleton<IIsoImageWriter, Imapi2IsoImageWriter>();
+        services.AddSingleton<IFileCopyNative, FileCopyNative>();
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IMediaCopier,
-            Winhance.Infrastructure.Features.WimUtil.Services.MediaCopier>();
-        services.AddSingleton<Winhance.Infrastructure.Features.Common.Services.IWmiApi,
-            Winhance.Infrastructure.Features.Common.Services.WmiManagementApi>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IStorageOperations,
-            Winhance.Infrastructure.Features.WimUtil.Services.WmiStorageService>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IUsbMediaWriter,
-            Winhance.Infrastructure.Features.WimUtil.Services.StorageApiUsbMediaWriter>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IIsoService,
-            Winhance.Infrastructure.Features.WimUtil.Services.IsoService>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IWimFileExtractor,
-            Winhance.Infrastructure.Features.WimUtil.Services.WimgApiFileExtractor>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.ISecureBootDatabase,
-            Winhance.Infrastructure.Features.WimUtil.Services.FirmwareSecureBootDatabase>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IBootManagerService,
-            Winhance.Infrastructure.Features.WimUtil.Services.BootManagerService>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IDriverInstallStepWriter,
-            Winhance.Infrastructure.Features.WimUtil.Services.DriverInstallStepWriter>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IUpdateInstallStepWriter,
-            Winhance.Infrastructure.Features.WimUtil.Services.UpdateInstallStepWriter>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IAuthenticodeVerifier,
-            Winhance.Infrastructure.Features.WimUtil.Services.AuthenticodeVerifier>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IWindowsUpdateListService,
-            Winhance.Infrastructure.Features.WimUtil.Services.WindowsUpdateListService>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IWindowsUpdateStager,
-            Winhance.Infrastructure.Features.WimUtil.Services.WindowsUpdateStager>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IAnswerFileValidator,
-            Winhance.Infrastructure.Features.WimUtil.Services.AnswerFileValidator>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IWimCustomizationService,
-            Winhance.Infrastructure.Features.WimUtil.Services.WimCustomizationService>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IOfflineServicingService,
-            Winhance.Infrastructure.Features.WimUtil.Services.OfflineServicingService>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IRegistryHiveNative,
-            Winhance.Infrastructure.Features.WimUtil.Services.RegistryHiveNative>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IOfflineHiveLoader,
-            Winhance.Infrastructure.Features.WimUtil.Services.OfflineHiveLoader>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IOfflineAppRemover,
-            Winhance.Infrastructure.Features.WimUtil.Services.OfflineAppRemover>();
-        services.AddSingleton<Winhance.Infrastructure.Features.WimUtil.Services.IOfflineSettingsApplier,
-            Winhance.Infrastructure.Features.WimUtil.Services.OfflineSettingsApplier>();
-        services.AddSingleton<Winhance.Core.Features.WimUtil.Interfaces.IAppStagingService,
-            Winhance.Infrastructure.Features.WimUtil.Services.AppStagingService>();
-        services.AddSingleton<Winhance.Core.Features.Autounattend.Interfaces.IWinhancementsScriptBuilder,
-            Winhance.Infrastructure.Features.Autounattend.Services.WinhancementsScriptBuilder>();
-        services.AddSingleton<Winhance.Infrastructure.Features.Autounattend.Services.VolumeLabelService>();
-        services.AddSingleton<IOptionProvider>(sp =>
-            sp.GetRequiredService<Winhance.Infrastructure.Features.Autounattend.Services.VolumeLabelService>());
+        services.AddSingleton<IMediaCopier, MediaCopier>();
+        services.AddSingleton<IWmiApi, WmiManagementApi>();
+        services.AddSingleton<IStorageOperations, WmiStorageService>();
+        services.AddSingleton<IUsbMediaWriter, StorageApiUsbMediaWriter>();
+        services.AddSingleton<IIsoService, IsoService>();
+        services.AddSingleton<IWimFileExtractor, WimgApiFileExtractor>();
+        services.AddSingleton<ISecureBootDatabase, FirmwareSecureBootDatabase>();
+        services.AddSingleton<IBootManagerService, BootManagerService>();
+        services.AddSingleton<IDriverInstallStepWriter, DriverInstallStepWriter>();
+        services.AddSingleton<IUpdateInstallStepWriter, UpdateInstallStepWriter>();
+        services.AddSingleton<IAuthenticodeVerifier, AuthenticodeVerifier>();
+        services.AddSingleton<IWindowsUpdateListService, WindowsUpdateListService>();
+        services.AddSingleton<IWindowsUpdateStager, WindowsUpdateStager>();
+        services.AddSingleton<IAnswerFileValidator, AnswerFileValidator>();
+        services.AddSingleton<IWimCustomizationService, WimCustomizationService>();
+        services.AddSingleton<IOfflineServicingService, OfflineServicingService>();
+        services.AddSingleton<IRegistryHiveNative, RegistryHiveNative>();
+        services.AddSingleton<IOfflineHiveLoader, OfflineHiveLoader>();
+        services.AddSingleton<IOfflineAppRemover, OfflineAppRemover>();
+        services.AddSingleton<IOfflineSettingsApplier, OfflineSettingsApplier>();
+        services.AddSingleton<IAppStagingService, AppStagingService>();
+        services.AddSingleton<IWinhancementsScriptBuilder, WinhancementsScriptBuilder>();
+        services.AddSingleton<VolumeLabelService>();
+        services.AddSingleton<IOptionProvider>(sp => sp.GetRequiredService<VolumeLabelService>());
 
-        services.TryAddSingleton<System.Net.Http.HttpClient>();
+        services.TryAddSingleton<HttpClient>();
 
         return services
             .AddCustomizationServices()
@@ -258,8 +234,8 @@ public static class InfrastructureServicesExtensions
         services.AddSingleton<IExternalAppUninstallService, ExternalAppUninstallService>();
         services.AddSingleton<IInstalledAppsService, InstalledAppsService>();
         services.AddSingleton<IStoreCatalogService>(sp => new StoreCatalogService(
-            new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler
-            { AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate }),
+            new HttpClient(new HttpClientHandler
+            { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate }),
             sp.GetRequiredService<IWindowsRegistryService>(),
             sp.GetRequiredService<IInteractiveUserService>(),
             sp.GetRequiredService<IFileSystemService>(),

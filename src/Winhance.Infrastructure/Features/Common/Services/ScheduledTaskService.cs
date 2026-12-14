@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Security.Principal;
+using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Models;
@@ -104,7 +105,7 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
                 }
                 catch (Exception ex) when (IsTaskNotFound(ex))
                 {
-                    logService.Log(Core.Features.Common.Enums.LogLevel.Debug, $"Task '{taskName}' not found: {ex.Message}");
+                    logService.Log(LogLevel.Debug, $"Task '{taskName}' not found: {ex.Message}");
                 }
 
                 return OperationResult.Succeeded();
@@ -132,7 +133,7 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
             }
             catch (Exception ex)
             {
-                logService.Log(Core.Features.Common.Enums.LogLevel.Debug, $"Task '{taskName}' not registered: {ex.Message}");
+                logService.Log(LogLevel.Debug, $"Task '{taskName}' not registered: {ex.Message}");
                 return false;
             }
         }).ConfigureAwait(false);
@@ -243,13 +244,13 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
                     }
                     catch (Exception ex)
                     {
-                        logService.Log(Core.Features.Common.Enums.LogLevel.Debug, $"Could not read a Winhance task: {ex.Message}");
+                        logService.Log(LogLevel.Debug, $"Could not read a Winhance task: {ex.Message}");
                     }
                 }
             }
             catch (Exception ex)
             {
-                logService.Log(Core.Features.Common.Enums.LogLevel.Warning, $"Failed to list Winhance tasks: {ex.Message}");
+                logService.Log(LogLevel.Warning, $"Failed to list Winhance tasks: {ex.Message}");
             }
 
             return (IReadOnlyList<WinhanceTaskInfo>)tasks;
@@ -274,7 +275,7 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
             }
             catch (Exception ex)
             {
-                logService.Log(Core.Features.Common.Enums.LogLevel.Debug, $"Task '{taskName}' not registered for this user: {ex.Message}");
+                logService.Log(LogLevel.Debug, $"Task '{taskName}' not registered for this user: {ex.Message}");
                 return false;
             }
         }).ConfigureAwait(false);
@@ -361,7 +362,7 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
         }
         catch (Exception ex)
         {
-            logService.Log(Core.Features.Common.Enums.LogLevel.Debug, $"Winhance folder doesn't exist, creating: {ex.Message}");
+            logService.Log(LogLevel.Debug, $"Winhance folder doesn't exist, creating: {ex.Message}");
             return com.Keep((object)rootFolder.CreateFolder("Winhance"));
         }
     }
@@ -375,7 +376,7 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
         }
         catch (Exception ex) when (IsTaskNotFound(ex))
         {
-            logService.Log(Core.Features.Common.Enums.LogLevel.Debug, $"Winhance folder not found: {ex.Message}");
+            logService.Log(LogLevel.Debug, $"Winhance folder not found: {ex.Message}");
             return null;
         }
     }
@@ -396,7 +397,7 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
         }
         catch (Exception ex)
         {
-            logService.Log(Core.Features.Common.Enums.LogLevel.Debug, $"No existing task '{taskName}' to remove: {ex.Message}");
+            logService.Log(LogLevel.Debug, $"No existing task '{taskName}' to remove: {ex.Message}");
         }
     }
 
@@ -446,7 +447,7 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
         {
             // Every requested path resolves to "unknown" rather than being absent, so the detection context
             // does not read a connection failure as "never asked".
-            logService.Log(Core.Features.Common.Enums.LogLevel.Warning,
+            logService.Log(LogLevel.Warning,
                 $"Failed to connect to the Task Scheduler; {taskPaths.Count} task state(s) unavailable: {ex.Message}");
             foreach (var taskPath in taskPaths)
                 results[taskPath] = null;
@@ -461,16 +462,14 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
         try
         {
             dynamic taskService = Connect(com);
-            var (folderPath, taskName) = SplitTaskPath(taskPath);
-            dynamic folder = com.Keep((object)taskService.GetFolder(folderPath));
-            dynamic task = com.Keep((object)folder.GetTask(taskName));
+            dynamic task = OpenTask(com, taskService, taskPath);
             task.Enabled = enabled;
             logService.LogInformation($"{(enabled ? "Enabled" : "Disabled")} task: {taskPath}");
             return OperationResult.Succeeded();
         }
         catch (Exception ex)
         {
-            logService.Log(Core.Features.Common.Enums.LogLevel.Warning,
+            logService.Log(LogLevel.Warning,
                 $"Failed to {(enabled ? "enable" : "disable")} task {taskPath}: {ex.Message}");
             return OperationResult.Failed(ex.Message, ex);
         }
@@ -482,24 +481,21 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
     {
         try
         {
-            var (folderPath, taskName) = SplitTaskPath(taskPath);
-            dynamic folder = com.Keep((object)taskService.GetFolder(folderPath));
-            dynamic task = com.Keep((object)folder.GetTask(taskName));
+            dynamic task = OpenTask(com, taskService, taskPath);
             // State: 1 = Disabled, 3 = Ready, 4 = Running
-            int state = (int)task.State;
-            return state != 1;
+            return (int)task.State != 1;
         }
         catch (Exception ex) when (IsTaskNotFound(ex))
         {
             // Normal: the task is not installed on this PC (Recall, for one, is absent from most). Reporting
             // it at Warning put a red herring in every user's log.
-            logService.Log(Core.Features.Common.Enums.LogLevel.Debug,
+            logService.Log(LogLevel.Debug,
                 $"Scheduled task {taskPath} is not present on this machine");
             return null;
         }
         catch (Exception ex)
         {
-            logService.Log(Core.Features.Common.Enums.LogLevel.Warning,
+            logService.Log(LogLevel.Warning,
                 $"Failed to query task state for {taskPath}: {ex.Message}");
             return null;
         }
@@ -515,6 +511,13 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
         }
 
         return false;
+    }
+
+    private static dynamic OpenTask(ComScope com, dynamic taskService, string taskPath)
+    {
+        var (folderPath, taskName) = SplitTaskPath(taskPath);
+        dynamic folder = com.Keep((object)taskService.GetFolder(folderPath));
+        return com.Keep((object)folder.GetTask(taskName));
     }
 
     private static (string FolderPath, string TaskName) SplitTaskPath(string taskPath)

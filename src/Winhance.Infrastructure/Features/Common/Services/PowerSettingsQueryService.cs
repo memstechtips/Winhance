@@ -38,52 +38,7 @@ internal class PowerSettingsQueryService(ILogService logService) : IPowerSetting
         try
         {
             logService.Log(LogLevel.Info, "Enumerating power plans via Native API");
-            
-            var plans = new List<PowerPlan>();
-            var activeGuid = GetActivePowerSchemeGuid();
-
-            uint index = 0;
-            uint bufferSize = 16; // Guid size
-            IntPtr buffer = Marshal.AllocHGlobal((int)bufferSize);
-
-            try
-            {
-                unsafe
-                {
-                while (true)
-                {
-                    var ret = PInvoke.PowerEnumerate(null, null, null, POWER_DATA_ACCESSOR.ACCESS_SCHEME, index, (byte*)buffer, ref bufferSize);
-                    
-                    if (ret == WIN32_ERROR.ERROR_NO_MORE_ITEMS)
-                        break;
-
-                    if (ret == WIN32_ERROR.ERROR_SUCCESS)
-                    {
-                        var guidBytes = new byte[16];
-                        Marshal.Copy(buffer, guidBytes, 0, 16);
-                        var guid = new Guid(guidBytes);
-
-                        var name = GetPowerPlanName(guid);
-                        var isActive = guid == activeGuid;
-
-                        plans.Add(new PowerPlan
-                        {
-                            Guid = guid.ToString(),
-                            Name = name,
-                            IsActive = isActive
-                        });
-                    }
-                    index++;
-                    bufferSize = 16; // Reset for next call
-                }
-                }
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(buffer);
-            }
-
-            var sortedPlans = plans.OrderByDescending(p => p.IsActive).ThenBy(p => p.Name).ToList();
+            var sortedPlans = EnumeratePowerPlans().OrderByDescending(p => p.IsActive).ThenBy(p => p.Name).ToList();
             lock (_cacheLock)
             {
                 _cachedPlans = sortedPlans;
@@ -100,6 +55,38 @@ internal class PowerSettingsQueryService(ILogService logService) : IPowerSetting
             logService.Log(LogLevel.Warning, $"Error getting available power plans: {ex.Message}");
             return new List<PowerPlan>();
         }
+    }
+
+    private unsafe List<PowerPlan> EnumeratePowerPlans()
+    {
+        var plans = new List<PowerPlan>();
+        var activeGuid = GetActivePowerSchemeGuid();
+        byte* buffer = stackalloc byte[16];
+        uint index = 0;
+        uint bufferSize = 16;
+
+        while (true)
+        {
+            var ret = PInvoke.PowerEnumerate(null, null, null, POWER_DATA_ACCESSOR.ACCESS_SCHEME, index, buffer, ref bufferSize);
+            if (ret == WIN32_ERROR.ERROR_NO_MORE_ITEMS)
+                break;
+
+            if (ret == WIN32_ERROR.ERROR_SUCCESS)
+            {
+                var guid = new Guid(new ReadOnlySpan<byte>(buffer, 16));
+                plans.Add(new PowerPlan
+                {
+                    Guid = guid.ToString(),
+                    Name = GetPowerPlanName(guid),
+                    IsActive = guid == activeGuid
+                });
+            }
+
+            index++;
+            bufferSize = 16;
+        }
+
+        return plans;
     }
 
     private unsafe Guid GetActivePowerSchemeGuid()
@@ -267,19 +254,7 @@ internal class PowerSettingsQueryService(ILogService logService) : IPowerSetting
                     if (!Guid.TryParse(subgroup, out var subGuid) || !Guid.TryParse(setting, out var setGuid))
                         continue;
 
-                    uint acIndex, dcIndex;
-                    int? ac = null, dc = null;
-
-                    if (PInvoke.PowerReadACValueIndex(null, schemeGuid, subGuid, setGuid, out acIndex) == WIN32_ERROR.ERROR_SUCCESS)
-                        ac = (int)acIndex;
-
-                    if (PInvoke.PowerReadDCValueIndex(null, schemeGuid, subGuid, setGuid, out dcIndex) == (uint)WIN32_ERROR.ERROR_SUCCESS)
-                        dc = (int)dcIndex;
-
-                    // Omitted rather than stored as (null, null): absent from the map is how a caller reads
-                    // "this setting does not exist on this machine", the same contract the full walk has.
-                    if (ac.HasValue || dc.HasValue)
-                        results[setGuid.ToString()] = (ac, dc);
+                    ReadAcDcInto(schemeGuid, subGuid, setGuid, results);
                 }
 
                 return results;
@@ -296,55 +271,7 @@ internal class PowerSettingsQueryService(ILogService logService) : IPowerSetting
     {
         try
         {
-            return await Task.Run(() =>
-            {
-                // OrdinalIgnoreCase because two paths now fill this map and catalog GUIDs are authored as
-                // strings, while the walk keys on Guid.ToString().
-                var results = new Dictionary<string, (int? acValue, int? dcValue)>(StringComparer.OrdinalIgnoreCase);
-
-                Guid schemeGuid;
-                if (string.Equals(powerPlanGuid, "SCHEME_CURRENT", StringComparison.OrdinalIgnoreCase))
-                {
-                    schemeGuid = GetActivePowerSchemeGuid();
-                }
-                else if (!Guid.TryParse(powerPlanGuid, out schemeGuid))
-                {
-                     return results;
-                }
-
-                if (schemeGuid == Guid.Empty) return results;
-
-                uint subIndex = 0;
-                uint bufferSize = 16;
-                IntPtr buffer = Marshal.AllocHGlobal((int)bufferSize);
-
-                try
-                {
-                    unsafe
-                    {
-                    while (true)
-                    {
-                        var ret = PInvoke.PowerEnumerate(null, schemeGuid, null, POWER_DATA_ACCESSOR.ACCESS_SUBGROUP, subIndex, (byte*)buffer, ref bufferSize);
-                        if (ret == WIN32_ERROR.ERROR_NO_MORE_ITEMS) break;
-                        if (ret == WIN32_ERROR.ERROR_SUCCESS)
-                        {
-                            var subBytes = new byte[16];
-                            Marshal.Copy(buffer, subBytes, 0, 16);
-                            EnumerateSubgroupSettings(schemeGuid, new Guid(subBytes), results);
-                        }
-                        subIndex++;
-                        bufferSize = 16;
-                    }
-                    }
-                    EnumerateSubgroupSettings(schemeGuid, NoSubgroupGuid, results);
-                }
-                finally
-                {
-                    Marshal.FreeHGlobal(buffer);
-                }
-
-                return results;
-            }).ConfigureAwait(false);
+            return await Task.Run(() => ReadAllPowerSettings(powerPlanGuid)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -353,43 +280,63 @@ internal class PowerSettingsQueryService(ILogService logService) : IPowerSetting
         }
     }
 
+    private unsafe Dictionary<string, (int? acValue, int? dcValue)> ReadAllPowerSettings(string powerPlanGuid)
+    {
+        var results = new Dictionary<string, (int? acValue, int? dcValue)>(StringComparer.OrdinalIgnoreCase);
+
+        Guid schemeGuid;
+        if (string.Equals(powerPlanGuid, "SCHEME_CURRENT", StringComparison.OrdinalIgnoreCase))
+            schemeGuid = GetActivePowerSchemeGuid();
+        else if (!Guid.TryParse(powerPlanGuid, out schemeGuid))
+            return results;
+
+        if (schemeGuid == Guid.Empty)
+            return results;
+
+        uint subIndex = 0;
+        uint bufferSize = 16;
+        byte* buffer = stackalloc byte[16];
+        while (true)
+        {
+            var ret = PInvoke.PowerEnumerate(null, schemeGuid, null, POWER_DATA_ACCESSOR.ACCESS_SUBGROUP, subIndex, buffer, ref bufferSize);
+            if (ret == WIN32_ERROR.ERROR_NO_MORE_ITEMS) break;
+            if (ret == WIN32_ERROR.ERROR_SUCCESS)
+                EnumerateSubgroupSettings(schemeGuid, new Guid(new ReadOnlySpan<byte>(buffer, 16)), results);
+            subIndex++;
+            bufferSize = 16;
+        }
+
+        EnumerateSubgroupSettings(schemeGuid, NoSubgroupGuid, results);
+        return results;
+    }
+
     private static unsafe void EnumerateSubgroupSettings(Guid schemeGuid, Guid subGuid, Dictionary<string, (int? acValue, int? dcValue)> results)
     {
         uint setIndex = 0;
         uint setBufferSize = 16;
-        IntPtr setBuffer = Marshal.AllocHGlobal((int)setBufferSize);
-        try
+        byte* setBuffer = stackalloc byte[16];
+        while (true)
         {
-            while (true)
-            {
-                var setRet = PInvoke.PowerEnumerate(null, schemeGuid, subGuid, POWER_DATA_ACCESSOR.ACCESS_INDIVIDUAL_SETTING, setIndex, (byte*)setBuffer, ref setBufferSize);
-                if (setRet == WIN32_ERROR.ERROR_NO_MORE_ITEMS) break;
-                if (setRet == WIN32_ERROR.ERROR_SUCCESS)
-                {
-                    var setBytes = new byte[16];
-                    Marshal.Copy(setBuffer, setBytes, 0, 16);
-                    var setGuid = new Guid(setBytes);
-
-                    uint acIndex, dcIndex;
-                    int? ac = null, dc = null;
-
-                    if (PInvoke.PowerReadACValueIndex(null, schemeGuid, subGuid, setGuid, out acIndex) == WIN32_ERROR.ERROR_SUCCESS)
-                        ac = (int)acIndex;
-
-                    if (PInvoke.PowerReadDCValueIndex(null, schemeGuid, subGuid, setGuid, out dcIndex) == (uint)WIN32_ERROR.ERROR_SUCCESS)
-                        dc = (int)dcIndex;
-
-                    if (ac.HasValue || dc.HasValue)
-                        results[setGuid.ToString()] = (ac, dc);
-                }
-                setIndex++;
-                setBufferSize = 16;
-            }
+            var setRet = PInvoke.PowerEnumerate(null, schemeGuid, subGuid, POWER_DATA_ACCESSOR.ACCESS_INDIVIDUAL_SETTING, setIndex, setBuffer, ref setBufferSize);
+            if (setRet == WIN32_ERROR.ERROR_NO_MORE_ITEMS) break;
+            if (setRet == WIN32_ERROR.ERROR_SUCCESS)
+                ReadAcDcInto(schemeGuid, subGuid, new Guid(new ReadOnlySpan<byte>(setBuffer, 16)), results);
+            setIndex++;
+            setBufferSize = 16;
         }
-        finally
-        {
-            Marshal.FreeHGlobal(setBuffer);
-        }
+    }
+
+    // Absent readings are omitted so callers share the same "missing on machine" contract across paths.
+    private static void ReadAcDcInto(
+        Guid schemeGuid, Guid subGuid, Guid setGuid,
+        Dictionary<string, (int? acValue, int? dcValue)> results)
+    {
+        int? ac = PInvoke.PowerReadACValueIndex(null, schemeGuid, subGuid, setGuid, out uint acIndex) == WIN32_ERROR.ERROR_SUCCESS
+            ? (int)acIndex : null;
+        int? dc = PInvoke.PowerReadDCValueIndex(null, schemeGuid, subGuid, setGuid, out uint dcIndex) == (uint)WIN32_ERROR.ERROR_SUCCESS
+            ? (int)dcIndex : null;
+        if (ac.HasValue || dc.HasValue)
+            results[setGuid.ToString()] = (ac, dc);
     }
 
     private async Task<(int? minValue, int? maxValue)> GetPowerSettingCapabilitiesAsync(string subgroupGuid, string settingGuid)

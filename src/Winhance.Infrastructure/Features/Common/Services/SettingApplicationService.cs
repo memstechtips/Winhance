@@ -39,11 +39,7 @@ internal class SettingApplicationService(
 
     private async Task<OperationResult> ApplyOperationsAsync(Setting setting, bool enable, object? value, bool resetToDefault)
     {
-        // Pass the LIVE Windows build so ApplyPlanBuilder emits only the targets gated to this OS
-        // (Target.AppliesTo). Without it the build gate is skipped and a build-gated/merged setting (e.g. the
-        // This PC folder settings - a Windows-11 HiddenByDefault write AND a Windows-10 key-delete on the SAME
-        // key) would apply BOTH per-OS mechanisms. Settings with no build-gated targets (AppliesTo empty) are
-        // unaffected: their targets are emitted regardless of build.
+        // Live build filters Target.AppliesTo so OS-split settings do not apply both Windows 10 and 11 targets.
         var plan = ApplyRequestResolver.Resolve(setting.Id, enable, value, resetToDefault, CurrentBuild(), optionProviders);
         if (plan is null)
         {
@@ -101,45 +97,25 @@ internal class SettingApplicationService(
 
     public async Task<OperationResult> ApplySettingAsync(ApplySettingRequest request)
     {
-        // Times the WHOLE apply. That single number on the success line is what tells a user at a glance
-        // whether a toggle was fast; the per-phase Debug lines (broadcast, relationship detection) say
-        // where the time went when it was not.
         var applyStopwatch = Stopwatch.StartNew();
-
-        var enable = request.Enable;
-        var value = request.Value;
-        var checkboxResult = request.CheckboxResult;
-        var applyRecommended = request.ApplyRecommended;
-        var skipValuePrerequisites = request.SkipValuePrerequisites;
-        var resetToDefault = request.ResetToDefault;
-
-        var valueDisplay = value is Dictionary<string, object?> dict
+        var valueDisplay = request.Value is Dictionary<string, object?> dict
             ? $"Dictionary[{string.Join(", ", dict.Select(kv => $"{kv.Key}:{kv.Value}"))}]"
-            : value?.ToString() ?? "null";
+            : request.Value?.ToString() ?? "null";
 
-        logService.Log(LogLevel.Info, $"Applying setting '{request.SettingId}' - Enable: {enable}, Value: {valueDisplay}");
+        logService.Log(LogLevel.Info, $"Applying setting '{request.SettingId}' - Enable: {request.Enable}, Value: {valueDisplay}");
 
-        // GetById maps a retired id (SettingIdAliases) to its catalog Setting and returns null for an id this OS
-        // does not carry, so everything below works on the canonical Setting whichever id the caller used.
         var setting = settingsRegistry.GetById(request.SettingId)
             ?? throw new ArgumentException($"Setting '{request.SettingId}' not found in registry");
         var settingId = setting.Id;
 
-        // Change-history receipt: capture the pre-apply state so the entry can say "before → after".
-        // Captured BEFORE any relationship follow-on / nested applies run so they don't mutate the read.
-        // One read for both halves of the receipt, so before/after CANNOT disagree. Unknown battery state
-        // renders BOTH AC and DC - more information beats silently hiding the DC half.
+        // Capture pre-apply display before follow-on applies run; unknown battery renders both AC and DC.
         string? beforeDisplay = null;
-
-        // Applying an option does not change what the machine offers, so the before-state's list labels both halves.
         IReadOnlyList<DynamicOption>? keyedOptions = null;
         if (setting.Control != ControlKind.Action)
         {
             var hasBattery = hardwareDetectionService.HasBattery() ?? true;
             try
             {
-                // The full-state provider reads the complete before-state incl. the typed AC/DC, consistent with
-                // the after-state and the live UI.
                 var state = request.BeforeState;
                 if (state is null)
                 {
@@ -159,11 +135,9 @@ internal class SettingApplicationService(
             }
         }
 
-        // The recommended stamp belongs to CREATING the Winhance plan, not to selecting it. Read before the
-        // apply, because the apply is what creates it - afterwards the plan always exists. Switching between
-        // existing plans must leave each plan's own stored values alone, the way Windows plans behave.
+        // Check plan existence before applying so recommended values are stamped only when first created.
         bool winhancePlanIsNew = false;
-        if (settingId == "power-plan-selection" && IsWinhancePowerPlanValue(value))
+        if (settingId == "power-plan-selection" && IsWinhancePowerPlanValue(request.Value))
         {
             var existingPlans = await powerSettingsQueryService.GetAvailablePowerPlansAsync().ConfigureAwait(false);
             winhancePlanIsNew = !existingPlans.Any(p => PowerPlanCatalog.IsWinhancePowerPlan(p.Guid));
@@ -171,35 +145,28 @@ internal class SettingApplicationService(
 
         var specialHandler = specialHandlerRegistry.TryGet(settingId);
         if (specialHandler != null
-            && await specialHandler.TryApplySpecialSettingAsync(settingId, value!, this).ConfigureAwait(false))
+            && await specialHandler.TryApplySpecialSettingAsync(settingId, request.Value!, this).ConfigureAwait(false))
         {
             await processRestartManager.HandleProcessAndServiceRestartsAsync(setting).ConfigureAwait(false);
 
-            eventBus.Publish(new SettingAppliedEvent(settingId, enable, value));
+            eventBus.Publish(new SettingAppliedEvent(settingId, request.Enable, request.Value));
             logService.Log(LogLevel.Info, $"Successfully applied setting '{settingId}' via special handler in {applyStopwatch.ElapsedMilliseconds}ms");
 
-            LogChangeHistory(setting, settingId, enable, value, beforeDisplay, keyedOptions);
+            LogChangeHistory(setting, settingId, request.Enable, request.Value, beforeDisplay, keyedOptions);
             return OperationResult.Succeeded();
         }
 
-        // The branch below applies the feature's recommended settings INLINE, inside the coalesced-restart
-        // scope. Named so the confirmation-checkbox rule further down can see that they have already been
-        // applied and must not apply them a second time.
-        bool recommendedAppliedInline = applyRecommended && setting.Control == ControlKind.Action;
+        bool recommendedAppliedInline = request.ApplyRecommended && setting.Control == ControlKind.Action;
 
         OperationResult operationResult;
-        // A follow-on writes after its parent, so the parent's notice to Windows waits for it and all of them go out as
-        // one broadcast instead of one each.
         using (processRestartManager.CoalesceBroadcasts())
         {
             if (recommendedAppliedInline)
             {
-                // One coalesced restart for the whole click: suppress the primary action's restart AND the
-                // recommended batch, then flush once for primary + recommended combined.
                 var toRestart = new List<Setting>();
                 using (processRestartManager.SuppressRestarts())
                 {
-                    operationResult = await ApplyOperationsAsync(setting, enable, value, resetToDefault).ConfigureAwait(false);
+                    operationResult = await ApplyOperationsAsync(setting, request.Enable, request.Value, request.ResetToDefault).ConfigureAwait(false);
                     toRestart.Add(setting);
 
                     var recApplied = await recommendedSettingsApplier
@@ -210,57 +177,31 @@ internal class SettingApplicationService(
             }
             else
             {
-                operationResult = await ApplyOperationsAsync(setting, enable, value, resetToDefault).ConfigureAwait(false);
+                operationResult = await ApplyOperationsAsync(setting, request.Enable, request.Value, request.ResetToDefault).ConfigureAwait(false);
             }
 
-            // Relationships (forward Requires/Enables/Controls, reverse parent-sync, reverse cascade-disable) run AFTER
-            // the main apply. A setting with none makes this a no-op.
-            if (!skipValuePrerequisites)
+            if (!request.SkipValuePrerequisites)
             {
-                var targetLabel = ResolveTargetLabel(setting, enable, value, resetToDefault, CurrentBuild());
+                var targetLabel = ResolveTargetLabel(setting, request.Enable, request.Value, request.ResetToDefault, CurrentBuild());
                 await ApplyCatalogRelationshipsAsync(setting, targetLabel).ConfigureAwait(false);
             }
         }
 
-        // Always publish the event — even on partial failure, some operations may
-        // have succeeded and listeners need to re-read actual system state.
-        eventBus.Publish(new SettingAppliedEvent(settingId, enable, value));
+        // Always notify listeners even on partial failure so UI re-reads actual state.
+        eventBus.Publish(new SettingAppliedEvent(settingId, request.Enable, request.Value));
 
-        // Stamp the recommended power settings into the Winhance plan the FIRST time it is created (resolver
-        // -> PowerPlanEffect -> writer creates it), never on a later switch back to it - re-stamping would
-        // silently revert any adjustment the user made while on that plan. Same machinery as the
-        // Action-recommended branch; ApplyRecommendedForFeatureAsync excludes the trigger setting, so it cannot
-        // loop on power-plan. Skipped during a config import that supplies its own individual power values (the
-        // import is the source of truth).
         if (settingId == "power-plan-selection"
             && operationResult.Success
             && winhancePlanIsNew
-            && IsWinhancePowerPlanValue(value)
+            && IsWinhancePowerPlanValue(request.Value)
             && !(configImportState.IsActive && configImportState.ImportSuppliesPowerValues))
         {
             await recommendedSettingsApplier
                 .ApplyRecommendedSettingsForFeatureAsync("power-plan-selection", this).ConfigureAwait(false);
         }
 
-        // The confirmation checkbox on a setting with NO special handler means one thing, and every
-        // Setting_{id}_ConfirmCheckbox string that reaches here says it: also apply this feature's recommended
-        // settings. Without this the box was inert on the config-import path - cleaning the taskbar removed the
-        // pinned items and left Task View and Search showing, which is not what the prompt offered.
-        //
-        // The specialHandler-is-null guard is load-bearing. A setting WITH a special handler owns its own
-        // checkbox semantics, so a generic rule without the guard would apply a whole feature's recommended
-        // settings off an opt-in that meant something else. It holds on both special-handler paths: a
-        // handler that ACCEPTS returns above, and one that DECLINES falls through to here with a non-null
-        // handler, so neither reaches this.
-        //
-        // recommendedAppliedInline excludes the live UI button path, which sets ApplyRecommended AND
-        // CheckboxResult from the same checkbox (SettingItemViewModel.RunActionAsync) and has already applied
-        // them in the coalesced-restart branch above; applying again here would double-fire. What this reaches
-        // is the config-import path (ConfigurationApplicationBridgeService), which sets CheckboxResult alone.
-        //
-        // A failure here cannot fail the main apply - the action itself already ran - so it is logged and
-        // swallowed, exactly as UpdateService treats the same call.
-        if (specialHandler is null && checkboxResult && !recommendedAppliedInline && operationResult.Success)
+        // Settings without a special handler use ConfirmCheckbox on import to apply the feature's recommended settings.
+        if (specialHandler is null && request.CheckboxResult && !recommendedAppliedInline && operationResult.Success)
         {
             try
             {
@@ -279,7 +220,7 @@ internal class SettingApplicationService(
         }
 
         logService.Log(LogLevel.Info, $"Successfully applied setting '{settingId}' in {applyStopwatch.ElapsedMilliseconds}ms");
-        LogChangeHistory(setting, settingId, enable, value, beforeDisplay, keyedOptions);
+        LogChangeHistory(setting, settingId, request.Enable, request.Value, beforeDisplay, keyedOptions);
         return OperationResult.Succeeded();
     }
 
@@ -300,9 +241,7 @@ internal class SettingApplicationService(
         if (TwoState.Is(setting.Control))
             return TwoState.Label(setting.Control, enable);
 
-        // Otherwise a selection: it moves to the state at the applied option index (States are authored
-        // one-per-option, in option order, so the index IS the state index). A non-index selection value is not
-        // representable, so return null and skip relationship resolution rather than guessing.
+        // Option index maps directly to States order; non-index selection values return null.
         if (value is int idx && idx >= 0 && idx < setting.States.Count)
             return setting.States[idx].Label;
 
@@ -317,18 +256,7 @@ internal class SettingApplicationService(
 
         var targetState = setting.States.FirstOrDefault(st => st.Label == target);
 
-        // WHICH OTHER SETTINGS CAN THIS APPLY REACH? Every gate the three resolvers use to decide
-        // CANDIDACY is a PURE CATALOG PREDICATE - none of them reads machine state to decide whether a
-        // setting is a candidate, only to decide what to do with one that already is - so evaluating those
-        // same predicates here produces a provable SUPERSET of the ids that can yield an action:
-        //
-        //   ResolveForward        - reads currentStateOf(link.OtherId) for the Requires links on the TARGET
-        //                           state only. Its Enables links and its Controls children produce actions
-        //                           without reading any state at all.
-        //   ResolveReverseSync    - a parent is a candidate only when one of its states Controls this id;
-        //                           it then reads that parent and every child its states Control.
-        //   ResolveReverseCascade - a dependent can only act when one of its states declares
-        //                           Requires(this id, ReverseCascade: true).
+        // Scope detection strictly to the catalog superset reachable by Forward, ReverseSync, or ReverseCascade.
         var syncParents = SettingCatalog.All
             .Where(p => p.States.Any(st => st.Controls?.ContainsKey(setting.Id) == true))
             .ToList();
@@ -338,27 +266,16 @@ internal class SettingApplicationService(
                 l.Kind == LinkKind.Requires && l.OtherId == setting.Id && l.ReverseCascade)))
             .ToList();
 
-        // ResolveForward can only return an action when the TARGET STATE itself declares one - a Link of
-        // either kind, or Controls. (Relationships are a property of the state, not of the setting.)
         bool forwardPossible = targetState is not null
             && (targetState.Links.Count > 0 || targetState.Controls is { Count: > 0 });
 
-        // Nothing in the catalog relates to this setting in this state, so no resolver can return an action
-        // however the machine happens to be configured. Detecting anything here would be pure cost, and this
-        // is the common case: the whole relationship graph is a few dozen Links and a handful of Controls
-        // across 414 settings, so most applies stop here having read nothing.
         if (!forwardPossible && syncParents.Count == 0 && cascadeDependents.Count == 0)
         {
-            // SAY SO: a silent return here would make the scoping (skipping detection for unrelated applies)
-            // invisible and unverifiable from a user's log.
             logService.Log(LogLevel.Debug,
                 $"Relationship scope for '{setting.Id}': 0 related settings - detection skipped");
             return;
         }
 
-        // The ids whose CURRENT STATE a resolver can read. Anything outside this set is never handed to
-        // currentStateOf, so detecting it cannot change a single decision. The applied setting is in it
-        // because ResolveReverseSync reads the changed child's own state when scoring a parent's presets.
         var scopeIds = new HashSet<string>(StringComparer.Ordinal) { setting.Id };
         if (targetState is not null)
         {
@@ -377,16 +294,8 @@ internal class SettingApplicationService(
         foreach (var dependent in cascadeDependents)
             scopeIds.Add(dependent.Id);
 
-        // Materialized FROM SettingCatalog.All, so each scoped setting is the same object a full-catalog
-        // detect would have read. An id with no catalog Setting is simply not detectable - it was not
-        // detectable under the full-catalog read either, and resolves to null there too.
         var scope = SettingCatalog.All.Where(st => scopeIds.Contains(st.Id)).ToList();
 
-        // Resolved up front and served from the cache: currentStateOf is sync (the resolvers are pure) but
-        // DetectAsync is async. DetectAsync isolates each setting's failure, so a partial machine read
-        // degrades gracefully (unknown ids resolve to null). Detection is per-setting - the context
-        // pre-fetches from the batch's own targets and every custom detector reads only its own setting - so
-        // a scoped batch returns exactly the results the full-catalog batch returned for these ids.
         Dictionary<string, CatalogDetectionResult> detected;
         var detectStopwatch = Stopwatch.StartNew();
         try
@@ -399,20 +308,13 @@ internal class SettingApplicationService(
             return;
         }
 
-        // The other half of the scope story: how many settings the resolvers can actually reach, and what
-        // reading their current state cost.
         logService.Log(LogLevel.Debug,
             $"Relationship scope for '{setting.Id}': {scope.Count} related settings, detected in {detectStopwatch.ElapsedMilliseconds}ms");
 
-        // A keyed selection's StateLabel is a machine id and matches no state; it has no relationships to resolve.
         LocKey? currentStateOf(string id) =>
             detected != null && detected.TryGetValue(id, out var r) && r.StateLabel is { } label
                 ? SettingCatalog.Find(id)?.States.FirstOrDefault(st => st.Label.Value == label)?.Label
                 : null;
-
-        // Each reverse resolver gets the candidate list that passes ITS OWN first gate rather than the whole
-        // catalog. Every setting left out would have been dropped by that resolver's very next line, so the
-        // actions returned are identical - this narrows the loop, never the behaviour.
         var fwd = RelationshipResolver.ResolveForward(setting, target, currentStateOf);
         var sync = RelationshipResolver.ResolveReverseSync(setting.Id, syncParents, currentStateOf);
         var cascade = RelationshipResolver.ResolveReverseCascade(setting.Id, target, cascadeDependents, currentStateOf, CurrentBuild());
@@ -559,7 +461,8 @@ internal class SettingApplicationService(
                 return value?.ToString() ?? localizationService.GetStringOrDefault(LocKey.Common.CustomState.Value, "?");
 
             case ControlKind.Slider:
-                if (!setting.Targets.OfType<PowerCfgTarget>().Any())
+                bool isPowerCfg = setting.Targets.OfType<PowerCfgTarget>().Any();
+                if (!isPowerCfg)
                 {
                     int? plainVal = value switch
                     {
@@ -573,8 +476,7 @@ internal class SettingApplicationService(
                         return string.IsNullOrEmpty(localizedUnit) ? pv.ToString() : $"{pv} {localizedUnit}";
                     }
                 }
-                // A dictionary from the UI or recommended path is in display units; a ChoiceValue from config import
-                // or the answer file is in system units.
+                // UI/recommended dictionaries carry display units; ChoiceValue carries system units.
                 (int Ac, int Dc)? systemValues = value switch
                 {
                     ChoiceValue.AcDcNumber pair => (pair.Ac, pair.Dc),
@@ -589,16 +491,12 @@ internal class SettingApplicationService(
                 }
                 if (value is Dictionary<string, object?> acdcNum
                     && acdcNum.TryGetValue("ACValue", out var acNum)
-                    && acdcNum.TryGetValue("DCValue", out var dcNum)
-                    && setting.Targets.OfType<PowerCfgTarget>().Any())
+                    && acdcNum.TryGetValue("DCValue", out var dcNum))
                 {
-                    var units = RecommendedSettingsResolver.GetPowerCfgDisplayUnits(setting);
-                    return FormatPowerNumeric(units, acNum, dcNum, hasBattery);
+                    return isPowerCfg
+                        ? FormatPowerNumeric(RecommendedSettingsResolver.GetPowerCfgDisplayUnits(setting), acNum, dcNum, hasBattery)
+                        : ComposeAcDc(acNum?.ToString() ?? "", dcNum?.ToString() ?? "", hasBattery);
                 }
-                if (value is Dictionary<string, object?> acdcNumPlain
-                    && acdcNumPlain.TryGetValue("ACValue", out var acNumPlain)
-                    && acdcNumPlain.TryGetValue("DCValue", out var dcNumPlain))
-                    return ComposeAcDc(acNumPlain?.ToString() ?? "", dcNumPlain?.ToString() ?? "", hasBattery);
                 return value?.ToString() ?? localizationService.GetStringOrDefault(LocKey.Common.CustomState.Value, "?");
 
             case ControlKind.CheckBox:
@@ -611,9 +509,7 @@ internal class SettingApplicationService(
         }
     }
 
-    // For PowerCfg Separate settings CurrentValue isn't a usable AC/DC pair: the typed AcValue/DcValue are SYSTEM
-    // units, converted here to display units so "before" matches the "after" rendering byte-for-byte (which keeps
-    // no-op detection working). On battery-less machines the DC component is omitted so before and after agree.
+    // Convert system PowerCfg AC/DC values to display format matching FormatStateDisplay for no-op diffing.
     internal string FormatBeforeDisplay(Setting setting, SettingStateResult state, bool hasBattery)
     {
         int? acInt = state.AcValue;
@@ -629,18 +525,11 @@ internal class SettingApplicationService(
             return FormatPowerNumeric(units, ac, dc, hasBattery);
         }
 
-        // PowerCfg Separate SELECTION settings: state.CurrentValue is a single (AC-only) option index,
-        // so FormatStateDisplay would render one label while the config-import after-value renders
-        // "AC: x, DC: y". Render the before in the same AC/DC shape so no-op detection works. The raw
-        // ACValue/DCValue here are SYSTEM PowerCfg values (e.g. an enum/code), not option indices —
-        // map each to its option index.
         if (setting.Control == ControlKind.Selection
             && setting.Targets.OfType<PowerCfgTarget>().Any()
             && acInt.HasValue && dcInt.HasValue)
         {
-            // No match for a raw PowerCfg value must render as the localized "Custom" label
-            // (-1 -> GetOptionLabel out-of-range -> Custom). NEVER use the raw value as an option
-            // index - raw 1 must not silently become Options[1].
+            // Out-of-range -1 renders localized "Custom" instead of indexing Options with a raw PowerCfg code.
             var acIdx = PowerCfgValues.OptionIndex(setting, acInt.Value) ?? -1;
             var dcIdx = PowerCfgValues.OptionIndex(setting, dcInt.Value) ?? -1;
             return ComposeAcDc(GetOptionLabel(setting, acIdx), GetOptionLabel(setting, dcIdx), hasBattery);

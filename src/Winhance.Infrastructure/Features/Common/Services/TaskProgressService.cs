@@ -23,8 +23,6 @@ internal class TaskProgressService : ITaskProgressService, IMultiScriptProgressS
     private int _activeScriptSlotCount;
     private string[]? _scriptSlotNames;
 
-    private volatile bool _skipNextRequested;
-
     public bool IsTaskRunning => _isTaskRunning;
 
     public string CurrentStatusText => _currentStatusText;
@@ -58,10 +56,7 @@ internal class TaskProgressService : ITaskProgressService, IMultiScriptProgressS
         _isIndeterminate = isIndeterminate;
         _terminalOutputLines.Clear();
         _lastTerminalLineWasProgress = false;
-        _queueTotal = 0;
-        _queueCurrent = 0;
-        _queueNextItemName = null;
-        _skipNextRequested = false;
+        ResetQueueState();
 
         _logService.Log(LogLevel.Info, $"Task started: {taskName}");
         OnProgressChanged(
@@ -137,37 +132,12 @@ internal class TaskProgressService : ITaskProgressService, IMultiScriptProgressS
 
         _isIndeterminate = detail.IsIndeterminate;
 
-        // Always remove the last progress line before adding ANY new line. This handles:
-        //   progress → progress: replacement (progress bar filling)
-        //   progress → permanent: cleanup (stale progress/spinner removed)
-        //   permanent → permanent: normal append
-        //   permanent → progress: normal append
         if (!string.IsNullOrEmpty(detail.TerminalOutput))
         {
             if (IsTerminalNoise(detail.TerminalOutput))
-            {
-                detail.TerminalOutput = null; // Suppress noise from event subscribers
-            }
+                detail.TerminalOutput = null;
             else
-            {
-                if (_lastTerminalLineWasProgress && _terminalOutputLines.Count > 0)
-                {
-                    _terminalOutputLines.RemoveAt(_terminalOutputLines.Count - 1);
-                }
-                else if (detail.IsProgressIndicator && _terminalOutputLines.Count > 0)
-                {
-                    // The first progress bar sometimes arrives as a permanent line
-                    // (winget's initial render uses \n before switching to \r).
-                    // Detect and remove it so it doesn't duplicate.
-                    var lastLine = _terminalOutputLines[_terminalOutputLines.Count - 1];
-                    if (LooksLikeProgressBar(lastLine))
-                    {
-                        _terminalOutputLines.RemoveAt(_terminalOutputLines.Count - 1);
-                    }
-                }
-                AddTerminalOutputLine(detail.TerminalOutput);
-                _lastTerminalLineWasProgress = detail.IsProgressIndicator;
-            }
+                AppendTerminalLine(detail.TerminalOutput, detail.IsProgressIndicator);
         }
 
         if (!string.IsNullOrEmpty(detail.DetailedMessage))
@@ -177,57 +147,41 @@ internal class TaskProgressService : ITaskProgressService, IMultiScriptProgressS
         OnProgressChanged(detail);
     }
 
-    public void CompleteTask()
+    public void CompleteTask() => FinishTask(LogLevel.Info, "Task completed", 100, "Task completed");
+
+    public void FailTask() => FinishTask(LogLevel.Warning, "Task failed", 0, "Task failed");
+
+    public void CancelTask() => FinishTask(LogLevel.Info, "Task cancelled", 0, "Task cancelled");
+
+    private void FinishTask(LogLevel level, string logPrefix, int progress, string detailedMessage)
     {
         if (!_isTaskRunning)
-        {
             return;
-        }
 
-        _logService.Log(LogLevel.Info, $"Task completed: {_currentStatusText}");
-        EndTask(100, "Task completed");
-    }
-
-    public void FailTask()
-    {
-        if (!_isTaskRunning)
-        {
-            return;
-        }
-
-        _logService.Log(LogLevel.Warning, $"Task failed: {_currentStatusText}");
-        EndTask(0, "Task failed");
-    }
-
-    public void CancelTask()
-    {
-        if (!_isTaskRunning)
-        {
-            return;
-        }
-
-        _logService.Log(LogLevel.Info, $"Task cancelled: {_currentStatusText}");
-        EndTask(0, "Task cancelled");
-    }
-
-    private void EndTask(int progress, string detailedMessage)
-    {
+        _logService.Log(level, $"{logPrefix}: {_currentStatusText}");
         _isTaskRunning = false;
         _isIndeterminate = false;
+        ResetQueueState();
+
+        OnProgressChanged(new TaskProgressDetail
+        {
+            Progress = progress,
+            StatusText = _currentStatusText,
+            DetailedMessage = detailedMessage,
+        });
+
+        DisposeCancellationSource();
+    }
+
+    private void ResetQueueState()
+    {
         _queueTotal = 0;
         _queueCurrent = 0;
         _queueNextItemName = null;
-        _skipNextRequested = false;
+    }
 
-        OnProgressChanged(
-            new TaskProgressDetail
-            {
-                Progress = progress,
-                StatusText = _currentStatusText,
-                DetailedMessage = detailedMessage,
-            }
-        );
-
+    private void DisposeCancellationSource()
+    {
         _cancellationSource?.Dispose();
         _cancellationSource = null;
     }
@@ -261,10 +215,7 @@ internal class TaskProgressService : ITaskProgressService, IMultiScriptProgressS
         _currentStatusText = string.Empty;
         _terminalOutputLines.Clear();
         _lastTerminalLineWasProgress = false;
-        _queueTotal = 0;
-        _queueCurrent = 0;
-        _queueNextItemName = null;
-        _skipNextRequested = false;
+        ResetQueueState();
 
         _logService.Log(LogLevel.Info, $"Multi-script task started with {scriptNames.Length} slots");
 
@@ -296,24 +247,8 @@ internal class TaskProgressService : ITaskProgressService, IMultiScriptProgressS
             if (slotName != null && slotCount > 1 && !string.IsNullOrEmpty(detail.TerminalOutput))
                 detail.TerminalOutput = $"[{slotName}] {detail.TerminalOutput}";
 
-            if (!string.IsNullOrEmpty(detail.TerminalOutput)
-                && !IsTerminalNoise(detail.TerminalOutput))
-            {
-                if (_lastTerminalLineWasProgress && _terminalOutputLines.Count > 0)
-                {
-                    _terminalOutputLines.RemoveAt(_terminalOutputLines.Count - 1);
-                }
-                else if (detail.IsProgressIndicator && _terminalOutputLines.Count > 0)
-                {
-                    var lastLine = _terminalOutputLines[_terminalOutputLines.Count - 1];
-                    if (LooksLikeProgressBar(lastLine))
-                    {
-                        _terminalOutputLines.RemoveAt(_terminalOutputLines.Count - 1);
-                    }
-                }
-                AddTerminalOutputLine(detail.TerminalOutput);
-                _lastTerminalLineWasProgress = detail.IsProgressIndicator;
-            }
+            if (!string.IsNullOrEmpty(detail.TerminalOutput) && !IsTerminalNoise(detail.TerminalOutput))
+                AppendTerminalLine(detail.TerminalOutput, detail.IsProgressIndicator);
 
             // Fire directly without sticky queue logic
             ProgressUpdated?.Invoke(this, detail);
@@ -325,14 +260,11 @@ internal class TaskProgressService : ITaskProgressService, IMultiScriptProgressS
         _isTaskRunning = false;
         _activeScriptSlotCount = 0;
         _scriptSlotNames = null;
-        _queueTotal = 0;
-        _queueCurrent = 0;
-        _queueNextItemName = null;
-        _skipNextRequested = false;
+        ResetQueueState();
 
         _logService.Log(LogLevel.Info, "Multi-script task completed");
 
-        // Signal completion: ScriptSlotCount=0 tells UI to hide all controls
+        // ScriptSlotCount=0 signals UI to hide all script slots.
         ProgressUpdated?.Invoke(this, new TaskProgressDetail
         {
             ScriptSlotIndex = -1,
@@ -342,15 +274,20 @@ internal class TaskProgressService : ITaskProgressService, IMultiScriptProgressS
             DetailedMessage = "Multi-script task completed"
         });
 
-        _cancellationSource?.Dispose();
-        _cancellationSource = null;
+        DisposeCancellationSource();
     }
 
-    public bool ConsumeSkipNextRequest()
+    public bool ConsumeSkipNextRequest() => false;
+
+    private void AppendTerminalLine(string text, bool isProgress)
     {
-        if (!_skipNextRequested) return false;
-        _skipNextRequested = false;
-        return true;
+        if (_terminalOutputLines.Count > 0
+            && (_lastTerminalLineWasProgress || (isProgress && LooksLikeProgressBar(_terminalOutputLines[^1]))))
+        {
+            _terminalOutputLines.RemoveAt(_terminalOutputLines.Count - 1);
+        }
+        AddTerminalOutputLine(text);
+        _lastTerminalLineWasProgress = isProgress;
     }
 
     // Multi-script updates (ScriptSlotCount > 0) bypass the sticky-queue logic.

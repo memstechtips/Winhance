@@ -60,44 +60,20 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
             .ConfigureAwait(false);
 
         int appliedCount = 0;
-        int skippedOsCount = 0;
         int failCount = 0;
 
         foreach (var wave in waves)
         {
-            var tasks = wave.Select(tuple =>
-                ApplySettingItemAsync(tuple.item, tuple.setting, materialized, confirmationHandler));
-            var results = await Task.WhenAll(tasks).ConfigureAwait(false);
+            var results = await Task.WhenAll(wave.Select(tuple =>
+                ApplySettingItemAsync(tuple.item, tuple.setting, materialized, confirmationHandler))).ConfigureAwait(false);
 
-            foreach (var result in results)
-            {
-                switch (result.status)
-                {
-                    case ApplyStatus.Applied:
-                        appliedCount++;
-                        break;
-                    case ApplyStatus.SkippedOsIncompatible:
-                        skippedOsCount++;
-                        break;
-                    case ApplyStatus.Failed:
-                        failCount++;
-                        break;
-                }
-            }
-
-            _logService.Log(LogLevel.Debug, $"Wave completed: {results.Count(r => r.status == ApplyStatus.Applied)}/{wave.Count} applied");
+            int waveApplied = results.Count(applied => applied);
+            appliedCount += waveApplied;
+            failCount += results.Length - waveApplied;
+            _logService.Log(LogLevel.Debug, $"Wave completed: {waveApplied}/{wave.Count} applied");
         }
 
-        if (skippedOsCount > 0)
-        {
-            _logService.Log(LogLevel.Info,
-                $"Section '{sectionName}': {appliedCount} applied, {skippedOsCount} skipped (OS incompatible), {failCount} failed");
-        }
-        else
-        {
-            _logService.Log(LogLevel.Info,
-                $"Section '{sectionName}': {appliedCount} applied, {failCount} failed");
-        }
+        _logService.Log(LogLevel.Info, $"Section '{sectionName}': {appliedCount} applied, {failCount} failed");
 
         return failCount == 0;
     }
@@ -168,13 +144,6 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
         return value is ChoiceValue.AcDcNumber or ChoiceValue.Number ? value : null;
     }
 
-    private enum ApplyStatus
-    {
-        Applied,
-        SkippedOsIncompatible,
-        Failed
-    }
-
     private List<List<(ConfigurationItem item, Setting setting)>> BuildDependencyWaves(IReadOnlyList<ConfigurationItem> items)
     {
         var waves = new List<List<(ConfigurationItem, Setting)>>();
@@ -241,7 +210,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
             .Distinct()
             .ToList();
 
-    private async Task<(ApplyStatus status, string itemName)> ApplySettingItemAsync(
+    private async Task<bool> ApplySettingItemAsync(
         ConfigurationItem item,
         Setting setting,
         IReadOnlyDictionary<string, ChoiceValue> materialized,
@@ -249,17 +218,6 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
     {
         try
         {
-            if (string.IsNullOrEmpty(item.Id))
-            {
-                _logService.Log(LogLevel.Warning, $"Skipping item '{item.Name}' - no ID");
-                return (ApplyStatus.Failed, item.Name);
-            }
-
-            if (setting == null)
-            {
-                _logService.Log(LogLevel.Debug, $"Setting '{item.Id}' skipped (not compatible with this Windows version)");
-                return (ApplyStatus.SkippedOsIncompatible, item.Name);
-            }
 
             bool isSelection = setting.Control is ControlKind.Selection or ControlKind.KeyedSelection;
             object? selectionValue = isSelection ? ResolveSelectionValue(setting, item, materialized) : null;
@@ -284,7 +242,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
                 if (!confirmed)
                 {
                     _logService.Log(LogLevel.Info, $"User skipped setting '{item.Id}' during config import");
-                    return (ApplyStatus.Applied, item.Name);
+                    return true;
                 }
 
                 checkboxResult = checkbox;
@@ -315,7 +273,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
                 if (!(item.IsSelected ?? false))
                 {
                     _logService.Log(LogLevel.Debug, $"Skipping unselected Action setting: {item.Name}");
-                    return (ApplyStatus.Applied, item.Name);
+                    return true;
                 }
 
                 // Enable=true matches the runtime button-click flow (RunActionAsync).
@@ -342,16 +300,16 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
             if (!result.Success)
             {
                 _logService.Log(LogLevel.Warning, $"Setting '{item.Name}' was not applied: {result.ErrorMessage}");
-                return (ApplyStatus.Failed, item.Name);
+                return false;
             }
 
             _logService.Log(LogLevel.Debug, $"Applied setting: {item.Name}");
-            return (ApplyStatus.Applied, item.Name);
+            return true;
         }
         catch (Exception ex)
         {
             _logService.Log(LogLevel.Error, $"Failed to apply setting '{item.Name}': {ex.Message}");
-            return (ApplyStatus.Failed, item.Name);
+            return false;
         }
     }
 

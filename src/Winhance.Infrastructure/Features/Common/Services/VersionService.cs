@@ -110,12 +110,6 @@ internal class VersionService : IVersionService
                 using var doc = JsonDocument.Parse(responseBody);
 
                 string tagName = doc.RootElement.GetProperty("tag_name").GetString() ?? "v0.0.0";
-                string htmlUrl = doc.RootElement.GetProperty("html_url").GetString() ?? string.Empty;
-                DateTime publishedAt = doc.RootElement.TryGetProperty("published_at", out JsonElement publishedElement) &&
-                                      DateTime.TryParse(publishedElement.GetString(), out DateTime published)
-                                      ? published
-                                      : DateTime.MinValue;
-
                 return VersionInfo.FromTag(tagName);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
