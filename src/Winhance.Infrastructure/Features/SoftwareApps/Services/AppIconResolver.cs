@@ -11,56 +11,18 @@ namespace Winhance.Infrastructure.Features.SoftwareApps.Services;
 
 internal class AppIconResolver : IAppIconResolver
 {
-    // Cache filenames are <def.Id>.<short-hash>.png. The id makes them readable
-    // when poking around %ProgramData%\Winhance\IconCache; the 8-char hash of
-    // the layer-specific source key (AppX full-name, expanded local path, or
-    // "repo:" + sha256) flips when the source changes so old files get bypassed
-    // and PruneOldVersions can clean them up.
+    // Cache names are <def.Id>.<8-hex hash>.png so changed source keys bypass stale entries and get pruned.
     private const string CacheFileExtension = ".png";
 
-    // Bounded concurrency for repo (jsDelivr) icon fetches. These are network
-    // round-trips on the (blocking) Windows Apps startup path, so they MUST run
-    // in parallel — a serial loop over ~50 icons freezes the load window.
     private const int RepoFetchConcurrency = 8;
 
-    // Logo extraction size, in pixels. Microsoft's GetLogo picks the closest
-    // available asset/scale to this hint; 96 reliably returns the high-DPI
-    // (200%) variant of Square44x44Logo (~88px native), which renders crisply
-    // when displayed at 40 logical pixels on a 200% DPI screen.
+    // 96px hints GetLogo to return the high-DPI Square44x44Logo (~88px) for crisp 40px rendering at 200% DPI.
     private static readonly Size LogoSize = new(96, 96);
 
-    // Pixels with alpha at or below this threshold are treated as transparent
-    // when computing the trim bounding box. The Square44x44Logo PNGs returned
-    // by DisplayInfo.GetLogo for installed AppX packages typically have
-    // antialiased soft-edge halos around the visible art (alpha ~5-30) which
-    // a low threshold preserves, expanding the bbox and making the cached
-    // icon appear smaller than equivalent repo icons (which are hard-edge
-    // cropped). Higher threshold → tighter bbox → larger visible icon at fixed
-    // display size, at the cost of clipping legitimately translucent icon parts.
-    // 32 is a reasonable middle ground; 64 if you want maximum tightening; 8
-    // (original) for maximum softness preservation. If this changes meaningfully,
-    // manually wipe %ProgramData%\Winhance\IconCache so cached files re-extract.
+    // Threshold 32 trims soft-edge halos from AppX PNGs while keeping translucent detail; wipe IconCache if tuned.
     private const byte AlphaTrimThreshold = 32;
 
-    // Two unrelated icon sources ship art on a uniform opaque background:
-    //   - Sticky Notes (and similar UWP icons) come back from AppX GetLogo
-    //     as a small shape on a fully-opaque colored card.
-    //   - Some repo / vendor icons arrive as a logo on a flat WHITE background.
-    // The plain alpha trim can't touch either because there's no transparency.
-    //
-    // The backplate pass looks at the 4 corners — if they're all near-opaque
-    // AND agree on a single color within BackplateCornerColorTolerance, that
-    // color is the backplate. It is then flood-filled to transparent from the
-    // image edges inward (FloodFillBackplateToTransparent): every backplate-
-    // colored pixel reachable from the border becomes transparent, while
-    // backplate-colored pixels *enclosed* by the artwork are preserved. The
-    // ordinary alpha trim afterwards crops the now-transparent border.
-    //
-    // Corner tolerance is intentionally tight (4): we want to detect
-    // *deliberate* uniform backplates, not icons whose content happens to
-    // share approximate corner colors. Match tolerance is slightly looser (8)
-    // to absorb encoding/scaling noise within the backplate itself.
-    // MinAlpha guards against detecting backplate from transparent corners.
+    // Backplate flood-fill removes solid opaque card backgrounds from borders inward while keeping enclosed pixels.
     private const byte BackplateMinAlpha = 240;
     private const int BackplateCornerColorTolerance = 4;
     private const int BackplateMatchColorTolerance = 8;
@@ -72,10 +34,7 @@ internal class AppIconResolver : IAppIconResolver
     private readonly IconCacheMigration _migration;
     private readonly string _cacheRoot;
 
-    // The one-time cache-schema migration must run at most once per process,
-    // not once per batch (a wipe mid-session would clear icons resolved earlier
-    // in the same run). Guarded by a static flag + lock so concurrent first
-    // batches don't both wipe.
+    // Run cache-schema migration at most once per process so concurrent first batches do not wipe earlier icons.
     private static bool _schemaEnsured;
     private static readonly object _schemaLock = new();
 
@@ -167,11 +126,7 @@ internal class AppIconResolver : IAppIconResolver
                 }
             }
 
-            // Layer 2: package-icons repo (jsDelivr @main). external-app-*,
-            // windows-app-*, capability-*, and feature-* entries that weren't
-            // resolved by AppX extraction pull their icon from the hosted repo,
-            // sha256-verified against the manifest. Capabilities and optional
-            // features resolve purely here (RepoIconKey returns their path).
+            // Layer 2: hosted package-icons repo (sha256-verified against the manifest).
             int repoResolved = 0;
             if (_repoSource is not null)
             {
@@ -228,11 +183,7 @@ internal class AppIconResolver : IAppIconResolver
         var packageNames = def.AppxPackageName;
         if (packageNames is null || packageNames.Length == 0) return false;
 
-        // Walk every declared AppX name and use the first one present in the
-        // installed map. Apps like Xbox declare BOTH a modern and a legacy
-        // identity (Microsoft.GamingApp + Microsoft.XboxApp); checking only
-        // the first name would silently skip the resolve on machines where
-        // only the other one is installed.
+        // Check all declared AppX identities (e.g. modern + legacy Xbox names) so any installed match hits.
         string? fullName = null;
         foreach (var packageName in packageNames)
         {
@@ -281,17 +232,9 @@ internal class AppIconResolver : IAppIconResolver
 
             var sha = _manifest?.Sha256For(path);
 
-            // The manifest is the authoritative list of hosted icons. When it
-            // loaded successfully and doesn't list this path, the icon isn't
-            // hosted — skip the guaranteed-404 network round-trip and fall
-            // through to the colored fallback. (Without a loaded manifest, sha is
-            // null for everything; we still attempt the fetch as best-effort.)
+            // Skip guaranteed 404 fetches when the loaded manifest omits this path.
             if (sha is null && manifestLoaded)
                 continue;
-
-            // Cache key is "repo:" + sha when known (content-addressed: changes
-            // when the icon's bytes change), else "repo:" + path so the entry
-            // still caches and invalidates on path change.
             var cacheKey = "repo:" + (sha ?? path);
             var cachePath = Path.Combine(_cacheRoot, BuildCacheFileName(def.Id, cacheKey));
             if (File.Exists(cachePath))
@@ -641,11 +584,7 @@ internal class AppIconResolver : IAppIconResolver
     {
         try
         {
-            // Keep <stem>.png (primary) plus its synthesized variants
-            // <stem>.light.png and <stem>.dark.png from LightVariantSynthesizer.
-            // Without the sibling carve-out, the freshly-written variants
-            // would be deleted here on every resolve, since they don't
-            // equal keepFileName.
+            // Preserve synthesized .light.png / .dark.png siblings beside the primary <stem>.png.
             var keepStem = Path.GetFileNameWithoutExtension(keepFileName);
             var keepLightName = keepStem + ".light" + CacheFileExtension;
             var keepDarkName = keepStem + ".dark" + CacheFileExtension;

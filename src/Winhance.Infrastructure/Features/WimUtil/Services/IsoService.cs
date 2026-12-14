@@ -114,15 +114,7 @@ internal class IsoService : IIsoService
 
                     _logService.LogInformation("Working directory cleared successfully");
                 }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (InvalidOperationException)
-                {
-                    throw;
-                }
-                catch (Exception cleanupEx)
+                catch (Exception cleanupEx) when (cleanupEx is not (OperationCanceledException or InvalidOperationException))
                 {
                     _logService.LogError($"Failed to clear working directory: {cleanupEx.Message}", cleanupEx);
                     throw new InvalidOperationException($"Could not clear existing working directory: {cleanupEx.Message}", cleanupEx);
@@ -188,11 +180,7 @@ internal class IsoService : IIsoService
             _logService.LogInformation("ISO extraction was cancelled");
             throw;
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             _logService.LogError($"Error extracting ISO: {ex.Message}", ex);
 
@@ -265,11 +253,7 @@ internal class IsoService : IIsoService
             _logService.LogInformation("ISO creation was cancelled");
             throw;
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             progress?.Report(new TaskProgressDetail
             {

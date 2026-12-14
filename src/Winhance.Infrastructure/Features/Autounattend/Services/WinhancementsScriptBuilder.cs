@@ -161,22 +161,14 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
         if (!passByFeature.TryGetValue(featureId, out var text) || string.IsNullOrWhiteSpace(text))
             return false;
 
-        sb.AppendLine();
-        sb.AppendLine($"{indent}# ============================================================================");
-        sb.AppendLine($"{indent}# {GetFeatureDisplayName(featureId).ToUpper()}");
-        sb.AppendLine($"{indent}# ============================================================================");
-        sb.AppendLine();
+        AppendBanner(sb, indent, GetFeatureDisplayName(featureId).ToUpper());
         sb.Append(text);
         return true;
     }
 
     private static void AppendCustomScriptPlaceholder(StringBuilder sb, string indent, string scopeLabel, IEnumerable<UserScriptFile> userScripts)
     {
-        sb.AppendLine();
-        sb.AppendLine($"{indent}# ============================================================================");
-        sb.AppendLine($"{indent}# ADD YOUR {scopeLabel} POWERSHELL SCRIPT CONTENTS BELOW");
-        sb.AppendLine($"{indent}# ============================================================================");
-        sb.AppendLine();
+        AppendBanner(sb, indent, $"ADD YOUR {scopeLabel} POWERSHELL SCRIPT CONTENTS BELOW");
         sb.AppendLine($"{indent}# Start here");
         sb.AppendLine();
         foreach (var userScript in userScripts)
@@ -253,18 +245,7 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
         sb.AppendLine("        Write-Log \"Target user: $targetUser (SID: $targetUserSID)\" \"INFO\"");
         sb.AppendLine();
         sb.AppendLine("        # Check completion marker via HKU (no PSDrive remap needed)");
-        sb.AppendLine("        $markerPath = \"HKU:\\$targetUserSID\\Software\\Winhance\"");
-        sb.AppendLine("        $markerName = \"UserCustomizationsApplied\"");
-        sb.AppendLine("        $alreadyApplied = $false");
-        sb.AppendLine();
-        sb.AppendLine("        try {");
-        sb.AppendLine("            if (Test-Path $markerPath) {");
-        sb.AppendLine("                $value = Get-ItemProperty -Path $markerPath -Name $markerName -ErrorAction SilentlyContinue");
-        sb.AppendLine("                if ($value.$markerName -eq 1) {");
-        sb.AppendLine("                    $alreadyApplied = $true");
-        sb.AppendLine("                }");
-        sb.AppendLine("            }");
-        sb.AppendLine("        } catch { }");
+        AppendMarkerCheck(sb, "        ", "\"HKU:\\$targetUserSID\\Software\\Winhance\"");
         sb.AppendLine();
         sb.AppendLine("        if ($alreadyApplied) {");
         sb.AppendLine("            Write-Log \"User customizations have already been applied for this user\" \"INFO\"");
@@ -295,18 +276,7 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
         sb.AppendLine("        # ================================================================");
         sb.AppendLine("        Write-Log \"UserCustomizations running as user\" \"INFO\"");
         sb.AppendLine();
-        sb.AppendLine("        $markerPath = \"HKCU:\\Software\\Winhance\"");
-        sb.AppendLine("        $markerName = \"UserCustomizationsApplied\"");
-        sb.AppendLine("        $alreadyApplied = $false");
-        sb.AppendLine();
-        sb.AppendLine("        try {");
-        sb.AppendLine("            if (Test-Path $markerPath) {");
-        sb.AppendLine("                $value = Get-ItemProperty -Path $markerPath -Name $markerName -ErrorAction SilentlyContinue");
-        sb.AppendLine("                if ($value.$markerName -eq 1) {");
-        sb.AppendLine("                    $alreadyApplied = $true");
-        sb.AppendLine("                }");
-        sb.AppendLine("            }");
-        sb.AppendLine("        } catch { }");
+        AppendMarkerCheck(sb, "        ", "\"HKCU:\\Software\\Winhance\"");
         sb.AppendLine();
         sb.AppendLine("        if ($alreadyApplied) {");
         sb.AppendLine("            Write-Log \"User customizations have already been applied for this user\" \"INFO\"");
@@ -363,11 +333,7 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
         if (plan is null && rows.Count == 0)
             return;
 
-        sb.AppendLine();
-        sb.AppendLine($"{indent}# ============================================================================");
-        sb.AppendLine($"{indent}# POWER PLAN & POWERCFG SETTINGS");
-        sb.AppendLine($"{indent}# ============================================================================");
-        sb.AppendLine();
+        AppendBanner(sb, indent, "POWER PLAN & POWERCFG SETTINGS");
 
         if (plan is not null)
         {
@@ -494,6 +460,31 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
         sb.AppendLine();
     }
 
+    private static void AppendBanner(StringBuilder sb, string indent, string title)
+    {
+        sb.AppendLine();
+        sb.AppendLine($"{indent}# ============================================================================");
+        sb.AppendLine($"{indent}# {title}");
+        sb.AppendLine($"{indent}# ============================================================================");
+        sb.AppendLine();
+    }
+
+    private static void AppendMarkerCheck(StringBuilder sb, string indent, string markerPathExpr)
+    {
+        sb.AppendLine($"{indent}$markerPath = {markerPathExpr}");
+        sb.AppendLine($"{indent}$markerName = \"UserCustomizationsApplied\"");
+        sb.AppendLine($"{indent}$alreadyApplied = $false");
+        sb.AppendLine();
+        sb.AppendLine($"{indent}try {{");
+        sb.AppendLine($"{indent}    if (Test-Path $markerPath) {{");
+        sb.AppendLine($"{indent}        $value = Get-ItemProperty -Path $markerPath -Name $markerName -ErrorAction SilentlyContinue");
+        sb.AppendLine($"{indent}        if ($value.$markerName -eq 1) {{");
+        sb.AppendLine($"{indent}            $alreadyApplied = $true");
+        sb.AppendLine($"{indent}        }}");
+        sb.AppendLine($"{indent}    }}");
+        sb.AppendLine($"{indent}}} catch {{ }}");
+    }
+
     private static string GetFeatureDisplayName(string featureId)
     {
         var definition = FeatureDefinitions.Get(featureId);
@@ -502,11 +493,7 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
 
     private static void AppendWindowsUpdateDisabledModeLogic(StringBuilder sb, string indent)
     {
-        sb.AppendLine();
-        sb.AppendLine($"{indent}# ============================================================================");
-        sb.AppendLine($"{indent}# WINDOWS UPDATE DISABLED MODE - ADDITIONAL HARDENING - Based on work by Chris Titus: https://github.com/ChrisTitusTech/winutil/blob/main/functions/public/Invoke-WPFUpdatesdisable.ps1");
-        sb.AppendLine($"{indent}# ============================================================================");
-        sb.AppendLine();
+        AppendBanner(sb, indent, "WINDOWS UPDATE DISABLED MODE - ADDITIONAL HARDENING - Based on work by Chris Titus: https://github.com/ChrisTitusTech/winutil/blob/main/functions/public/Invoke-WPFUpdatesdisable.ps1");
         sb.AppendLine($"{indent}Write-Log \"{WindowsUpdateDisabledHardeningMarker}...\" \"INFO\"");
         sb.AppendLine();
 

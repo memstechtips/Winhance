@@ -404,19 +404,6 @@ internal class WinGetDetectionService : IWinGetDetectionService
 
         try
         {
-            if (_comSession.EnsureComInitialized())
-            {
-                var package = await FindPackageAsync(packageId, cancellationToken).ConfigureAwait(false);
-                if (package?.DefaultInstallVersion != null)
-                {
-                    var catalogInfo = package.DefaultInstallVersion.PackageCatalog?.Info;
-                    if (catalogInfo != null)
-                    {
-                        _logService?.LogInformation($"Package {packageId} from catalog: {catalogInfo.Name}");
-                    }
-                }
-            }
-
             var result = await WinGetCliRunner.RunAsync(
                 $"show --id {packageId} --accept-source-agreements --disable-interactivity",
                 cancellationToken: cancellationToken,
@@ -494,15 +481,7 @@ internal class WinGetDetectionService : IWinGetDetectionService
         var missing = new List<string>();
         foreach (var packageId in packageIds)
         {
-            var findOptions = _comSession.Factory.CreateFindPackagesOptions();
-            findOptions.ResultLimit = 1;
-            var filter = _comSession.Factory.CreatePackageMatchFilter();
-            filter.Field = PackageMatchField.Id;
-            filter.Option = PackageFieldMatchOption.EqualsCaseInsensitive;
-            filter.Value = packageId;
-            findOptions.Filters.Add(filter);
-
-            var findResult = catalog.FindPackages(findOptions);
+            var findResult = FindWinGetPackages(catalog, PackageMatchField.Id, PackageFieldMatchOption.EqualsCaseInsensitive, packageId, limit: 1, useSelector: false);
             if (findResult.Status == FindPackagesResultStatus.Ok && findResult.Matches.Count == 0)
                 missing.Add(packageId);
         }
@@ -510,22 +489,13 @@ internal class WinGetDetectionService : IWinGetDetectionService
         return missing;
     }
 
-    // Only the winget source: a Microsoft Store match carries a Store id, which the install path takes through a
-    // different source than the winget id it gets from a search result.
+    // Only winget source: msstore search returns a Store id that uses a different install source path.
     private List<WinGetPackageMatch> SearchWinGetCatalog(string query)
     {
         if (!_comSession.IsReady() || ConnectToWinGetSource(_comSession.PackageManager, "WinGet search") is not { } catalog)
             return [];
 
-        var findOptions = _comSession.Factory.CreateFindPackagesOptions();
-        findOptions.ResultLimit = SearchResultLimit;
-        var selector = _comSession.Factory.CreatePackageMatchFilter();
-        selector.Field = PackageMatchField.CatalogDefault;
-        selector.Option = PackageFieldMatchOption.ContainsCaseInsensitive;
-        selector.Value = query;
-        findOptions.Selectors.Add(selector);
-
-        var findResult = catalog.FindPackages(findOptions);
+        var findResult = FindWinGetPackages(catalog, PackageMatchField.CatalogDefault, PackageFieldMatchOption.ContainsCaseInsensitive, query, SearchResultLimit, useSelector: true);
         if (findResult.Status != FindPackagesResultStatus.Ok)
         {
             _logService?.LogWarning($"WinGet search for '{query}' returned {findResult.Status}");
@@ -545,46 +515,19 @@ internal class WinGetDetectionService : IWinGetDetectionService
         return matches;
     }
 
-    private async Task<CatalogPackage?> FindPackageAsync(string packageId, CancellationToken cancellationToken)
+    private FindPackagesResult FindWinGetPackages(
+        PackageCatalog catalog, PackageMatchField field, PackageFieldMatchOption option, string value, uint limit, bool useSelector)
     {
-        if (!_comSession.IsReady())
-            return null;
-
-        return await Task.Run(() =>
-        {
-            try
-            {
-                var catalogs = _comSession.PackageManager.GetPackageCatalogs().ToArray();
-
-                foreach (var catalogRef in catalogs)
-                {
-                    var connectResult = catalogRef.Connect();
-                    if (connectResult.Status != ConnectResultStatus.Ok)
-                        continue;
-
-                    var findOptions = _comSession.Factory.CreateFindPackagesOptions();
-                    var filter = _comSession.Factory.CreatePackageMatchFilter();
-                    filter.Field = PackageMatchField.Id;
-                    filter.Option = PackageFieldMatchOption.EqualsCaseInsensitive;
-                    filter.Value = packageId;
-                    findOptions.Filters.Add(filter);
-
-                    var findResult = connectResult.PackageCatalog.FindPackages(findOptions);
-
-                    var match = findResult.Matches.ToArray().FirstOrDefault();
-                    if (match != null)
-                    {
-                        return match.CatalogPackage;
-                    }
-                }
-
-                return null;
-            }
-            catch (Exception ex)
-            {
-                _logService?.LogError($"Error finding package {packageId}: {ex.Message}");
-                return null;
-            }
-        }, cancellationToken).ConfigureAwait(false);
+        var findOptions = _comSession.Factory.CreateFindPackagesOptions();
+        findOptions.ResultLimit = limit;
+        var filter = _comSession.Factory.CreatePackageMatchFilter();
+        filter.Field = field;
+        filter.Option = option;
+        filter.Value = value;
+        if (useSelector)
+            findOptions.Selectors.Add(filter);
+        else
+            findOptions.Filters.Add(filter);
+        return catalog.FindPackages(findOptions);
     }
 }

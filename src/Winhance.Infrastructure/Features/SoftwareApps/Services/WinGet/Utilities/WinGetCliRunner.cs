@@ -46,26 +46,21 @@ internal static class WinGetCliRunner
         _ => null,
     };
 
-    // Bundled copy first (version-locked); system winget only when the bundled one is missing. System winget can be
-    // arbitrarily stale on machines with Store updates blocked, and newer flags (--disable-interactivity, winget
-    // 1.4) hard-exit on old versions.
-    public static string? GetWinGetExePath(IInteractiveUserService? interactiveUserService = null)
+    // Prefer bundled winget (version-locked); fall back to system winget.
+    public static string? GetWinGetExePath(IInteractiveUserService? interactiveUserService = null) =>
+        GetBundledWinGetExePath() ?? FindSystemWinGetPath(interactiveUserService);
+
+    public static bool IsSystemWinGetAvailable(IInteractiveUserService? interactiveUserService = null) =>
+        FindSystemWinGetPath(interactiveUserService) is not null;
+
+    private static string? FindSystemWinGetPath(IInteractiveUserService? interactiveUserService)
     {
-        var bundledPath = Path.Combine(AppContext.BaseDirectory, "winget-cli", "winget.exe");
-        if (File.Exists(bundledPath))
-            return bundledPath;
-
-        if (interactiveUserService != null && interactiveUserService.IsOtsElevation)
+        if (interactiveUserService?.IsOtsElevation == true)
         {
-            // Under OTS, the admin's PATH points at admin's WindowsApps. Resolve
-            // from the interactive user's profile instead.
-            var interactiveAppData = interactiveUserService.GetInteractiveUserFolderPath(
-                Environment.SpecialFolder.LocalApplicationData);
-            var interactiveWinGet = Path.Combine(interactiveAppData, "Microsoft", "WindowsApps", "winget.exe");
-            if (File.Exists(interactiveWinGet))
-                return interactiveWinGet;
-
-            return null;
+            var interactiveWinGet = Path.Combine(
+                interactiveUserService.GetInteractiveUserFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Microsoft", "WindowsApps", "winget.exe");
+            return File.Exists(interactiveWinGet) ? interactiveWinGet : null;
         }
 
         var pathDirs = Environment.GetEnvironmentVariable("PATH")?.Split(Path.PathSeparator) ?? Array.Empty<string>();
@@ -76,38 +71,10 @@ internal static class WinGetCliRunner
                 return candidate;
         }
 
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var windowsAppsPath = Path.Combine(localAppData, "Microsoft", "WindowsApps", "winget.exe");
-        if (File.Exists(windowsAppsPath))
-            return windowsAppsPath;
-
-        return null;
-    }
-
-    // Does NOT check the bundled path.
-    public static bool IsSystemWinGetAvailable(IInteractiveUserService? interactiveUserService = null)
-    {
-        // Under OTS, check the interactive user's WindowsApps (not admin's PATH)
-        if (interactiveUserService != null && interactiveUserService.IsOtsElevation)
-        {
-            var interactiveAppData = interactiveUserService.GetInteractiveUserFolderPath(
-                Environment.SpecialFolder.LocalApplicationData);
-            var interactiveWinGet = Path.Combine(interactiveAppData, "Microsoft", "WindowsApps", "winget.exe");
-            return File.Exists(interactiveWinGet);
-        }
-
-        var pathDirs = Environment.GetEnvironmentVariable("PATH")?.Split(Path.PathSeparator) ?? Array.Empty<string>();
-        foreach (var dir in pathDirs)
-        {
-            var candidate = Path.Combine(dir, "winget.exe");
-            if (File.Exists(candidate))
-                return true;
-        }
-
-        // WindowsApps (standard MSIX install location, may not be on PATH)
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var windowsAppsPath = Path.Combine(localAppData, "Microsoft", "WindowsApps", "winget.exe");
-        return File.Exists(windowsAppsPath);
+        var windowsAppsPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Microsoft", "WindowsApps", "winget.exe");
+        return File.Exists(windowsAppsPath) ? windowsAppsPath : null;
     }
 
     public static string? GetBundledWinGetExePath()

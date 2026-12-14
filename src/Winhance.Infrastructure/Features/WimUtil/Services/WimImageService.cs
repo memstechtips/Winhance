@@ -41,17 +41,11 @@ internal class WimImageService : IWimImageService
                 return null;
             }
 
-            var wimPath = _fileSystemService.CombinePath(sourcesPath, "install.wim");
-            if (_fileSystemService.FileExists(wimPath))
-            {
-                return await GetImageInfoAsync(wimPath, ImageFormat.Wim).ConfigureAwait(false);
-            }
+            if (await TryReadSourcesImageAsync(sourcesPath, ImageFormat.Wim).ConfigureAwait(false) is { } wim)
+                return wim;
 
-            var esdPath = _fileSystemService.CombinePath(sourcesPath, "install.esd");
-            if (_fileSystemService.FileExists(esdPath))
-            {
-                return await GetImageInfoAsync(esdPath, ImageFormat.Esd).ConfigureAwait(false);
-            }
+            if (await TryReadSourcesImageAsync(sourcesPath, ImageFormat.Esd).ConfigureAwait(false) is { } esd)
+                return esd;
 
             _logService.LogWarning("No install.wim or install.esd found");
             return null;
@@ -77,17 +71,8 @@ internal class WimImageService : IWimImageService
                 return new ImageDetectionResult();
             }
 
-            var wimPath = _fileSystemService.CombinePath(sourcesPath, "install.wim");
-            if (_fileSystemService.FileExists(wimPath))
-            {
-                wimInfo = await GetImageInfoAsync(wimPath, ImageFormat.Wim).ConfigureAwait(false);
-            }
-
-            var esdPath = _fileSystemService.CombinePath(sourcesPath, "install.esd");
-            if (_fileSystemService.FileExists(esdPath))
-            {
-                esdInfo = await GetImageInfoAsync(esdPath, ImageFormat.Esd).ConfigureAwait(false);
-            }
+            wimInfo = await TryReadSourcesImageAsync(sourcesPath, ImageFormat.Wim).ConfigureAwait(false);
+            esdInfo = await TryReadSourcesImageAsync(sourcesPath, ImageFormat.Esd).ConfigureAwait(false);
 
             var result = new ImageDetectionResult { WimInfo = wimInfo, EsdInfo = esdInfo };
 
@@ -219,11 +204,7 @@ internal class WimImageService : IWimImageService
 
             throw;
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             _logService.LogError($"Error converting image: {ex.Message}", ex);
 
@@ -296,11 +277,7 @@ internal class WimImageService : IWimImageService
             DeleteIncompleteFile(destinationPath);
             throw;
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             _logService.LogError($"Error exporting edition to staging WIM: {ex.Message}", ex);
             DeleteIncompleteFile(destinationPath);
@@ -359,11 +336,7 @@ internal class WimImageService : IWimImageService
             DeleteIncompleteFile(tempFile);
             throw;
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             _logService.LogError($"Error replacing image from staged WIM: {ex.Message}", ex);
             DeleteIncompleteFile(tempFile);
@@ -447,11 +420,7 @@ internal class WimImageService : IWimImageService
             DeleteIncompleteFile(tempFile);
             throw;
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             _logService.LogError($"Error removing editions: {ex.Message}", ex);
             DeleteIncompleteFile(tempFile);
@@ -644,6 +613,12 @@ internal class WimImageService : IWimImageService
         {
             _logService.LogWarning($"Could not delete incomplete file {path}: {ex.Message}");
         }
+    }
+
+    private async Task<ImageFormatInfo?> TryReadSourcesImageAsync(string sourcesPath, ImageFormat format)
+    {
+        var path = _fileSystemService.CombinePath(sourcesPath, $"install.{ExtensionOf(format)}");
+        return _fileSystemService.FileExists(path) ? await GetImageInfoAsync(path, format).ConfigureAwait(false) : null;
     }
 
     private async Task<ImageFormatInfo?> GetImageInfoAsync(string imagePath, ImageFormat format)

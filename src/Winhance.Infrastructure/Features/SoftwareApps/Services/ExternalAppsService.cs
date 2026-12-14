@@ -280,33 +280,7 @@ internal class ExternalAppsService(
                 return;
             }
 
-            var (installDir, forAllUsers) = located;
-
-            var exeFiles = fileSystemService.GetFiles(installDir, "*.exe", SearchOption.AllDirectories).ToList();
-            if (exeFiles.Count == 0)
-            {
-                logService.LogWarning($"No executables found for {item.Name}");
-                return;
-            }
-
-            // The shortcuts go where the files are: the shared Start menu for an everyone install.
-            var startMenuFolder = fileSystemService.CombinePath(
-                forAllUsers
-                    ? Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms)
-                    : interactiveUserService.GetInteractiveUserFolderPath(Environment.SpecialFolder.Programs),
-                item.Name);
-
-            fileSystemService.CreateDirectory(startMenuFolder);
-
-            foreach (var exePath in exeFiles)
-            {
-                var exeName = fileSystemService.GetFileNameWithoutExtension(exePath);
-                var shortcutPath = fileSystemService.CombinePath(startMenuFolder, $"{exeName}.lnk");
-
-                await CreateShortcutAsync(shortcutPath, exePath, fileSystemService.GetDirectoryName(exePath)!, item.Name).ConfigureAwait(false);
-            }
-
-            logService.LogInformation($"Created Start Menu folder {startMenuFolder} with {exeFiles.Count} shortcuts for {item.Name}");
+            await CreateStartMenuShortcutsInDirectoryAsync(item.Name, located.Directory, located.ForAllUsers, filterChoco: false).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -314,11 +288,9 @@ internal class ExternalAppsService(
         }
     }
 
-    private static bool IsChocoPortablePackage(string chocoPackageId)
-    {
-        return chocoPackageId.EndsWith(".portable", StringComparison.OrdinalIgnoreCase)
-            || chocoPackageId.Contains(".portable.", StringComparison.OrdinalIgnoreCase);
-    }
+    private static bool IsChocoPortablePackage(string chocoPackageId) =>
+        chocoPackageId.EndsWith(".portable", StringComparison.OrdinalIgnoreCase)
+        || chocoPackageId.Contains(".portable.", StringComparison.OrdinalIgnoreCase);
 
     private async Task CreateStartMenuShortcutForChocoPortableAppAsync(ItemDefinition item)
     {
@@ -331,35 +303,41 @@ internal class ExternalAppsService(
                 return;
             }
 
-            var exeFiles = fileSystemService.GetFiles(installDir, "*.exe", SearchOption.AllDirectories)
-                .Where(f => !fileSystemService.GetFileName(f).Equals("ChocolateyInstall.ps1", StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            if (exeFiles.Count == 0)
-            {
-                logService.LogWarning($"No executables found in Chocolatey package for {item.Name}");
-                return;
-            }
-
-            var startMenuFolder = fileSystemService.CombinePath(
-                interactiveUserService.GetInteractiveUserFolderPath(Environment.SpecialFolder.Programs),
-                item.Name);
-
-            fileSystemService.CreateDirectory(startMenuFolder);
-
-            foreach (var exePath in exeFiles)
-            {
-                var exeName = fileSystemService.GetFileNameWithoutExtension(exePath);
-                var shortcutPath = fileSystemService.CombinePath(startMenuFolder, $"{exeName}.lnk");
-                await CreateShortcutAsync(shortcutPath, exePath, fileSystemService.GetDirectoryName(exePath)!, item.Name).ConfigureAwait(false);
-            }
-
-            logService.LogInformation($"Created Start Menu folder with {exeFiles.Count} shortcuts for {item.Name} (Chocolatey portable)");
+            await CreateStartMenuShortcutsInDirectoryAsync(item.Name, installDir, forAllUsers: false, filterChoco: true).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             logService.LogWarning($"Error creating Start Menu shortcuts for Chocolatey package {item.Name}: {ex.Message}");
         }
+    }
+
+    private async Task CreateStartMenuShortcutsInDirectoryAsync(string appName, string installDir, bool forAllUsers, bool filterChoco)
+    {
+        var exeQuery = fileSystemService.GetFiles(installDir, "*.exe", SearchOption.AllDirectories).AsEnumerable();
+        if (filterChoco)
+            exeQuery = exeQuery.Where(f => !fileSystemService.GetFileName(f).Equals("ChocolateyInstall.ps1", StringComparison.OrdinalIgnoreCase));
+        var exeFiles = exeQuery.ToList();
+        if (exeFiles.Count == 0)
+        {
+            logService.LogWarning($"No executables found for {appName}");
+            return;
+        }
+
+        // Put shared-install shortcuts in CommonPrograms; per-user installs go into user Programs.
+        var programsRoot = forAllUsers
+            ? Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms)
+            : interactiveUserService.GetInteractiveUserFolderPath(Environment.SpecialFolder.Programs);
+        var startMenuFolder = fileSystemService.CombinePath(programsRoot, appName);
+        fileSystemService.CreateDirectory(startMenuFolder);
+
+        foreach (var exePath in exeFiles)
+        {
+            var exeName = fileSystemService.GetFileNameWithoutExtension(exePath);
+            var shortcutPath = fileSystemService.CombinePath(startMenuFolder, $"{exeName}.lnk");
+            await CreateShortcutAsync(shortcutPath, exePath, fileSystemService.GetDirectoryName(exePath)!, appName).ConfigureAwait(false);
+        }
+
+        logService.LogInformation($"Created Start Menu folder {startMenuFolder} with {exeFiles.Count} shortcuts for {appName}");
     }
 
     private string? FindChocoPackageDirectory(string chocoPackageId)

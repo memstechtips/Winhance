@@ -26,91 +26,30 @@ internal class BloatRemovalService(
         IProgress<TaskProgressDetail>? progress = null,
         CancellationToken ct = default)
     {
+        var label = $"dedicated script for '{app.Name}'";
         try
         {
             var scriptPath = fileSystemService.CombinePath(ScriptPaths.ScriptsDirectory, app.RemovalScriptFileName!);
             var scriptContent = app.RemovalScript!();
             var viaStdin = KeepRemovedModeStore.Read(registry, fileSystemService) == KeepRemovedMode.Winhance;
-
             if (!viaStdin)
             {
                 fileSystemService.CreateDirectory(ScriptPaths.ScriptsDirectory);
                 await fileSystemService.WriteAllTextAsync(scriptPath, scriptContent, ct).ConfigureAwait(false);
             }
 
-            var startTime = DateTime.Now;
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = viaStdin
-                    ? "Command: powershell.exe -ExecutionPolicy Bypass -NoProfile -EncodedCommand (script on stdin)"
-                    : $"Command: powershell.exe -ExecutionPolicy Bypass -NoProfile -File \"{scriptPath}\""
-            });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"Start Time: \"{startTime:yyyy/MM/dd HH:mm:ss}\""
-            });
-            progress?.Report(new TaskProgressDetail { TerminalOutput = "---" });
-
-            logService.LogInformation($"Executing dedicated removal script for '{app.Name}' {(viaStdin ? "in memory" : $"from {scriptPath}")}...");
-            if (viaStdin)
-                await powerShellRunner.RunScriptFromStdinAsync(scriptContent, progress, ct).ConfigureAwait(false);
-            else
-                await powerShellRunner.RunScriptFileAsync(scriptPath, progress: progress, ct: ct).ConfigureAwait(false);
-            logService.LogInformation($"Dedicated removal script for '{app.Name}' completed successfully");
-
-            var endTime = DateTime.Now;
-            progress?.Report(new TaskProgressDetail { TerminalOutput = "---" });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"End Time: \"{endTime:yyyy/MM/dd HH:mm:ss}\""
-            });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = "Process return value: \"0\" (0x00000000)"
-            });
-
-            return RemovalOutcome.Success;
-        }
-        catch (OperationCanceledException)
-        {
-            logService.LogInformation($"Dedicated script execution for '{app.Name}' was cancelled");
-            return RemovalOutcome.Failed;
-        }
-        catch (ExecutionPolicyException ex)
-        {
-            var endTime = DateTime.Now;
-            progress?.Report(new TaskProgressDetail { TerminalOutput = "---" });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"End Time: \"{endTime:yyyy/MM/dd HH:mm:ss}\""
-            });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = "Execution policy blocked script — removal deferred to scheduled task"
-            });
-
-            logService.LogWarning($"Execution policy blocked dedicated script for '{app.Name}', deferring to scheduled task: {ex.Message}");
-            return RemovalOutcome.DeferredToScheduledTask;
-        }
-        catch (InvalidOperationException ex)
-        {
-            var endTime = DateTime.Now;
-            progress?.Report(new TaskProgressDetail { TerminalOutput = "---" });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"End Time: \"{endTime:yyyy/MM/dd HH:mm:ss}\""
-            });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"Process return value: \"{ex.Message}\""
-            });
-
-            logService.LogWarning($"Dedicated script for '{app.Name}' completed with warnings: {ex.Message}");
-            return RemovalOutcome.Success;
+            return await ExecuteScriptWithProgressAsync(
+                scriptContent, scriptPath, viaStdin, progress, ct,
+                startLog: $"Executing dedicated removal script for '{app.Name}' {(viaStdin ? "in memory" : $"from {scriptPath}")}...",
+                successLog: $"Dedicated removal script for '{app.Name}' completed successfully",
+                cancelLog: $"Dedicated script execution for '{app.Name}' was cancelled",
+                policyLogPrefix: $"Execution policy blocked {label}, deferring to scheduled task",
+                warningLogPrefix: $"Dedicated script for '{app.Name}' completed with warnings",
+                onWarning: _ => RemovalOutcome.Success).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            logService.LogError($"Error executing dedicated script for '{app.Name}': {ex.Message}", ex);
+            logService.LogError($"Error executing {label}: {ex.Message}", ex);
             return RemovalOutcome.Failed;
         }
     }
@@ -123,9 +62,7 @@ internal class BloatRemovalService(
         try
         {
             var (packages, capabilities, optionalFeatures, specialApps) = CategorizeApps(apps);
-
-            bool hasItems = packages.Count > 0 || capabilities.Count > 0 || optionalFeatures.Count > 0 || specialApps.Count > 0;
-            if (!hasItems)
+            if (packages.Count + capabilities.Count + optionalFeatures.Count + specialApps.Count == 0)
             {
                 logService.LogInformation("No items to process in BloatRemoval");
                 return RemovalOutcome.Success;
@@ -133,87 +70,86 @@ internal class BloatRemovalService(
 
             var viaStdin = KeepRemovedModeStore.Read(registry, fileSystemService) == KeepRemovedMode.Winhance;
             var scriptPath = fileSystemService.CombinePath(ScriptPaths.ScriptsDirectory, BloatScriptFileName);
-
             var scriptContent = viaStdin
                 ? GenerateScriptContent(packages, capabilities, optionalFeatures, specialApps)
                 : await WriteBloatScriptAsync(scriptPath, packages, capabilities, optionalFeatures, specialApps, ct).ConfigureAwait(false);
 
-            var startTime = DateTime.Now;
+            return await ExecuteScriptWithProgressAsync(
+                scriptContent, scriptPath, viaStdin, progress, ct,
+                startLog: $"Executing BloatRemoval script {(viaStdin ? "in memory" : $"from {scriptPath}")} ({packages.Count} packages, {capabilities.Count} capabilities, {optionalFeatures.Count} features, {specialApps.Count} special)...",
+                successLog: "BloatRemoval script completed successfully",
+                cancelLog: "BloatRemoval script execution was cancelled",
+                policyLogPrefix: "Execution policy blocked BloatRemoval script, deferring to scheduled task",
+                warningLogPrefix: "BloatRemoval script completed with warnings",
+                onWarning: ex => ex.Message.Contains("App removal incomplete", StringComparison.OrdinalIgnoreCase)
+                    || apps.Any(a => PhotosRemovalScript.Includes(a.AppxPackageName ?? []) || CopilotRemovalScript.Includes(a.AppxPackageName ?? []))
+                    ? RemovalOutcome.Failed : RemovalOutcome.Success).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logService.LogError($"Error executing BloatRemoval script: {ex.Message}", ex);
+            return RemovalOutcome.Failed;
+        }
+    }
+
+    private async Task<RemovalOutcome> ExecuteScriptWithProgressAsync(
+        string scriptContent,
+        string scriptPath,
+        bool viaStdin,
+        IProgress<TaskProgressDetail>? progress,
+        CancellationToken ct,
+        string startLog,
+        string successLog,
+        string cancelLog,
+        string policyLogPrefix,
+        string warningLogPrefix,
+        Func<InvalidOperationException, RemovalOutcome> onWarning)
+    {
+        static void ReportFooter(IProgress<TaskProgressDetail>? p, string statusLine)
+        {
+            if (p is null) return;
+            p.Report(new TaskProgressDetail { TerminalOutput = "---" });
+            p.Report(new TaskProgressDetail { TerminalOutput = $"End Time: \"{DateTime.Now:yyyy/MM/dd HH:mm:ss}\"" });
+            p.Report(new TaskProgressDetail { TerminalOutput = statusLine });
+        }
+
+        try
+        {
             progress?.Report(new TaskProgressDetail
             {
                 TerminalOutput = viaStdin
                     ? "Command: powershell.exe -ExecutionPolicy Bypass -NoProfile -EncodedCommand (script on stdin)"
                     : $"Command: powershell.exe -ExecutionPolicy Bypass -NoProfile -File \"{scriptPath}\""
             });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"Start Time: \"{startTime:yyyy/MM/dd HH:mm:ss}\""
-            });
+            progress?.Report(new TaskProgressDetail { TerminalOutput = $"Start Time: \"{DateTime.Now:yyyy/MM/dd HH:mm:ss}\"" });
             progress?.Report(new TaskProgressDetail { TerminalOutput = "---" });
 
-            logService.LogInformation($"Executing BloatRemoval script {(viaStdin ? "in memory" : $"from {scriptPath}")} ({packages.Count} packages, {capabilities.Count} capabilities, {optionalFeatures.Count} features, {specialApps.Count} special)...");
+            logService.LogInformation(startLog);
             if (viaStdin)
                 await powerShellRunner.RunScriptFromStdinAsync(scriptContent, progress, ct).ConfigureAwait(false);
             else
                 await powerShellRunner.RunScriptFileAsync(scriptPath, progress: progress, ct: ct).ConfigureAwait(false);
-            logService.LogInformation("BloatRemoval script completed successfully");
+            logService.LogInformation(successLog);
 
-            var endTime = DateTime.Now;
-            progress?.Report(new TaskProgressDetail { TerminalOutput = "---" });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"End Time: \"{endTime:yyyy/MM/dd HH:mm:ss}\""
-            });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = "Process return value: \"0\" (0x00000000)"
-            });
-
+            ReportFooter(progress, "Process return value: \"0\" (0x00000000)");
             return RemovalOutcome.Success;
         }
         catch (OperationCanceledException)
         {
-            logService.LogInformation("BloatRemoval script execution was cancelled");
+            logService.LogInformation(cancelLog);
             return RemovalOutcome.Failed;
         }
         catch (ExecutionPolicyException ex)
         {
-            var endTime = DateTime.Now;
-            progress?.Report(new TaskProgressDetail { TerminalOutput = "---" });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"End Time: \"{endTime:yyyy/MM/dd HH:mm:ss}\""
-            });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = "Execution policy blocked script — removal deferred to scheduled task"
-            });
-
-            logService.LogWarning($"Execution policy blocked BloatRemoval script, deferring to scheduled task: {ex.Message}");
+            ReportFooter(progress, "Execution policy blocked script - removal deferred to scheduled task");
+            logService.LogWarning($"{policyLogPrefix}: {ex.Message}");
             return RemovalOutcome.DeferredToScheduledTask;
         }
         catch (InvalidOperationException ex)
         {
-            var endTime = DateTime.Now;
-            progress?.Report(new TaskProgressDetail { TerminalOutput = "---" });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"End Time: \"{endTime:yyyy/MM/dd HH:mm:ss}\""
-            });
-            progress?.Report(new TaskProgressDetail
-            {
-                TerminalOutput = $"Process return value: \"{ex.Message}\""
-            });
-
-            logService.LogWarning($"BloatRemoval script completed with warnings: {ex.Message}");
-            return ex.Message.Contains("App removal incomplete", StringComparison.OrdinalIgnoreCase)
-                || apps.Any(app => PhotosRemovalScript.Includes(app.AppxPackageName ?? []) || CopilotRemovalScript.Includes(app.AppxPackageName ?? []))
-                ? RemovalOutcome.Failed : RemovalOutcome.Success;
-        }
-        catch (Exception ex)
-        {
-            logService.LogError($"Error executing BloatRemoval script: {ex.Message}", ex);
-            return RemovalOutcome.Failed;
+            ReportFooter(progress, $"Process return value: \"{ex.Message}\"");
+            logService.LogWarning($"{warningLogPrefix}: {ex.Message}");
+            return onWarning(ex);
         }
     }
 
@@ -263,15 +199,7 @@ internal class BloatRemovalService(
             }
 
             var scriptContent = await fileSystemService.ReadAllTextAsync(scriptPath).ConfigureAwait(false);
-            var script = new RemovalScript
-            {
-                Name = taskName,
-                Content = scriptContent,
-                TargetScheduledTaskName = taskName,
-                RunOnStartup = app.RemovalScriptRunsAtStartup,
-                ActualScriptPath = scriptPath
-            };
-            await scheduledTaskService.RegisterScheduledTaskAsync(script).ConfigureAwait(false);
+            await RegisterRemovalTaskAsync(taskName, scriptContent, scriptPath, app.RemovalScriptRunsAtStartup).ConfigureAwait(false);
             logService.LogInformation($"Registered scheduled task for: {taskName}");
         }
 
@@ -279,15 +207,7 @@ internal class BloatRemovalService(
         if (fileSystemService.FileExists(bloatScriptPath))
         {
             var bloatContent = await fileSystemService.ReadAllTextAsync(bloatScriptPath).ConfigureAwait(false);
-            var bloatScript = new RemovalScript
-            {
-                Name = BloatRemovalScriptGenerator.ScriptName,
-                Content = bloatContent,
-                TargetScheduledTaskName = BloatRemovalScriptGenerator.ScriptName,
-                RunOnStartup = false,
-                ActualScriptPath = bloatScriptPath
-            };
-            await scheduledTaskService.RegisterScheduledTaskAsync(bloatScript).ConfigureAwait(false);
+            await RegisterRemovalTaskAsync(BloatRemovalScriptGenerator.ScriptName, bloatContent, bloatScriptPath, runOnStartup: false).ConfigureAwait(false);
             logService.LogInformation($"Registered scheduled task for: {BloatRemovalScriptGenerator.ScriptName}");
         }
     }
@@ -334,16 +254,7 @@ internal class BloatRemovalService(
                 else
                 {
                     await fileSystemService.WriteAllTextAsync(scriptPath, updatedContent).ConfigureAwait(false);
-
-                    var script = new RemovalScript
-                    {
-                        Name = BloatRemovalScriptGenerator.ScriptName,
-                        Content = updatedContent,
-                        TargetScheduledTaskName = BloatRemovalScriptGenerator.ScriptName,
-                        RunOnStartup = false,
-                        ActualScriptPath = scriptPath
-                    };
-                    await scheduledTaskService.RegisterScheduledTaskAsync(script).ConfigureAwait(false);
+                    await RegisterRemovalTaskAsync(BloatRemovalScriptGenerator.ScriptName, updatedContent, scriptPath, runOnStartup: false).ConfigureAwait(false);
                 }
 
                 return true;
@@ -357,6 +268,16 @@ internal class BloatRemovalService(
             return false;
         }
     }
+
+    private Task RegisterRemovalTaskAsync(string taskName, string content, string scriptPath, bool runOnStartup) =>
+        scheduledTaskService.RegisterScheduledTaskAsync(new RemovalScript
+        {
+            Name = taskName,
+            Content = content,
+            TargetScheduledTaskName = taskName,
+            RunOnStartup = runOnStartup,
+            ActualScriptPath = scriptPath
+        });
 
     private async Task CleanupBloatRemovalArtifactsAsync()
     {

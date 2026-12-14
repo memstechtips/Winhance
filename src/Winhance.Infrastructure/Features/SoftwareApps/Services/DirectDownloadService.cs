@@ -65,37 +65,8 @@ internal class DirectDownloadService : IDirectDownloadService
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            var downloadUrl = await ResolveDownloadUrlAsync(item, GetCurrentArchitecture(), cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(downloadUrl))
-            {
-                progress?.Report(new TaskProgressDetail
-                {
-                    Progress = 0,
-                    StatusText = _localization.GetString("Progress_FailedResolveUrl", item.Name),
-                    IsActive = false
-                });
-                return false;
-            }
-
-            _logService?.LogInformation($"Resolved download URL: {downloadUrl}");
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 10,
-                StatusText = _localization.GetString("Progress_Downloading", item.Name),
-                TerminalOutput = "Starting download...",
-                IsActive = true
-            });
-
-            var downloadedFile = await DownloadFileAsync(downloadUrl, tempPath, item.Name, progress, cancellationToken).ConfigureAwait(false);
-
-            if (string.IsNullOrEmpty(downloadedFile) && !string.IsNullOrEmpty(item.ExternalApp?.FallbackDownloadUrl))
-            {
-                _logService?.LogInformation($"Primary download failed for {item.Name}, trying fallback URL: {item.ExternalApp.FallbackDownloadUrl}");
-                downloadedFile = await DownloadFileAsync(item.ExternalApp.FallbackDownloadUrl, tempPath, item.Name, progress, cancellationToken).ConfigureAwait(false);
-            }
+            var downloadedFile = await DownloadWithFallbackAsync(
+                item, GetCurrentArchitecture(), tempPath, progress, reportPrepare: true, cancellationToken).ConfigureAwait(false);
 
             if (string.IsNullOrEmpty(downloadedFile))
             {
@@ -164,12 +135,6 @@ internal class DirectDownloadService : IDirectDownloadService
             });
             return false;
         }
-        finally
-        {
-            // Leave temp files in place — the Windows Installer service may still
-            // reference the MSI source after msiexec.exe returns, and the OS will
-            // clean up %TEMP% on its own schedule.
-        }
     }
 
     public async Task<string?> DownloadAsync(
@@ -181,26 +146,60 @@ internal class DirectDownloadService : IDirectDownloadService
     {
         try
         {
-            var downloadUrl = await ResolveDownloadUrlAsync(item, architecture, cancellationToken).ConfigureAwait(false);
-            var downloadedFile = await DownloadFileAsync(downloadUrl, destinationFolder, item.Name, progress, cancellationToken).ConfigureAwait(false);
-
-            if (downloadedFile == null && !string.IsNullOrEmpty(item.ExternalApp?.FallbackDownloadUrl))
-            {
-                _logService?.LogInformation($"Primary download failed for {item.Name}, trying fallback URL: {item.ExternalApp.FallbackDownloadUrl}");
-                downloadedFile = await DownloadFileAsync(item.ExternalApp.FallbackDownloadUrl, destinationFolder, item.Name, progress, cancellationToken).ConfigureAwait(false);
-            }
-
-            return downloadedFile;
+            return await DownloadWithFallbackAsync(
+                item, architecture, destinationFolder, progress, reportPrepare: false, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logService?.LogWarning($"Could not download {item.Name} for {architecture}: {ex.Message}");
             return null;
         }
+    }
+
+    private async Task<string?> DownloadWithFallbackAsync(
+        ItemDefinition item,
+        string architecture,
+        string destinationFolder,
+        IProgress<TaskProgressDetail>? progress,
+        bool reportPrepare,
+        CancellationToken cancellationToken)
+    {
+        var downloadUrl = await ResolveDownloadUrlAsync(item, architecture, cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(downloadUrl))
+        {
+            if (reportPrepare)
+            {
+                progress?.Report(new TaskProgressDetail
+                {
+                    Progress = 0,
+                    StatusText = _localization.GetString("Progress_FailedResolveUrl", item.Name),
+                    IsActive = false
+                });
+            }
+            return null;
+        }
+
+        if (reportPrepare)
+        {
+            _logService?.LogInformation($"Resolved download URL: {downloadUrl}");
+            cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(new TaskProgressDetail
+            {
+                Progress = 10,
+                StatusText = _localization.GetString("Progress_Downloading", item.Name),
+                TerminalOutput = "Starting download...",
+                IsActive = true
+            });
+        }
+
+        var downloadedFile = await DownloadFileAsync(downloadUrl, destinationFolder, item.Name, progress, cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(downloadedFile) && !string.IsNullOrEmpty(item.ExternalApp?.FallbackDownloadUrl))
+        {
+            _logService?.LogInformation($"Primary download failed for {item.Name}, trying fallback URL: {item.ExternalApp.FallbackDownloadUrl}");
+            downloadedFile = await DownloadFileAsync(item.ExternalApp.FallbackDownloadUrl, destinationFolder, item.Name, progress, cancellationToken).ConfigureAwait(false);
+        }
+
+        return downloadedFile;
     }
 
     public async Task<bool> InstallFileAsync(
@@ -263,9 +262,7 @@ internal class DirectDownloadService : IDirectDownloadService
     {
         _logService?.LogInformation($"Resolving GitHub release URL from: {githubUrl}");
 
-        var apiUrl = githubUrl
-            .Replace("github.com", "api.github.com/repos")
-            .Replace("/releases/latest", "/releases/latest");
+        var apiUrl = githubUrl.Replace("github.com", "api.github.com/repos");
 
         using var apiRequest = new HttpRequestMessage(HttpMethod.Get, apiUrl);
         apiRequest.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
