@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "更新",
   "SoftwareApps_Button_UpdateSelected": "選択した項目を更新",
   "SoftwareApps_ShowUpdatesOnly": "更新があるアプリのみ表示",
+  "SoftwareApps_ShowIgnoredUpdates": "無視された更新があるアプリを表示",
+  "SoftwareApps_Group_IgnoredUpdates": "無視された更新",
   "SoftwareApps_ExportList": "リストを CSV としてエクスポート",
   "SoftwareApps_ExportList_DialogTitle": "アプリ一覧のエクスポート",
   "SoftwareApps_ExportSelected": "選択した項目を CSV としてエクスポート",

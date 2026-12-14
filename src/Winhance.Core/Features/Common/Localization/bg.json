@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Актуализация",
   "SoftwareApps_Button_UpdateSelected": "Актуализиране на избраните елементи",
   "SoftwareApps_ShowUpdatesOnly": "Показване само на приложения с актуализации",
+  "SoftwareApps_ShowIgnoredUpdates": "Показване на приложения с игнорирани актуализации",
+  "SoftwareApps_Group_IgnoredUpdates": "Игнорирани актуализации",
   "SoftwareApps_ExportList": "Експортиране на списък като CSV",
   "SoftwareApps_ExportList_DialogTitle": "Експортиране на списък с приложения",
   "SoftwareApps_ExportSelected": "Експортиране на избраните като CSV",

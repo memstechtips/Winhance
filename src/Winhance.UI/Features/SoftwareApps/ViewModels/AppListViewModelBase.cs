@@ -248,9 +248,19 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
     // behind the loader and jump when the status check re-sorts them installed first.
     protected void RebuildGroups()
     {
-        IReadOnlyList<AppCategory> rebuilt = !IsInitialized ? [] : BuildGroups();
+        IReadOnlyList<AppCategory> rebuilt = !IsInitialized
+            ? []
+            : Filter == AppFilter.IgnoredUpdates ? BuildIgnoredUpdatesGroups() : BuildGroups();
         if (!AppCategory.SameLayout(Groups, rebuilt))
             Groups = rebuilt;
+    }
+
+    private IReadOnlyList<AppCategory> BuildIgnoredUpdatesGroups()
+    {
+        var ignored = ItemsView.Cast<AppItemViewModel>().ToList();
+        return ignored.Count == 0
+            ? []
+            : [new AppCategory("IgnoredUpdates", _localizationService.GetString("SoftwareApps_Group_IgnoredUpdates"), Icon.Prohibited, ignored)];
     }
 
     protected bool FilterItem(object obj)
@@ -261,6 +271,7 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
             {
                 AppFilter.Installed => app.IsInstalled,
                 AppFilter.UpdatesAvailable => app.HasUpdate,
+                AppFilter.IgnoredUpdates => app.IsUpdateIgnored,
                 _ => true,
             };
             return passesFilter && MatchesSearch(app);

@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Оновлення",
   "SoftwareApps_Button_UpdateSelected": "Оновити вибрані елементи",
   "SoftwareApps_ShowUpdatesOnly": "Показувати лише програми з оновленнями",
+  "SoftwareApps_ShowIgnoredUpdates": "Показувати програми з ігнорованими оновленнями",
+  "SoftwareApps_Group_IgnoredUpdates": "Ігноровані оновлення",
   "SoftwareApps_ExportList": "Експортувати список у CSV",
   "SoftwareApps_ExportList_DialogTitle": "Експорт списку програм",
   "SoftwareApps_ExportSelected": "Експортувати вибрані у CSV",

@@ -440,10 +440,10 @@ public sealed partial class AppTabView : UserControl
 
     private void App_RightTapped(object sender, RightTappedRoutedEventArgs e)
     {
-        if (e.OriginalSource is not FrameworkElement { DataContext: AppItemViewModel app } target
-            || TabViewModel is not { } tabViewModel)
+        if (FindTappedApp(e.OriginalSource) is not { } hit || TabViewModel is not { } tabViewModel)
             return;
 
+        var (target, app) = hit;
         var menu = new MenuFlyout();
         if (tabViewModel is ExternalAppsViewModel external && ParentViewModel is not null)
         {
@@ -464,6 +464,25 @@ public sealed partial class AppTabView : UserControl
 
         menu.ShowAt(target, e.GetPosition(target));
         e.Handled = true;
+    }
+
+    // Compact view rows live inside an ItemsRepeater whose DataContext stays the parent AppSectionLine,
+    // so each row stamps its AppItemViewModel on Tag and right-taps walk up from child elements to find either.
+    private (FrameworkElement Target, AppItemViewModel App)? FindTappedApp(object? originalSource)
+    {
+        for (var current = originalSource as DependencyObject;
+             current is not null && !ReferenceEquals(current, TabContent);
+             current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current))
+        {
+            if (current is FrameworkElement fe)
+            {
+                if (fe.DataContext is AppItemViewModel dataApp)
+                    return (fe, dataApp);
+                if (fe.Tag is AppItemViewModel tagApp)
+                    return (fe, tagApp);
+            }
+        }
+        return null;
     }
 
     private static MenuFlyoutItem CreateIgnoreUpdatesMenuItem(AppItemViewModel app, System.Windows.Input.ICommand command) => new()

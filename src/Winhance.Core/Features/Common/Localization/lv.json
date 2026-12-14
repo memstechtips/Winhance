@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Atjauninājums",
   "SoftwareApps_Button_UpdateSelected": "Atjaunināt atlasītos vienumus",
   "SoftwareApps_ShowUpdatesOnly": "Rādīt tikai programmas ar atjauninājumiem",
+  "SoftwareApps_ShowIgnoredUpdates": "Rādīt programmas ar ignorētiem atjauninājumiem",
+  "SoftwareApps_Group_IgnoredUpdates": "Ignorētie atjauninājumi",
   "SoftwareApps_ExportList": "Eksportēt sarakstu kā CSV",
   "SoftwareApps_ExportList_DialogTitle": "Eksportēt programmu sarakstu",
   "SoftwareApps_ExportSelected": "Eksportēt atlasītos kā CSV",

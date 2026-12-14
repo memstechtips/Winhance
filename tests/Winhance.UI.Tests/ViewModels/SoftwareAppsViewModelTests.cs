@@ -1228,6 +1228,31 @@ public class SoftwareAppsViewModelTests
     }
 
     [Fact]
+    public void SetFilter_WithIgnoredUpdates_FiltersBothTabsDoesNotSaveAndResetsInBuilderMode()
+    {
+        var sut = CreateSut();
+        sut.SetFilter(AppFilter.Installed);
+        sut.SelectWindowsAppsTab();
+
+        sut.SetFilter(AppFilter.IgnoredUpdates);
+
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.IgnoredUpdates);
+        sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.IgnoredUpdates);
+        sut.IsFilterIgnoredUpdates.Should().BeTrue();
+        _userPreferencesService.Verify(u => u.SetPreferenceAsync(UserPreferenceKeys.SoftwareAppsFilter, "IgnoredUpdates"), Times.Never);
+
+        sut.SelectExternalAppsTab();
+        sut.IsFilterIgnoredUpdates.Should().BeTrue();
+
+        GivenBuilder(BuilderTarget.Config);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.Installed);
+        sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.Installed);
+        sut.IsFilterInstalled.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task InitializeExternalAppsAsync_WithASavedFilter_RestoresItOnBothTabs()
     {
         _userPreferencesService.Setup(u => u.GetPreference(UserPreferenceKeys.SoftwareAppsFilter, It.IsAny<string>()))

@@ -740,7 +740,7 @@
                                 <!-- One row for both tabs: Windows apps carry the instability warning and external apps the website link, never
                                      both, so they share the trailing column. -->
                                 <DataTemplate x:DataType="vm:AppItemViewModel">
-                                    <Border Background="Transparent" ToolTipService.ToolTip="{x:Bind NoPackageTooltip, Mode=OneWay}">
+                                    <Border Background="Transparent" Tag="{x:Bind}" ToolTipService.ToolTip="{x:Bind NoPackageTooltip, Mode=OneWay}">
                                         <CheckBox IsChecked="{x:Bind IsSelected, Mode=TwoWay}" MinWidth="0" Padding="4,3" FontSize="16"
                                                   IsEnabled="{x:Bind IsSelectable, Mode=OneWay}"
                                                   AutomationProperties.Name="{x:Bind Name}">

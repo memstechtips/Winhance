@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Naujinimas",
   "SoftwareApps_Button_UpdateSelected": "Atnaujinti pasirinktus elementus",
   "SoftwareApps_ShowUpdatesOnly": "Rodyti tik programėles su naujinimais",
+  "SoftwareApps_ShowIgnoredUpdates": "Rodyti programėles su ignoruojamais atnaujinimais",
+  "SoftwareApps_Group_IgnoredUpdates": "Ignoruojami atnaujinimai",
   "SoftwareApps_ExportList": "Eksportuoti sąrašą kaip CSV",
   "SoftwareApps_ExportList_DialogTitle": "Eksportuoti programų sąrašą",
   "SoftwareApps_ExportSelected": "Eksportuoti pasirinktus kaip CSV",

@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Opdatering",
   "SoftwareApps_Button_UpdateSelected": "Opdater valgte elementer",
   "SoftwareApps_ShowUpdatesOnly": "Vis kun apps med opdateringer",
+  "SoftwareApps_ShowIgnoredUpdates": "Vis apps med ignorerede opdateringer",
+  "SoftwareApps_Group_IgnoredUpdates": "Ignorerede opdateringer",
   "SoftwareApps_ExportList": "Eksporter liste som CSV",
   "SoftwareApps_ExportList_DialogTitle": "Eksporter appliste",
   "SoftwareApps_ExportSelected": "Eksporter valgte som CSV",

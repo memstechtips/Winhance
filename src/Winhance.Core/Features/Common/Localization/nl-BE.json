@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Update",
   "SoftwareApps_Button_UpdateSelected": "Geselecteerde Items Bijwerken",
   "SoftwareApps_ShowUpdatesOnly": "Alleen apps met updates weergeven",
+  "SoftwareApps_ShowIgnoredUpdates": "Apps met genegeerde updates weergeven",
+  "SoftwareApps_Group_IgnoredUpdates": "Genegeerde updates",
   "SoftwareApps_ExportList": "Lijst exporteren als CSV",
   "SoftwareApps_ExportList_DialogTitle": "Applijst exporteren",
   "SoftwareApps_ExportSelected": "Geselecteerde exporteren als CSV",

@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Cập nhật",
   "SoftwareApps_Button_UpdateSelected": "Cập nhật các mục đã chọn",
   "SoftwareApps_ShowUpdatesOnly": "Chỉ hiển thị ứng dụng có bản cập nhật",
+  "SoftwareApps_ShowIgnoredUpdates": "Hiển thị ứng dụng có bản cập nhật bị bỏ qua",
+  "SoftwareApps_Group_IgnoredUpdates": "Cập nhật bị bỏ qua",
   "SoftwareApps_ExportList": "Xuất danh sách ra tệp CSV",
   "SoftwareApps_ExportList_DialogTitle": "Xuất danh sách ứng dụng",
   "SoftwareApps_ExportSelected": "Xuất các mục đã chọn ra tệp CSV",

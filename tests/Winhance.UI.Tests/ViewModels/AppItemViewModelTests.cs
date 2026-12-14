@@ -868,6 +868,30 @@ public class AppItemViewModelTests
     }
 
     [Fact]
+    public void CanToggleIgnoreUpdates_ForCapabilityAndOptionalFeature_IsFalse()
+    {
+        var capability = CreateViewModel(new ItemDefinition
+        {
+            Id = "cap",
+            Name = "OpenSSH Client",
+            Description = "",
+            CapabilityName = "OpenSSH.Client~~~~0.0.1.0",
+            IsInstalled = true,
+        });
+        var feature = CreateViewModel(new ItemDefinition
+        {
+            Id = "feature",
+            Name = "Hyper-V",
+            Description = "",
+            OptionalFeatureName = "Microsoft-Hyper-V",
+            IsInstalled = true,
+        });
+
+        capability.CanToggleIgnoreUpdates.Should().BeFalse();
+        feature.CanToggleIgnoreUpdates.Should().BeFalse();
+    }
+
+    [Fact]
     public void StoreCliUpdate_WithoutAvailableVersion_UsesLatestLabelAndTooltip()
     {
         _mockLocalization

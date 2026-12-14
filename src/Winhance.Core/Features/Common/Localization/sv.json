@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Uppdatering",
   "SoftwareApps_Button_UpdateSelected": "Uppdatera valda objekt",
   "SoftwareApps_ShowUpdatesOnly": "Visa bara appar med uppdateringar",
+  "SoftwareApps_ShowIgnoredUpdates": "Visa appar med ignorerade uppdateringar",
+  "SoftwareApps_Group_IgnoredUpdates": "Ignorerade uppdateringar",
   "SoftwareApps_ExportList": "Exportera listan som CSV",
   "SoftwareApps_ExportList_DialogTitle": "Exportera applista",
   "SoftwareApps_ExportSelected": "Exportera valda som CSV",

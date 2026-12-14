@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Frissítés",
   "SoftwareApps_Button_UpdateSelected": "Kiválasztott elemek frissítése",
   "SoftwareApps_ShowUpdatesOnly": "Csak a frissíthető alkalmazások megjelenítése",
+  "SoftwareApps_ShowIgnoredUpdates": "Mellőzött frissítésű alkalmazások megjelenítése",
+  "SoftwareApps_Group_IgnoredUpdates": "Mellőzött frissítések",
   "SoftwareApps_ExportList": "Lista exportálása CSV-ként",
   "SoftwareApps_ExportList_DialogTitle": "Alkalmazáslista exportálása",
   "SoftwareApps_ExportSelected": "Kiválasztottak exportálása CSV-ként",

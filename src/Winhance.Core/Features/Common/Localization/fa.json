@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "به‌روزرسانی",
   "SoftwareApps_Button_UpdateSelected": "به‌روزرسانی موارد انتخاب شده",
   "SoftwareApps_ShowUpdatesOnly": "نمایش فقط برنامه‌های دارای به‌روزرسانی",
+  "SoftwareApps_ShowIgnoredUpdates": "نمایش برنامه‌های با به‌روزرسانی‌های نادیده‌گرفته‌شده",
+  "SoftwareApps_Group_IgnoredUpdates": "به‌روزرسانی‌های نادیده‌گرفته‌شده",
   "SoftwareApps_ExportList": "صادر کردن فهرست به صورت CSV",
   "SoftwareApps_ExportList_DialogTitle": "صادر کردن فهرست برنامه‌ها",
   "SoftwareApps_ExportSelected": "صادر کردن موارد انتخاب شده به صورت CSV",

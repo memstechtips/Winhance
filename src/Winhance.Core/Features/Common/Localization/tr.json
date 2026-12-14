@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Güncelleştirme",
   "SoftwareApps_Button_UpdateSelected": "Seçili Öğeleri Güncelleştir",
   "SoftwareApps_ShowUpdatesOnly": "Yalnızca güncelleştirmesi olan uygulamaları göster",
+  "SoftwareApps_ShowIgnoredUpdates": "Yoksayılan güncellemeleri olan uygulamaları göster",
+  "SoftwareApps_Group_IgnoredUpdates": "Yoksayılan güncellemeler",
   "SoftwareApps_ExportList": "Listeyi CSV olarak dışarı aktar",
   "SoftwareApps_ExportList_DialogTitle": "Uygulama listesini dışarı aktar",
   "SoftwareApps_ExportSelected": "Seçilileri CSV olarak dışarı aktar",

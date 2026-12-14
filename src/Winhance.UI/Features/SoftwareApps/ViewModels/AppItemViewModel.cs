@@ -143,7 +143,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
         nameof(IgnoreUpdatesMenuText), nameof(IgnoreUpdatesMenuIcon), nameof(CanToggleIgnoreUpdates))]
     public partial bool IsUpdateIgnored { get; set; }
 
-    public bool CanToggleIgnoreUpdates => !AuthorsIntent && (IsInstalled || IsUpdateIgnored);
+    public bool CanToggleIgnoreUpdates => !AuthorsIntent && SupportsUpdates && (IsInstalled || IsUpdateIgnored);
 
     public bool ShowUpdateIgnoredBadge => IsInstalled && IsUpdateIgnored;
 

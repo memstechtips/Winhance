@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "更新",
   "SoftwareApps_Button_UpdateSelected": "更新選取的項目",
   "SoftwareApps_ShowUpdatesOnly": "僅顯示有更新的應用程式",
+  "SoftwareApps_ShowIgnoredUpdates": "顯示已略過更新的應用程式",
+  "SoftwareApps_Group_IgnoredUpdates": "已略過的更新",
   "SoftwareApps_ExportList": "將清單匯出為 CSV",
   "SoftwareApps_ExportList_DialogTitle": "匯出應用程式清單",
   "SoftwareApps_ExportSelected": "將選取的項目匯出為 CSV",

@@ -209,6 +209,11 @@
                                              IsChecked="{x:Bind ViewModel.IsFilterUpdates, Mode=OneWay}"
                                              Visibility="{x:Bind ViewModel.CanFilterUpdates, Mode=OneWay}"
                                              Click="FilterUpdates_Click"/>
+                        <RadioMenuFlyoutItem GroupName="AppsFilter"
+                                             Text="{x:Bind ViewModel.FilterIgnoredUpdatesText, Mode=OneWay}"
+                                             IsChecked="{x:Bind ViewModel.IsFilterIgnoredUpdates, Mode=OneWay}"
+                                             Visibility="{x:Bind ViewModel.CanFilterUpdates, Mode=OneWay}"
+                                             Click="FilterIgnoredUpdates_Click"/>
                         <MenuFlyoutSeparator/>
                         <MenuFlyoutItem x:Name="ExportListMenuItem"
                                         Text="{x:Bind ViewModel.ExportListText, Mode=OneWay}"

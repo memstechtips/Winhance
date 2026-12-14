@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Mise à jour",
   "SoftwareApps_Button_UpdateSelected": "Mettre à jour les éléments sélectionnés",
   "SoftwareApps_ShowUpdatesOnly": "Afficher uniquement les applications avec des mises à jour",
+  "SoftwareApps_ShowIgnoredUpdates": "Afficher les applications aux mises à jour ignorées",
+  "SoftwareApps_Group_IgnoredUpdates": "Mises à jour ignorées",
   "SoftwareApps_ExportList": "Exporter la liste au format CSV",
   "SoftwareApps_ExportList_DialogTitle": "Exporter la liste des applications",
   "SoftwareApps_ExportSelected": "Exporter la sélection au format CSV",

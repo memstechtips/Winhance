@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Aktualizace",
   "SoftwareApps_Button_UpdateSelected": "Aktualizovat vybrané položky",
   "SoftwareApps_ShowUpdatesOnly": "Zobrazit pouze aplikace s aktualizacemi",
+  "SoftwareApps_ShowIgnoredUpdates": "Zobrazit aplikace s ignorovanými aktualizacemi",
+  "SoftwareApps_Group_IgnoredUpdates": "Ignorované aktualizace",
   "SoftwareApps_ExportList": "Exportovat seznam jako CSV",
   "SoftwareApps_ExportList_DialogTitle": "Exportovat seznam aplikací",
   "SoftwareApps_ExportSelected": "Exportovat vybrané jako CSV",

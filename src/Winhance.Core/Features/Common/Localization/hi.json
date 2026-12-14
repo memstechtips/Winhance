@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "अपडेट",
   "SoftwareApps_Button_UpdateSelected": "चयनित आइटम अपडेट करें",
   "SoftwareApps_ShowUpdatesOnly": "केवल अपडेट वाले ऐप्स दिखाएं",
+  "SoftwareApps_ShowIgnoredUpdates": "अनदेखे किए गए अपडेट वाले ऐप्स दिखाएं",
+  "SoftwareApps_Group_IgnoredUpdates": "अनदेखे किए गए अपडेट",
   "SoftwareApps_ExportList": "सूची को CSV के रूप में निर्यात करें",
   "SoftwareApps_ExportList_DialogTitle": "ऐप सूची निर्यात करें",
   "SoftwareApps_ExportSelected": "चयनित को CSV के रूप में निर्यात करें",

@@ -219,6 +219,9 @@ public sealed partial class SoftwareAppsPage : Page
     private void FilterUpdates_Click(object sender, RoutedEventArgs e)
         => ViewModel.SetFilter(AppFilter.UpdatesAvailable);
 
+    private void FilterIgnoredUpdates_Click(object sender, RoutedEventArgs e)
+        => ViewModel.SetFilter(AppFilter.IgnoredUpdates);
+
     // Refresh, View and Install options give up their labels first; Install and Remove keep theirs longest.
     private void FitActionBar()
     {

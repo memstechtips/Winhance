@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "업데이트",
   "SoftwareApps_Button_UpdateSelected": "선택한 항목 업데이트",
   "SoftwareApps_ShowUpdatesOnly": "업데이트가 있는 앱만 표시",
+  "SoftwareApps_ShowIgnoredUpdates": "무시된 업데이트가 있는 앱 표시",
+  "SoftwareApps_Group_IgnoredUpdates": "무시된 업데이트",
   "SoftwareApps_ExportList": "목록을 CSV로 내보내기",
   "SoftwareApps_ExportList_DialogTitle": "앱 목록 내보내기",
   "SoftwareApps_ExportSelected": "선택한 항목을 CSV로 내보내기",

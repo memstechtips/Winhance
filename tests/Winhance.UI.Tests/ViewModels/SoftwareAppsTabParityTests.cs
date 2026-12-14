@@ -221,4 +221,27 @@ public class SoftwareAppsTabParityTests
         sut.TableColumnSort = ("VersionSortKey", true);
         sut.TableColumnSort.Should().Be(("VersionSortKey", true));
     }
+
+    [Theory]
+    [InlineData(WindowsTab)]
+    [InlineData(ExternalTab)]
+    public async Task Filter_IgnoredUpdates_ShowsSingleIgnoredGroupAndDropsRowWhenUnignored(string tab)
+    {
+        var (sut, _) = await CreateLoadedTabAsync(tab);
+        var beta = sut.Items.Single(i => i.Id == "beta");
+        await sut.ToggleIgnoreUpdatesCommand.ExecuteAsync(beta);
+
+        sut.Filter = AppFilter.IgnoredUpdates;
+
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("beta");
+        var group = sut.Groups.Should().ContainSingle().Subject;
+        group.GroupName.Should().Be("IgnoredUpdates");
+        group.DisplayName.Should().Be("SoftwareApps_Group_IgnoredUpdates");
+        group.Apps.Select(a => a.Id).Should().Equal("beta");
+
+        await sut.ToggleIgnoreUpdatesCommand.ExecuteAsync(beta);
+
+        sut.ItemsView.Cast<AppItemViewModel>().Should().BeEmpty();
+        sut.Groups.Should().BeEmpty();
+    }
 }

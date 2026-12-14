@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Ενημέρωση",
   "SoftwareApps_Button_UpdateSelected": "Ενημέρωση Επιλεγμένων Στοιχείων",
   "SoftwareApps_ShowUpdatesOnly": "Εμφάνιση μόνο εφαρμογών με ενημερώσεις",
+  "SoftwareApps_ShowIgnoredUpdates": "Εμφάνιση εφαρμογών με αγνοημένες ενημερώσεις",
+  "SoftwareApps_Group_IgnoredUpdates": "Αγνοημένες ενημερώσεις",
   "SoftwareApps_ExportList": "Εξαγωγή λίστας ως CSV",
   "SoftwareApps_ExportList_DialogTitle": "Εξαγωγή λίστας εφαρμογών",
   "SoftwareApps_ExportSelected": "Εξαγωγή επιλεγμένων ως CSV",

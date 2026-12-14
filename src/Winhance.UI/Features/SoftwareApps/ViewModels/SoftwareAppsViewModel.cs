@@ -24,6 +24,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         nameof(InstallOptionsButtonText), nameof(ViewModeTableTooltip), nameof(ViewModeCardTooltip), nameof(ViewModeCompactTooltip),
         nameof(ViewMenuText), nameof(SortInstalledFirstText), nameof(SortNameAscText), nameof(SortNameDescText),
         nameof(SortTableHintText), nameof(FilterAllText), nameof(FilterInstalledText), nameof(FilterUpdatesText),
+        nameof(FilterIgnoredUpdatesText),
         nameof(ExportListText), nameof(ExportSelectedListText), nameof(ColumnHeaderUpdate), nameof(ColumnHeaderName), nameof(ColumnHeaderDescription),
         nameof(ColumnHeaderType), nameof(ColumnHeaderStatus), nameof(ColumnHeaderInstallable), nameof(ColumnHeaderGroup),
         nameof(ColumnHeaderVersion), nameof(ColumnHeaderInstalledOn), nameof(ColumnHeaderSize),
@@ -282,6 +283,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     public string FilterAllText => _localizationService.GetString("SoftwareApps_Filter_All");
     public string FilterInstalledText => _localizationService.GetString("SoftwareApps_ShowInstalledOnly");
     public string FilterUpdatesText => _localizationService.GetString("SoftwareApps_ShowUpdatesOnly");
+    public string FilterIgnoredUpdatesText => _localizationService.GetString("SoftwareApps_ShowIgnoredUpdates");
 
     public string ExportListText => _localizationService.GetString("SoftwareApps_ExportList");
     public string ExportSelectedListText => _localizationService.GetString("SoftwareApps_ExportSelected");
@@ -348,22 +350,22 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFilterAll), nameof(IsFilterInstalled), nameof(IsFilterUpdates))]
+    [NotifyPropertyChangedFor(nameof(IsFilterAll), nameof(IsFilterInstalled), nameof(IsFilterUpdates), nameof(IsFilterIgnoredUpdates))]
     public partial AppFilter CurrentFilter { get; private set; }
 
     public bool IsFilterAll => CurrentFilter == AppFilter.All;
     public bool IsFilterInstalled => CurrentFilter == AppFilter.Installed;
     public bool IsFilterUpdates => CurrentFilter == AppFilter.UpdatesAvailable;
+    public bool IsFilterIgnoredUpdates => CurrentFilter == AppFilter.IgnoredUpdates;
 
-    // All and Installed apply to both tabs and are remembered. Updates available applies to both tabs for the session
-    // only, so _savedFilter keeps the remembered non-updates filter for mode switches.
-    // The saved filter is restored first, so a later first load of either tab cannot overwrite this choice with it.
+    // All and Installed apply to both tabs and are remembered. Session-only update views apply to both tabs without
+    // overwriting _savedFilter for mode switches.
     public void SetFilter(AppFilter value)
     {
         EnsureSubscriptions();
         WindowsAppsViewModel.Filter = value;
         ExternalAppsViewModel.Filter = value;
-        if (value != AppFilter.UpdatesAvailable)
+        if (value is not (AppFilter.UpdatesAvailable or AppFilter.IgnoredUpdates))
         {
             _savedFilter = value;
             _userPreferencesService.SetPreferenceAsync(UserPreferenceKeys.SoftwareAppsFilter, value.ToString()).FireAndForget(_logService);
@@ -506,8 +508,8 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         ExternalAppsViewModel.AuthorsIntent = capabilities.AuthorsIntent;
 
         // Updates are this PC's, so a mode that picks apps for a file goes back to the remembered filter.
-        if (!capabilities.AppliesToSystem && (WindowsAppsViewModel.Filter == AppFilter.UpdatesAvailable
-            || ExternalAppsViewModel.Filter == AppFilter.UpdatesAvailable))
+        if (!capabilities.AppliesToSystem && (WindowsAppsViewModel.Filter is AppFilter.UpdatesAvailable or AppFilter.IgnoredUpdates
+            || ExternalAppsViewModel.Filter is AppFilter.UpdatesAvailable or AppFilter.IgnoredUpdates))
         {
             WindowsAppsViewModel.Filter = _savedFilter;
             ExternalAppsViewModel.Filter = _savedFilter;

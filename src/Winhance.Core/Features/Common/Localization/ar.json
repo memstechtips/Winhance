@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "تحديث",
   "SoftwareApps_Button_UpdateSelected": "تحديث العناصر المحددة",
   "SoftwareApps_ShowUpdatesOnly": "إظهار التطبيقات التي لها تحديثات فقط",
+  "SoftwareApps_ShowIgnoredUpdates": "إظهار التطبيقات ذات التحديثات المتجاهلة",
+  "SoftwareApps_Group_IgnoredUpdates": "التحديثات المتجاهلة",
   "SoftwareApps_ExportList": "تصدير القائمة بتنسيق CSV",
   "SoftwareApps_ExportList_DialogTitle": "تصدير قائمة التطبيقات",
   "SoftwareApps_ExportSelected": "تصدير المحدد بتنسيق CSV",

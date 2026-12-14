@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "Bywerking",
   "SoftwareApps_Button_UpdateSelected": "Werk Gekose Items By",
   "SoftwareApps_ShowUpdatesOnly": "Wys slegs toepassings met bywerkings",
+  "SoftwareApps_ShowIgnoredUpdates": "Wys toepassings met geïgnoreerde opdaterings",
+  "SoftwareApps_Group_IgnoredUpdates": "Geïgnoreerde opdaterings",
   "SoftwareApps_ExportList": "Voer lys uit as CSV",
   "SoftwareApps_ExportList_DialogTitle": "Voer toepassingslys uit",
   "SoftwareApps_ExportSelected": "Voer gekose uit as CSV",

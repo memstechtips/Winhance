@@ -2759,6 +2759,8 @@
   "SoftwareApps_Column_Update": "עדכון",
   "SoftwareApps_Button_UpdateSelected": "עדכון הפריטים שנבחרו",
   "SoftwareApps_ShowUpdatesOnly": "הצג רק אפליקציות עם עדכונים",
+  "SoftwareApps_ShowIgnoredUpdates": "הצג אפליקציות עם עדכונים בהתעלמות",
+  "SoftwareApps_Group_IgnoredUpdates": "עדכונים בהתעלמות",
   "SoftwareApps_ExportList": "ייצוא הרשימה כ-CSV",
   "SoftwareApps_ExportList_DialogTitle": "ייצוא רשימת האפליקציות",
   "SoftwareApps_ExportSelected": "ייצוא הפריטים שנבחרו כ-CSV",
