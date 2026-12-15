@@ -99,41 +99,17 @@ public class WimStep5IsoViewModelTests
     }
 
     [Fact]
-    public void Constructor_InitializesOutputIsoPathToEmpty()
+    public void Constructor_InitializesDefaults()
     {
         _sut.OutputIsoPath.Should().BeEmpty();
-    }
-
-
-    [Fact]
-    public void Constructor_InitializesIsIsoCreatedToFalse()
-    {
         _sut.IsIsoCreated.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_InitializesActionCards()
-    {
         _sut.SelectOutputCard.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void Constructor_TheOutputCardIsEnabled()
-    {
         _sut.SelectOutputCard.IsEnabled.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Constructor_WorkingDirectoryDefaultsToEmpty()
-    {
         _sut.WorkingDirectory.Should().BeEmpty();
     }
 
-
-
-
     [Fact]
-    public void SelectIsoOutputLocationCommand_WhenFileSelected_SetsOutputIsoPath()
+    public void SelectIsoOutputLocationCommand_WhenFileSelected_UpdatesPathAndCard()
     {
         _mockFilePickerService
             .Setup(f => f.PickSavePath(It.IsAny<string>(), "ISO Files", "*.iso", "Winhance_Windows.iso", "iso"))
@@ -142,6 +118,7 @@ public class WimStep5IsoViewModelTests
         _sut.SelectIsoOutputLocationCommand.Execute(null);
 
         _sut.OutputIsoPath.Should().Be("D:\\Output\\Winhance_Windows.iso");
+        _sut.SelectOutputCard.Description.Should().Contain("D:\\Output\\Winhance_Windows.iso");
     }
 
     [Fact]
@@ -154,18 +131,6 @@ public class WimStep5IsoViewModelTests
         _sut.SelectIsoOutputLocationCommand.Execute(null);
 
         _sut.OutputIsoPath.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void SelectIsoOutputLocationCommand_WhenFileSelected_ShowsTheFullPathOnTheCard()
-    {
-        _mockFilePickerService
-            .Setup(f => f.PickSavePath(It.IsAny<string>(), "ISO Files", "*.iso", "Winhance_Windows.iso", "iso"))
-            .Returns("D:\\Output\\Winhance_Windows.iso");
-
-        _sut.SelectIsoOutputLocationCommand.Execute(null);
-
-        _sut.SelectOutputCard.Description.Should().Contain("D:\\Output\\Winhance_Windows.iso");
     }
 
 

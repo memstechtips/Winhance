@@ -1333,15 +1333,17 @@ public class ConfigReviewServiceTests : IDisposable
         diff.ActionConfirmationMessage.Should().BeNullOrEmpty();
     }
 
-    [Fact]
-    public async Task EnterReviewModeAsync_StartMenuClean10_OnWindows11_IsSkipped()
+    [Theory]
+    [InlineData(true, "start-menu-clean-10", "Clean Start Menu (Win10)")]
+    [InlineData(false, "start-menu-clean-11", "Clean Start Menu (Win11)")]
+    public async Task EnterReviewModeAsync_StartMenuClean_ForOtherWindowsVersion_IsSkipped(bool isWindows11, string settingId, string displayName)
     {
-        _mockWindowsVersionService.Setup(w => w.IsWindows11()).Returns(true);
+        _mockWindowsVersionService.Setup(w => w.IsWindows11()).Returns(isWindows11);
 
         var setting = new Setting
         {
-            Id = "start-menu-clean-10",
-            Display = new() { Name = TestKeys.Of("Clean Start Menu (Win10)"), Description = TestKeys.Of("Test") },
+            Id = settingId,
+            Display = new() { Name = TestKeys.Of(displayName), Description = TestKeys.Of("Test") },
             States = new[]
             {
                 new SettingState { Label = LocKey.Common.Enabled },
@@ -1357,66 +1359,22 @@ public class ConfigReviewServiceTests : IDisposable
             .Setup(d => d.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
             .ReturnsAsync(new Dictionary<string, SettingStateResult>
             {
-                ["start-menu-clean-10"] = new SettingStateResult { Success = true, IsEnabled = false }
+                [settingId] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = ConfigFile.Customize("StartMenu", 
+        var config = ConfigFile.Customize("StartMenu",
             new ConfigurationItem
-                                        {
-                                            Id = "start-menu-clean-10",
-                                            Name = "Clean Start Menu",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = settingId,
+                Name = "Clean Start Menu",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
 
-        service.GetDiffForSetting("start-menu-clean-10").Should().BeNull();
-    }
-
-    [Fact]
-    public async Task EnterReviewModeAsync_StartMenuClean11_OnWindows10_IsSkipped()
-    {
-        _mockWindowsVersionService.Setup(w => w.IsWindows11()).Returns(false);
-
-        var setting = new Setting
-        {
-            Id = "start-menu-clean-11",
-            Display = new() { Name = TestKeys.Of("Clean Start Menu (Win11)"), Description = TestKeys.Of("Test") },
-            States = new[]
-            {
-                new SettingState { Label = LocKey.Common.Enabled },
-                new SettingState { Label = LocKey.Common.Disabled }
-            }
-        };
-
-        _mockCatalogSettingsRegistry
-            .Setup(r => r.GetByFeature("StartMenu", It.IsAny<CatalogScope>()))
-            .Returns(new[] { setting });
-
-        _mockSettingStateProvider
-            .Setup(d => d.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
-            .ReturnsAsync(new Dictionary<string, SettingStateResult>
-            {
-                ["start-menu-clean-11"] = new SettingStateResult { Success = true, IsEnabled = false }
-            });
-
-        var config = ConfigFile.Customize("StartMenu", 
-            new ConfigurationItem
-                                        {
-                                            Id = "start-menu-clean-11",
-                                            Name = "Clean Start Menu",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
-
-        var service = CreateService();
-        await service.EnterReviewModeAsync(config);
-
-        service.GetDiffForSetting("start-menu-clean-11").Should().BeNull();
+        service.GetDiffForSetting(settingId).Should().BeNull();
     }
 
     // The NumericRange edge cases below guard #482 (review-mode rendering).

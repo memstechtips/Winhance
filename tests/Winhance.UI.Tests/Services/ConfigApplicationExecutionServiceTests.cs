@@ -612,31 +612,16 @@ public class ConfigApplicationExecutionServiceTests
             It.IsAny<ConfigSection>(), It.IsAny<string>(), It.IsAny<Func<string, object?, Task<(bool, bool)>>>()), Times.Never);
     }
 
-    [Fact]
-    public async Task ApplySettingsQuietlyAsync_RegionOnly_BroadcastsWithoutRestartingExplorer()
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task ApplySettingsQuietlyAsync_TriggersSideEffectsOnlyWhenRequested(bool restartExplorer, bool broadcastRegional)
     {
-        await ApplyQuietlyAsync(restartExplorer: false, broadcastRegional: true);
+        await ApplyQuietlyAsync(restartExplorer, broadcastRegional);
 
-        _mockWindowsUIManagementService.Verify(w => w.BroadcastRegionalSettingChange(), Times.Once);
-        _mockExplorerRestartService.Verify(e => e.RestartAsync(), Times.Never);
-    }
-
-    [Fact]
-    public async Task ApplySettingsQuietlyAsync_ExplorerOnly_RestartsWithoutTheRegionalBroadcast()
-    {
-        await ApplyQuietlyAsync(restartExplorer: true, broadcastRegional: false);
-
-        _mockWindowsUIManagementService.Verify(w => w.BroadcastRegionalSettingChange(), Times.Never);
-        _mockExplorerRestartService.Verify(e => e.RestartAsync(), Times.Once);
-    }
-
-    [Fact]
-    public async Task ApplySettingsQuietlyAsync_NeitherDue_DoesNeither()
-    {
-        await ApplyQuietlyAsync(restartExplorer: false, broadcastRegional: false);
-
-        _mockWindowsUIManagementService.Verify(w => w.BroadcastRegionalSettingChange(), Times.Never);
-        _mockExplorerRestartService.Verify(e => e.RestartAsync(), Times.Never);
+        _mockWindowsUIManagementService.Verify(w => w.BroadcastRegionalSettingChange(), broadcastRegional ? Times.Once() : Times.Never());
+        _mockExplorerRestartService.Verify(e => e.RestartAsync(), restartExplorer ? Times.Once() : Times.Never());
     }
 
     [Fact]

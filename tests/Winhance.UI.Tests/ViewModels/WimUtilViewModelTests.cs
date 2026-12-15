@@ -154,51 +154,15 @@ public class WimUtilViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Constructor_InitializesAllStepStates()
+    public void Constructor_InitializesStepStatesNumbersIconsAndAvailability()
     {
-        _sut.Step1State.Should().NotBeNull();
-        _sut.Step2State.Should().NotBeNull();
-        _sut.Step3State.Should().NotBeNull();
-        _sut.Step4State.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void Constructor_Step1State_IsExpandedAndAvailable()
-    {
-        _sut.Step1State.IsExpanded.Should().BeTrue();
-        _sut.Step1State.IsAvailable.Should().BeTrue();
-        _sut.Step1State.StepNumber.Should().Be(1);
-    }
-
-    [Fact]
-    public void Constructor_Step2Through4_AreNotExpandedOrAvailable()
-    {
-        _sut.Step2State.IsExpanded.Should().BeFalse();
-        _sut.Step2State.IsAvailable.Should().BeFalse();
-
-        _sut.Step3State.IsExpanded.Should().BeFalse();
-        _sut.Step3State.IsAvailable.Should().BeFalse();
-
-        _sut.Step4State.IsExpanded.Should().BeFalse();
-        _sut.Step4State.IsAvailable.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_StepStates_CarryTheirStepNumbers()
-    {
-        _sut.Step1State.StepNumber.Should().Be(1);
-        _sut.Step2State.StepNumber.Should().Be(2);
-        _sut.Step3State.StepNumber.Should().Be(3);
-        _sut.Step4State.StepNumber.Should().Be(4);
-    }
-
-    [Fact]
-    public void Constructor_StepStates_CarryTheirIcons()
-    {
-        _sut.Step1State.Icon.Should().Be(FluentIcons.Common.Icon.Target);
-        _sut.Step2State.Icon.Should().Be(FluentIcons.Common.Icon.WrenchScrewdriver);
-        _sut.Step3State.Icon.Should().Be(FluentIcons.Common.Icon.Options);
-        _sut.Step4State.Icon.Should().Be(FluentIcons.Common.Icon.Rocket);
+        _sut.Steps.Should().Equal(_sut.Step1State, _sut.Step2State, _sut.Step3State, _sut.Step4State);
+        _sut.Steps.Should().NotContainNulls();
+        _sut.Steps.Select(step => (step.StepNumber, step.Icon, step.IsExpanded, step.IsAvailable)).Should().Equal(
+            (1, FluentIcons.Common.Icon.Target, true, true),
+            (2, FluentIcons.Common.Icon.WrenchScrewdriver, false, false),
+            (3, FluentIcons.Common.Icon.Options, false, false),
+            (4, FluentIcons.Common.Icon.Rocket, false, false));
     }
 
     [Fact]

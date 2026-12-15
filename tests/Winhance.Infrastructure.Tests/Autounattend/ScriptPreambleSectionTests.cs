@@ -17,76 +17,25 @@ public class ScriptPreambleSectionTests
     private static int DefinedFunctions(string output) => output.Split("\nfunction ").Length - 1;
 
     [Fact]
-    public void AppendHeader_ContainsSynopsisBlock()
+    public void AppendHeader_ContainsSynopsisParamAndExamples()
     {
         var sb = new StringBuilder();
-
         ScriptPreambleSection.AppendHeader(sb);
-
         var output = sb.ToString();
-        output.Should().Contain(".SYNOPSIS");
-        output.Should().Contain("Winhance");
+        output.Should().Contain(".SYNOPSIS").And.Contain("Winhance")
+            .And.Contain("param(").And.Contain("[switch]$UserCustomizations")
+            .And.Contain(".EXAMPLE").And.Contain("Winhancements.ps1");
     }
 
     [Fact]
-    public void AppendHeader_ContainsParamBlock()
+    public void AppendLoggingSetup_ContainsLogPathWriteLogAndModeDetection()
     {
         var sb = new StringBuilder();
-
-        ScriptPreambleSection.AppendHeader(sb);
-
-        var output = sb.ToString();
-        output.Should().Contain("param(");
-        output.Should().Contain("[switch]$UserCustomizations");
-    }
-
-    [Fact]
-    public void AppendHeader_ContainsExamples()
-    {
-        var sb = new StringBuilder();
-
-        ScriptPreambleSection.AppendHeader(sb);
-
-        var output = sb.ToString();
-        output.Should().Contain(".EXAMPLE");
-        output.Should().Contain("Winhancements.ps1");
-    }
-
-    [Fact]
-    public void AppendLoggingSetup_ContainsLogPath()
-    {
-        var sb = new StringBuilder();
-
         ScriptPreambleSection.AppendLoggingSetup(sb);
-
         var output = sb.ToString();
-        output.Should().Contain("$LogPath");
-        output.Should().Contain("Winhancements.txt");
-    }
-
-    [Fact]
-    public void AppendLoggingSetup_ContainsWriteLogFunction()
-    {
-        var sb = new StringBuilder();
-
-        ScriptPreambleSection.AppendLoggingSetup(sb);
-
-        var output = sb.ToString();
-        output.Should().Contain("function Write-Log");
-        output.Should().Contain("[string]$Message");
-    }
-
-    [Fact]
-    public void AppendLoggingSetup_ContainsModeDetection()
-    {
-        var sb = new StringBuilder();
-
-        ScriptPreambleSection.AppendLoggingSetup(sb);
-
-        var output = sb.ToString();
-        output.Should().Contain("$UserCustomizations");
-        output.Should().Contain("User Customizations Only");
-        output.Should().Contain("System Customizations");
+        output.Should().Contain("$LogPath").And.Contain("Winhancements.txt")
+            .And.Contain("function Write-Log").And.Contain("[string]$Message")
+            .And.Contain("$UserCustomizations").And.Contain("User Customizations Only").And.Contain("System Customizations");
     }
 
     [Theory]
@@ -175,24 +124,10 @@ public class ScriptPreambleSectionTests
     }
 
     [Fact]
-    public void AppendCompletionBlock_ContainsCompletedMessage()
+    public void AppendCompletionBlock_ContainsCompletedMessageAndSeparators()
     {
         var sb = new StringBuilder();
-
         ScriptPreambleSection.AppendCompletionBlock(sb);
-
-        var output = sb.ToString();
-        output.Should().Contain("Script Completed");
-        output.Should().Contain("SUCCESS");
-    }
-
-    [Fact]
-    public void AppendCompletionBlock_ContainsSeparatorLines()
-    {
-        var sb = new StringBuilder();
-
-        ScriptPreambleSection.AppendCompletionBlock(sb);
-
-        sb.ToString().Should().Contain("================");
+        sb.ToString().Should().Contain("Script Completed").And.Contain("SUCCESS").And.Contain("================");
     }
 }

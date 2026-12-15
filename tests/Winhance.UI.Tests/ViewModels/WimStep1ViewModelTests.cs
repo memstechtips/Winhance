@@ -187,50 +187,20 @@ public class WimStep1ViewModelTests
     }
 
     [Fact]
-    public void Constructor_InitializesActionCards()
+    public void Constructor_InitializesCardsAndDefaultFlags()
     {
         _sut.SelectIsoCard.Should().NotBeNull();
         _sut.SelectDirectoryCard.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void Constructor_SelectIsoCardIsEnabled()
-    {
         _sut.SelectIsoCard.IsEnabled.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Constructor_SelectDirectoryCardIsEnabled()
-    {
         _sut.SelectDirectoryCard.IsEnabled.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Constructor_DefaultsHasExtractedIsoAlreadyToFalse()
-    {
         _sut.HasExtractedIsoAlready.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_DefaultsCanStartExtractionToFalse()
-    {
         _sut.CanStartExtraction.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_DefaultsIsExtractingToFalse()
-    {
         _sut.IsExtracting.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_DefaultsIsExtractionCompleteToFalse()
-    {
         _sut.IsExtractionComplete.Should().BeFalse();
     }
 
     [Fact]
-    public void SelectIsoFileCommand_WhenFileSelected_SetsSelectedIsoPath()
+    public void SelectIsoFileCommand_WhenFileSelected_UpdatesPathDescriptionAndCanExtract()
     {
         _mockFilePickerService
             .Setup(f => f.PickFile(It.IsAny<string[]>(), It.IsAny<string?>()))
@@ -239,50 +209,18 @@ public class WimStep1ViewModelTests
         _sut.SelectIsoFileCommand.Execute(null);
 
         _sut.SelectedIsoPath.Should().Be("C:\\ISOs\\windows.iso");
-    }
-
-    [Fact]
-    public void SelectIsoFileCommand_WhenFileSelected_UpdatesSelectIsoCardDescription()
-    {
-        _mockFilePickerService
-            .Setup(f => f.PickFile(It.IsAny<string[]>(), It.IsAny<string?>()))
-            .Returns("C:\\ISOs\\windows.iso");
-
-        _sut.SelectIsoFileCommand.Execute(null);
-
         _sut.SelectIsoCard.Description.Should().Be("C:\\ISOs\\windows.iso");
-    }
-
-    [Fact]
-    public void SelectIsoFileCommand_WhenFileSelected_SetsCanStartExtractionIfWorkingDirSet()
-    {
-        _mockFilePickerService
-            .Setup(f => f.PickFile(It.IsAny<string[]>(), It.IsAny<string?>()))
-            .Returns("C:\\ISOs\\windows.iso");
-
-        _sut.SelectIsoFileCommand.Execute(null);
-
         _sut.CanStartExtraction.Should().BeTrue();
     }
 
-    [Fact]
-    public void SelectIsoFileCommand_WhenCancelled_DoesNotChangeSelectedIsoPath()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void SelectIsoFileCommand_WhenCancelledOrEmpty_DoesNotChangeSelectedIsoPath(string? picked)
     {
         _mockFilePickerService
             .Setup(f => f.PickFile(It.IsAny<string[]>(), It.IsAny<string?>()))
-            .Returns((string?)null);
-
-        _sut.SelectIsoFileCommand.Execute(null);
-
-        _sut.SelectedIsoPath.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void SelectIsoFileCommand_WhenEmptyString_DoesNotChangeSelectedIsoPath()
-    {
-        _mockFilePickerService
-            .Setup(f => f.PickFile(It.IsAny<string[]>(), It.IsAny<string?>()))
-            .Returns(string.Empty);
+            .Returns(picked);
 
         _sut.SelectIsoFileCommand.Execute(null);
 

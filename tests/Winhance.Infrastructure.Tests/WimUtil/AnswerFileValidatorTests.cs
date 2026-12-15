@@ -121,6 +121,37 @@ public class AnswerFileValidatorTests
         + Component("Microsoft-Windows-Setup", "amd64", "<UserData><ProductKey>" + body + "</ProductKey><AcceptEula>true</AcceptEula></UserData>")
         + "</settings>";
 
+    public static TheoryData<string, string> CleanDocuments() => new()
+    {
+        { "no accounts", Doc(ShellSetup("<OOBE><HideEULAPage>true</HideEULAPage></OOBE>")) },
+        { "one admin among standard users", Doc(ShellSetup(Accounts(Account("Marco", "Administrators"), Account("Guest", "Users")))) },
+        { "autoLogon created admin", Doc(ShellSetup(Accounts(Account("Marco", "Administrators")) + AutoLogon("Marco"))) },
+        // It may be the built-in Administrator; Microsoft documents no rule tying AutoLogon to an account the file creates.
+        { "autoLogon external account", Doc(ShellSetup(Accounts(Account("Marco", "Administrators")) + AutoLogon("SomebodyElse"))) },
+        { "windowsPE RunAsynchronous", Doc("<settings pass=\"windowsPE\">" + Component("Microsoft-Windows-Setup", "amd64", "<RunAsynchronous>" + Command("1", "cmd.exe /c echo hi", "RunAsynchronousCommand") + "</RunAsynchronous>") + "</settings>") },
+        { "auditUser RunSynchronous", Doc("<settings pass=\"auditUser\">" + Component("Microsoft-Windows-Deployment", "amd64", "<RunSynchronous>" + Command(1, "cmd.exe /c echo hi") + "</RunSynchronous>") + "</settings>") },
+        { "missing wcm:action", Doc(Specialize(Command("1", "cmd.exe /c echo hi", action: false))) },
+        // LogonCommands has no documented CommandLine limit.
+        { "LogonCommands without length cap", Doc("<settings pass=\"oobeSystem\">" + Component("Microsoft-Windows-Shell-Setup", "amd64", "<LogonCommands>" + Command("1", "cmd.exe /c " + new string('x', 1989), "AsynchronousCommand", "CommandLine") + "</LogonCommands>") + "</settings>") },
+        { "carried file target", Typical("powershell.exe -NoProfile -File \"c:\\programdata\\winhance\\unattend\\scripts\\winhancements.ps1\"") },
+        { "Out-File inside payload", Typical("powershell.exe -NoProfile -Command \"Get-Date | Out-File C:\\ProgramData\\Winhance\\Unattend\\Scripts\\x.log\"") },
+        { "File switch inside payload", Typical("powershell.exe -NoProfile -Command \"Get-ChildItem C:\\ -File | Where-Object Extension -eq '.inf'\"") },
+        { "reg short root", Typical("reg add HKCU\\Software\\X /f") },
+        { "env var carried path", Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried("%WINDIR%\\Setup\\x.ps1", "Write-Host 1"))) },
+        { "carried JavaScript", Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried("C:\\Windows\\Setup\\Scripts\\Setup.js", "var x = 1;"))) },
+        // DtdProcessing.Ignore skips the DOCTYPE rather than throwing on it, which Prohibit would.
+        { "carried XML internal DTD", Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried("C:\\Windows\\Setup\\Scripts\\Layout.xml", "<!DOCTYPE x [<!ELEMENT x ANY>]>\n<x />"))) },
+    };
+
+    [Theory]
+    [MemberData(nameof(CleanDocuments))]
+    public async Task ValidDocument_HasNoFindings(string _, string xml)
+    {
+        var report = await ValidateAsync(xml);
+
+        report.Findings.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task AnEmptyKeyElement_IsAnError()
     {
@@ -148,28 +179,12 @@ public class AnswerFileValidatorTests
     }
 
     [Fact]
-    public async Task AFileThatCreatesNoAccounts_IsNotToldAboutAdministrators()
-    {
-        var report = await ValidateAsync(Doc(ShellSetup("<OOBE><HideEULAPage>true</HideEULAPage></OOBE>")));
-
-        report.Findings.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task AccountsWithNoAdministrator_AreAWarning()
     {
         var report = await ValidateAsync(Doc(ShellSetup(Accounts(Account("Marco", "Users"), Account("Guest", "Users")))));
 
         Single(report, AnswerFileRule.NoAdministratorAccount).Severity.Should().Be(AnswerFileSeverity.Warning);
         report.Verdict.Should().Be(AnswerFileVerdict.MayFail);
-    }
-
-    [Fact]
-    public async Task OneAdministratorAmongStandardUsers_IsEnough()
-    {
-        var report = await ValidateAsync(Doc(ShellSetup(Accounts(Account("Marco", "Administrators"), Account("Guest", "Users")))));
-
-        report.Findings.Should().BeEmpty();
     }
 
     [Fact]
@@ -218,31 +233,12 @@ public class AnswerFileValidatorTests
     }
 
     [Fact]
-    public async Task AutoLogonForAnAdministratorThisFileCreates_IsClean()
-    {
-        var report = await ValidateAsync(Doc(ShellSetup(
-            Accounts(Account("Marco", "Administrators")) + AutoLogon("Marco"))));
-
-        report.Findings.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task AutoLogonForAStandardUserThisFileCreates_IsAWarning()
     {
         var report = await ValidateAsync(Doc(ShellSetup(
             Accounts(Account("Marco", "Administrators"), Account("Guest", "Users")) + AutoLogon("guest"))));
 
         Single(report, AnswerFileRule.AutoLogonNotAdministrator).Detail.Should().Be("guest");
-    }
-
-    [Fact]
-    public async Task AutoLogonForAnAccountThisFileDoesNotCreate_SaysNothing()
-    {
-        // It may be the built-in Administrator; Microsoft documents no rule tying AutoLogon to an account the file creates.
-        var report = await ValidateAsync(Doc(ShellSetup(
-            Accounts(Account("Marco", "Administrators")) + AutoLogon("SomebodyElse"))));
-
-        report.Findings.Should().BeEmpty();
     }
 
     [Fact]
@@ -388,30 +384,6 @@ public class AnswerFileValidatorTests
         finding.Location.Should().EndWith("component[Microsoft-Windows-Shell-Setup amd64] / RunSynchronous");
     }
 
-    [Fact]
-    public async Task CommandListInWindowsPeUnderSetup_IsFine()
-    {
-        var report = await ValidateAsync(Doc("<settings pass=\"windowsPE\">" + Component("Microsoft-Windows-Setup", "amd64", "<RunAsynchronous>" + Command("1", "cmd.exe /c echo hi", "RunAsynchronousCommand") + "</RunAsynchronous>") + "</settings>"));
-
-        report.Findings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task RunSynchronousInAuditUser_IsFine()
-    {
-        var report = await ValidateAsync(Doc("<settings pass=\"auditUser\">" + Component("Microsoft-Windows-Deployment", "amd64", "<RunSynchronous>" + Command(1, "cmd.exe /c echo hi") + "</RunSynchronous>") + "</settings>"));
-
-        report.Findings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task MissingAction_IsNotAFinding()
-    {
-        var report = await ValidateAsync(Doc(Specialize(Command("1", "cmd.exe /c echo hi", action: false))));
-
-        report.Findings.Should().BeEmpty();
-    }
-
     [Theory]
     [InlineData("0")]
     [InlineData("501")]
@@ -460,17 +432,6 @@ public class AnswerFileValidatorTests
     }
 
     [Fact]
-    public async Task LogonCommandLine_HasNoCapToExceed()
-    {
-        var xml = Doc("<settings pass=\"oobeSystem\">" + Component("Microsoft-Windows-Shell-Setup", "amd64",
-            "<LogonCommands>" + Command("1", "cmd.exe /c " + new string('x', 1989), "AsynchronousCommand", "CommandLine") + "</LogonCommands>") + "</settings>");
-
-        var report = await ValidateAsync(xml);
-
-        report.Findings.Should().BeEmpty(because: "LogonCommands has no documented CommandLine limit");
-    }
-
-    [Fact]
     public async Task InnerQuoteInABarePayload_IsReportedAndNotParsed()
     {
         var report = await ValidateAsync(Doc(Specialize(Command(1, "powershell.exe -NoProfile -Command \"Write-Host \"hi\"\""))));
@@ -497,33 +458,21 @@ public class AnswerFileValidatorTests
         _sent!.Values.Should().Contain("Write-Host 'x'");
     }
 
-    [Fact]
-    public async Task ParserThatCannotRun_IsAWarningNotAThrow()
+    [Theory]
+    [InlineData(false, "boom")]
+    [InlineData(true, "did not finish within")]
+    public async Task ParserFailure_IsAWarningNotAThrow(bool timeout, string expectedDetailFragment)
     {
         _powerShell
             .Setup(p => p.FindParseErrorsAsync(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("boom"));
+            .ThrowsAsync(timeout ? new OperationCanceledException() : new InvalidOperationException("boom"));
 
         var report = await ValidateAsync(Typical("cmd.exe /c echo hi"));
 
         var finding = Single(report, AnswerFileRule.ParserUnavailable);
         finding.Severity.Should().Be(AnswerFileSeverity.Warning);
         finding.Location.Should().Be(XmlPath);
-        finding.Detail.Should().Be("boom");
-    }
-
-    [Fact]
-    public async Task ParserTimeout_IsAWarningNotAThrow()
-    {
-        _powerShell
-            .Setup(p => p.FindParseErrorsAsync(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new OperationCanceledException());
-
-        var report = await ValidateAsync(Typical("cmd.exe /c echo hi"));
-
-        var finding = Single(report, AnswerFileRule.ParserUnavailable);
-        finding.Severity.Should().Be(AnswerFileSeverity.Warning);
-        finding.Detail.Should().Contain("did not finish within");
+        finding.Detail.Should().Contain(expectedDetailFragment);
     }
 
     [Fact]
@@ -607,30 +556,6 @@ public class AnswerFileValidatorTests
     }
 
     [Fact]
-    public async Task CarriedFileTarget_IsFine()
-    {
-        var report = await ValidateAsync(Typical("powershell.exe -NoProfile -File \"c:\\programdata\\winhance\\unattend\\scripts\\winhancements.ps1\""));
-
-        report.Findings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task OutFileInsideAPayload_IsNotReadAsAScriptArgument()
-    {
-        var report = await ValidateAsync(Typical("powershell.exe -NoProfile -Command \"Get-Date | Out-File C:\\ProgramData\\Winhance\\Unattend\\Scripts\\x.log\""));
-
-        report.Findings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task FileSwitchInsideAPayload_IsNotReadAsAScriptArgument()
-    {
-        var report = await ValidateAsync(Typical("powershell.exe -NoProfile -Command \"Get-ChildItem C:\\ -File | Where-Object Extension -eq '.inf'\""));
-
-        report.Findings.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task RegistryCommandWithUnknownRoot_IsReported()
     {
         var report = await ValidateAsync(Typical("reg.exe add \"HKLN\\Software\\X\" /v A /t REG_DWORD /d 1 /f"));
@@ -638,14 +563,6 @@ public class AnswerFileValidatorTests
         var finding = Single(report, AnswerFileRule.RegistryRoot);
         finding.Detail.Should().Be("HKLN\\Software\\X");
         finding.Location.Should().EndWith("RunSynchronousCommand[Order 2]");
-    }
-
-    [Fact]
-    public async Task RegistryCommandWithShortRoot_IsFine()
-    {
-        var report = await ValidateAsync(Typical("reg add HKCU\\Software\\X /f"));
-
-        report.Findings.Should().BeEmpty();
     }
 
     [Fact]
@@ -672,14 +589,6 @@ public class AnswerFileValidatorTests
         var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried("Scripts\\x.ps1", "Write-Host 1"))));
 
         Single(report, AnswerFileRule.FilePathNotAbsolute).Detail.Should().Be("Scripts\\x.ps1");
-    }
-
-    [Fact]
-    public async Task EnvironmentVariablePath_IsFine()
-    {
-        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried("%WINDIR%\\Setup\\x.ps1", "Write-Host 1"))));
-
-        report.Findings.Should().BeEmpty();
     }
 
     [Fact]
@@ -722,14 +631,6 @@ public class AnswerFileValidatorTests
     }
 
     [Fact]
-    public async Task UnknownCarriedFileType_IsAWarning()
-    {
-        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried("C:\\Windows\\Setup\\Scripts\\notes.txt", "hello"))));
-
-        Single(report, AnswerFileRule.UnknownFileType).Severity.Should().Be(AnswerFileSeverity.Warning);
-    }
-
-    [Fact]
     public async Task Base64CarriedFile_IsNotCheckedAsText()
     {
         var picture = "<File path=\"C:\\Windows\\Web\\Wallpaper\\Winhance\\holiday.jpg\" encoding=\"base64\">QUJD</File>";
@@ -739,29 +640,14 @@ public class AnswerFileValidatorTests
         report.Findings.Should().NotContain(f => f.Rule == AnswerFileRule.UnknownFileType);
     }
 
-    [Fact]
-    public async Task CarriedFileWithNoExtension_IsAWarning()
+    [Theory]
+    [InlineData("notes.txt")]
+    [InlineData("README")]
+    public async Task UnknownOrExtensionlessCarriedFileType_IsAWarning(string fileName)
     {
-        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried("C:\\Windows\\Setup\\Scripts\\README", "hello"))));
+        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried($"C:\\Windows\\Setup\\Scripts\\{fileName}", "hello"))));
 
         Single(report, AnswerFileRule.UnknownFileType).Severity.Should().Be(AnswerFileSeverity.Warning);
-    }
-
-    [Fact]
-    public async Task CarriedJavaScriptFile_IsNotAFinding()
-    {
-        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried("C:\\Windows\\Setup\\Scripts\\Setup.js", "var x = 1;"))));
-
-        report.Findings.Should().BeEmpty();
-    }
-
-    // DtdProcessing.Ignore skips the DOCTYPE rather than throwing on it, which Prohibit would.
-    [Fact]
-    public async Task CarriedXmlWithAnInternalDtd_IsFine()
-    {
-        var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried("C:\\Windows\\Setup\\Scripts\\Layout.xml", "<!DOCTYPE x [<!ELEMENT x ANY>]>\n<x />"))));
-
-        report.Findings.Should().BeEmpty();
     }
 
     [Fact]

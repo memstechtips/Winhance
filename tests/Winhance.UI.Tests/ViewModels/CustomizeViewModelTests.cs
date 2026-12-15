@@ -101,61 +101,15 @@ public class CustomizeViewModelTests
     }
 
     [Fact]
-    public void Sections_ContainsFiveEntries()
-    {
-        CustomizeViewModel.Sections.Should().HaveCount(6);
-    }
-
-    [Fact]
     public void Sections_AreInTheOrderTheUserSees()
     {
-        // The overview cards and the breadcrumb flyout render Sections as written, so this list is
-        // the display order. The five Contains tests below pass under any permutation, which is how
-        // an earlier refactor silently reordered the page.
-        CustomizeViewModel.Sections.Select(s => s.Key)
-            .Should().Equal("WindowsTheme", "Taskbar", "StartMenu", "Explorer", "ContextMenu", "TimeRegionLanguage");
-    }
-
-    [Fact]
-    public void Sections_ContainsExplorerSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Explorer" && s.ModuleId == FeatureIds.Explorer);
-    }
-
-    [Fact]
-    public void Sections_ContainsStartMenuSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "StartMenu" && s.ModuleId == FeatureIds.StartMenu);
-    }
-
-    [Fact]
-    public void Sections_ContainsTaskbarSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Taskbar" && s.ModuleId == FeatureIds.Taskbar);
-    }
-
-    [Fact]
-    public void Sections_ContainsWindowsThemeSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "WindowsTheme" && s.ModuleId == FeatureIds.WindowsTheme);
-    }
-
-    [Fact]
-    public void Sections_ContainsContextMenuSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "ContextMenu" && s.ModuleId == FeatureIds.ContextMenu);
-    }
-
-    [Fact]
-    public void Sections_ContainsTimeRegionLanguageSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "TimeRegionLanguage" && s.ModuleId == FeatureIds.TimeRegionLanguage);
+        CustomizeViewModel.Sections.Select(s => (s.Key, s.ModuleId)).Should().Equal(
+            ("WindowsTheme", FeatureIds.WindowsTheme),
+            ("Taskbar", FeatureIds.Taskbar),
+            ("StartMenu", FeatureIds.StartMenu),
+            ("Explorer", FeatureIds.Explorer),
+            ("ContextMenu", FeatureIds.ContextMenu),
+            ("TimeRegionLanguage", FeatureIds.TimeRegionLanguage));
     }
 
     [Fact]

@@ -89,59 +89,13 @@ public class OptimizeViewModelTests
     [Fact]
     public void Sections_AreInTheOrderTheUserSees()
     {
-        // The overview cards and the breadcrumb flyout render Sections as written, so this list is
-        // the display order. The Contains tests below pass under any permutation - that is how the
-        // Customize page's order was silently reversed by a refactor and only caught by eye.
-        OptimizeViewModel.Sections.Select(s => s.Key)
-            .Should().Equal("Privacy", "Power", "Gaming", "Update", "Notification", "Sound");
-    }
-
-    [Fact]
-    public void Sections_ContainsSixEntries()
-    {
-        OptimizeViewModel.Sections.Should().HaveCount(6);
-    }
-
-    [Fact]
-    public void Sections_ContainsPrivacySection()
-    {
-        OptimizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Privacy" && s.ModuleId == FeatureIds.Privacy);
-    }
-
-    [Fact]
-    public void Sections_ContainsPowerSection()
-    {
-        OptimizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Power" && s.ModuleId == FeatureIds.Power);
-    }
-
-    [Fact]
-    public void Sections_ContainsGamingSection()
-    {
-        OptimizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Gaming" && s.ModuleId == FeatureIds.GamingPerformance);
-    }
-
-    [Fact]
-    public void Sections_ContainsUpdateSection()
-    {
-        OptimizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Update" && s.ModuleId == FeatureIds.Update);
-    }
-
-    [Fact]
-    public void Sections_ContainsNotificationSection()
-    {
-        OptimizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Notification" && s.ModuleId == FeatureIds.Notifications);
-    }
-
-    [Fact]
-    public void Sections_ContainsSoundSection()
-    {
-        OptimizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Sound" && s.ModuleId == FeatureIds.Sound);
+        OptimizeViewModel.Sections.Select(s => (s.Key, s.ModuleId)).Should().Equal(
+            ("Privacy", FeatureIds.Privacy),
+            ("Power", FeatureIds.Power),
+            ("Gaming", FeatureIds.GamingPerformance),
+            ("Update", FeatureIds.Update),
+            ("Notification", FeatureIds.Notifications),
+            ("Sound", FeatureIds.Sound));
     }
 
     [Fact]

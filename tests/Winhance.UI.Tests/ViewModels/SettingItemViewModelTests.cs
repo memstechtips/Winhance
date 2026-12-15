@@ -92,13 +92,6 @@ public class SettingItemViewModelTests
         sut.InputType.Should().Be(InputType.Toggle);
         sut.IsSelected.Should().BeFalse();
         sut.Setting.Should().BeSameAs(_defaultSetting);
-    }
-
-    [Fact]
-    public void Constructor_InitializesDefaults()
-    {
-        var sut = CreateSut();
-
         sut.Status.Should().BeEmpty();
         sut.ComboBoxOptions.Should().NotBeNull().And.BeEmpty();
         sut.MaxValue.Should().Be(100);
@@ -108,25 +101,11 @@ public class SettingItemViewModelTests
         sut.IsEnabled.Should().BeTrue();
         sut.ParentIsEnabled.Should().BeTrue();
         sut.IsApplying.Should().BeFalse();
-    }
 
-    [Fact]
-    public void Constructor_SetsOnOffTextFromConfig()
-    {
-        var config = _defaultConfig with { OnText = "Enable", OffText = "Disable" };
-        var sut = CreateSut(config);
-
-        sut.OnText.Should().Be("Enable");
-        sut.OffText.Should().Be("Disable");
-    }
-
-    [Fact]
-    public void Constructor_SetsActionButtonTextFromConfig()
-    {
-        var config = _defaultConfig with { ActionButtonText = "Run" };
-        var sut = CreateSut(config);
-
-        sut.ActionButtonText.Should().Be("Run");
+        var custom = CreateSut(_defaultConfig with { OnText = "Enable", OffText = "Disable", ActionButtonText = "Run" });
+        custom.OnText.Should().Be("Enable");
+        custom.OffText.Should().Be("Disable");
+        custom.ActionButtonText.Should().Be("Run");
     }
 
     [Fact]
@@ -172,23 +151,12 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
-    public void HasStatusBanner_ReturnsTrueWhenStatusBannerMessageIsSet()
+    public void HasStatusBanner_TracksStatusBannerMessageLifecycle()
     {
         var sut = CreateSut();
-
         sut.HasStatusBanner.Should().BeFalse();
-
         sut.StatusBannerMessage = "Some warning";
         sut.HasStatusBanner.Should().BeTrue();
-    }
-
-    [Fact]
-    public void HasStatusBanner_ReturnsFalseWhenStatusBannerMessageIsCleared()
-    {
-        var sut = CreateSut();
-        sut.StatusBannerMessage = "Some warning";
-        sut.HasStatusBanner.Should().BeTrue();
-
         sut.StatusBannerMessage = null;
         sut.HasStatusBanner.Should().BeFalse();
     }
@@ -239,46 +207,17 @@ public class SettingItemViewModelTests
         sut.IsSubSetting.Should().BeFalse();
     }
 
-    [Fact]
-    public void MatchesSearch_EmptySearch_IsTrue()
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("   ", true)]
+    [InlineData("Test", true)]
+    [InlineData("description", true)]
+    [InlineData("Group", true)]
+    [InlineData("test setting", true)]
+    [InlineData("zzz_nonexistent", false)]
+    public void MatchesSearch_MatchesExpectedQueries(string query, bool expected)
     {
-        CreateSut().MatchesSearch("").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_WhitespaceSearch_IsTrue()
-    {
-        CreateSut().MatchesSearch("   ").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_MatchingName_IsTrue()
-    {
-        CreateSut().MatchesSearch("Test").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_MatchingDescription_IsTrue()
-    {
-        CreateSut().MatchesSearch("description").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_MatchingGroupName_IsTrue()
-    {
-        CreateSut().MatchesSearch("Group").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_NonMatchingSearch_IsFalse()
-    {
-        CreateSut().MatchesSearch("zzz_nonexistent").Should().BeFalse();
-    }
-
-    [Fact]
-    public void MatchesSearch_IsCaseInsensitive()
-    {
-        CreateSut().MatchesSearch("test setting").Should().BeTrue();
+        CreateSut().MatchesSearch(query).Should().Be(expected);
     }
 
     [Fact]
