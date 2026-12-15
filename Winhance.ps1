@@ -29,8 +29,8 @@ function Get-FileFromWeb {
         } while ($count -gt 0)
     }
     finally {
-        $reader.Close()
-        $writer.Close()
+        if ($reader) { $reader.Close() }
+        if ($writer) { $writer.Close() }
     }
 }
 
@@ -61,29 +61,19 @@ try {
     Write-Host "Download completed successfully!" -ForegroundColor Green
 
     if ($choice -eq '1') {
-        # Normal installation - silent with desktop and start menu shortcuts
         Write-Host "Installing Winhance..." -ForegroundColor Cyan
         Start-Process -FilePath $installerPath -ArgumentList "/SILENT /SUPPRESSMSGBOXES /MERGETASKS=`"regularinstall\desktopicon,regularinstall\startmenuicon`"" -Wait
         Write-Host "Installation completed." -ForegroundColor Green
         $appPath = Join-Path $env:ProgramFiles "Winhance\Winhance.exe"
-        if (Test-Path $appPath) {
-            Write-Host "Launching Winhance..." -ForegroundColor Cyan
-            Start-Process -FilePath $appPath
-        }
     } else {
-        # Portable installation - extract to Desktop
-        Write-Host ""
-        Write-Host "Extracting Winhance Portable to Desktop..." -ForegroundColor Cyan
+        Write-Host "`nExtracting Winhance Portable to Desktop..." -ForegroundColor Cyan
         Start-Process -FilePath $installerPath -ArgumentList "/SILENT /SUPPRESSMSGBOXES /TASKS=`"portableinstall`"" -Wait
-        Write-Host "Portable installation completed." -ForegroundColor Green
-        Write-Host ""
-        Write-Host "Winhance Portable has been extracted to your Desktop." -ForegroundColor Cyan
-        Write-Host "You can move the Winhance folder to your desired location if needed." -ForegroundColor Cyan
+        Write-Host "Portable installation completed.`n`nWinhance Portable has been extracted to your Desktop.`nYou can move the Winhance folder to your desired location if needed." -ForegroundColor Cyan
         $appPath = Join-Path ([System.Environment]::GetFolderPath('Desktop')) "Winhance\Winhance.exe"
-        if (Test-Path $appPath) {
-            Write-Host "Launching Winhance..." -ForegroundColor Cyan
-            Start-Process -FilePath $appPath
-        }
+    }
+    if (Test-Path $appPath) {
+        Write-Host "Launching Winhance..." -ForegroundColor Cyan
+        Start-Process -FilePath $appPath
     }
 } catch {
     Write-Host ""

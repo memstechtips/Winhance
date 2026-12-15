@@ -1,23 +1,23 @@
-# Use-LocalBuildOutputs.ps1
-# Shared network-share build fix. Dot-source from any script that runs `dotnet build` / `dotnet test`
-# against this repo:  . "$PSScriptRoot\Use-LocalBuildOutputs.ps1" -RepoRoot $solutionDir
-#
-# When the repo lives on an SMB-mapped drive, MSBuild cannot reliably build into the in-tree
-# src\<proj>\obj and bin: the SMB redirector races MakeDir/write, and the build user often cannot
-# write the share's obj\ at all - so a project (e.g. Winhance.Core) silently links a STALE prebuilt
-# .dll and ignores source edits, while a forced rebuild errors writing obj\...sourcelink.json.
-# `dotnet test` also refuses to launch testhost.exe from a share. The cure (identical to
-# build-and-package.ps1 / dev-build-and-run.ps1) is to redirect every project's obj\ and bin\ to a
-# local path via the WINHANCE_LOCAL_BUILD_ROOT env var, which src\Directory.Build.props and
-# tests\Directory.Build.props read, and to strip any leaked in-tree obj\ / bin\ on the share so the
-# redirected build's default Compile glob does not pull stale generated files (CS0579/CS0101/CS0111
-# duplicate-definition errors).
-#
-# No-op when the repo is on a local disk, so it is always safe to dot-source.
+# Shared SMB network-share build redirection and VS/MSBuild lookup for Winhance build/test scripts.
 param(
     [Parameter(Mandatory = $true)]
     [string]$RepoRoot
 )
+
+function Find-MSBuild {
+    $vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path $vswherePath) {
+        $found = & $vswherePath -latest -requires Microsoft.Component.MSBuild -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+        if ($found -and (Test-Path $found)) { return $found }
+    }
+    foreach ($ver in @("18", "2022")) {
+        foreach ($edition in @("Community", "Professional", "Enterprise")) {
+            $path = "${env:ProgramFiles}\Microsoft Visual Studio\$ver\$edition\MSBuild\Current\Bin\MSBuild.exe"
+            if (Test-Path $path) { return $path }
+        }
+    }
+    return $null
+}
 
 $driveLetter = if ($RepoRoot -match '^([A-Za-z]):\\') { $Matches[1] } else { $null }
 $repoIsRemote = $driveLetter -and `
