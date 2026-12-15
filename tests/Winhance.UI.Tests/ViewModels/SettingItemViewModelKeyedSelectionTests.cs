@@ -8,7 +8,6 @@ using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
 using Winhance.UI.Features.Common.Controls;
-using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Optimize.ViewModels;
 using Winhance.TestSupport;
@@ -20,9 +19,7 @@ namespace Winhance.UI.Tests.ViewModels;
 public class SettingItemViewModelKeyedSelectionTests
 {
     private readonly SettingItemTestHarness _h = new SettingItemTestHarness().UseBuilderMode();
-    private Mock<ISettingApplicationService> _applyService => _h.ApplyService;
     private Mock<ILocalizationService> _localizationService => _h.LocalizationService;
-    private Mock<IApplicationModeService> _modeService => _h.ModeService;
     private Dictionary<string, SettingChoice> _authored => _h.Authored;
 
     private SettingItemViewModel CreateSut(SettingItemViewModelConfig config) => _h.Create(config);
