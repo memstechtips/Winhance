@@ -3173,6 +3173,40 @@ if (Test-Path $appPathsKey) {
         },
         new()
         {
+            Id = "explorer-customization-nav-recycle-bin",
+            Display = new()
+            {
+                Name = LocKey.Setting.ExplorerCustomizationNavRecycleBin.Name,
+                Description = LocKey.Setting.ExplorerCustomizationNavRecycleBin.Description,
+                GroupName = LocKey.SettingGroup.NavigationPane,
+                Icon = FluentIcons.Delete,
+                AddedInVersion = "26.12.15",
+                IsSubjectivePreference = true,
+            },
+            Apply = new() { Restart = new RestartProcess("Explorer") },
+            Targets = new Target[]
+            {
+                new RegTarget("System.IsPinnedToNameSpaceTree", new[] { @"HKEY_CURRENT_USER\Software\Classes\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}" }, "System.IsPinnedToNameSpaceTree", RegistryValueKind.DWord),
+            },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.Common.Enabled,
+                    Set = new Dictionary<string, StateValue> { ["System.IsPinnedToNameSpaceTree"] = Of(1) },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Common.Disabled,
+                    Roles = new[] { StateRole.WindowsDefault },
+                    IsFallback = true,
+                    Set = new Dictionary<string, StateValue> { ["System.IsPinnedToNameSpaceTree"] = Of(0).OrAbsent() },
+                    ResetSet = new Dictionary<string, StateValue> { ["System.IsPinnedToNameSpaceTree"] = Absent },
+                },
+            },
+        },
+        new()
+        {
             Id = "explorer-customization-duplicate-removable-drives",
             Display = new()
             {

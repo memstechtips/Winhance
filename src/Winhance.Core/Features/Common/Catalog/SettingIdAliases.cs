@@ -1,8 +1,9 @@
 namespace Winhance.Core.Features.Common.Catalog;
 
 // Keeps OLD configuration files importing: the 6 This PC folder settings were once split per OS (canonical +
-// "-win10"), the 6 region formats were explorer-customization-* ids until Winhance Release 28, and the 11
-// context menu settings were explorer-* ids on the Explorer page until they got their own Context Menu page.
+// "-win10"), the 6 region formats were explorer-customization-* ids until Winhance Release 28, the 11
+// context menu settings were explorer-* ids on the Explorer page until they got their own Context Menu page,
+// and the 2 retired lock screen ids now map to privacy-show-lock-screen.
 public static class SettingIdAliases
 {
     // Retired id -> canonical catalog id. No retired id may also be a live SettingCatalog id.
@@ -31,6 +32,8 @@ public static class SettingIdAliases
         ["explorer-context-menu-chkdsk"] = "context-menu-chkdsk",
         ["explorer-context-menu-ps1-edit-run"] = "context-menu-ps1-edit-run",
         ["explorer-context-menu-compress-to"] = "context-menu-compress-to",
+        ["explorer-customization-lock-screen"] = "privacy-show-lock-screen",
+        ["explorer-lock-screen"] = "privacy-show-lock-screen",
     };
 
     public static string Normalize(string id)

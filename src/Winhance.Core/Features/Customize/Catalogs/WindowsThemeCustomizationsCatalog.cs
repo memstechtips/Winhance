@@ -250,6 +250,39 @@ public static class WindowsThemeCustomizationsCatalog
         },
         new()
         {
+            Id = "theme-signin-acrylic-blur",
+            Display = new()
+            {
+                Name = LocKey.Setting.ThemeSigninAcrylicBlur.Name,
+                Description = LocKey.Setting.ThemeSigninAcrylicBlur.Description,
+                GroupName = LocKey.SettingGroup.Transparency,
+                Icon = FluentIcons.TransparencySquare,
+                AddedInVersion = "26.12.15",
+                IsSubjectivePreference = true,
+            },
+            Targets = new Target[]
+            {
+                new RegTarget("DisableAcrylicBackgroundOnLogon", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\System" }, "DisableAcrylicBackgroundOnLogon", RegistryValueKind.DWord) { IsGroupPolicy = true },
+            },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.Common.Enabled,
+                    Roles = new[] { StateRole.WindowsDefault },
+                    Set = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Of(0).OrAbsent() },
+                    ResetSet = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Absent },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Common.Disabled,
+                    IsFallback = true,
+                    Set = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Of(1) },
+                },
+            },
+        },
+        new()
+        {
             Id = "theme-wallpaper",
             Display = new()
             {

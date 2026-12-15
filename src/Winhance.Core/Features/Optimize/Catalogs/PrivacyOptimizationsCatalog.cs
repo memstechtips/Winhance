@@ -968,6 +968,39 @@ public static class PrivacyOptimizationsCatalog
         },
         new()
         {
+            Id = "privacy-show-lock-screen",
+            Display = new()
+            {
+                Name = LocKey.Setting.PrivacyShowLockScreen.Name,
+                Description = LocKey.Setting.PrivacyShowLockScreen.Description,
+                GroupName = LocKey.SettingGroup.LockScreen,
+                Icon = FluentIcons.LockClosedKey,
+                AddedInVersion = "26.12.15",
+                IsSubjectivePreference = true,
+            },
+            Targets = new Target[]
+            {
+                new RegTarget("NoLockScreen", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Personalization" }, "NoLockScreen", RegistryValueKind.DWord) { IsGroupPolicy = true },
+            },
+            States = new[]
+            {
+                new SettingState
+                {
+                    Label = LocKey.Common.Enabled,
+                    Roles = new[] { StateRole.WindowsDefault },
+                    Set = new Dictionary<string, StateValue> { ["NoLockScreen"] = Of(0).OrAbsent() },
+                    ResetSet = new Dictionary<string, StateValue> { ["NoLockScreen"] = Absent },
+                },
+                new SettingState
+                {
+                    Label = LocKey.Common.Disabled,
+                    IsFallback = true,
+                    Set = new Dictionary<string, StateValue> { ["NoLockScreen"] = Of(1) },
+                },
+            },
+        },
+        new()
+        {
             Id = "privacy-advertising-id",
             Display = new()
             {

@@ -981,6 +981,12 @@
             "InputType": 0
           },
           {
+            "Id": "explorer-customization-nav-recycle-bin",
+            "Name": "Setting_explorer-customization-nav-recycle-bin_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
             "Id": "explorer-customization-duplicate-removable-drives",
             "Name": "Setting_explorer-customization-duplicate-removable-drives_Name",
             "IsSelected": true,
@@ -1183,6 +1189,12 @@
           {
             "Id": "theme-transparency",
             "Name": "Setting_theme-transparency_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "theme-signin-acrylic-blur",
+            "Name": "Setting_theme-signin-acrylic-blur_Name",
             "IsSelected": true,
             "InputType": 0
           },
@@ -2620,6 +2632,12 @@
           {
             "Id": "privacy-lock-screen-overlay",
             "Name": "Setting_privacy-lock-screen-overlay_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-show-lock-screen",
+            "Name": "Setting_privacy-show-lock-screen_Name",
             "IsSelected": true,
             "InputType": 0
           },
