@@ -295,6 +295,24 @@ public class ConfigurationServiceTests
     }
 
     [Fact]
+    public async Task ImportConfigurationAsync_PersonalConfigAlwaysOpensReview()
+    {
+        var config = new WinhanceConfigFile();
+        var options = new ImportOptions { ReviewBeforeApplying = false };
+        _mockDialogService.Setup(d => d.ShowConfigImportOptionsDialogAsync(It.IsAny<ModeEntryNotes>()))
+            .ReturnsAsync((ImportOption.ImportPersonal, options, false));
+        _mockConfigLoadService.Setup(l => l.LoadPersonalConfigurationAsync()).ReturnsAsync(config);
+
+        await CreateService().ImportConfigurationAsync();
+
+        _mockConfigReviewOrchestrationService.Verify(r => r.EnterReviewModeAsync(config, false, null), Times.Once);
+        _mockConfigExecutionService.Verify(
+            e => e.ExecuteConfigImportAsync(It.IsAny<WinhanceConfigFile>(), It.IsAny<ImportOptions>(), It.IsAny<string?>()),
+            Times.Never);
+        _mockConfigLoadService.Verify(l => l.LoadRecommendedConfigurationAsync(), Times.Never);
+    }
+
+    [Fact]
     public async Task ImportConfigurationAsync_WithImportRecommended_LoadsRecommended()
     {
         var config = new WinhanceConfigFile();

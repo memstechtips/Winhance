@@ -107,6 +107,7 @@ public class ConfigurationService : IConfigurationService
         {
             ImportOption.ImportOwn => sourcePath is null ? null : await _configLoadService.LoadAndValidateConfigurationAsync(sourcePath),
             ImportOption.ImportRecommended => await _configLoadService.LoadRecommendedConfigurationAsync(),
+            ImportOption.ImportPersonal => await _configLoadService.LoadPersonalConfigurationAsync(),
             ImportOption.ImportBackup => await _configLoadService.LoadUserBackupConfigurationAsync(),
             ImportOption.ImportWindowsDefaults => await _configLoadService.LoadWindowsDefaultsConfigurationAsync(),
             _ => null
@@ -119,6 +120,10 @@ public class ConfigurationService : IConfigurationService
             _logService.Log(LogLevel.Info, "Import canceled");
             return;
         }
+
+        // The personal preset lowers UAC prompts. Always show those changes before applying them.
+        if (selectedOption == ImportOption.ImportPersonal)
+            importOptions = importOptions with { ReviewBeforeApplying = true };
 
         if (selectedOption == ImportOption.ImportWindowsDefaults)
         {

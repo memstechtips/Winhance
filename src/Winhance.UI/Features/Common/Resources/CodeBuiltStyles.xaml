@@ -123,15 +123,13 @@
     </Style>
 
     <!-- An option card's fill and accent frame, swapped as it is hovered, focused or chosen. -->
-    <Style x:Key="CodeBuilt.OptionFillRest" TargetType="Border">
-        <Setter Property="Background" Value="Transparent"/>
-    </Style>
+    <Style x:Key="CodeBuilt.OptionFillRest" TargetType="Border" BasedOn="{StaticResource CodeBuilt.CardSurface}"/>
 
-    <Style x:Key="CodeBuilt.OptionFillHover" TargetType="Border">
+    <Style x:Key="CodeBuilt.OptionFillHover" TargetType="Border" BasedOn="{StaticResource CodeBuilt.CardSurface}">
         <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
     </Style>
 
-    <Style x:Key="CodeBuilt.OptionFillSelected" TargetType="Border">
+    <Style x:Key="CodeBuilt.OptionFillSelected" TargetType="Border" BasedOn="{StaticResource CodeBuilt.CardSurface}">
         <Setter Property="Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
     </Style>
 

@@ -8,5 +8,7 @@ public enum ImportOption
 
     ImportBackup,
 
-    ImportWindowsDefaults
+    ImportWindowsDefaults,
+
+    ImportPersonal
 }

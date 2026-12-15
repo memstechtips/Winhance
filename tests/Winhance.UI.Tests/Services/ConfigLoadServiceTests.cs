@@ -364,6 +364,20 @@ public class ConfigLoadServiceTests
     }
 
     [Fact]
+    public async Task PersonalAndRecommendedConfigsKeepTheirOwnUacSettings()
+    {
+        var service = CreateService();
+        var personal = await service.LoadPersonalConfigurationAsync();
+        var recommended = await service.LoadRecommendedConfigurationAsync();
+
+        static int? UacLevel(WinhanceConfigFile config) => config.SettingSections()
+            .SelectMany(section => section.Items).Single(item => item.Id == "security-uac-level").SelectedIndex;
+        UacLevel(personal!).Should().Be(4);
+        UacLevel(recommended!).Should().Be(2);
+        _mockConfigMigrationService.Verify(m => m.MigrateConfig(personal!), Times.Once);
+    }
+
+    [Fact]
     public async Task LoadRecommendedConfigurationAsync_MigratesThePreset()
     {
         var result = await CreateService().LoadRecommendedConfigurationAsync();
