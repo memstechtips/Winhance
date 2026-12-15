@@ -13,6 +13,8 @@ internal class DismProcessRunner : IDismProcessRunner
     private readonly ILogService _logService;
     private readonly IFileSystemService _fileSystemService;
 
+    internal TimeSpan UpdateStatusInterval { get; init; } = TimeSpan.FromSeconds(30);
+
     private static readonly Regex ProgressRegex =
         new(@"(\d+\.?\d*)\s*%", RegexOptions.Compiled);
 
@@ -35,11 +37,14 @@ internal class DismProcessRunner : IDismProcessRunner
         var stdoutBuilder = new StringBuilder();
         var stderrBuilder = new StringBuilder();
 
-        var result = await _processExecutor.ExecuteWithStreamingAsync(
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        long lastOutput = 0;
+        var process = _processExecutor.ExecuteWithStreamingAsync(
             fileName,
             arguments,
             onOutputLine: line =>
             {
+                Interlocked.Exchange(ref lastOutput, started.Elapsed.Ticks);
                 stdoutBuilder.AppendLine(line);
                 var match = ProgressRegex.Match(line);
                 if (match.Success && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
@@ -61,10 +66,38 @@ internal class DismProcessRunner : IDismProcessRunner
             },
             onErrorLine: line =>
             {
+                Interlocked.Exchange(ref lastOutput, started.Elapsed.Ticks);
                 stderrBuilder.AppendLine(line);
                 progress?.Report(new TaskProgressDetail { TerminalOutput = line });
             },
-            ct: cancellationToken).ConfigureAwait(false);
+            ct: cancellationToken);
+
+        // 100% can be the end of one package, long before servicing the image finishes.
+        // Report elapsed time during silence without declaring success or interrupting a commit.
+        bool addingUpdate = arguments.Contains("/Add-Package", StringComparison.OrdinalIgnoreCase);
+        if (addingUpdate && progress is not null)
+        {
+            using var timer = new PeriodicTimer(UpdateStatusInterval);
+            while (!process.IsCompleted)
+            {
+                // The executor handles cancellation. Still wait for it to exit before the image is unmounted.
+                var tick = timer.WaitForNextTickAsync(CancellationToken.None).AsTask();
+                if (await Task.WhenAny(process, tick).ConfigureAwait(false) == process || process.IsCompleted)
+                    break;
+                if (started.Elapsed.Ticks - Interlocked.Read(ref lastOutput) < UpdateStatusInterval.Ticks)
+                    continue;
+
+                progress.Report(new TaskProgressDetail
+                {
+                    TerminalOutput = $"DISM /Add-Package  {started.Elapsed:c}",
+                    IsProgressIndicator = true,
+                    IsIndeterminate = true,
+                });
+            }
+        }
+        var result = await process.ConfigureAwait(false);
+        if (addingUpdate)
+            _logService.LogInformation($"DISM /Add-Package exited with {result.ExitCode} after {started.Elapsed:c}.");
 
         cancellationToken.ThrowIfCancellationRequested();
 

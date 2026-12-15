@@ -82,6 +82,41 @@ public class DismProcessRunnerTests
     }
 
     [Fact]
+    public async Task RunProcessWithProgressAsync_UpdateAtOneHundred_WaitsForExitAndReportsElapsedTime()
+    {
+        var process = new TaskCompletionSource<ProcessExecutionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var elapsed = new TaskCompletionSource<TaskProgressDetail>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mockProcessExecutor.Setup(pe => pe.ExecuteWithStreamingAsync(
+                "dism.exe", "/Add-Package", It.IsAny<Action<string>?>(), It.IsAny<Action<string>?>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, Action<string>?, Action<string>?, CancellationToken>(
+                (_, _, output, _, _) => output?.Invoke("[====100.0%====]"))
+            .Returns(process.Task);
+        var runner = new DismProcessRunner(_mockProcessExecutor.Object, _mockLogService.Object, _mockFileSystem.Object)
+        {
+            UpdateStatusInterval = TimeSpan.FromMilliseconds(10),
+        };
+        var progress = new SynchronousProgress<TaskProgressDetail>(detail =>
+        {
+            if (detail.TerminalOutput?.StartsWith("DISM /Add-Package", StringComparison.Ordinal) == true)
+                elapsed.TrySetResult(detail);
+        });
+
+        var run = runner.RunProcessWithProgressAsync("dism.exe", "/Add-Package", progress, CancellationToken.None);
+        try
+        {
+            var status = await elapsed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            status.IsCompletion.Should().BeFalse();
+            status.IsIndeterminate.Should().BeTrue();
+            run.IsCompleted.Should().BeFalse();
+        }
+        finally
+        {
+            process.TrySetResult(new ProcessExecutionResult { ExitCode = 5 });
+        }
+        (await run).ExitCode.Should().Be(5);
+    }
+
+    [Fact]
     public async Task RunProcessWithProgressAsync_StderrOutput_IncludedInResult()
     {
         _mockProcessExecutor
