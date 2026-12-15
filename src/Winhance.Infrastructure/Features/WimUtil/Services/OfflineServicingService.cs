@@ -294,7 +294,10 @@ internal sealed class OfflineServicingService(
                 // The image is committed by now, so a cancel here still has to bring the answer file in line with it.
                 try
                 {
-                    await ExportImageAsync(workingDirectory, request.OutputFormat, phases, progress, cancellationToken).ConfigureAwait(false);
+                    await ExportImageAsync(
+                        () => wimImages.RewriteAsync(workingDirectory, request.OutputFormat, progress, cancellationToken),
+                        "No room to export the image, so it keeps the space servicing left behind",
+                        phases, progress).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -307,7 +310,10 @@ internal sealed class OfflineServicingService(
                 bool replaced;
                 try
                 {
-                    replaced = await ReplaceImageFromStagedAsync(workingDirectory, stagedWim, request.OutputFormat, phases, progress, cancellationToken).ConfigureAwait(false);
+                    replaced = await ExportImageAsync(
+                        () => wimImages.ReplaceFromWimAsync(workingDirectory, stagedWim, request.OutputFormat, progress, cancellationToken),
+                        "No room to export the serviced image, so the original image stays untouched",
+                        phases, progress).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -402,16 +408,7 @@ internal sealed class OfflineServicingService(
         CancellationToken cancellationToken)
     {
         var workingDirectory = request.WorkingDirectory;
-        ImageFormatInfo? info;
-        try
-        {
-            info = await wimImages.DetectImageFormatAsync(workingDirectory).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            log.LogWarning($"Could not read the image in {workingDirectory}, so everything installs during setup: {ex.Message}");
-            info = null;
-        }
+        var info = await wimImages.DetectImageFormatAsync(workingDirectory).ConfigureAwait(false);
 
         if (info is null)
         {
@@ -567,44 +564,17 @@ internal sealed class OfflineServicingService(
         phases.Set(ServicingPhase.DotNet, InstallerExitCode.IsSuccess(exit) ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
     }
 
-    private async Task ExportImageAsync(
-        string workingDirectory,
-        ImageFormat outputFormat,
+    private async Task<bool> ExportImageAsync(
+        Func<Task<EditionRemovalResult>> export,
+        string noRoomMessage,
         PhaseTracker phases,
-        IProgress<TaskProgressDetail>? progress,
-        CancellationToken cancellationToken)
+        IProgress<TaskProgressDetail>? progress)
     {
         phases.Set(ServicingPhase.Export, ServicingPhaseState.Running);
         Report(progress, "WIMUtil_Progress_Exporting");
         try
         {
-            var result = await wimImages.RewriteAsync(workingDirectory, outputFormat, progress, cancellationToken).ConfigureAwait(false);
-            if (result.LeftoverImage is { } leftover)
-            {
-                log.LogWarning($"{leftover} could not be deleted after the export and would go onto the media");
-            }
-            phases.Set(ServicingPhase.Export, result.Removed ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
-        }
-        catch (InsufficientDiskSpaceException ex)
-        {
-            log.LogWarning($"No room to export the image, so it keeps the space servicing left behind: {ex.Message}");
-            phases.Set(ServicingPhase.Export, ServicingPhaseState.Failed);
-        }
-    }
-
-    private async Task<bool> ReplaceImageFromStagedAsync(
-        string workingDirectory,
-        string stagedWim,
-        ImageFormat outputFormat,
-        PhaseTracker phases,
-        IProgress<TaskProgressDetail>? progress,
-        CancellationToken cancellationToken)
-    {
-        phases.Set(ServicingPhase.Export, ServicingPhaseState.Running);
-        Report(progress, "WIMUtil_Progress_Exporting");
-        try
-        {
-            var result = await wimImages.ReplaceFromWimAsync(workingDirectory, stagedWim, outputFormat, progress, cancellationToken).ConfigureAwait(false);
+            var result = await export().ConfigureAwait(false);
             if (result.LeftoverImage is { } leftover)
             {
                 log.LogWarning($"{leftover} could not be deleted after the export and would go onto the media");
@@ -614,7 +584,7 @@ internal sealed class OfflineServicingService(
         }
         catch (InsufficientDiskSpaceException ex)
         {
-            log.LogWarning($"No room to export the serviced image, so the original image stays untouched: {ex.Message}");
+            log.LogWarning($"{noRoomMessage}: {ex.Message}");
             phases.Set(ServicingPhase.Export, ServicingPhaseState.Failed);
             return false;
         }

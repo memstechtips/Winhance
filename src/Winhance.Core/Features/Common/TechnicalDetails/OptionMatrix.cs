@@ -142,7 +142,6 @@ public sealed record OptionMatrix
     public string RoleHeader { get; init; } = string.Empty;
 
     // The panel puts a path, a value name and a type on screen; without captions the reader has to infer which is which.
-    public string PathLabel { get; init; } = string.Empty;
     public string ValueNameLabel { get; init; } = string.Empty;
     public string ValueTypeLabel { get; init; } = string.Empty;
     public string TaskLabel { get; init; } = string.Empty;

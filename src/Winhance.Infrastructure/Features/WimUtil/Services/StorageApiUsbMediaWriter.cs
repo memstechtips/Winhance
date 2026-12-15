@@ -177,13 +177,9 @@ internal sealed class StorageApiUsbMediaWriter : IUsbMediaWriter
                     _fileSystemService.CopyFile(replacement, Path.Combine(installRoot, relativePath), overwrite: true);
             }
         }
-        catch (OperationCanceledException ex)
-        {
-            throw new UsbMediaErasedException(target, wasCancelled: true, ex);
-        }
         catch (Exception ex)
         {
-            throw new UsbMediaErasedException(target, wasCancelled: false, ex);
+            throw new UsbMediaErasedException(target, wasCancelled: ex is OperationCanceledException, ex);
         }
     }
 

@@ -83,24 +83,21 @@ exit 0
             return UpdateInstallStepResult.NothingStaged;
         }
 
-        var (doc, root, existed) = await AnswerFileSteps.LoadAsync(files, xmlPath, cancellationToken).ConfigureAwait(false);
-
-        var added = AnswerFileSteps.EnsureScriptFile(root, ScriptPath, InstallScript);
-        foreach (var component in AnswerFileSteps.Components(root, "specialize", "Microsoft-Windows-Deployment").ToList())
+        var (added, existed) = await AnswerFileSteps.EnsureStepAsync(files, xmlPath, ScriptPath, InstallScript, root =>
         {
-            added |= EnsureExtractCommand(component);
-        }
-        foreach (var component in AnswerFileSteps.Components(root, "oobeSystem", "Microsoft-Windows-Shell-Setup").ToList())
-        {
-            added |= EnsureFirstLogonCommand(component);
-        }
+            var changed = false;
+            foreach (var component in AnswerFileSteps.Components(root, "specialize", "Microsoft-Windows-Deployment").ToList())
+                changed |= EnsureExtractCommand(component);
+            foreach (var component in AnswerFileSteps.Components(root, "oobeSystem", "Microsoft-Windows-Shell-Setup").ToList())
+                changed |= EnsureFirstLogonCommand(component);
+            return changed;
+        }, cancellationToken).ConfigureAwait(false);
 
         if (!added)
         {
             return UpdateInstallStepResult.AlreadyPresent;
         }
 
-        await AnswerFileSteps.SaveAsync(files, xmlPath, doc, cancellationToken).ConfigureAwait(false);
         if (existed)
         {
             log.LogInformation($"Added the update install step to {xmlPath}");
@@ -111,26 +108,8 @@ exit 0
         return UpdateInstallStepResult.CreatedXml;
     }
 
-    public async Task<bool> RemoveAsync(string workingDirectory, CancellationToken cancellationToken = default)
-    {
-        var xmlPath = files.CombinePath(workingDirectory, "autounattend.xml");
-        if (!files.FileExists(xmlPath))
-        {
-            return false;
-        }
-
-        var (doc, root, _) = await AnswerFileSteps.LoadAsync(files, xmlPath, cancellationToken).ConfigureAwait(false);
-        var removedCommands = AnswerFileSteps.RemoveCommands(root, Unattend + "SynchronousCommand", Marker);
-        var removedScript = AnswerFileSteps.RemoveScriptFile(root, ScriptPath);
-        if (removedCommands == 0 && !removedScript)
-        {
-            return false;
-        }
-
-        await AnswerFileSteps.SaveAsync(files, xmlPath, doc, cancellationToken).ConfigureAwait(false);
-        log.LogInformation($"Removed the step '{Marker}' from {xmlPath}");
-        return true;
-    }
+    public Task<bool> RemoveAsync(string workingDirectory, CancellationToken cancellationToken = default) =>
+        AnswerFileSteps.RemoveStepAsync(files, log, workingDirectory, Unattend + "SynchronousCommand", Marker, ScriptPath, cancellationToken);
 
     private static bool EnsureExtractCommand(XElement component)
     {

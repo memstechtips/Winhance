@@ -23,7 +23,6 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
     private readonly IWindowsVersionService _windowsVersionService;
     private readonly ILocalizationService _localizationService;
     private readonly IOptionProviderRegistry _optionProviders;
-    private readonly AppRemovalScriptSection _appRemovalSection;
 
     public WinhancementsScriptBuilder(
         ILogService logService,
@@ -35,10 +34,9 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
         _windowsVersionService = windowsVersionService;
         _localizationService = localizationService;
         _optionProviders = optionProviders;
-        _appRemovalSection = new AppRemovalScriptSection();
     }
 
-    public async Task<string> BuildAsync(SelectionSet set, IReadOnlyDictionary<string, IReadOnlyList<Winhance.Core.Features.Common.Catalog.Setting>> byFeature, WinBuild? targetBuild = null)
+    public Task<string> BuildAsync(SelectionSet set, IReadOnlyDictionary<string, IReadOnlyList<Winhance.Core.Features.Common.Catalog.Setting>> byFeature, WinBuild? targetBuild = null)
     {
         // A version-specific registry target (This PC folders differ on Windows 10 and 11) resolves for the Windows
         // the file installs, not the PC making it.
@@ -80,12 +78,12 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
         var cleansUp = AutounattendCleanup.Wanted(set);
         if (set.WindowsApps.Count > 0 || cleansUp)
         {
-            _appRemovalSection.AppendScriptsDirectorySetup(sb, "    ");
+            AppRemovalScriptSection.AppendScriptsDirectorySetup(sb, "    ");
         }
 
         if (set.WindowsApps.Count > 0)
         {
-            await _appRemovalSection.AppendBloatRemovalScriptAsync(sb, set.WindowsApps, "    ", RemovalModeOf(set)).ConfigureAwait(false);
+            AppRemovalScriptSection.AppendBloatRemovalScript(sb, set.WindowsApps, "    ", RemovalModeOf(set));
         }
 
         if (cleansUp)
@@ -139,7 +137,7 @@ internal sealed class WinhancementsScriptBuilder : IWinhancementsScriptBuilder
             string.Join(Environment.NewLine, userScripts.Where(s => s.Extension == ".ps1").Select(s => s.Content).Prepend(body)));
         // Not parsed here: the answer file validator parses this script with every other one the file carries, in
         // one powershell.exe launch.
-        return script.Append(body).ToString();
+        return Task.FromResult(script.Append(body).ToString());
     }
 
     private static AppRemovalMode RemovalModeOf(SelectionSet set)

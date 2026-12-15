@@ -36,29 +36,13 @@ internal sealed class AutounattendWriter : IAutounattendWriter
         Func<string, Task> validate, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        string scratch = Path.Combine(mediaFolder, ".winhance-media-" + Guid.NewGuid().ToString("N"));
-        string stagedXml = Path.Combine(scratch, "autounattend.xml");
-        MediaPayloads.CheckNotRedirected(_files, scratch);
-        _files.CreateDirectory(scratch);
-        bool keepRecovery = false;
-        try
+        await MediaPayloads.PublishWithScratchAsync(_files, outputPath, mediaFolder, async (scratch, stagedXml) =>
         {
             await WriteCoreAsync(set, scope, stagedXml, scratch).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             await validate(stagedXml).ConfigureAwait(false);
-            await MediaPayloads.PublishAsync(_files, stagedXml, outputPath, mediaFolder, scratch, ct).ConfigureAwait(false);
-            return outputPath;
-        }
-        catch (MediaRollbackException)
-        {
-            keepRecovery = true;
-            throw;
-        }
-        finally
-        {
-            if (!keepRecovery)
-                _files.DeleteDirectory(scratch, recursive: true);
-        }
+        }, ct).ConfigureAwait(false);
+        return outputPath;
     }
 
     private async Task<string> WriteCoreAsync(SelectionSet set, CatalogScope scope, string outputPath, string? mediaFolder)

@@ -847,7 +847,6 @@ public static class TechnicalDetailsBuilder
         Options = options,
         OptionHeader = ctx.Text(TechnicalDetailKeys.ColumnOption, "Option"),
         RoleHeader = ctx.Text(TechnicalDetailKeys.ColumnRole, "Role"),
-        PathLabel = ctx.Text(TechnicalDetailKeys.LabelPath, "Path"),
         ValueNameLabel = ctx.Text(TechnicalDetailKeys.LabelValueName, "Value name"),
         ValueTypeLabel = ctx.Text(TechnicalDetailKeys.LabelValueType, "Value type"),
         TaskLabel = ctx.Text(TechnicalDetailKeys.LabelTask, "Task"),
@@ -1116,10 +1115,10 @@ public static class TechnicalDetailsBuilder
     private static IReadOnlyList<MatrixCodeBlock> BuildCodeBlocks(BuildContext ctx)
     {
         var blocks = new List<MatrixCodeBlock>();
-        Collect(CodeKind.PowerShell,
-            ctx.Text(TechnicalDetailKeys.SectionScripts, "PowerShell"),
-            ctx.Text(TechnicalDetailKeys.SectionScriptsDescription,
-                "Winhance runs this script when you apply the matching option."));
+        var scriptsHeading = ctx.Text(TechnicalDetailKeys.SectionScripts, "PowerShell");
+        var scriptsDescription = ctx.Text(TechnicalDetailKeys.SectionScriptsDescription,
+            "Winhance runs this script when you apply the matching option.");
+        Collect(CodeKind.PowerShell, scriptsHeading, scriptsDescription);
         Collect(CodeKind.RegFile,
             ctx.Text(TechnicalDetailKeys.SectionRegContent, "Registry files"),
             ctx.Text(TechnicalDetailKeys.SectionRegContentDescription,
@@ -1138,12 +1137,11 @@ public static class TechnicalDetailsBuilder
             foreach (var script in ctx.Setting.CustomStateScripts)
             {
                 blocks.Add(new MatrixCodeBlock(
-                    ctx.Text(TechnicalDetailKeys.SectionScripts, "PowerShell"),
+                    scriptsHeading,
                     ctx.CodeLabel(null),
                     script.Script,
                     CodeKind.PowerShell,
-                    ctx.Text(TechnicalDetailKeys.SectionScriptsDescription,
-                        "Winhance runs this script when you apply the matching option.")));
+                    scriptsDescription));
             }
         }
 

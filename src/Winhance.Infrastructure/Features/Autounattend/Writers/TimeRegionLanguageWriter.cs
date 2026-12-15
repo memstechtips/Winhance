@@ -13,8 +13,6 @@ internal sealed class TimeRegionLanguageWriter : IAutounattendElementWriter
             .Select(c => c.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase));
 
-    public IReadOnlyCollection<string> Handles => ["region-keyboard-layout"];
-
     public void Write(XDocument doc, AutounattendRenderContext context)
     {
         var inputLocale = InputLocale(context.Key("region-format"), context.Key("region-keyboard-layout"));
