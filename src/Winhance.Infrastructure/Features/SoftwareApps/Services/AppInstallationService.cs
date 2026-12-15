@@ -46,17 +46,22 @@ internal class AppInstallationService(
         }
     }
 
-    public Task<OperationResult<bool>> InstallAppAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null, bool shouldRemoveFromBloatScript = true) =>
-        RunWithResultAsync($"Installation of '{app?.Id}' was cancelled", $"Failed to install app '{app?.Id}'", async () =>
+    public Task<OperationResult<bool>> InstallAppAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null, bool shouldRemoveFromBloatScript = true)
+    {
+        if (app is null)
+            return Task.FromResult(OperationResult<bool>.Failed("App definition is null"));
+
+        return RunWithResultAsync($"Installation of '{app.Id}' was cancelled", $"Failed to install app '{app.Id}'", async () =>
         {
             if (shouldRemoveFromBloatScript)
             {
-                await bloatRemovalService.RemoveItemsFromScriptAsync(new List<ItemDefinition> { app }).ConfigureAwait(false);
+                await bloatRemovalService.RemoveItemsFromScriptAsync([app]).ConfigureAwait(false);
                 await CleanupDedicatedRemovalArtifactsAsync(app).ConfigureAwait(false);
                 backgroundTaskService.RemoveKeptApp(app.Id);
             }
             return await InstallSingleAppAsync(app, progress).ConfigureAwait(false);
         });
+    }
 
     // Skips the package-id gate InstallSingleAppAsync applies, so a Chocolatey-only app reaches Chocolatey.
     public Task<OperationResult<bool>> InstallOnNewPcAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null)

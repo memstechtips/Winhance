@@ -1,7 +1,5 @@
-using FluentAssertions;
 using Windows.Win32.Foundation;
 using Moq;
-using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Optimize.Models;
 using Winhance.Infrastructure.Features.Optimize.Services;

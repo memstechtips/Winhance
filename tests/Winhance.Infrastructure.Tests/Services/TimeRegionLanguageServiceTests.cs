@@ -32,6 +32,8 @@ public class TimeRegionLanguageServiceTests
     private const int HighestCodePageSentinel = 3;
 
     private const string GroupingShape = "^[0-9](;[0-9])*$";
+    private static readonly string[] PreferredDeEn = ["de-DE", "en-GB"];
+    private static readonly string[] PreferredEn = ["en-GB"];
 
     private static readonly TimeRegionLanguageService Service = new();
 
@@ -1030,7 +1032,7 @@ public class TimeRegionLanguageServiceTests
     {
         var machine = new FakeDetectionContext()
             .Sub(MuiLanguages, "en-GB", "de-DE")
-            .Set(Desktop, "PreferredUILanguages", new[] { "de-DE", "en-GB" })
+            .Set(Desktop, "PreferredUILanguages", PreferredDeEn)
             .Set(Language, "InstallLanguage", "0809");
 
         Service.CurrentKey(DisplayLanguage, machine).Should().Be("de-DE");
@@ -1067,7 +1069,7 @@ public class TimeRegionLanguageServiceTests
         var mediaSetting = DisplayLanguage with { Options = new(OptionSource.DisplayLanguages) };
         var machine = new FakeDetectionContext()
             .Sub(MuiLanguages, "en-GB")
-            .Set(Desktop, "PreferredUILanguages", new[] { "en-GB" });
+            .Set(Desktop, "PreferredUILanguages", PreferredEn);
 
         Service.CurrentKey(mediaSetting, machine).Should().BeNull();
     }
