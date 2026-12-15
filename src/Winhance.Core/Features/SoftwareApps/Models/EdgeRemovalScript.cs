@@ -233,7 +233,7 @@ set "".=!.:{40=@!""&set "".=!.:{21=}!"" &set "".=!.:{24=`$!"" &set "".=!.:{26=&!
 set "".=!.:{2A=*!""&set "".=!.:{2B=+!"" &set "".=!.:{2C=,!"" &set "".=!.:{3B=;!"" &set "".=!.:{3D==!"" &set "".=!.:{25=%%!""&set "".=!.:{20= !""
 set "".=!.:{=%%!"" & endlocal& set ""URL=%.:}=!%"" & exit /b
 ""@
-    $openWebSearchPath = ""$scriptsDir\OpenWebSearch.cmd""
+    $openWebSearchPath = ""$owsDir\OpenWebSearch.cmd""
     $openWebSearchContent | Out-File -FilePath $openWebSearchPath -Encoding ASCII -Force
     Write-Log ""Created OpenWebSearch.cmd at $openWebSearchPath""
 
@@ -256,7 +256,7 @@ set "".=!.:{=%%!"" & endlocal& set ""URL=%.:}=!%"" & exit /b
     $repairContent = @'
 " + GetRepairScript() + @"
 '@
-    $repairScriptPath = ""$scriptsDir\OpenWebSearchRepair.ps1""
+    $repairScriptPath = ""$owsDir\OpenWebSearchRepair.ps1""
     $repairContent | Out-File -FilePath $repairScriptPath -Encoding UTF8 -Force
     Write-Log ""Created OpenWebSearchRepair.ps1 at $repairScriptPath""
 
