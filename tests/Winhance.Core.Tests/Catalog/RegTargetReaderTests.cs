@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using Winhance.Core.Features.Common.Catalog;
+using Winhance.Core.Features.Common.Localization;
 using Winhance.TestSupport;
 using Xunit;
 

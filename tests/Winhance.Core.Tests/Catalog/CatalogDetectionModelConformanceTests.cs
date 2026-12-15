@@ -139,9 +139,9 @@ public class CatalogDetectionModelConformanceTests
         var build = new WinBuild(buildNumber);
         string targetKey = buildNumber < 22471 ? "Start" : "TextInputStart";
 
-        var defaultState = Assert.Single(setting.States.Where(s => s.HasRole(RoleKind.WindowsDefault, build)));
+        var defaultState = Assert.Single(setting.States, s => s.HasRole(RoleKind.WindowsDefault, build));
         Assert.Equal(defaultStart, defaultState.Set[targetKey].WritePayload);
-        var recommended = Assert.Single(setting.States.Where(s => s.HasRole(RoleKind.Recommended, build)));
+        var recommended = Assert.Single(setting.States, s => s.HasRole(RoleKind.Recommended, build));
         Assert.Equal(2, recommended.Set[targetKey].WritePayload);
     }
 
