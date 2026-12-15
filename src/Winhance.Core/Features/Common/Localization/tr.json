@@ -430,7 +430,7 @@
   "BackgroundTasks_Task_Succeeded": "Başarılı oldu.",
   "BackgroundTasks_Task_Running": "Hâlâ çalışıyor.",
   "BackgroundTasks_Task_Failed": "Başarısız oldu (kod {0}).",
-  "BackgroundTasks_StopKeeping": "Kaldırılmış tutmayı bırak",
+  "BackgroundTasks_StopKeeping": "Otomatik kaldırmayı durdur",
   "BackgroundTasks_Remove": "Kaldır",
   "BackgroundTasks_KeptApp_Returned": "Geri geldi: {0}.",
   "BackgroundTasks_Repair": "Onar",

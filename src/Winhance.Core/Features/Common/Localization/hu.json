@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Sikeres volt.",
   "BackgroundTasks_Task_Running": "Még fut.",
   "BackgroundTasks_Task_Failed": "Sikertelen volt (kód: {0}).",
-  "BackgroundTasks_StopKeeping": "Eltávolítva tartás leállítása",
+  "BackgroundTasks_StopKeeping": "Automatikus eltávolítás leállítása",
   "BackgroundTasks_Remove": "Eltávolítás",
   "BackgroundTasks_KeptApp_Returned": "Visszatért: {0}.",
   "BackgroundTasks_Repair": "Javítás",

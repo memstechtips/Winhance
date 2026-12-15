@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Concluída com sucesso.",
   "BackgroundTasks_Task_Running": "Ainda está em execução.",
   "BackgroundTasks_Task_Failed": "Falhou (código {0}).",
-  "BackgroundTasks_StopKeeping": "Parar de manter removido",
+  "BackgroundTasks_StopKeeping": "Parar a remoção automática",
   "BackgroundTasks_Remove": "Remover",
   "BackgroundTasks_KeptApp_Returned": "Voltaram: {0}.",
   "BackgroundTasks_Repair": "Reparar",

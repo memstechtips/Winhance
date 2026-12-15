@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "यह सफल रहा।",
   "BackgroundTasks_Task_Running": "यह अभी भी चल रहा है।",
   "BackgroundTasks_Task_Failed": "यह विफल रहा (कोड {0})।",
-  "BackgroundTasks_StopKeeping": "हटा हुआ रखना बंद करें",
+  "BackgroundTasks_StopKeeping": "अपने आप हटाना बंद करें",
   "BackgroundTasks_Remove": "हटाएँ",
   "BackgroundTasks_KeptApp_Returned": "वापस आए: {0}।",
   "BackgroundTasks_Repair": "मरम्मत करें",

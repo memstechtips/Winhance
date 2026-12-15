@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Завершилося успішно.",
   "BackgroundTasks_Task_Running": "Ще виконується.",
   "BackgroundTasks_Task_Failed": "Завершилося з помилкою (код {0}).",
-  "BackgroundTasks_StopKeeping": "Більше не видаляти повторно",
+  "BackgroundTasks_StopKeeping": "Зупинити автоматичне видалення",
   "BackgroundTasks_Remove": "Видалити",
   "BackgroundTasks_KeptApp_Returned": "Повернулося: {0}.",
   "BackgroundTasks_Repair": "Відновити",

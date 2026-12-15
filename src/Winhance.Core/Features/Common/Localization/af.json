@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Dit het geslaag.",
   "BackgroundTasks_Task_Running": "Dit loop nog.",
   "BackgroundTasks_Task_Failed": "Dit het misluk (kode {0}).",
-  "BackgroundTasks_StopKeeping": "Hou op om verwyder te hou",
+  "BackgroundTasks_StopKeeping": "Staak outomatiese verwydering",
   "BackgroundTasks_Remove": "Verwyder",
   "BackgroundTasks_KeptApp_Returned": "Teruggekom: {0}.",
   "BackgroundTasks_Repair": "Herstel",

@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Ολοκληρώθηκε με επιτυχία.",
   "BackgroundTasks_Task_Running": "Εκτελείται ακόμα.",
   "BackgroundTasks_Task_Failed": "Απέτυχε (κωδικός {0}).",
-  "BackgroundTasks_StopKeeping": "Διακοπή διατήρησης ως αφαιρεμένης",
+  "BackgroundTasks_StopKeeping": "Διακοπή αυτόματης κατάργησης",
   "BackgroundTasks_Remove": "Κατάργηση",
   "BackgroundTasks_KeptApp_Returned": "Επανεμφανίστηκαν: {0}.",
   "BackgroundTasks_Repair": "Επιδιόρθωση",

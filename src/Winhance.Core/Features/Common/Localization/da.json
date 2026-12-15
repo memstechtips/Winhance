@@ -389,7 +389,7 @@
   "BackgroundTasks_Task_Succeeded": "Den lykkedes.",
   "BackgroundTasks_Task_Running": "Den kører stadig.",
   "BackgroundTasks_Task_Failed": "Den mislykkedes (kode {0}).",
-  "BackgroundTasks_StopKeeping": "Stop med at holde fjernet",
+  "BackgroundTasks_StopKeeping": "Stop automatisk fjernelse",
   "BackgroundTasks_Remove": "Fjern",
   "BackgroundTasks_KeptApp_Returned": "Kom tilbage: {0}.",
   "BackgroundTasks_Repair": "Reparer",

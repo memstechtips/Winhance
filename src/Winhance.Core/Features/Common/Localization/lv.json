@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Izdevās.",
   "BackgroundTasks_Task_Running": "Vēl darbojas.",
   "BackgroundTasks_Task_Failed": "Neizdevās (kods {0}).",
-  "BackgroundTasks_StopKeeping": "Pārtraukt paturēt noņemtas",
+  "BackgroundTasks_StopKeeping": "Apturēt automātisko noņemšanu",
   "BackgroundTasks_Remove": "Noņemt",
   "BackgroundTasks_KeptApp_Returned": "Atgriezās: {0}.",
   "BackgroundTasks_Repair": "Labot",

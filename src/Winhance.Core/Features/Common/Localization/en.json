@@ -389,7 +389,7 @@
   "BackgroundTasks_Task_Succeeded": "It succeeded.",
   "BackgroundTasks_Task_Running": "It is still running.",
   "BackgroundTasks_Task_Failed": "It failed (code {0}).",
-  "BackgroundTasks_StopKeeping": "Stop keeping removed",
+  "BackgroundTasks_StopKeeping": "Stop automatic removal",
   "BackgroundTasks_Remove": "Remove",
   "BackgroundTasks_KeptApp_Returned": "Came back: {0}.",
   "BackgroundTasks_Repair": "Repair",

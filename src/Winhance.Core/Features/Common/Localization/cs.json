@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Skončila úspěšně.",
   "BackgroundTasks_Task_Running": "Stále běží.",
   "BackgroundTasks_Task_Failed": "Selhala (kód {0}).",
-  "BackgroundTasks_StopKeeping": "Přestat udržovat odebrané",
+  "BackgroundTasks_StopKeeping": "Zastavit automatické odebírání",
   "BackgroundTasks_Remove": "Odebrat",
   "BackgroundTasks_KeptApp_Returned": "Vrátilo se: {0}.",
   "BackgroundTasks_Repair": "Opravit",

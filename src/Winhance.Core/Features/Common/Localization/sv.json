@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Den lyckades.",
   "BackgroundTasks_Task_Running": "Den körs fortfarande.",
   "BackgroundTasks_Task_Failed": "Den misslyckades (kod {0}).",
-  "BackgroundTasks_StopKeeping": "Sluta hålla borttagna",
+  "BackgroundTasks_StopKeeping": "Stoppa automatisk borttagning",
   "BackgroundTasks_Remove": "Ta bort",
   "BackgroundTasks_KeptApp_Returned": "Kom tillbaka: {0}.",
   "BackgroundTasks_Repair": "Reparera",

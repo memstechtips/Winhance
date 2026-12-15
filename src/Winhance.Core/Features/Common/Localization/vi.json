@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Đã thành công.",
   "BackgroundTasks_Task_Running": "Vẫn đang chạy.",
   "BackgroundTasks_Task_Failed": "Không thành công (mã {0}).",
-  "BackgroundTasks_StopKeeping": "Ngừng giữ ở trạng thái đã gỡ",
+  "BackgroundTasks_StopKeeping": "Dừng tự động gỡ bỏ",
   "BackgroundTasks_Remove": "Gỡ bỏ",
   "BackgroundTasks_KeptApp_Returned": "Đã quay lại: {0}.",
   "BackgroundTasks_Repair": "Sửa chữa",

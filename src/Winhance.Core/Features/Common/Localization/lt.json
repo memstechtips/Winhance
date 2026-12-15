@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "Pavyko.",
   "BackgroundTasks_Task_Running": "Vis dar vykdoma.",
   "BackgroundTasks_Task_Failed": "Nepavyko (kodas {0}).",
-  "BackgroundTasks_StopKeeping": "Nebelaikyti pašalintų",
+  "BackgroundTasks_StopKeeping": "Stabdyti automatinį šalinimą",
   "BackgroundTasks_Remove": "Pašalinti",
   "BackgroundTasks_KeptApp_Returned": "Sugrįžo: {0}.",
   "BackgroundTasks_Repair": "Taisyti",

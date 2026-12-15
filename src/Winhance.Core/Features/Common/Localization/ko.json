@@ -430,7 +430,7 @@
   "BackgroundTasks_Task_Succeeded": "성공했습니다.",
   "BackgroundTasks_Task_Running": "아직 실행 중입니다.",
   "BackgroundTasks_Task_Failed": "실패했습니다(코드 {0}).",
-  "BackgroundTasks_StopKeeping": "제거 상태 유지 중지",
+  "BackgroundTasks_StopKeeping": "자동 제거 중지",
   "BackgroundTasks_Remove": "제거",
   "BackgroundTasks_KeptApp_Returned": "돌아온 수: {0}.",
   "BackgroundTasks_Repair": "복구",

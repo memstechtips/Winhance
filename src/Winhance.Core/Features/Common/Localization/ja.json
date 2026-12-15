@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "成功しました。",
   "BackgroundTasks_Task_Running": "実行中です。",
   "BackgroundTasks_Task_Failed": "失敗しました (コード {0})。",
-  "BackgroundTasks_StopKeeping": "削除したままにするのをやめる",
+  "BackgroundTasks_StopKeeping": "自動削除を停止",
   "BackgroundTasks_Remove": "削除",
   "BackgroundTasks_KeptApp_Returned": "戻ってきた数: {0}。",
   "BackgroundTasks_Repair": "修復",

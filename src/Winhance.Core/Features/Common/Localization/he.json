@@ -389,7 +389,7 @@
   "BackgroundTasks_Task_Succeeded": "הושלמה בהצלחה.",
   "BackgroundTasks_Task_Running": "עדיין רצה.",
   "BackgroundTasks_Task_Failed": "נכשלה (קוד {0}).",
-  "BackgroundTasks_StopKeeping": "הפסק להשאיר כמוסרת",
+  "BackgroundTasks_StopKeeping": "הפסקת הסרה אוטומטית",
   "BackgroundTasks_Remove": "הסר",
   "BackgroundTasks_KeptApp_Returned": "חזרו: {0}.",
   "BackgroundTasks_Repair": "תקן",

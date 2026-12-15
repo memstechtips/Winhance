@@ -2310,7 +2310,7 @@
   "BackgroundTasks_Task_Succeeded": "نجح التشغيل.",
   "BackgroundTasks_Task_Running": "لا يزال قيد التشغيل.",
   "BackgroundTasks_Task_Failed": "فشل التشغيل (الرمز {0}).",
-  "BackgroundTasks_StopKeeping": "إيقاف إبقائه محذوفًا",
+  "BackgroundTasks_StopKeeping": "إيقاف الإزالة التلقائية",
   "BackgroundTasks_Remove": "إزالة",
   "BackgroundTasks_KeptApp_Returned": "عاد: {0}.",
   "BackgroundTasks_Repair": "إصلاح",

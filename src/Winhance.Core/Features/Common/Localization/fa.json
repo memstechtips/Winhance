@@ -430,7 +430,7 @@
   "BackgroundTasks_Task_Succeeded": "با موفقیت انجام شد.",
   "BackgroundTasks_Task_Running": "هنوز در حال اجراست.",
   "BackgroundTasks_Task_Failed": "ناموفق بود (کد {0}).",
-  "BackgroundTasks_StopKeeping": "توقف نگه داشتن حذف‌شده",
+  "BackgroundTasks_StopKeeping": "توقف حذف خودکار",
   "BackgroundTasks_Remove": "حذف",
   "BackgroundTasks_KeptApp_Returned": "برگشتند: {0}.",
   "BackgroundTasks_Repair": "تعمیر",

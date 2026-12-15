@@ -427,7 +427,7 @@
   "BackgroundTasks_Task_Succeeded": "运行成功。",
   "BackgroundTasks_Task_Running": "仍在运行。",
   "BackgroundTasks_Task_Failed": "运行失败（代码 {0}）。",
-  "BackgroundTasks_StopKeeping": "不再保持移除",
+  "BackgroundTasks_StopKeeping": "停止自动移除",
   "BackgroundTasks_Remove": "移除",
   "BackgroundTasks_KeptApp_Returned": "回来过：{0}。",
   "BackgroundTasks_Repair": "修复",

@@ -389,7 +389,7 @@
   "BackgroundTasks_Task_Succeeded": "Успя.",
   "BackgroundTasks_Task_Running": "Все още работи.",
   "BackgroundTasks_Task_Failed": "Неуспешно (код {0}).",
-  "BackgroundTasks_StopKeeping": "Не запазвай премахнати",
+  "BackgroundTasks_StopKeeping": "Спиране на автоматичното премахване",
   "BackgroundTasks_Remove": "Премахване",
   "BackgroundTasks_KeptApp_Returned": "Върни обратно: {0}.",
   "BackgroundTasks_Repair": "Ремонт",
