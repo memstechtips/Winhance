@@ -472,7 +472,7 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
                 var cancellation = _progressService.StartTask(
                     _localizationService.GetStringOrDefault(taskTitleKey, taskTitleFallback), false);
                 var progress = _progressService.CreateDetailedProgress();
-                await work(progress, cancellation.Token, name => current = name);
+                await work(progress, cancellation?.Token ?? CancellationToken.None, name => current = name);
             }, ex => _localizationService.GetString(errorKey, current, ex.Message));
             if (!finished)
                 _progressService.FailTask();
