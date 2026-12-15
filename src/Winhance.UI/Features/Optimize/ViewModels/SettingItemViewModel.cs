@@ -331,11 +331,12 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
     public partial bool IsInfoBadgeGloballyVisible { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInfoBadge))]
     public partial IReadOnlyList<BadgePillState> BadgeRow { get; set; } = Array.Empty<BadgePillState>();
 
     public bool HasBadgeData { get; set; }
 
-    public bool ShowInfoBadge => IsInfoBadgeGloballyVisible && HasBadgeData;
+    public bool ShowInfoBadge => IsInfoBadgeGloballyVisible && BadgeRow.Count > 0;
 
     // Quick-set buttons: every setting card shows "Set to Recommended" / "Set to Default" buttons in front
     // of its control when the ShowInfoBadges preference is on AND the setting has at
@@ -3118,8 +3119,17 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
     public void ComputeBadgeState()
     {
-        if (!HasBadgeData || Setting == null)
+        if (Setting == null || InputType == InputType.Action)
             return;
+
+        // A personal choice with no fixed targets (e.g. regional format) is informational only.
+        // Keep it out of overview totals, state filters and bulk changes.
+        if (!HasBadgeData)
+        {
+            if (Setting.Display.IsSubjectivePreference)
+                BadgeRow = [ChoicePill()];
+            return;
+        }
 
         bool matchesRecommended = true;
         bool matchesDefault = true;
@@ -3237,12 +3247,15 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
         // A preference describes the choice, never a second target alongside a recommendation.
         if (Setting.Display.IsSubjectivePreference && !row.Any(pill => pill.Kind == SettingBadgeKind.Recommended))
-        {
-            var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Preference);
-            row.Insert(0, new BadgePillState(SettingBadgeKind.Preference, IsHighlighted: true, label, tooltip));
-        }
+            row.Insert(0, ChoicePill());
 
         BadgeRow = row;
+    }
+
+    private BadgePillState ChoicePill()
+    {
+        var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Preference);
+        return new BadgePillState(SettingBadgeKind.Preference, IsHighlighted: true, label, tooltip);
     }
 
     private void AddAcDcPills(List<BadgePillState> row, SettingBadgeKind kind, int? acNum, int? dcNum, int? acIdx, int? dcIdx)

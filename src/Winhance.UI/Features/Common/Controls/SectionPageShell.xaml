@@ -254,14 +254,16 @@
                                                                    x:Load="{x:Bind IsReviewPendingBadgeVisible, Mode=OneWay}"/>
                                                         <StackPanel x:Name="OverviewPills" Orientation="Horizontal" Spacing="{StaticResource PillSpacing}"
                                                                     x:Load="{x:Bind ArePillsVisible, Mode=OneWay}">
-                                                            <Border Style="{StaticResource BadgeRecommendedStyle}" Opacity="{x:Bind RecommendedOpacity, Mode=OneWay}">
+                                                            <Border Style="{StaticResource BadgeRecommendedStyle}" Opacity="{x:Bind RecommendedOpacity, Mode=OneWay}"
+                                                                    x:Name="OverviewRecommendedPill" x:Load="{x:Bind IsRecommendedPillVisible, Mode=OneWay}">
                                                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PillSpacing}">
                                                                     <fluentIcons:FluentIcon Style="{StaticResource BadgeRecommendedIcon}"/>
                                                                     <TextBlock Text="{x:Bind RecommendedText, Mode=OneWay}" Style="{StaticResource BadgeTextStyle}"
                                                                                Foreground="{ThemeResource BadgeRecommendedForeground}"/>
                                                                 </StackPanel>
                                                             </Border>
-                                                            <Border Style="{StaticResource BadgeDefaultStyle}" Opacity="{x:Bind DefaultOpacity, Mode=OneWay}">
+                                                            <Border Style="{StaticResource BadgeDefaultStyle}" Opacity="{x:Bind DefaultOpacity, Mode=OneWay}"
+                                                                    x:Name="OverviewDefaultPill" x:Load="{x:Bind IsDefaultPillVisible, Mode=OneWay}">
                                                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PillSpacing}">
                                                                     <fluentIcons:FluentIcon Style="{StaticResource BadgeDefaultIcon}"/>
                                                                     <TextBlock Text="{x:Bind DefaultText, Mode=OneWay}" Style="{StaticResource BadgeTextStyle}"

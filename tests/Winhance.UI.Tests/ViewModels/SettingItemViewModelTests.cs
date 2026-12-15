@@ -1351,6 +1351,38 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
+    public void BadgeRow_PersonalChoiceWithoutTargets_IsInformationalOnly()
+    {
+        var item = CreateSut(SelectionConfig(SelectionSetting("locale",
+            new[] { ("Local", false, false), ("Other", false, false) }, subjective: true)));
+        item.IsInfoBadgeGloballyVisible = true;
+        item.ComputeBadgeState();
+
+        item.ShowInfoBadge.Should().BeTrue();
+        item.BadgeRow.Should().ContainSingle().Which.Kind.Should().Be(SettingBadgeKind.Preference);
+        item.HasBadgeData.Should().BeFalse();
+        item.WouldQuickSetChange(recommended: true).Should().BeFalse();
+        item.WouldQuickSetChange(recommended: false).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Overview_DefaultOnlySettings_DoNotCountAsRecommendations()
+    {
+        var item = CreateSut(SelectionConfig(SelectionSetting("regional",
+            new[] { ("Local", false, true), ("Other", false, false) }, subjective: true)));
+        item.SelectedValue = 0;
+        item.ComputeBadgeState();
+        var feature = new Mock<ISettingsFeatureViewModel>();
+        feature.Setup(f => f.Settings).Returns(new System.Collections.ObjectModel.ObservableCollection<SettingItemViewModel> { item });
+
+        var counts = Winhance.UI.Features.Common.Helpers.FeatureBadgeAggregator.Aggregate(feature.Object);
+
+        counts.RecommendedTotal.Should().Be(0);
+        counts.DefaultTotal.Should().Be(1);
+        counts.DefaultCount.Should().Be(1);
+    }
+
+    [Fact]
     public void BadgeRow_SubjectiveSelectionAtRecommendation_HighlightsOnlyRecommended()
     {
         var sut = CreateSut(SelectionConfig(SelectionSetting("uac-like",
