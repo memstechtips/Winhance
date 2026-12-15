@@ -11,22 +11,16 @@ public static class StartMenuCustomizationsCatalog
 {
     public const string FeatureId = FeatureIds.StartMenu;
 
-    public static IReadOnlyList<Setting> All { get; } = new Setting[]
-    {
+    public static IReadOnlyList<Setting> All { get; } =
+    [
         new()
         {
             Id = "start-menu-clean-10",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartMenuClean10.Name,
-                Description = LocKey.Setting.StartMenuClean10.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.Broom,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows10 } },
+            Display = Display.Of(LocKey.Setting.StartMenuClean10.Text, LocKey.SettingGroup.Layout, FluentIcons.Broom),
+            Availability = new() { Builds = [BuildRange.Windows10] },
             Apply = new() { RequiresConfirmation = true },
-            Effects = new Effect[]
-            {
+            Effects =
+            [
                 new ScriptEffect(@"
 $layoutPath = 'C:\Users\Default\AppData\Local\Microsoft\Windows\Shell\LayoutModification.xml'
 $layoutXml = @'
@@ -59,22 +53,16 @@ if ($me) {
     Stop-Process -Name StartMenuExperienceHost -Force -EA SilentlyContinue
 }
 ", RunContext.System),
-            },
+            ],
         },
         new()
         {
             Id = "start-menu-clean-11",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartMenuClean11.Name,
-                Description = LocKey.Setting.StartMenuClean11.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.Broom,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows11 } },
+            Display = Display.Of(LocKey.Setting.StartMenuClean11.Text, LocKey.SettingGroup.Layout, FluentIcons.Broom),
+            Availability = new() { Builds = [BuildRange.Windows11] },
             Apply = new() { RequiresConfirmation = true },
-            Effects = new Effect[]
-            {
+            Effects =
+            [
                 new RegistryWriteEffect(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\PolicyManager\current\device\Start", "ConfigureStartPins", RegistryValueKind.String, @"{""pinnedList"":[]}"),
                 new RegistryWriteEffect(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Explorer", "ConfigureStartPins", RegistryValueKind.String, @"{""pinnedList"":[]}") { IsGroupPolicy = true },
                 new ScriptEffect(@"
@@ -95,706 +83,409 @@ Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' |
 # Restart the Start Menu host so the cleared layout takes effect immediately.
 Stop-Process -Name 'StartMenuExperienceHost' -Force -ErrorAction SilentlyContinue
 ", RunContext.System),
-            },
+            ],
         },
         new()
         {
             Id = "start-menu-layout",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartMenuLayout.Name,
-                Description = LocKey.Setting.StartMenuLayout.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.LayoutRowTwoFocusTopSettings,
-                IsSubjectivePreference = true,
-            },
-            Availability = new() { Builds = new[] { new BuildRange(new WinBuild(22000, 0), new WinBuild(26120, int.MaxValue)) } },
-            Targets = new Target[]
-            {
-                new RegTarget("Start_Layout", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" }, "Start_Layout", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.StartMenuLayout.Text, LocKey.SettingGroup.Layout, FluentIcons.LayoutRowTwoFocusTopSettings, preference: true),
+            Availability = new() { Builds = [new BuildRange(new WinBuild(22000, 0), new WinBuild(26120, int.MaxValue))] },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_Layout")],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Setting.StartMenuLayout.Option0,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["Start_Layout"] = Of(0).OrAbsent() },
                 },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartMenuLayout.Option1,
-                    Roles = new[] { StateRole.Recommended },
-                    Set = new Dictionary<string, StateValue> { ["Start_Layout"] = Of(1) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartMenuLayout.Option2,
-                    Set = new Dictionary<string, StateValue> { ["Start_Layout"] = Of(2) },
-                },
-            },
+                new() { Label = LocKey.Setting.StartMenuLayout.Option1, Roles = [StateRole.Recommended], Set = new Dictionary<string, StateValue> { ["Start_Layout"] = Of(1) } },
+                new() { Label = LocKey.Setting.StartMenuLayout.Option2, Set = new Dictionary<string, StateValue> { ["Start_Layout"] = Of(2) } },
+            ],
         },
         new()
         {
             Id = "start-all-apps-view",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartAllAppsView.Name,
-                Description = LocKey.Setting.StartAllAppsView.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.WindowApps,
-                AddedInVersion = "26.05.26",
-                IsSubjectivePreference = true,
-            },
-            Availability = new() { Builds = new[] { new BuildRange(new WinBuild(26100, 7171), new WinBuild(int.MaxValue, int.MaxValue)) } },
+            Display = Display.Of(LocKey.Setting.StartAllAppsView.Text, LocKey.SettingGroup.Layout, FluentIcons.WindowApps, "26.05.26", true),
+            Availability = new() { Builds = [new BuildRange(new WinBuild(26100, 7171), new WinBuild(int.MaxValue, int.MaxValue))] },
             Apply = new() { Restart = new RestartProcess("StartMenuExperienceHost") },
-            Targets = new Target[]
-            {
-                new RegTarget("AllAppsViewMode", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start" }, "AllAppsViewMode", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start", "AllAppsViewMode")],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Setting.StartAllAppsView.Option0,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["AllAppsViewMode"] = Of(0).OrAbsent() },
                 },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartAllAppsView.Option1,
-                    Set = new Dictionary<string, StateValue> { ["AllAppsViewMode"] = Of(1) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartAllAppsView.Option2,
-                    Roles = new[] { StateRole.Recommended },
-                    Set = new Dictionary<string, StateValue> { ["AllAppsViewMode"] = Of(2) },
-                },
-            },
+                new() { Label = LocKey.Setting.StartAllAppsView.Option1, Set = new Dictionary<string, StateValue> { ["AllAppsViewMode"] = Of(1) } },
+                new() { Label = LocKey.Setting.StartAllAppsView.Option2, Roles = [StateRole.Recommended], Set = new Dictionary<string, StateValue> { ["AllAppsViewMode"] = Of(2) } },
+            ],
         },
         new()
         {
             Id = "start-recommended-section",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartRecommendedSection.Name,
-                Description = LocKey.Setting.StartRecommendedSection.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.TableSparkle,
-                IsSubjectivePreference = true,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows11 } },
+            Display = Display.Of(LocKey.Setting.StartRecommendedSection.Text, LocKey.SettingGroup.Layout, FluentIcons.TableSparkle, preference: true),
+            Availability = new() { Builds = [BuildRange.Windows11] },
             Apply = new() { Restart = new RestartProcess("StartMenuExperienceHost") },
-            Targets = new Target[]
-            {
-                new RegTarget("HideRecommendedSection", new[] { @"HKEY_CURRENT_USER\SOFTWARE\Policies\Microsoft\Windows\Explorer", @"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Explorer", @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\PolicyManager\current\device\Start" }, "HideRecommendedSection", RegistryValueKind.DWord) { IsGroupPolicy = true },
-                new RegTarget("IsEducationEnvironment", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\PolicyManager\current\device\Education" }, "IsEducationEnvironment", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget([@"HKEY_CURRENT_USER\SOFTWARE\Policies\Microsoft\Windows\Explorer", @"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Explorer", @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\PolicyManager\current\device\Start"], "HideRecommendedSection"),
+                new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\PolicyManager\current\device\Education", "IsEducationEnvironment"),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Setting.StartRecommendedSection.Option0,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["HideRecommendedSection"] = Absent, ["IsEducationEnvironment"] = Absent },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Setting.StartRecommendedSection.Option1,
-                    Roles = new[] { StateRole.Recommended },
+                    Roles = [StateRole.Recommended],
                     Set = new Dictionary<string, StateValue> { ["HideRecommendedSection"] = Of(1), ["IsEducationEnvironment"] = Of(1) },
                     RiskWarning = LocKey.Setting.StartRecommendedSection.OptionWarning1,
                 },
-            },
+            ],
         },
         new()
         {
             Id = "start-menu-size",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartMenuSize.Name,
-                Description = LocKey.Setting.StartMenuSize.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.Resize,
-                AddedInVersion = "26.11.17",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.StartMenuSize.Text, LocKey.SettingGroup.Layout, FluentIcons.Resize, "26.11.17", true),
             // The September 2026 update (26100.9445 and 26200.9445) brought this to 24H2 and 25H2.
             Availability = new()
             {
-                Builds = new[]
-                {
+                Builds =
+                [
                     new BuildRange(new WinBuild(26100, 9445), new WinBuild(26100, int.MaxValue)),
                     new BuildRange(new WinBuild(26200, 9445), new WinBuild(26200, int.MaxValue)),
                     new BuildRange(new WinBuild(26300), new WinBuild(int.MaxValue, int.MaxValue)),
-                },
+                ],
             },
             Apply = new() { Restart = new RestartProcess("StartMenuExperienceHost") },
-            Targets = new Target[]
-            {
-                new RegTarget("StartMenuSize", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start" }, "StartMenuSize", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start", "StartMenuSize")],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Setting.StartMenuSize.Option0,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["StartMenuSize"] = Of(0).OrAbsent() },
                 },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartMenuSize.Option1,
-                    Set = new Dictionary<string, StateValue> { ["StartMenuSize"] = Of(1) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartMenuSize.Option2,
-                    Set = new Dictionary<string, StateValue> { ["StartMenuSize"] = Of(2) },
-                },
-            },
+                new() { Label = LocKey.Setting.StartMenuSize.Option1, Set = new Dictionary<string, StateValue> { ["StartMenuSize"] = Of(1) } },
+                new() { Label = LocKey.Setting.StartMenuSize.Option2, Set = new Dictionary<string, StateValue> { ["StartMenuSize"] = Of(2) } },
+            ],
         },
         new()
         {
             Id = "start-show-pinned-section",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShowPinnedSection.Name,
-                Description = LocKey.Setting.StartShowPinnedSection.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.Pin,
-                AddedInVersion = "26.11.17",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.StartShowPinnedSection.Text, LocKey.SettingGroup.Layout, FluentIcons.Pin, "26.11.17", true),
             // The September 2026 update (26100.9445 and 26200.9445) brought this to 24H2 and 25H2.
             Availability = new()
             {
-                Builds = new[]
-                {
+                Builds =
+                [
                     new BuildRange(new WinBuild(26100, 9445), new WinBuild(26100, int.MaxValue)),
                     new BuildRange(new WinBuild(26200, 9445), new WinBuild(26200, int.MaxValue)),
                     new BuildRange(new WinBuild(26300), new WinBuild(int.MaxValue, int.MaxValue)),
-                },
+                ],
             },
             Apply = new() { Restart = new RestartProcess("StartMenuExperienceHost") },
-            Targets = new Target[]
-            {
-                new RegTarget("ShowPinnedSection", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start" }, "ShowPinnedSection", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Set = new Dictionary<string, StateValue> { ["ShowPinnedSection"] = Of(1).OrAbsent() },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["ShowPinnedSection"] = Of(0) },
-                },
-            },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start", "ShowPinnedSection")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Roles = [StateRole.WindowsDefault], Set = new Dictionary<string, StateValue> { ["ShowPinnedSection"] = Of(1).OrAbsent() } },
+                new() { Label = LocKey.Common.Disabled, IsFallback = true, Set = new Dictionary<string, StateValue> { ["ShowPinnedSection"] = Of(0) } },
+            ],
         },
         new()
         {
             Id = "start-show-recent-section",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShowRecentSection.Name,
-                Description = LocKey.Setting.StartShowRecentSection.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.History,
-                AddedInVersion = "26.11.17",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.StartShowRecentSection.Text, LocKey.SettingGroup.Layout, FluentIcons.History, "26.11.17", true),
             // The September 2026 update (26100.9445 and 26200.9445) brought this to 24H2 and 25H2.
             Availability = new()
             {
-                Builds = new[]
-                {
+                Builds =
+                [
                     new BuildRange(new WinBuild(26100, 9445), new WinBuild(26100, int.MaxValue)),
                     new BuildRange(new WinBuild(26200, 9445), new WinBuild(26200, int.MaxValue)),
                     new BuildRange(new WinBuild(26300), new WinBuild(int.MaxValue, int.MaxValue)),
-                },
+                ],
             },
             Apply = new() { Restart = new RestartProcess("StartMenuExperienceHost") },
-            Targets = new Target[]
-            {
-                new RegTarget("ShowRecentSection", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start" }, "ShowRecentSection", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Set = new Dictionary<string, StateValue> { ["ShowRecentSection"] = Of(1).OrAbsent() },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["ShowRecentSection"] = Of(0) },
-                },
-            },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start", "ShowRecentSection")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Roles = [StateRole.WindowsDefault], Set = new Dictionary<string, StateValue> { ["ShowRecentSection"] = Of(1).OrAbsent() } },
+                new() { Label = LocKey.Common.Disabled, IsFallback = true, Set = new Dictionary<string, StateValue> { ["ShowRecentSection"] = Of(0) } },
+            ],
         },
         new()
         {
             Id = "start-show-all-apps-section",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShowAllAppsSection.Name,
-                Description = LocKey.Setting.StartShowAllAppsSection.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.AppsListDetail,
-                AddedInVersion = "26.11.17",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.StartShowAllAppsSection.Text, LocKey.SettingGroup.Layout, FluentIcons.AppsListDetail, "26.11.17", true),
             // The September 2026 update (26100.9445 and 26200.9445) brought this to 24H2 and 25H2.
             Availability = new()
             {
-                Builds = new[]
-                {
+                Builds =
+                [
                     new BuildRange(new WinBuild(26100, 9445), new WinBuild(26100, int.MaxValue)),
                     new BuildRange(new WinBuild(26200, 9445), new WinBuild(26200, int.MaxValue)),
                     new BuildRange(new WinBuild(26300), new WinBuild(int.MaxValue, int.MaxValue)),
-                },
+                ],
             },
             Apply = new() { Restart = new RestartProcess("StartMenuExperienceHost") },
-            Targets = new Target[]
-            {
-                new RegTarget("ShowAllAppsSection", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start" }, "ShowAllAppsSection", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Set = new Dictionary<string, StateValue> { ["ShowAllAppsSection"] = Of(1).OrAbsent() },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["ShowAllAppsSection"] = Of(0) },
-                },
-            },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start", "ShowAllAppsSection")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Roles = [StateRole.WindowsDefault], Set = new Dictionary<string, StateValue> { ["ShowAllAppsSection"] = Of(1).OrAbsent() } },
+                new() { Label = LocKey.Common.Disabled, IsFallback = true, Set = new Dictionary<string, StateValue> { ["ShowAllAppsSection"] = Of(0) } },
+            ],
         },
         new()
         {
             Id = "start-show-user-info",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShowUserInfo.Name,
-                Description = LocKey.Setting.StartShowUserInfo.Description,
-                GroupName = LocKey.SettingGroup.Layout,
-                Icon = FluentIcons.PersonInfo,
-                AddedInVersion = "26.11.17",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.StartShowUserInfo.Text, LocKey.SettingGroup.Layout, FluentIcons.PersonInfo, "26.11.17", true),
             // The September 2026 update (26100.9445 and 26200.9445) brought this to 24H2 and 25H2.
             Availability = new()
             {
-                Builds = new[]
-                {
+                Builds =
+                [
                     new BuildRange(new WinBuild(26100, 9445), new WinBuild(26100, int.MaxValue)),
                     new BuildRange(new WinBuild(26200, 9445), new WinBuild(26200, int.MaxValue)),
                     new BuildRange(new WinBuild(26300), new WinBuild(int.MaxValue, int.MaxValue)),
-                },
+                ],
             },
             Apply = new() { Restart = new RestartProcess("StartMenuExperienceHost") },
-            Targets = new Target[]
-            {
-                new RegTarget("HideUserInformation", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start" }, "HideUserInformation", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Set = new Dictionary<string, StateValue> { ["HideUserInformation"] = Of(0).OrAbsent() },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["HideUserInformation"] = Of(1) },
-                },
-            },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start", "HideUserInformation")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Roles = [StateRole.WindowsDefault], Set = new Dictionary<string, StateValue> { ["HideUserInformation"] = Of(0).OrAbsent() } },
+                new() { Label = LocKey.Common.Disabled, IsFallback = true, Set = new Dictionary<string, StateValue> { ["HideUserInformation"] = Of(1) } },
+            ],
         },
         new()
         {
             Id = "start-show-recently-added-apps",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShowRecentlyAddedApps.Name,
-                Description = LocKey.Setting.StartShowRecentlyAddedApps.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.AppsAddIn,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("ShowRecentList", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start" }, "ShowRecentList", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Set = new Dictionary<string, StateValue> { ["ShowRecentList"] = Of(1).OrAbsent() },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["ShowRecentList"] = Of(0) },
-                },
-            },
+            Display = Display.Of(LocKey.Setting.StartShowRecentlyAddedApps.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.AppsAddIn),
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start", "ShowRecentList")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Roles = [StateRole.WindowsDefault], Set = new Dictionary<string, StateValue> { ["ShowRecentList"] = Of(1).OrAbsent() } },
+                new() { Label = LocKey.Common.Disabled, Roles = [StateRole.Recommended], IsFallback = true, Set = new Dictionary<string, StateValue> { ["ShowRecentList"] = Of(0) } },
+            ],
         },
         new()
         {
             Id = "start-show-frequent-list",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShowFrequentList.Name,
-                Description = LocKey.Setting.StartShowFrequentList.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.Apps,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows11 } },
-            Targets = new Target[]
-            {
-                new RegTarget("ShowFrequentList", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start" }, "ShowFrequentList", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Set = new Dictionary<string, StateValue> { ["ShowFrequentList"] = Of(1) },
-                },
-                new SettingState
+            Display = Display.Of(LocKey.Setting.StartShowFrequentList.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.Apps),
+            Availability = new() { Builds = [BuildRange.Windows11] },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start", "ShowFrequentList")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Set = new Dictionary<string, StateValue> { ["ShowFrequentList"] = Of(1) } },
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["ShowFrequentList"] = Of(0).OrAbsent() },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "start-track-progs",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartTrackProgs.Name,
-                Description = LocKey.Setting.StartTrackProgs.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.Apps,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows10 } },
-            Targets = new Target[]
-            {
-                new RegTarget("Start_TrackProgs", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" }, "Start_TrackProgs", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Set = new Dictionary<string, StateValue> { ["Start_TrackProgs"] = Of(1).OrAbsent() },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["Start_TrackProgs"] = Of(0) },
-                },
-            },
+            Display = Display.Of(LocKey.Setting.StartTrackProgs.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.Apps),
+            Availability = new() { Builds = [BuildRange.Windows10] },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_TrackProgs")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Roles = [StateRole.WindowsDefault], Set = new Dictionary<string, StateValue> { ["Start_TrackProgs"] = Of(1).OrAbsent() } },
+                new() { Label = LocKey.Common.Disabled, Roles = [StateRole.Recommended], IsFallback = true, Set = new Dictionary<string, StateValue> { ["Start_TrackProgs"] = Of(0) } },
+            ],
         },
         new()
         {
             Id = "start-show-suggestions",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShowSuggestions.Name,
-                Description = LocKey.Setting.StartShowSuggestions.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.Lightbulb,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows10 } },
-            Targets = new Target[]
-            {
-                new RegTarget("SubscribedContent-338388Enabled", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager" }, "SubscribedContent-338388Enabled", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.StartShowSuggestions.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.Lightbulb),
+            Availability = new() { Builds = [BuildRange.Windows10] },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SubscribedContent-338388Enabled")],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["SubscribedContent-338388Enabled"] = Of(1).OrAbsent() },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
+                    Roles = [StateRole.Recommended],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["SubscribedContent-338388Enabled"] = Of(0) },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "start-show-recommended-files",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShowRecommendedFiles.Name,
-                Description = LocKey.Setting.StartShowRecommendedFiles.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.DocumentSparkle,
-            },
+            Display = Display.Of(LocKey.Setting.StartShowRecommendedFiles.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.DocumentSparkle),
             // From 26100.9445 and 26200.9445 Start has its own value; Start_TrackDocs then only drives jump lists and File Explorer.
-            Targets = new Target[]
-            {
-                new RegTarget("Start_TrackDocs", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" }, "Start_TrackDocs", RegistryValueKind.DWord)
-                {
-                    AppliesTo = new[]
-                    {
+            Targets =
+            [
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_TrackDocs") { AppliesTo =
+                    [
                         new BuildRange(new WinBuild(0), new WinBuild(26100, 9444)),
                         new BuildRange(new WinBuild(26101), new WinBuild(26200, 9444)),
                         new BuildRange(new WinBuild(26201), new WinBuild(26299, int.MaxValue)),
-                    },
-                },
-                new RegTarget("ShowSuggestedFiles", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start" }, "ShowSuggestedFiles", RegistryValueKind.DWord)
-                {
-                    AppliesTo = new[]
-                    {
+                    ] },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start", "ShowSuggestedFiles") { AppliesTo =
+                    [
                         new BuildRange(new WinBuild(26100, 9445), new WinBuild(26100, int.MaxValue)),
                         new BuildRange(new WinBuild(26200, 9445), new WinBuild(26200, int.MaxValue)),
                         new BuildRange(new WinBuild(26300), new WinBuild(int.MaxValue, int.MaxValue)),
-                    },
-                },
-            },
-            States = new[]
-            {
-                new SettingState
+                    ] },
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Links = new[] { new Link("start-recommended-section", LinkKind.Requires, LocKey.Setting.StartRecommendedSection.Option0) },
+                    Roles = [StateRole.WindowsDefault],
+                    Links = [new Link("start-recommended-section", LinkKind.Requires, LocKey.Setting.StartRecommendedSection.Option0)],
                     Set = new Dictionary<string, StateValue> { ["Start_TrackDocs"] = Of(1).OrAbsent(), ["ShowSuggestedFiles"] = Of(1).OrAbsent() },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
+                    Roles = [StateRole.Recommended],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["Start_TrackDocs"] = Of(0), ["ShowSuggestedFiles"] = Of(0) },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "start-jump-list-recent-items",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartJumpListRecentItems.Name,
-                Description = LocKey.Setting.StartJumpListRecentItems.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.WindowMultiple,
-                AddedInVersion = "26.11.17",
-            },
+            Display = Display.Of(LocKey.Setting.StartJumpListRecentItems.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.WindowMultiple, "26.11.17"),
             // The September 2026 update (26100.9445 and 26200.9445) split this out of the Start menu's recommended files.
             Availability = new()
             {
-                Builds = new[]
-                {
+                Builds =
+                [
                     new BuildRange(new WinBuild(26100, 9445), new WinBuild(26100, int.MaxValue)),
                     new BuildRange(new WinBuild(26200, 9445), new WinBuild(26200, int.MaxValue)),
                     new BuildRange(new WinBuild(26300), new WinBuild(int.MaxValue, int.MaxValue)),
-                },
+                ],
             },
-            Targets = new Target[]
-            {
-                new RegTarget("Start_TrackDocs", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" }, "Start_TrackDocs", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Set = new Dictionary<string, StateValue> { ["Start_TrackDocs"] = Of(1).OrAbsent() },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["Start_TrackDocs"] = Of(0) },
-                },
-            },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_TrackDocs")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Roles = [StateRole.WindowsDefault], Set = new Dictionary<string, StateValue> { ["Start_TrackDocs"] = Of(1).OrAbsent() } },
+                new() { Label = LocKey.Common.Disabled, IsFallback = true, Set = new Dictionary<string, StateValue> { ["Start_TrackDocs"] = Of(0) } },
+            ],
         },
         new()
         {
             Id = "start-menu-recommendations",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartMenuRecommendations.Name,
-                Description = LocKey.Setting.StartMenuRecommendations.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.Sparkle,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows11 } },
-            Targets = new Target[]
-            {
-                new RegTarget("Start_IrisRecommendations", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" }, "Start_IrisRecommendations", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.StartMenuRecommendations.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.Sparkle),
+            Availability = new() { Builds = [BuildRange.Windows11] },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_IrisRecommendations")],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["Start_IrisRecommendations"] = Of(1).OrAbsent() },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
+                    Roles = [StateRole.Recommended],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["Start_IrisRecommendations"] = Of(0) },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "start-show-account-notifications",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShowAccountNotifications.Name,
-                Description = LocKey.Setting.StartShowAccountNotifications.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.AlertOn,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows11 } },
-            Targets = new Target[]
-            {
-                new RegTarget("Start_AccountNotifications", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" }, "Start_AccountNotifications", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.StartShowAccountNotifications.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.AlertOn),
+            Availability = new() { Builds = [BuildRange.Windows11] },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_AccountNotifications")],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["Start_AccountNotifications"] = Of(1).OrAbsent() },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
+                    Roles = [StateRole.Recommended],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["Start_AccountNotifications"] = Of(0) },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "start-disable-bing-search-results",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartDisableBingSearchResults.Name,
-                Description = LocKey.Setting.StartDisableBingSearchResults.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.GlobeSearch,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("DisableSearchBoxSuggestions", new[] { @"HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\Explorer", @"HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Windows\Explorer" }, "DisableSearchBoxSuggestions", RegistryValueKind.DWord) { IsGroupPolicy = true },
-                new RegTarget("BingSearchEnabled", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Search" }, "BingSearchEnabled", RegistryValueKind.DWord),
+            Display = Display.Of(LocKey.Setting.StartDisableBingSearchResults.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.GlobeSearch),
+            Targets =
+            [
+                new RegTarget([@"HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\Explorer", @"HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Windows\Explorer"], "DisableSearchBoxSuggestions"),
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled"),
                 // The Settings toggle 26100.9445 and 26200.9445 added; the two values above still apply there too.
-                new RegTarget("IsWebSuggestionsEnabled", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\SearchSettings" }, "IsWebSuggestionsEnabled", RegistryValueKind.DWord)
-                {
-                    AppliesTo = new[]
-                    {
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsWebSuggestionsEnabled") { AppliesTo =
+                    [
                         new BuildRange(new WinBuild(26100, 9445), new WinBuild(26100, int.MaxValue)),
                         new BuildRange(new WinBuild(26200, 9445), new WinBuild(26200, int.MaxValue)),
                         new BuildRange(new WinBuild(26300), new WinBuild(int.MaxValue, int.MaxValue)),
-                    },
-                },
-            },
-            States = new[]
-            {
-                new SettingState
+                    ] },
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["DisableSearchBoxSuggestions"] = Absent, ["BingSearchEnabled"] = Of(1).OrAbsent(), ["IsWebSuggestionsEnabled"] = Of(1).OrAbsent() },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
+                    Roles = [StateRole.Recommended],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["DisableSearchBoxSuggestions"] = Of(1), ["BingSearchEnabled"] = Of(0), ["IsWebSuggestionsEnabled"] = Of(0) },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "start-shut-down-dialog-default",
-            Display = new()
-            {
-                Name = LocKey.Setting.StartShutDownDialogDefault.Name,
-                Description = LocKey.Setting.StartShutDownDialogDefault.Description,
-                GroupName = LocKey.SettingGroup.StartMenuSettings,
-                Icon = FluentIcons.Power,
-                AddedInVersion = "26.10.02",
-                IsSubjectivePreference = true,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("Start_PowerButtonAction", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" }, "Start_PowerButtonAction", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.StartShutDownDialogDefault.Text, LocKey.SettingGroup.StartMenuSettings, FluentIcons.Power, "26.10.02", true),
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_PowerButtonAction")],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Setting.StartShutDownDialogDefault.Option0,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["Start_PowerButtonAction"] = Of(2).OrAbsent() },
                 },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartShutDownDialogDefault.Option1,
-                    Set = new Dictionary<string, StateValue> { ["Start_PowerButtonAction"] = Of(4) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartShutDownDialogDefault.Option2,
-                    Set = new Dictionary<string, StateValue> { ["Start_PowerButtonAction"] = Of(16) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartShutDownDialogDefault.Option3,
-                    Set = new Dictionary<string, StateValue> { ["Start_PowerButtonAction"] = Of(1) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.StartShutDownDialogDefault.Option4,
-                    Set = new Dictionary<string, StateValue> { ["Start_PowerButtonAction"] = Of(256) },
-                },
-            },
+                new() { Label = LocKey.Setting.StartShutDownDialogDefault.Option1, Set = new Dictionary<string, StateValue> { ["Start_PowerButtonAction"] = Of(4) } },
+                new() { Label = LocKey.Setting.StartShutDownDialogDefault.Option2, Set = new Dictionary<string, StateValue> { ["Start_PowerButtonAction"] = Of(16) } },
+                new() { Label = LocKey.Setting.StartShutDownDialogDefault.Option3, Set = new Dictionary<string, StateValue> { ["Start_PowerButtonAction"] = Of(1) } },
+                new() { Label = LocKey.Setting.StartShutDownDialogDefault.Option4, Set = new Dictionary<string, StateValue> { ["Start_PowerButtonAction"] = Of(256) } },
+            ],
         },
-    };
+    ];
 }

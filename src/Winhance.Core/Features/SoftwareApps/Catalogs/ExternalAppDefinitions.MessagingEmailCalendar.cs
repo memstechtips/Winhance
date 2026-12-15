@@ -12,123 +12,114 @@ public static partial class ExternalAppDefinitions
             return new ItemGroup
             {
                 Name = "Messaging, Email & Calendar",
+                InheritGroupName = true,
                 FeatureId = FeatureIds.ExternalApps,
-                Items = new List<ItemDefinition>
-                {
-                    new ItemDefinition
+                Items =
+                [
+                    new()
                     {
                         Id = "external-app-telegram",
                         Name = "Telegram Desktop",
                         Description = "Instant messaging and voice calling app",
-                        GroupName = "Messaging, Email & Calendar",
                         AppxPackageName = ["TelegramMessengerLLP.TelegramDesktop"],
                         WinGetPackageId = ["Telegram.TelegramDesktop"],
                         ChocoPackageId = "telegram",
                         MsStoreId = "9NZTWSQNTD0S",
                         WebsiteUrl = "https://telegram.org/",
                     },
-                    new ItemDefinition
+                    new()
                     {
                         Id = "external-app-whatsapp",
                         Name = "WhatsApp",
                         Description = "Meta's instant messaging app with end-to-end encryption",
-                        GroupName = "Messaging, Email & Calendar",
                         AppxPackageName = ["5319275A.WhatsAppDesktop"],
                         // Chocolatey's whatsapp package (2.2326.8) is deprecated with dead Electron download URLs; Meta distributes Windows WhatsApp via Microsoft Store only.
                         MsStoreId = "9NKSQGP7F2NH",
                         WebsiteUrl = "https://www.whatsapp.com/",
                     },
-                    new ItemDefinition
+                    new()
                     {
                         Id = "external-app-zoom",
                         Name = "Zoom Workplace",
                         Description = "Video conferencing and messaging platform",
                         RegistryDisplayName = "Zoom Workplace ({arch})",
-                        GroupName = "Messaging, Email & Calendar",
                         WinGetPackageId = ["Zoom.Zoom"],
                         ChocoPackageId = "zoom",
                         MsStoreId = "XP99J3KP4XZ4VV",
                         WebsiteUrl = "https://zoom.us/",
                     },
-                    new ItemDefinition
+                    new()
                     {
                         Id = "external-app-discord",
                         Name = "Discord",
                         Description = "Voice, video and text communication service",
-                        GroupName = "Messaging, Email & Calendar",
                         WinGetPackageId = ["Discord.Discord"],
                         ChocoPackageId = "discord",
                         MsStoreId = "XPDC2RH70K22MN",
                         WebsiteUrl = "https://discord.com/",
                     },
-                    new ItemDefinition
+                    new()
                     {
                         Id = "external-app-pidgin",
                         Name = "Pidgin",
                         Description = "Multi-protocol instant messaging client",
-                        GroupName = "Messaging, Email & Calendar",
                         WinGetPackageId = ["Pidgin.Pidgin"],
                         ChocoPackageId = "pidgin",
                         WebsiteUrl = "https://pidgin.im/",
                     },
-                    new ItemDefinition
+                    new()
                     {
                         Id = "external-app-thunderbird",
                         Name = "Mozilla Thunderbird",
                         Description = "Mozilla's open-source email and calendar client",
                         RegistrySubKeyName = "Mozilla Thunderbird {version} ({arch} {locale})",
                         RegistryDisplayName = "Mozilla Thunderbird ({arch} {locale})",
-                        GroupName = "Messaging, Email & Calendar",
                         AppxPackageName = ["MozillaThunderbird.MozillaThunderbirdRelease"],
                         WinGetPackageId = ["Mozilla.Thunderbird"],
                         ChocoPackageId = "thunderbird",
                         MsStoreId = "9MX7TGVGQFCL",
                         WebsiteUrl = "https://www.thunderbird.net/",
                     },
-                    new ItemDefinition
+                    new()
                     {
                         Id = "external-app-emclient",
                         Name = "eM Client",
                         Description = "Email client with calendar, tasks, and chat",
-                        GroupName = "Messaging, Email & Calendar",
                         AppxPackageName = ["eMClient.20054CA46072C"],
                         WinGetPackageId = ["eMClient.eMClient"],
                         ChocoPackageId = "em-client",
                         MsStoreId = "9NM8S4PVF0N2",
                         WebsiteUrl = "https://www.emclient.com/",
                     },
-                    new ItemDefinition
+                    new()
                     {
                         Id = "external-app-proton-mail",
                         Name = "Proton Mail",
                         Description = "Secure email service with end-to-end encryption",
-                        GroupName = "Messaging, Email & Calendar",
                         WinGetPackageId = ["Proton.ProtonMail"],
                         ChocoPackageId = "protonmail",
                         WebsiteUrl = "https://proton.me/mail",
                     },
-                    new ItemDefinition
+                    new()
                     {
                         Id = "external-app-trillian",
                         Name = "Trillian",
                         Description = "Instant messaging application",
                         RegistryDisplayName = "Trillian Machine-Wide Installer",
-                        GroupName = "Messaging, Email & Calendar",
                         WinGetPackageId = ["CeruleanStudios.Trillian"],
                         ChocoPackageId = "trillian",
                         WebsiteUrl = "https://www.trillian.im/",
                     },
-                    new ItemDefinition
+                    new()
                     {
                         Id = "external-app-element",
                         Name = "Element",
                         Description = "Secure and decentralized messaging app built on Matrix protocol",
-                        GroupName = "Messaging, Email & Calendar",
                         WinGetPackageId = ["Element.Element"],
                         ChocoPackageId = "element-desktop",
                         WebsiteUrl = "https://element.io/",
                     }
-                }
+                ]
             };
         }
     }

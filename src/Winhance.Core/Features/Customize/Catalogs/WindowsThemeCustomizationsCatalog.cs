@@ -11,42 +11,35 @@ public static class WindowsThemeCustomizationsCatalog
 {
     public const string FeatureId = FeatureIds.WindowsTheme;
 
-    public static IReadOnlyList<Setting> All { get; } = new Setting[]
-    {
+    public static IReadOnlyList<Setting> All { get; } =
+    [
         new()
         {
             Id = "theme-mode-windows",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeModeWindows.Name,
-                Description = LocKey.Setting.ThemeModeWindows.Description,
-                GroupName = LocKey.SettingGroup.ThemeMode,
-                Icon = FluentIcons.PaintBrush,
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ThemeModeWindows.Text, LocKey.SettingGroup.ThemeMode, FluentIcons.PaintBrush, preference: true),
             // No Restart: the Appearance broadcast alone applies a theme switch live (verified on Windows
             // 2026-07-31). Restarting Explorer for it only raised the pending-restart bar for nothing.
             Apply = new() { RequiresConfirmation = true, NotifyWindows = WindowsChange.Appearance },
-            Targets = new Target[]
-            {
-                new RegTarget("AppsUseLightTheme", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" }, "AppsUseLightTheme", RegistryValueKind.DWord),
-                new RegTarget("SystemUsesLightTheme", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" }, "SystemUsesLightTheme", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme"),
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme"),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Setting.ThemeModeWindows.Option0,
-                    Roles = new[] { new StateRole(RoleKind.WindowsDefault) { AppliesTo = new[] { BuildRange.Windows11 } } },
+                    Roles = [new StateRole(RoleKind.WindowsDefault) { AppliesTo = [ BuildRange.Windows11] } ],
                     // A preset over the two facets below, NOT a gate on them - the labels are the children's
                     // own ("Enabled" = that surface uses the LIGHT theme), not this setting's Light/Dark.
                     Controls = new Dictionary<string, LocKey> { ["theme-mode-apps"] = LocKey.Common.Enabled, ["theme-mode-system"] = LocKey.Common.Enabled },
                     Set = new Dictionary<string, StateValue> { ["AppsUseLightTheme"] = Of(1), ["SystemUsesLightTheme"] = Of(1) },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Setting.ThemeModeWindows.Option1,
-                    Roles = new[] { StateRole.Recommended },
+                    Roles = [StateRole.Recommended],
                     Controls = new Dictionary<string, LocKey> { ["theme-mode-apps"] = LocKey.Common.Disabled, ["theme-mode-system"] = LocKey.Common.Disabled },
                     Set = new Dictionary<string, StateValue> { ["AppsUseLightTheme"] = Of(0), ["SystemUsesLightTheme"] = Of(0) },
                 },
@@ -58,268 +51,159 @@ public static class WindowsThemeCustomizationsCatalog
                 // "Not recognized"; IsDetectOnly keeps it out of the dropdown, because picking it would write
                 // nothing. Declaring NO Controls is also what makes it the state ResolveReverseSync snaps the
                 // master to when neither preset is satisfied.
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeModeWindows.Option2,
-                    IsFallback = true,
-                    IsDetectOnly = true,
-                },
-            },
+                new() { Label = LocKey.Setting.ThemeModeWindows.Option2, IsFallback = true, IsDetectOnly = true },
+            ],
         },
         new()
         {
             Id = "theme-mode-apps",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeModeApps.Name,
-                Description = LocKey.Setting.ThemeModeApps.Description,
-                GroupName = LocKey.SettingGroup.ThemeMode,
-                Icon = FluentIcons.Apps,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.07.22",
-            },
+            Display = Display.Of(LocKey.Setting.ThemeModeApps.Text, LocKey.SettingGroup.ThemeMode, FluentIcons.Apps, "26.07.22", true),
             UiParentId = "theme-mode-windows",
             // NO EnabledWhen: the two facets are independently meaningful in EVERY state of the master
             // above - that is exactly why "Mixed" has to exist - so nesting them under it must not grey them.
             // (Gating on the state index would kill both sub-toggles on every stock Windows 11 install, where
             // Light Mode is index 0.)
             Apply = new() { NotifyWindows = WindowsChange.Appearance },
-            Targets = new Target[]
-            {
-                new RegTarget("AppsUseLightTheme", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" }, "AppsUseLightTheme", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme")],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
                     // Light apps is the shipped default on BOTH builds (first logon writes 1; the
                     // image ships no value, so absence also reads as the default).
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["AppsUseLightTheme"] = Of(1).OrAbsent() },
                 },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["AppsUseLightTheme"] = Of(0) },
-                },
-            },
+                new() { Label = LocKey.Common.Disabled, Roles = [StateRole.Recommended], IsFallback = true, Set = new Dictionary<string, StateValue> { ["AppsUseLightTheme"] = Of(0) } },
+            ],
         },
         new()
         {
             Id = "theme-mode-system",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeModeSystem.Name,
-                Description = LocKey.Setting.ThemeModeSystem.Description,
-                GroupName = LocKey.SettingGroup.ThemeMode,
-                Icon = FluentIcons.Desktop,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.07.22",
-            },
+            Display = Display.Of(LocKey.Setting.ThemeModeSystem.Text, LocKey.SettingGroup.ThemeMode, FluentIcons.Desktop, "26.07.22", true),
             UiParentId = "theme-mode-windows",
             // NO EnabledWhen: the two facets are independently meaningful in EVERY state of the master
             // above - that is exactly why "Mixed" has to exist - so nesting them under it must not grey them.
             // (Gating on the state index would kill both sub-toggles on every stock Windows 11 install, where
             // Light Mode is index 0.)
             Apply = new() { NotifyWindows = WindowsChange.Appearance },
-            Targets = new Target[]
-            {
-                new RegTarget("SystemUsesLightTheme", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" }, "SystemUsesLightTheme", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme")],
+            States =
+            [
+                new()
                 {
                     // The shell theme default genuinely differs per build: light on Windows 11,
                     // dark on Windows 10 (the probe-confirmed mixed default).
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { new StateRole(RoleKind.WindowsDefault) { AppliesTo = new[] { BuildRange.Windows11 } } },
+                    Roles = [new StateRole(RoleKind.WindowsDefault) { AppliesTo = [ BuildRange.Windows11] } ],
                     Set = new Dictionary<string, StateValue> { ["SystemUsesLightTheme"] = Of(1) },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, new StateRole(RoleKind.WindowsDefault) { AppliesTo = new[] { BuildRange.Windows10 } } },
+                    Roles = [StateRole.Recommended, new StateRole(RoleKind.WindowsDefault) { AppliesTo = [ BuildRange.Windows10] } ],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["SystemUsesLightTheme"] = Of(0) },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "theme-accent-color-start-taskbar",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeAccentColorStartTaskbar.Name,
-                Description = LocKey.Setting.ThemeAccentColorStartTaskbar.Description,
-                GroupName = LocKey.SettingGroup.ThemeMode,
-                Icon = FluentIcons.PaintBrush,
-                AddedInVersion = "26.11.17",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ThemeAccentColorStartTaskbar.Text, LocKey.SettingGroup.ThemeMode, FluentIcons.PaintBrush, "26.11.17", true),
             Apply = new() { NotifyWindows = WindowsChange.Appearance },
-            Targets = new Target[]
-            {
-                new RegTarget("ColorPrevalence", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" }, "ColorPrevalence", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Set = new Dictionary<string, StateValue> { ["ColorPrevalence"] = Of(1) },
-                },
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "ColorPrevalence")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Set = new Dictionary<string, StateValue> { ["ColorPrevalence"] = Of(1) } },
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["ColorPrevalence"] = Of(0).OrAbsent() },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "theme-accent-color-title-bars",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeAccentColorTitleBars.Name,
-                Description = LocKey.Setting.ThemeAccentColorTitleBars.Description,
-                GroupName = LocKey.SettingGroup.ThemeMode,
-                Icon = FluentIcons.Window,
-                AddedInVersion = "26.11.17",
-                IsSubjectivePreference = true,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("ColorPrevalence", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM" }, "ColorPrevalence", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Set = new Dictionary<string, StateValue> { ["ColorPrevalence"] = Of(1) },
-                },
-                new SettingState
+            Display = Display.Of(LocKey.Setting.ThemeAccentColorTitleBars.Text, LocKey.SettingGroup.ThemeMode, FluentIcons.Window, "26.11.17", true),
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM", "ColorPrevalence")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Set = new Dictionary<string, StateValue> { ["ColorPrevalence"] = Of(1) } },
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["ColorPrevalence"] = Of(0).OrAbsent() },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "theme-transparency",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeTransparency.Name,
-                Description = LocKey.Setting.ThemeTransparency.Description,
-                GroupName = LocKey.SettingGroup.Transparency,
-                Icon = FluentIcons.TransparencySquare,
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ThemeTransparency.Text, LocKey.SettingGroup.Transparency, FluentIcons.TransparencySquare, preference: true),
             // No Restart: the notice is not a restart - it is the true statement that applying this changes
             // how Windows looks.
             Apply = new() { NotifyWindows = WindowsChange.Appearance },
-            Targets = new Target[]
-            {
-                new RegTarget("EnableTransparency", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" }, "EnableTransparency", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
-                    Set = new Dictionary<string, StateValue> { ["EnableTransparency"] = Of(1).OrAbsent() },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["EnableTransparency"] = Of(0) },
-                },
-            },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Roles = [StateRole.WindowsDefault], Set = new Dictionary<string, StateValue> { ["EnableTransparency"] = Of(1).OrAbsent() } },
+                new() { Label = LocKey.Common.Disabled, Roles = [StateRole.Recommended], IsFallback = true, Set = new Dictionary<string, StateValue> { ["EnableTransparency"] = Of(0) } },
+            ],
         },
         new()
         {
             Id = "theme-signin-acrylic-blur",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeSigninAcrylicBlur.Name,
-                Description = LocKey.Setting.ThemeSigninAcrylicBlur.Description,
-                GroupName = LocKey.SettingGroup.Transparency,
-                Icon = FluentIcons.TransparencySquare,
-                AddedInVersion = "26.12.15",
-                IsSubjectivePreference = true,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("DisableAcrylicBackgroundOnLogon", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\System" }, "DisableAcrylicBackgroundOnLogon", RegistryValueKind.DWord) { IsGroupPolicy = true },
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.ThemeSigninAcrylicBlur.Text, LocKey.SettingGroup.Transparency, FluentIcons.TransparencySquare, "26.12.15", true),
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\System", "DisableAcrylicBackgroundOnLogon")],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Of(0).OrAbsent() },
                     ResetSet = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Absent },
                 },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Of(1) },
-                },
-            },
+                new() { Label = LocKey.Common.Disabled, IsFallback = true, Set = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Of(1) } },
+            ],
         },
         new()
         {
             Id = "theme-wallpaper",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeWallpaper.Name,
-                Description = LocKey.Setting.ThemeWallpaper.Description,
-                GroupName = LocKey.SettingGroup.Background,
-                Icon = FluentIcons.Image,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.09.10",
-                CompactChildren = true,
-            },
+            Display = Display.Of(LocKey.Setting.ThemeWallpaper.Text, LocKey.SettingGroup.Background, FluentIcons.Image, "26.09.10", true, compactChildren: true),
             Apply = new() { NotifyWindows = WindowsChange.Desktop },
-            Targets = new Target[]
-            {
-                new RegTarget("BackgroundType", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "BackgroundType", RegistryValueKind.DWord),
-                new RegTarget("WallPaper", new[] { @"HKEY_CURRENT_USER\Control Panel\Desktop" }, "WallPaper", RegistryValueKind.String),
+            Targets =
+            [
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "BackgroundType"),
+                new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Desktop", "WallPaper", RegistryValueKind.String),
                 // The Spotlight on/off switch. Measured 2026-09-16, Picture to Spotlight on one machine: BackgroundType
                 // went 0 to 3 and this went 0 to 1. Writing BackgroundType alone does nothing.
-                new RegTarget("SpotlightEnabled", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\DesktopSpotlight\Settings" }, "EnabledState", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
+                new RegTarget("SpotlightEnabled", [@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\DesktopSpotlight\Settings"], "EnabledState"),
+            ],
+            States =
+            [
                 // BackgroundType is absent on a profile that has only ever shown a picture. Windows empties WallPaper
                 // for a solid colour; the other kinds accept whatever it holds.
-                new SettingState
+                new()
                 {
                     Label = LocKey.Setting.ThemeWallpaper.Option0,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["BackgroundType"] = Of(0).OrAbsent(), ["WallPaper"] = Exists.OrAbsent(), ["SpotlightEnabled"] = Of(0).OrAbsent() },
                     ResetSet = new Dictionary<string, StateValue> { ["BackgroundType"] = Absent },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Setting.ThemeWallpaper.Option1,
                     Set = new Dictionary<string, StateValue> { ["BackgroundType"] = Of(1), ["WallPaper"] = Of("").OrAbsent(), ["SpotlightEnabled"] = Of(0).OrAbsent() },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Setting.ThemeWallpaper.Option2,
                     Set = new Dictionary<string, StateValue> { ["BackgroundType"] = Of(2), ["WallPaper"] = Exists.OrAbsent(), ["SpotlightEnabled"] = Of(0).OrAbsent() },
@@ -328,139 +212,93 @@ public static class WindowsThemeCustomizationsCatalog
                 // outside the CBS package (measured 2026-09-17, 0x80073D54 APPMODEL_ERROR_NO_PACKAGE), and the shell's
                 // background task ignores these two values when written. The other kinds write SpotlightEnabled = 0,
                 // which is how leaving Spotlight works.
-                new SettingState
+                new()
                 {
                     Label = LocKey.Setting.ThemeWallpaper.Option3,
                     IsDetectOnly = true,
                     RiskWarning = LocKey.Setting.ThemeWallpaper.OptionWarning3,
                     Set = new Dictionary<string, StateValue> { ["BackgroundType"] = Of(3), ["WallPaper"] = Exists.OrAbsent(), ["SpotlightEnabled"] = Of(1) },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "theme-wallpaper-picture",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeWallpaperPicture.Name,
-                Description = LocKey.Setting.ThemeWallpaperPicture.Description,
-                GroupName = LocKey.SettingGroup.Background,
-                Icon = FluentIcons.Image,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.09.14",
-                Tiles = OptionTiles.Pictures,
-            },
+            Display = Display.Of(LocKey.Setting.ThemeWallpaperPicture.Text, LocKey.SettingGroup.Background, FluentIcons.Image, "26.09.14", true, tiles: OptionTiles.Pictures),
             Apply = new() { NotifyWindows = WindowsChange.Desktop },
             Options = new(OptionSource.Pictures),
-            Targets = new Target[]
-            {
-                new RegTarget("WallPaper", new[] { @"HKEY_CURRENT_USER\Control Panel\Desktop" }, "WallPaper", RegistryValueKind.String),
+            Targets =
+            [
+                new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Desktop", "WallPaper", RegistryValueKind.String),
                 // Windows keeps the picture here through a colour or a slideshow, and restores it when Picture comes back.
-                new RegTarget("CurrentWallpaperPath", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "CurrentWallpaperPath", RegistryValueKind.String) { ApplyOnly = true },
-                new RegTarget("BackgroundType", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "BackgroundType", RegistryValueKind.DWord) { ReadOnly = true },
-                new RegTarget("TranscodedImageCount", new[] { @"HKEY_CURRENT_USER\Control Panel\Desktop" }, "TranscodedImageCount", RegistryValueKind.DWord) { ReadOnly = true },
-                new RegTarget("TranscodedImageCache", new[] { @"HKEY_CURRENT_USER\Control Panel\Desktop" }, "TranscodedImageCache", RegistryValueKind.Binary) { ReadOnly = true },
-                new RegTarget("TranscodedImageCache_000", new[] { @"HKEY_CURRENT_USER\Control Panel\Desktop" }, "TranscodedImageCache_000", RegistryValueKind.Binary) { ReadOnly = true },
-                new RegTarget("BackgroundHistoryPath0", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "BackgroundHistoryPath0", RegistryValueKind.String) { ReadOnly = true },
-                new RegTarget("BackgroundHistoryPath1", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "BackgroundHistoryPath1", RegistryValueKind.String) { ReadOnly = true },
-                new RegTarget("BackgroundHistoryPath2", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "BackgroundHistoryPath2", RegistryValueKind.String) { ReadOnly = true },
-                new RegTarget("BackgroundHistoryPath3", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "BackgroundHistoryPath3", RegistryValueKind.String) { ReadOnly = true },
-                new RegTarget("BackgroundHistoryPath4", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "BackgroundHistoryPath4", RegistryValueKind.String) { ReadOnly = true },
-            },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "CurrentWallpaperPath", RegistryValueKind.String) { ApplyOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "BackgroundType") { ReadOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Desktop", "TranscodedImageCount") { ReadOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Desktop", "TranscodedImageCache", RegistryValueKind.Binary) { ReadOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Desktop", "TranscodedImageCache_000", RegistryValueKind.Binary) { ReadOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "BackgroundHistoryPath0", RegistryValueKind.String) { ReadOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "BackgroundHistoryPath1", RegistryValueKind.String) { ReadOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "BackgroundHistoryPath2", RegistryValueKind.String) { ReadOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "BackgroundHistoryPath3", RegistryValueKind.String) { ReadOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "BackgroundHistoryPath4", RegistryValueKind.String) { ReadOnly = true },
+            ],
             // A picture the build does not ship is not on disk, so the file check that offers a state is also its build filter.
-            States = new[]
-            {
-                new SettingState
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Setting.ThemeWallpaperPicture.OptionWindows11Light,
                     Set = new Dictionary<string, StateValue> { ["WallPaper"] = Of(@"C:\Windows\Web\Wallpaper\Windows\img0.jpg") },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Setting.ThemeWallpaperPicture.OptionWindows11Dark,
                     Set = new Dictionary<string, StateValue> { ["WallPaper"] = Of(@"C:\Windows\Web\Wallpaper\Windows\img19.jpg") },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Setting.ThemeWallpaperPicture.OptionWindows10,
                     Set = new Dictionary<string, StateValue> { ["WallPaper"] = Of(@"C:\Windows\Web\4K\Wallpaper\Windows\img0_3840x2160.jpg") },
                 },
-            },
+            ],
             UiParentId = "theme-wallpaper",
             VisibleWhen = new("theme-wallpaper", [LocKey.Setting.ThemeWallpaper.Option0]),
         },
         new()
         {
             Id = "theme-wallpaper-fit",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeWallpaperFit.Name,
-                Description = LocKey.Setting.ThemeWallpaperFit.Description,
-                GroupName = LocKey.SettingGroup.Background,
-                Icon = FluentIcons.Image,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.09.14",
-            },
+            Display = Display.Of(LocKey.Setting.ThemeWallpaperFit.Text, LocKey.SettingGroup.Background, FluentIcons.Image, "26.09.14", true),
             Apply = new() { NotifyWindows = WindowsChange.Desktop },
             // Windows stores the fit as this pair of REG_SZ values, and Tile is the only one that moves the second.
-            Targets = new Target[]
-            {
-                new RegTarget("WallpaperStyle", new[] { @"HKEY_CURRENT_USER\Control Panel\Desktop" }, "WallpaperStyle", RegistryValueKind.String),
-                new RegTarget("TileWallpaper", new[] { @"HKEY_CURRENT_USER\Control Panel\Desktop" }, "TileWallpaper", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Desktop", "WallpaperStyle", RegistryValueKind.String),
+                new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Desktop", "TileWallpaper", RegistryValueKind.String),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Setting.ThemeWallpaperFit.Option0,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     // No ResetSet: deleting TileWallpaper is not the same as writing "0". Windows reads a
                     // missing value as tiled, and this state carries the WindowsDefault role, so the delete
                     // fired on every apply - including onto the empty profile an answer file writes into.
                     Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("10"), ["TileWallpaper"] = Of("0").OrAbsent() },
                 },
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperFit.Option1,
-                    Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("6"), ["TileWallpaper"] = Of("0") },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperFit.Option2,
-                    Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("2"), ["TileWallpaper"] = Of("0") },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperFit.Option3,
-                    Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("0"), ["TileWallpaper"] = Of("1") },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperFit.Option4,
-                    Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("0"), ["TileWallpaper"] = Of("0") },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperFit.Option5,
-                    Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("22"), ["TileWallpaper"] = Of("0") },
-                },
-            },
+                new() { Label = LocKey.Setting.ThemeWallpaperFit.Option1, Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("6"), ["TileWallpaper"] = Of("0") } },
+                new() { Label = LocKey.Setting.ThemeWallpaperFit.Option2, Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("2"), ["TileWallpaper"] = Of("0") } },
+                new() { Label = LocKey.Setting.ThemeWallpaperFit.Option3, Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("0"), ["TileWallpaper"] = Of("1") } },
+                new() { Label = LocKey.Setting.ThemeWallpaperFit.Option4, Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("0"), ["TileWallpaper"] = Of("0") } },
+                new() { Label = LocKey.Setting.ThemeWallpaperFit.Option5, Set = new Dictionary<string, StateValue> { ["WallpaperStyle"] = Of("22"), ["TileWallpaper"] = Of("0") } },
+            ],
             UiParentId = "theme-wallpaper",
             VisibleWhen = new("theme-wallpaper", [LocKey.Setting.ThemeWallpaper.Option0, LocKey.Setting.ThemeWallpaper.Option2]),
         },
         new()
         {
             Id = "theme-wallpaper-color",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeWallpaperColor.Name,
-                Description = LocKey.Setting.ThemeWallpaperColor.Description,
-                GroupName = LocKey.SettingGroup.Background,
-                Icon = FluentIcons.Image,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.09.14",
-                Tiles = OptionTiles.Colors,
-            },
+            Display = Display.Of(LocKey.Setting.ThemeWallpaperColor.Text, LocKey.SettingGroup.Background, FluentIcons.Image, "26.09.14", true, tiles: OptionTiles.Colors),
             Apply = new() { NotifyWindows = WindowsChange.Desktop },
             Options = new(OptionSource.Colors)
             {
@@ -472,26 +310,18 @@ public static class WindowsThemeCustomizationsCatalog
                     "#038387", "#486860", "#525E54", "#7E735F", "#4C4A48", "#515C6B", "#4A5459", "#000000",
                 ],
             },
-            Targets = new Target[]
-            {
-                new RegTarget("Background", new[] { @"HKEY_CURRENT_USER\Control Panel\Colors" }, "Background", RegistryValueKind.String) { From = OptionValue.Color },
-                new RegTarget("BackgroundType", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "BackgroundType", RegistryValueKind.DWord) { ReadOnly = true },
-            },
+            Targets =
+            [
+                new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Colors", "Background", RegistryValueKind.String) { From = OptionValue.Color },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "BackgroundType") { ReadOnly = true },
+            ],
             UiParentId = "theme-wallpaper",
             VisibleWhen = new("theme-wallpaper", [LocKey.Setting.ThemeWallpaper.Option1]),
         },
         new()
         {
             Id = "theme-wallpaper-album",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeWallpaperAlbum.Name,
-                Description = LocKey.Setting.ThemeWallpaperAlbum.Description,
-                GroupName = LocKey.SettingGroup.Background,
-                Icon = FluentIcons.Image,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.09.14",
-            },
+            Display = Display.Of(LocKey.Setting.ThemeWallpaperAlbum.Text, LocKey.SettingGroup.Background, FluentIcons.Image, "26.09.14", true),
             // No desktop notice: the slideshow op already hands the shell the album, and a refresh would hand it over again.
             // Any non-empty folder passes, so the rule's message is never shown and reuses the placeholder key.
             TextBox = new(
@@ -499,17 +329,17 @@ public static class WindowsThemeCustomizationsCatalog
                 Picker: PickerKind.Folder,
                 SeedKey: "album",
                 Placeholder: LocKey.Setting.ThemeWallpaperAlbum.Placeholder),
-            Targets = new Target[]
-            {
+            Targets =
+            [
                 new DesktopSlideshowTarget("album"),
-                new RegTarget("BackgroundType", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "BackgroundType", RegistryValueKind.DWord) { ReadOnly = true },
-                new RegTarget("SlideshowDirectoryPath1", new[] { @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" }, "SlideshowDirectoryPath1", RegistryValueKind.String) { ReadOnly = true },
-            },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "BackgroundType") { ReadOnly = true },
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers", "SlideshowDirectoryPath1", RegistryValueKind.String) { ReadOnly = true },
+            ],
             // The answer file has no element for the folder id Windows records, so this script sets the album on the
             // new install. It reads the interval, shuffle and position the sibling cards have already written, and
             // calls the same interop the app does - Add-WinhanceDesktopType carries that file into the script.
-            CustomStateScripts = new[]
-            {
+            CustomStateScripts =
+            [
                 new ScriptEffect(@"$album = '{{value}}'
 $slideshowKey = Get-ItemProperty -Path 'HKCU:\Control Panel\Personalization\Desktop Slideshow' -ErrorAction SilentlyContinue
 $desktopKey = Get-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -ErrorAction SilentlyContinue
@@ -541,101 +371,55 @@ try {
         Write-Log ""Desktop background recorded as $path; it shows at the next sign-in"" ""WARNING""
     }
 }", RunContext.User),
-            },
+            ],
             UiParentId = "theme-wallpaper",
             VisibleWhen = new("theme-wallpaper", [LocKey.Setting.ThemeWallpaper.Option2]),
         },
         new()
         {
             Id = "theme-wallpaper-interval",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeWallpaperInterval.Name,
-                Description = LocKey.Setting.ThemeWallpaperInterval.Description,
-                GroupName = LocKey.SettingGroup.Background,
-                Icon = FluentIcons.Image,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.09.14",
-            },
+            Display = Display.Of(LocKey.Setting.ThemeWallpaperInterval.Text, LocKey.SettingGroup.Background, FluentIcons.Image, "26.09.14", true),
             Apply = new() { NotifyWindows = WindowsChange.Desktop },
             // Windows writes Interval when a slideshow starts, so an album without one ticks at half an hour.
-            Targets = new Target[]
-            {
-                new RegTarget("Interval", new[] { @"HKEY_CURRENT_USER\Control Panel\Personalization\Desktop Slideshow" }, "Interval", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperInterval.Option0,
-                    Set = new Dictionary<string, StateValue> { ["Interval"] = Of(60000) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperInterval.Option1,
-                    Set = new Dictionary<string, StateValue> { ["Interval"] = Of(600000) },
-                },
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Personalization\Desktop Slideshow", "Interval")],
+            States =
+            [
+                new() { Label = LocKey.Setting.ThemeWallpaperInterval.Option0, Set = new Dictionary<string, StateValue> { ["Interval"] = Of(60000) } },
+                new() { Label = LocKey.Setting.ThemeWallpaperInterval.Option1, Set = new Dictionary<string, StateValue> { ["Interval"] = Of(600000) } },
+                new()
                 {
                     Label = LocKey.Setting.ThemeWallpaperInterval.Option2,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["Interval"] = Of(1800000).OrAbsent() },
                     ResetSet = new Dictionary<string, StateValue> { ["Interval"] = Absent },
                 },
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperInterval.Option3,
-                    Set = new Dictionary<string, StateValue> { ["Interval"] = Of(3600000) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperInterval.Option4,
-                    Set = new Dictionary<string, StateValue> { ["Interval"] = Of(21600000) },
-                },
-                new SettingState
-                {
-                    Label = LocKey.Setting.ThemeWallpaperInterval.Option5,
-                    Set = new Dictionary<string, StateValue> { ["Interval"] = Of(86400000) },
-                },
-            },
+                new() { Label = LocKey.Setting.ThemeWallpaperInterval.Option3, Set = new Dictionary<string, StateValue> { ["Interval"] = Of(3600000) } },
+                new() { Label = LocKey.Setting.ThemeWallpaperInterval.Option4, Set = new Dictionary<string, StateValue> { ["Interval"] = Of(21600000) } },
+                new() { Label = LocKey.Setting.ThemeWallpaperInterval.Option5, Set = new Dictionary<string, StateValue> { ["Interval"] = Of(86400000) } },
+            ],
             UiParentId = "theme-wallpaper",
             VisibleWhen = new("theme-wallpaper", [LocKey.Setting.ThemeWallpaper.Option2]),
         },
         new()
         {
             Id = "theme-wallpaper-shuffle",
-            Display = new()
-            {
-                Name = LocKey.Setting.ThemeWallpaperShuffle.Name,
-                Description = LocKey.Setting.ThemeWallpaperShuffle.Description,
-                GroupName = LocKey.SettingGroup.Background,
-                Icon = FluentIcons.Image,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.09.14",
-            },
+            Display = Display.Of(LocKey.Setting.ThemeWallpaperShuffle.Text, LocKey.SettingGroup.Background, FluentIcons.Image, "26.09.14", true),
             Apply = new() { NotifyWindows = WindowsChange.Desktop },
-            Targets = new Target[]
-            {
-                new RegTarget("Shuffle", new[] { @"HKEY_CURRENT_USER\Control Panel\Personalization\Desktop Slideshow" }, "Shuffle", RegistryValueKind.DWord),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Set = new Dictionary<string, StateValue> { ["Shuffle"] = Of(1) },
-                },
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Control Panel\Personalization\Desktop Slideshow", "Shuffle")],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Set = new Dictionary<string, StateValue> { ["Shuffle"] = Of(1) } },
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["Shuffle"] = Of(0).OrAbsent() },
                     ResetSet = new Dictionary<string, StateValue> { ["Shuffle"] = Absent },
                 },
-            },
+            ],
             UiParentId = "theme-wallpaper",
             VisibleWhen = new("theme-wallpaper", [LocKey.Setting.ThemeWallpaper.Option2]),
         },
-    };
+    ];
 }

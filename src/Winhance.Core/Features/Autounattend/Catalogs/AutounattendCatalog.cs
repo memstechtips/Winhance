@@ -16,14 +16,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-netfx3",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendNetfx3.Name,
-                Description = LocKey.Setting.AutounattendNetfx3.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.AppsAddIn,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendNetfx3.Text, LocKey.SettingGroup.General, FluentIcons.AppsAddIn, "26.09.07"),
             States =
             [
                 new()
@@ -48,14 +41,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-netfx3-remove-source",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendNetfx3RemoveSource.Name,
-                Description = LocKey.Setting.AutounattendNetfx3RemoveSource.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.BoxDismiss,
-                AddedInVersion = "26.11.09",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendNetfx3RemoveSource.Text, LocKey.SettingGroup.General, FluentIcons.BoxDismiss, "26.11.09"),
             Targets = [new AutounattendMedia("remove-sxs")],
             States =
             [
@@ -69,14 +55,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-keep-removed",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendKeepRemoved.Name,
-                Description = LocKey.Setting.AutounattendKeepRemoved.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.BoxDismiss,
-                AddedInVersion = "26.11.09",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendKeepRemoved.Text, LocKey.SettingGroup.General, FluentIcons.BoxDismiss, "26.11.09"),
             ReadWhileWritingAnswerFile = true,
             States =
             [
@@ -90,14 +69,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-cleanup",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendCleanup.Name,
-                Description = LocKey.Setting.AutounattendCleanup.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.Broom,
-                AddedInVersion = "26.11.10",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendCleanup.Text, LocKey.SettingGroup.General, FluentIcons.Broom, "26.11.10"),
             ReadWhileWritingAnswerFile = true,
             States =
             [
@@ -108,14 +80,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-cleanup-old-components",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendCleanupOldComponents.Name,
-                Description = LocKey.Setting.AutounattendCleanupOldComponents.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.History,
-                AddedInVersion = "26.11.10",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendCleanupOldComponents.Text, LocKey.SettingGroup.General, FluentIcons.History, "26.11.10"),
             ReadWhileWritingAnswerFile = true,
             States =
             [
@@ -128,14 +93,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-cleanup-update-downloads",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendCleanupUpdateDownloads.Name,
-                Description = LocKey.Setting.AutounattendCleanupUpdateDownloads.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.Box,
-                AddedInVersion = "26.11.10",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendCleanupUpdateDownloads.Text, LocKey.SettingGroup.General, FluentIcons.Box, "26.11.10"),
             ReadWhileWritingAnswerFile = true,
             States =
             [
@@ -148,14 +106,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-cleanup-servicing-logs",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendCleanupServicingLogs.Name,
-                Description = LocKey.Setting.AutounattendCleanupServicingLogs.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.Document,
-                AddedInVersion = "26.11.10",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendCleanupServicingLogs.Text, LocKey.SettingGroup.General, FluentIcons.Document, "26.11.10"),
             ReadWhileWritingAnswerFile = true,
             States =
             [
@@ -168,14 +119,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-cleanup-temp-files",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendCleanupTempFiles.Name,
-                Description = LocKey.Setting.AutounattendCleanupTempFiles.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.Delete,
-                AddedInVersion = "26.11.10",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendCleanupTempFiles.Text, LocKey.SettingGroup.General, FluentIcons.Delete, "26.11.10"),
             ReadWhileWritingAnswerFile = true,
             States =
             [
@@ -188,14 +132,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-cleanup-crash-reports",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendCleanupCrashReports.Name,
-                Description = LocKey.Setting.AutounattendCleanupCrashReports.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.Warning,
-                AddedInVersion = "26.11.10",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendCleanupCrashReports.Text, LocKey.SettingGroup.General, FluentIcons.Warning, "26.11.10"),
             ReadWhileWritingAnswerFile = true,
             States =
             [
@@ -208,14 +145,7 @@ public static class AutounattendCatalog
         new()
         {
             Id = "autounattend-desktop-shortcut",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendDesktopShortcut.Name,
-                Description = LocKey.Setting.AutounattendDesktopShortcut.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.Rocket,
-                AddedInVersion = "26.09.10",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendDesktopShortcut.Text, LocKey.SettingGroup.General, FluentIcons.Rocket, "26.09.10"),
             // {{external-app-ids}} becomes the External Apps chosen for the new PC, comma-separated, or nothing.
             States =
             [
@@ -228,37 +158,7 @@ public static class AutounattendCatalog
                     Effects =
                     [
                         new ScriptEffect(CreateWinhanceShortcutScript("-ExecutionPolicy Bypass -NoProfile -Command `\"irm 'https://get.winhance.net' | iex`\""), RunContext.System) { When = AppsToInstall.None },
-                        new ScriptEffect(@"Set-Content -Path 'C:\ProgramData\Winhance\Unattend\Scripts\Install-Winhance.ps1' -Encoding UTF8 -Value @'
-# Installs Winhance, then starts it with the apps chosen for this PC. Exit 0 once Winhance is installed and started, 1 when that failed.
-$ErrorActionPreference = 'Stop'
-$apps = '{{external-app-ids}}'
-$options = '{{install-options}}'
-$installer = 'C:\ProgramData\Winhance\Unattend\Winhance.Installer.exe'
-$winhance = ""$env:ProgramFiles\Winhance\Winhance.exe""
-$ownInstallers = 'C:\ProgramData\Winhance\Unattend\Apps\Custom'
-try {
-    if (-not (Test-Path $winhance)) {
-        if (-not (Test-Path $installer)) {
-            $ProgressPreference = 'SilentlyContinue'
-            Invoke-WebRequest 'https://github.com/memstechtips/Winhance/releases/latest/download/Winhance.Installer.exe' -OutFile ""$installer.part"" -UseBasicParsing
-            Move-Item ""$installer.part"" $installer -Force
-        }
-        Start-Process $installer '/SILENT /SUPPRESSMSGBOXES /MERGETASKS=""regularinstall\desktopicon,regularinstall\startmenuicon""' -Wait
-        if (-not (Test-Path $winhance)) { exit 1 }
-        Remove-Item $installer -ErrorAction SilentlyContinue
-    }
-    $arguments = @()
-    if ($apps) { $arguments += ""--install-apps $apps"" }
-    if ($options) { $arguments += ""--install-options $options"" }
-    if (Test-Path $ownInstallers) { $arguments += ""--install-folder `""$ownInstallers`"""" }
-    if ($arguments) { Start-Process $winhance ($arguments -join ' ') }
-    Remove-Item 'C:\Users\Default\Desktop\Install Winhance.lnk', ""$env:USERPROFILE\Desktop\Install Winhance.lnk"", $PSCommandPath -ErrorAction SilentlyContinue
-    exit 0
-} catch {
-    exit 1
-}
-'@
-" + CreateWinhanceShortcutScript("-ExecutionPolicy Bypass -NoProfile -File `\"C:\\ProgramData\\Winhance\\Unattend\\Scripts\\Install-Winhance.ps1`\""), RunContext.System) { When = AppsToInstall.Some },
+                        new ScriptEffect(InstallWinhanceScript + "\r\n" + CreateWinhanceShortcutScript("-ExecutionPolicy Bypass -NoProfile -File `\"C:\\ProgramData\\Winhance\\Unattend\\Scripts\\Install-Winhance.ps1`\""), RunContext.System) { When = AppsToInstall.Some },
                     ],
                 },
                 new()
@@ -268,36 +168,7 @@ try {
                     // and started, so a failed install retries at the next sign-in.
                     Effects =
                     [
-                        new ScriptEffect(@"Set-Content -Path 'C:\ProgramData\Winhance\Unattend\Scripts\Install-Winhance.ps1' -Encoding UTF8 -Value @'
-# Installs Winhance, then starts it with the apps chosen for this PC. Exit 0 once Winhance is installed and started, 1 when that failed.
-$ErrorActionPreference = 'Stop'
-$apps = '{{external-app-ids}}'
-$options = '{{install-options}}'
-$installer = 'C:\ProgramData\Winhance\Unattend\Winhance.Installer.exe'
-$winhance = ""$env:ProgramFiles\Winhance\Winhance.exe""
-$ownInstallers = 'C:\ProgramData\Winhance\Unattend\Apps\Custom'
-try {
-    if (-not (Test-Path $winhance)) {
-        if (-not (Test-Path $installer)) {
-            $ProgressPreference = 'SilentlyContinue'
-            Invoke-WebRequest 'https://github.com/memstechtips/Winhance/releases/latest/download/Winhance.Installer.exe' -OutFile ""$installer.part"" -UseBasicParsing
-            Move-Item ""$installer.part"" $installer -Force
-        }
-        Start-Process $installer '/SILENT /SUPPRESSMSGBOXES /MERGETASKS=""regularinstall\desktopicon,regularinstall\startmenuicon""' -Wait
-        if (-not (Test-Path $winhance)) { exit 1 }
-        Remove-Item $installer -ErrorAction SilentlyContinue
-    }
-    $arguments = @()
-    if ($apps) { $arguments += ""--install-apps $apps"" }
-    if ($options) { $arguments += ""--install-options $options"" }
-    if (Test-Path $ownInstallers) { $arguments += ""--install-folder `""$ownInstallers`"""" }
-    if ($arguments) { Start-Process $winhance ($arguments -join ' ') }
-    Remove-Item 'C:\Users\Default\Desktop\Install Winhance.lnk', ""$env:USERPROFILE\Desktop\Install Winhance.lnk"", $PSCommandPath -ErrorAction SilentlyContinue
-    exit 0
-} catch {
-    exit 1
-}
-'@", RunContext.System),
+                        new ScriptEffect(InstallWinhanceScript, RunContext.System),
                         new ScriptEffect(@"if (Test-Path 'C:\ProgramData\Winhance\Unattend\Scripts\Install-Winhance.ps1') { Start-ProcessAsUser -CommandLine ""powershell.exe -ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File `""C:\ProgramData\Winhance\Unattend\Scripts\Install-Winhance.ps1`"""" | Out-Null }", RunContext.SignInAfterSetup),
                     ],
                 },
@@ -306,14 +177,7 @@ try {
         new()
         {
             Id = "autounattend-delete-installers",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendDeleteInstallers.Name,
-                Description = LocKey.Setting.AutounattendDeleteInstallers.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.Delete,
-                AddedInVersion = "26.09.28",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendDeleteInstallers.Text, LocKey.SettingGroup.General, FluentIcons.Delete, "26.09.28"),
             // Winhance reads KeepStagedInstallers before it deletes an installer it has run.
             States =
             [
@@ -336,14 +200,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-stage-apps",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendStageApps.Name,
-                Description = LocKey.Setting.AutounattendStageApps.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.Box,
-                AddedInVersion = "26.10.06",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendStageApps.Text, LocKey.SettingGroup.General, FluentIcons.Box, "26.10.06"),
             Targets = [new AutounattendMedia("stage")],
             States =
             [
@@ -354,14 +211,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-own-installers",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendOwnInstallers.Name,
-                Description = LocKey.Setting.AutounattendOwnInstallers.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.AppsAddIn,
-                AddedInVersion = "26.10.06",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendOwnInstallers.Text, LocKey.SettingGroup.General, FluentIcons.AppsAddIn, "26.10.06"),
             List = new(
                 [
                     new Field("file", FieldKind.File, LocKey.AutounattendOwnInstallers.File,
@@ -377,14 +227,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-architecture-x64",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendArchitectureX64.Name,
-                Description = LocKey.Setting.AutounattendArchitectureX64.Description,
-                GroupName = LocKey.SettingGroup.ProcessorArchitecture,
-                Icon = FluentIcons.DeveloperBoard,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendArchitectureX64.Text, LocKey.SettingGroup.ProcessorArchitecture, FluentIcons.DeveloperBoard, "26.09.07"),
             Targets =
             [
                 new AutounattendArchitecture("arch", "amd64"),
@@ -399,14 +242,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-architecture-arm64",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendArchitectureArm64.Name,
-                Description = LocKey.Setting.AutounattendArchitectureArm64.Description,
-                GroupName = LocKey.SettingGroup.ProcessorArchitecture,
-                Icon = FluentIcons.DeveloperBoard,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendArchitectureArm64.Text, LocKey.SettingGroup.ProcessorArchitecture, FluentIcons.DeveloperBoard, "26.09.07"),
             Targets =
             [
                 new AutounattendArchitecture("arch", "arm64"),
@@ -421,14 +257,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-architecture-x86",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendArchitectureX86.Name,
-                Description = LocKey.Setting.AutounattendArchitectureX86.Description,
-                GroupName = LocKey.SettingGroup.ProcessorArchitecture,
-                Icon = FluentIcons.DeveloperBoard,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendArchitectureX86.Text, LocKey.SettingGroup.ProcessorArchitecture, FluentIcons.DeveloperBoard, "26.09.07"),
             Targets =
             [
                 new AutounattendArchitecture("arch", "x86"),
@@ -443,14 +272,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-edition",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendEdition.Name,
-                Description = LocKey.Setting.AutounattendEdition.Description,
-                GroupName = LocKey.SettingGroup.EditionAndProductKey,
-                Icon = FluentIcons.Desktop,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendEdition.Text, LocKey.SettingGroup.EditionAndProductKey, FluentIcons.Desktop, "26.09.07"),
             Targets =
             [
                 new AutounattendElement("key", "windowsPE", "Microsoft-Windows-Setup", "UserData/ProductKey/Key"),
@@ -481,14 +303,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-product-key",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendProductKey.Name,
-                Description = LocKey.Setting.AutounattendProductKey.Description,
-                GroupName = LocKey.SettingGroup.EditionAndProductKey,
-                Icon = FluentIcons.LockClosedKey,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendProductKey.Text, LocKey.SettingGroup.EditionAndProductKey, FluentIcons.LockClosedKey, "26.09.07"),
             TextBox = new(new TextRule(
                 "^([A-Z0-9]{5}-){4}[A-Z0-9]{5}$",
                 UpperCase: true,
@@ -505,14 +320,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-media-editions",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendMediaEditions.Name,
-                Description = LocKey.Setting.AutounattendMediaEditions.Description,
-                GroupName = LocKey.SettingGroup.EditionAndProductKey,
-                Icon = FluentIcons.BoxDismiss,
-                AddedInVersion = "26.10.04",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendMediaEditions.Text, LocKey.SettingGroup.EditionAndProductKey, FluentIcons.BoxDismiss, "26.10.04"),
             Targets = [new AutounattendMedia("keep")],
             States =
             [
@@ -525,14 +333,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-media-editions-list",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendMediaEditionsList.Name,
-                Description = LocKey.Setting.AutounattendMediaEditionsList.Description,
-                GroupName = LocKey.SettingGroup.EditionAndProductKey,
-                Icon = FluentIcons.CheckboxChecked,
-                AddedInVersion = "26.10.04",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendMediaEditionsList.Text, LocKey.SettingGroup.EditionAndProductKey, FluentIcons.CheckboxChecked, "26.10.04"),
             CheckList = new(CheckListSource.MediaEditions),
             Targets = [new AutounattendMedia("editions")],
             UiParentId = "autounattend-edition",
@@ -541,14 +342,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-hardware-checks",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendHardwareChecks.Name,
-                Description = LocKey.Setting.AutounattendHardwareChecks.Description,
-                GroupName = LocKey.SettingGroup.Windows11Requirements,
-                Icon = FluentIcons.ShieldCheckmark,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendHardwareChecks.Text, LocKey.SettingGroup.Windows11Requirements, FluentIcons.ShieldCheckmark, "26.09.07"),
             States =
             [
                 new() { Label = LocKey.Common.Enabled, Roles = [StateRole.WindowsDefault] },
@@ -575,14 +369,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-disk",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendDisk.Name,
-                Description = LocKey.Setting.AutounattendDisk.Description,
-                GroupName = LocKey.SettingGroup.DiskAndPartitions,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.09.22",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendDisk.Text, LocKey.SettingGroup.DiskAndPartitions, FluentIcons.HardDrive, "26.09.22"),
             // WillShowUI OnError rather than Never: a layout that will not apply puts the partition screen back
             // in front of the user instead of ending the installation.
             Targets = [new AutounattendElement("show-ui", "windowsPE", "Microsoft-Windows-Setup", "DiskConfiguration/WillShowUI")],
@@ -596,14 +383,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-disk-number",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendDiskNumber.Name,
-                Description = LocKey.Setting.AutounattendDiskNumber.Description,
-                GroupName = LocKey.SettingGroup.DiskAndPartitions,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.09.22",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendDiskNumber.Text, LocKey.SettingGroup.DiskAndPartitions, FluentIcons.HardDrive, "26.09.22"),
             TextBox = new(new TextRule(
                 "^[^\\s<>]{1,128}$",
                 UpperCase: false,
@@ -616,14 +396,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-disk-system-size",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendDiskSystemSize.Name,
-                Description = LocKey.Setting.AutounattendDiskSystemSize.Description,
-                GroupName = LocKey.SettingGroup.DiskAndPartitions,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.09.22",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendDiskSystemSize.Text, LocKey.SettingGroup.DiskAndPartitions, FluentIcons.HardDrive, "26.09.22"),
             TextBox = new(new TextRule(
                 "^[1-9][0-9]{2,3}$",
                 UpperCase: false,
@@ -637,14 +410,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-disk-recovery-size",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendDiskRecoverySize.Name,
-                Description = LocKey.Setting.AutounattendDiskRecoverySize.Description,
-                GroupName = LocKey.SettingGroup.DiskAndPartitions,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.09.22",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendDiskRecoverySize.Text, LocKey.SettingGroup.DiskAndPartitions, FluentIcons.HardDrive, "26.09.22"),
             // An empty box is a real answer here: no recovery partition, and Setup keeps the tools on C:.
             TextBox = new(new TextRule(
                 "^(?:[1-9][0-9]{2,4})?$",
@@ -659,14 +425,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-disk-windows-size",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendDiskWindowsSize.Name,
-                Description = LocKey.Setting.AutounattendDiskWindowsSize.Description,
-                GroupName = LocKey.SettingGroup.DiskAndPartitions,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.12.09",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendDiskWindowsSize.Text, LocKey.SettingGroup.DiskAndPartitions, FluentIcons.HardDrive, "26.12.09"),
             TextBox = new(new TextRule(
                 "(?i)^(?:[1-9][0-9]*(?:\\.[0-9]+)?(?:%|GB|MB)?)?$",
                 UpperCase: false,
@@ -679,14 +438,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-disk-extra-partitions",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendDiskExtraPartitions.Name,
-                Description = LocKey.Setting.AutounattendDiskExtraPartitions.Description,
-                GroupName = LocKey.SettingGroup.DiskAndPartitions,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.12.09",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendDiskExtraPartitions.Text, LocKey.SettingGroup.DiskAndPartitions, FluentIcons.HardDrive, "26.12.09"),
             List = new(
                 [
                     new Field("label", FieldKind.Text, LocKey.AutounattendExtraPartitions.Label, Rule: new TextRule(
@@ -769,14 +521,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-compact",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendCompact.Name,
-                Description = LocKey.Setting.AutounattendCompact.Description,
-                GroupName = LocKey.SettingGroup.DiskAndPartitions,
-                Icon = FluentIcons.ArrowBetweenDown,
-                AddedInVersion = "26.11.09",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendCompact.Text, LocKey.SettingGroup.DiskAndPartitions, FluentIcons.ArrowBetweenDown, "26.11.09"),
             Targets = [new AutounattendElement("compact", "windowsPE", "Microsoft-Windows-Setup", "ImageInstall/OSImage/Compact")],
             States =
             [
@@ -787,14 +532,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-account",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendAccount.Name,
-                Description = LocKey.Setting.AutounattendAccount.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.PersonSettings,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendAccount.Text, LocKey.SettingGroup.Accounts, FluentIcons.PersonSettings, "26.09.07"),
             Targets = [new AutounattendElement("hide-online", "oobeSystem", "Microsoft-Windows-Shell-Setup", "OOBE/HideOnlineAccountScreens")],
             States =
             [
@@ -828,14 +566,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-accounts",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendAccounts.Name,
-                Description = LocKey.Setting.AutounattendAccounts.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.People,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendAccounts.Text, LocKey.SettingGroup.Accounts, FluentIcons.People, "26.09.07"),
             List = new(
                 [
                     // Windows account-name rules: 1 to 20 characters, no reserved punctuation, not only dots and spaces.
@@ -881,14 +612,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-oobe-network",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendOobeNetwork.Name,
-                Description = LocKey.Setting.AutounattendOobeNetwork.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.GlobeOff,
-                AddedInVersion = "26.09.22",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendOobeNetwork.Text, LocKey.SettingGroup.Accounts, FluentIcons.GlobeOff, "26.09.22"),
             States =
             [
                 new() { Label = LocKey.Setting.AutounattendOobeNetwork.Option0, Roles = [StateRole.WindowsDefault] },
@@ -915,14 +639,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-user-folders",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserFolders.Name,
-                Description = LocKey.Setting.AutounattendUserFolders.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.FolderPerson,
-                AddedInVersion = "26.10.02",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserFolders.Text, LocKey.SettingGroup.Accounts, FluentIcons.FolderPerson, "26.10.02"),
             // The choices only record what to look for. The new PC's drives are not known until setup runs on it, so
             // the folder card's scripts find the drive there, by its role or label, never by a letter typed here.
             States =
@@ -936,14 +653,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-user-folders-label",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserFoldersLabel.Name,
-                Description = LocKey.Setting.AutounattendUserFoldersLabel.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.10.02",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserFoldersLabel.Text, LocKey.SettingGroup.Accounts, FluentIcons.HardDrive, "26.10.02"),
             // This PC's labels are only suggestions: the new PC is searched for the label at setup.
             Options = new(OptionSource.VolumeLabels) { NoChoiceLabel = LocKey.Setting.AutounattendUserFoldersLabel.OptionNone },
             CustomStateScripts = [new ScriptEffect(@"[Microsoft.Win32.Registry]::SetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Winhance\UserFolders', 'Label', '{{value}}')", RunContext.System) { LogsOwnOutcome = true }],
@@ -953,14 +663,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-user-folders-label-typed",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserFoldersLabelTyped.Name,
-                Description = LocKey.Setting.AutounattendUserFoldersLabelTyped.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.10.02",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserFoldersLabelTyped.Text, LocKey.SettingGroup.Accounts, FluentIcons.HardDrive, "26.10.02"),
             TextBox = new(new TextRule(
                 "^.{1,32}$",
                 UpperCase: false,
@@ -974,14 +677,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-user-folders-min-size",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserFoldersMinSize.Name,
-                Description = LocKey.Setting.AutounattendUserFoldersMinSize.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.Ruler,
-                AddedInVersion = "26.10.02",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserFoldersMinSize.Text, LocKey.SettingGroup.Accounts, FluentIcons.Ruler, "26.10.02"),
             // An empty box sets no minimum.
             TextBox = new(new TextRule(
                 "^(?:[1-9][0-9]{0,5})?$",
@@ -995,14 +691,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-user-folders-drive-type",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserFoldersDriveType.Name,
-                Description = LocKey.Setting.AutounattendUserFoldersDriveType.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.10.02",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserFoldersDriveType.Text, LocKey.SettingGroup.Accounts, FluentIcons.HardDrive, "26.10.02"),
             // Get-PhysicalDisk's MediaType names the two.
             States =
             [
@@ -1016,14 +705,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-user-folders-blank",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserFoldersBlank.Name,
-                Description = LocKey.Setting.AutounattendUserFoldersBlank.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.10.02",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserFoldersBlank.Text, LocKey.SettingGroup.Accounts, FluentIcons.HardDrive, "26.10.02"),
             // Only a disk with no partitions at all is ever formatted.
             States =
             [
@@ -1036,14 +718,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-user-folders-letter",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserFoldersLetter.Name,
-                Description = LocKey.Setting.AutounattendUserFoldersLetter.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "26.10.02",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserFoldersLetter.Text, LocKey.SettingGroup.Accounts, FluentIcons.HardDrive, "26.10.02"),
             // The letter is given to the drive once it is found; it never decides which drive that is.
             States =
             [
@@ -1077,14 +752,7 @@ Set-ItemProperty -Path 'HKLM:\SOFTWARE\Winhance' -Name 'KeepStagedInstallers' -V
         new()
         {
             Id = "autounattend-user-folders-folder",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserFoldersFolder.Name,
-                Description = LocKey.Setting.AutounattendUserFoldersFolder.Description,
-                GroupName = LocKey.SettingGroup.Accounts,
-                Icon = FluentIcons.FolderPerson,
-                AddedInVersion = "26.10.02",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserFoldersFolder.Text, LocKey.SettingGroup.Accounts, FluentIcons.FolderPerson, "26.10.02"),
             TextBox = new(
                 new TextRule(@"^[^:*?""<>|]+$", UpperCase: false, LocKey.Setting.AutounattendUserFoldersFolder.Error),
                 Default: @"Users\%USERNAME%"),
@@ -1185,14 +853,7 @@ if (-not $root) {
         new()
         {
             Id = "autounattend-setup-language",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendSetupLanguage.Name,
-                Description = LocKey.Setting.AutounattendSetupLanguage.Description,
-                GroupName = LocKey.SettingGroup.SetupScreens,
-                Icon = FluentIcons.Translate,
-                AddedInVersion = "26.09.22",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendSetupLanguage.Text, LocKey.SettingGroup.SetupScreens, FluentIcons.Translate, "26.09.22"),
             // No Path, so the list is every language rather than this PC's: the file is for media this PC has
             // never seen, and SetupUILanguage has to name a language that media actually carries.
             Options = new(OptionSource.DisplayLanguages) { NoChoiceLabel = LocKey.Setting.AutounattendSetupLanguage.OptionAsk },
@@ -1205,14 +866,7 @@ if (-not $root) {
         new()
         {
             Id = "autounattend-licence-page",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendLicencePage.Name,
-                Description = LocKey.Setting.AutounattendLicencePage.Description,
-                GroupName = LocKey.SettingGroup.SetupScreens,
-                Icon = FluentIcons.DocumentCheckmark,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendLicencePage.Text, LocKey.SettingGroup.SetupScreens, FluentIcons.DocumentCheckmark, "26.09.07"),
             Targets = [new AutounattendElement("hide", "oobeSystem", "Microsoft-Windows-Shell-Setup", "OOBE/HideEULAPage")],
             States =
             [
@@ -1223,14 +877,7 @@ if (-not $root) {
         new()
         {
             Id = "autounattend-oem-registration-page",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendOemRegistrationPage.Name,
-                Description = LocKey.Setting.AutounattendOemRegistrationPage.Description,
-                GroupName = LocKey.SettingGroup.SetupScreens,
-                Icon = FluentIcons.Building,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendOemRegistrationPage.Text, LocKey.SettingGroup.SetupScreens, FluentIcons.Building, "26.09.07"),
             Targets = [new AutounattendElement("hide", "oobeSystem", "Microsoft-Windows-Shell-Setup", "OOBE/HideOEMRegistrationScreen")],
             States =
             [
@@ -1241,14 +888,7 @@ if (-not $root) {
         new()
         {
             Id = "autounattend-network-page",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendNetworkPage.Name,
-                Description = LocKey.Setting.AutounattendNetworkPage.Description,
-                GroupName = LocKey.SettingGroup.SetupScreens,
-                Icon = FluentIcons.NetworkCheck,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendNetworkPage.Text, LocKey.SettingGroup.SetupScreens, FluentIcons.NetworkCheck, "26.09.07"),
             Targets = [new AutounattendElement("hide", "oobeSystem", "Microsoft-Windows-Shell-Setup", "OOBE/HideWirelessSetupInOOBE")],
             States =
             [
@@ -1259,14 +899,7 @@ if (-not $root) {
         new()
         {
             Id = "autounattend-privacy",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendPrivacy.Name,
-                Description = LocKey.Setting.AutounattendPrivacy.Description,
-                GroupName = LocKey.SettingGroup.SetupScreens,
-                Icon = FluentIcons.ShieldLock,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendPrivacy.Text, LocKey.SettingGroup.SetupScreens, FluentIcons.ShieldLock, "26.09.07"),
             Targets = [new AutounattendElement("protect", "oobeSystem", "Microsoft-Windows-Shell-Setup", "OOBE/ProtectYourPC")],
             // ProtectYourPC: 3 turns every express setting off, 1 turns them on; with no element Setup asks.
             States =
@@ -1279,14 +912,7 @@ if (-not $root) {
         new()
         {
             Id = "autounattend-computer-name",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendComputerName.Name,
-                Description = LocKey.Setting.AutounattendComputerName.Description,
-                GroupName = LocKey.SettingGroup.SetupScreens,
-                Icon = FluentIcons.Laptop,
-                AddedInVersion = "26.09.07",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendComputerName.Text, LocKey.SettingGroup.SetupScreens, FluentIcons.Laptop, "26.09.07"),
             TextBox = new(new TextRule(
                 "^(?!\\d+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$",
                 UpperCase: false,
@@ -1307,18 +933,8 @@ if (-not $root) {
         {
             Id = "autounattend-computer-name-unique",
             UiParentId = "autounattend-computer-name",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendComputerNameUnique.Name,
-                Description = LocKey.Setting.AutounattendComputerNameUnique.Description,
-                GroupName = LocKey.SettingGroup.SetupScreens,
-                Icon = FluentIcons.Fingerprint,
-                AddedInVersion = "26.11.02",
-            },
-            Targets =
-            [
-                new AutounattendElement("name", "specialize", "Microsoft-Windows-Shell-Setup", "ComputerName"),
-            ],
+            Display = Display.Of(LocKey.Setting.AutounattendComputerNameUnique.Text, LocKey.SettingGroup.SetupScreens, FluentIcons.Fingerprint, "26.11.02"),
+            Targets = [new AutounattendElement("name", "specialize", "Microsoft-Windows-Shell-Setup", "ComputerName")],
             States =
             [
                 new() { Label = LocKey.Common.Enabled, Set = new Dictionary<string, StateValue> { ["name"] = Of("TEMPNAME") } },
@@ -1328,14 +944,7 @@ if (-not $root) {
         new()
         {
             Id = "autounattend-user-script-system",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserScriptSystem.Name,
-                Description = LocKey.Setting.AutounattendUserScriptSystem.Description,
-                GroupName = LocKey.SettingGroup.YourOwnScripts,
-                Icon = FluentIcons.Script,
-                AddedInVersion = "26.09.21",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserScriptSystem.Text, LocKey.SettingGroup.YourOwnScripts, FluentIcons.Script, "26.09.21"),
             // The type picks the file's extension, and with it the encoding the extractor writes and the program that runs it.
             List = new(
                 [
@@ -1357,14 +966,7 @@ if (-not $root) {
         new()
         {
             Id = "autounattend-user-script-user",
-            Display = new()
-            {
-                Name = LocKey.Setting.AutounattendUserScriptUser.Name,
-                Description = LocKey.Setting.AutounattendUserScriptUser.Description,
-                GroupName = LocKey.SettingGroup.YourOwnScripts,
-                Icon = FluentIcons.Script,
-                AddedInVersion = "26.09.21",
-            },
+            Display = Display.Of(LocKey.Setting.AutounattendUserScriptUser.Text, LocKey.SettingGroup.YourOwnScripts, FluentIcons.Script, "26.09.21"),
             List = new(
                 [
                     new Field("type", FieldKind.Selection, LocKey.AutounattendUserScripts.Type,
@@ -1383,6 +985,37 @@ if (-not $root) {
             Targets = [new AutounattendScript("script", RunContext.User)],
         },
     ];
+
+    private const string InstallWinhanceScript = @"Set-Content -Path 'C:\ProgramData\Winhance\Unattend\Scripts\Install-Winhance.ps1' -Encoding UTF8 -Value @'
+# Installs Winhance, then starts it with the apps chosen for this PC. Exit 0 once Winhance is installed and started, 1 when that failed.
+$ErrorActionPreference = 'Stop'
+$apps = '{{external-app-ids}}'
+$options = '{{install-options}}'
+$installer = 'C:\ProgramData\Winhance\Unattend\Winhance.Installer.exe'
+$winhance = ""$env:ProgramFiles\Winhance\Winhance.exe""
+$ownInstallers = 'C:\ProgramData\Winhance\Unattend\Apps\Custom'
+try {
+    if (-not (Test-Path $winhance)) {
+        if (-not (Test-Path $installer)) {
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest 'https://github.com/memstechtips/Winhance/releases/latest/download/Winhance.Installer.exe' -OutFile ""$installer.part"" -UseBasicParsing
+            Move-Item ""$installer.part"" $installer -Force
+        }
+        Start-Process $installer '/SILENT /SUPPRESSMSGBOXES /MERGETASKS=""regularinstall\desktopicon,regularinstall\startmenuicon""' -Wait
+        if (-not (Test-Path $winhance)) { exit 1 }
+        Remove-Item $installer -ErrorAction SilentlyContinue
+    }
+    $arguments = @()
+    if ($apps) { $arguments += ""--install-apps $apps"" }
+    if ($options) { $arguments += ""--install-options $options"" }
+    if (Test-Path $ownInstallers) { $arguments += ""--install-folder `""$ownInstallers`"""" }
+    if ($arguments) { Start-Process $winhance ($arguments -join ' ') }
+    Remove-Item 'C:\Users\Default\Desktop\Install Winhance.lnk', ""$env:USERPROFILE\Desktop\Install Winhance.lnk"", $PSCommandPath -ErrorAction SilentlyContinue
+    exit 0
+} catch {
+    exit 1
+}
+'@";
 
     private const string WinhanceIconPath = @"C:\ProgramData\Winhance\Unattend\winhance.ico";
     private const string WinhanceIconBase64 = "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";

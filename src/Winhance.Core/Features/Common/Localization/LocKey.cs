@@ -13,3 +13,5 @@ public readonly partial record struct LocKey
     // For test fixtures only: LocKeyIsSealedTests fails the build if anything under src/ names it.
     internal static LocKey Unchecked(string value) => new(value);
 }
+
+public readonly record struct SettingText(LocKey Name, LocKey Description);

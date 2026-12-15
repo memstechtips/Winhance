@@ -128,6 +128,9 @@ public sealed class LocalizationKeyGenerator : IIncrementalGenerator
                               + " => new(\"" + leaf.Value.Key.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\");");
         }
 
+        if (depth == 2 && node.Leaves.ContainsKey("Name") && node.Leaves.ContainsKey("Description") && !node.Leaves.ContainsKey("Text"))
+            sb.AppendLine(pad + "    public static SettingText Text => new(Name, Description);");
+
         foreach (var child in node.Children.OrderBy(c => c.Key, StringComparer.Ordinal))
             WriteClass(sb, child.Key, child.Value, depth + 1);
 
