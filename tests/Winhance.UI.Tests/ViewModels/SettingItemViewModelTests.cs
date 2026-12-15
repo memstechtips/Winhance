@@ -1219,6 +1219,27 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
+    public void QuickSetButtons_DefaultOnlySelection_HasNoRecommendationAction()
+    {
+        var sut = CreateSut(SelectionConfig(SelectionSetting("default-only",
+            new[] { ("First", false, true), ("Second", false, false) }, subjective: true)));
+
+        sut.HasQuickSetTargetForMode(SettingInputMode.Single, recommended: true).Should().BeFalse();
+        sut.HasQuickSetTargetForMode(SettingInputMode.Single, recommended: false).Should().BeTrue();
+    }
+
+    [Fact]
+    public void QuickSetButtons_SeparatePowerTargets_OnlyAppearInTheirOwnMode()
+    {
+        var sut = CreateSut(NumericConfig(PowerCfgSeparateNumericSetting("acdc-actions", recAc: 50, recDc: null, defAc: null, defDc: 20)));
+
+        sut.HasQuickSetTargetForMode(SettingInputMode.Ac, recommended: true).Should().BeTrue();
+        sut.HasQuickSetTargetForMode(SettingInputMode.Ac, recommended: false).Should().BeFalse();
+        sut.HasQuickSetTargetForMode(SettingInputMode.Dc, recommended: true).Should().BeFalse();
+        sut.HasQuickSetTargetForMode(SettingInputMode.Dc, recommended: false).Should().BeTrue();
+    }
+
+    [Fact]
     public void QuickSetChange_SeparateNumericWithBattery_KeepsModeWithoutTarget()
     {
         var sut = CreateSut(NumericConfig(PowerCfgSeparateNumericSetting("acdc-qs", recAc: 50, recDc: null, defAc: null, defDc: null)));
@@ -1330,7 +1351,7 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
-    public void BadgeRow_Selection_Subjective_OnRecommended_PreferenceAndRecommendedLit()
+    public void BadgeRow_SubjectiveSelectionAtRecommendation_HighlightsOnlyRecommended()
     {
         var sut = CreateSut(SelectionConfig(SelectionSetting("uac-like",
             new[] { ("DefOpt", false, true), ("RecOpt", true, false) }, subjective: true)));
@@ -1339,7 +1360,6 @@ public class SettingItemViewModelTests
 
         sut.BadgeRow.Select(p => (p.Kind, p.IsHighlighted)).Should().BeEquivalentTo(new[]
         {
-            (SettingBadgeKind.Preference,  true),
             (SettingBadgeKind.Recommended, true),
             (SettingBadgeKind.Default,     false),
         }, opts => opts.WithStrictOrdering());
@@ -1350,7 +1370,7 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
-    public void BadgeRow_Selection_Subjective_OnDefault_PreferenceAndDefaultLit()
+    public void BadgeRow_SubjectiveSelectionAtDefault_HighlightsOnlyDefault()
     {
         var sut = CreateSut(SelectionConfig(SelectionSetting("uac-like-2",
             new[] { ("DefOpt", false, true), ("RecOpt", true, false) }, subjective: true)));
@@ -1359,7 +1379,6 @@ public class SettingItemViewModelTests
 
         sut.BadgeRow.Select(p => (p.Kind, p.IsHighlighted)).Should().BeEquivalentTo(new[]
         {
-            (SettingBadgeKind.Preference,  true),
             (SettingBadgeKind.Recommended, false),
             (SettingBadgeKind.Default,     true),
         }, opts => opts.WithStrictOrdering());

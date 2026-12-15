@@ -636,6 +636,18 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         };
     }
 
+    // A card can offer just one action, and on battery it may offer a different one.
+    internal bool HasQuickSetTargetForMode(SettingInputMode mode, bool recommended) => (InputType, mode) switch
+    {
+        (InputType.Selection, SettingInputMode.Ac) => (recommended ? AcSelectionRecommendedIndex : AcSelectionDefaultIndex).HasValue,
+        (InputType.Selection, SettingInputMode.Dc) => (recommended ? DcSelectionRecommendedIndex : DcSelectionDefaultIndex).HasValue,
+        (InputType.Selection, _) => (recommended ? SelectionRecommendedIndex : SelectionDefaultIndex).HasValue,
+        (InputType.NumericRange, SettingInputMode.Ac) => (recommended ? AcRecommendedValue : AcDefaultValue).HasValue,
+        (InputType.NumericRange, SettingInputMode.Dc) => (recommended ? DcRecommendedValue : DcDefaultValue).HasValue,
+        (InputType.NumericRange, _) => (recommended ? NumericRecommendedValue : NumericDefaultValue).HasValue,
+        _ => HasQuickSetTarget(recommended),
+    };
+
     private bool HasQuickSetTarget(bool recommended) => InputType switch
     {
         InputType.Toggle or InputType.CheckBox =>
@@ -3195,12 +3207,6 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
         var row = new List<BadgePillState>(capacity: 8);
 
-        if (Setting.Display.IsSubjectivePreference)
-        {
-            var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Preference);
-            row.Add(new BadgePillState(SettingBadgeKind.Preference, IsHighlighted: true, label, tooltip));
-        }
-
         // For PowerCfg AC/DC Separate settings with a battery present, emit per-mode pills so
         // the user can see at a glance which mode matches recommended/default and which is
         // custom. On battery-less systems (desktops) DC is hidden and not writable, so we
@@ -3227,6 +3233,13 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             }
 
             // No Custom pill: dim Recommended/Default badges indicate a custom value without colliding with Outcome.Custom.
+        }
+
+        // A preference describes the choice, never a second target alongside a recommendation.
+        if (Setting.Display.IsSubjectivePreference && !row.Any(pill => pill.Kind == SettingBadgeKind.Recommended))
+        {
+            var (label, tooltip) = ResolvePillStrings(SettingBadgeKind.Preference);
+            row.Insert(0, new BadgePillState(SettingBadgeKind.Preference, IsHighlighted: true, label, tooltip));
         }
 
         BadgeRow = row;
@@ -3266,8 +3279,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
                 _localizationService.GetStringOrDefault("InfoBadge_Default", "Default"),
                 _localizationService.GetStringOrDefault("InfoBadge_Default_Tooltip", "The Windows factory value — what this setting is out of the box, before any changes. Highlighted when your current value matches.")),
             SettingBadgeKind.Preference => (
-                _localizationService.GetStringOrDefault("InfoBadge_Preference", "Preference"),
-                _localizationService.GetStringOrDefault("InfoBadge_Preference_Tooltip", "Personal preference — Winhance may suggest a value, but there's no objectively correct answer. Choose whatever fits you.")),
+                _localizationService.GetStringOrDefault("InfoBadge_Preference", "Your choice"),
+                _localizationService.GetStringOrDefault("InfoBadge_Preference_Tooltip", "Winhance has no recommended value for this setting.")),
             _ => ("", ""),
         };
 
