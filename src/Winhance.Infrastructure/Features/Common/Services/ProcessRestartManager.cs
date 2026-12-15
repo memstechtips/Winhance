@@ -149,19 +149,13 @@ internal class ProcessRestartManager(
 
         if (_suppressCount > 0)
         {
-            if (!string.IsNullOrEmpty(restartProcess))
-                logService.Log(LogLevel.Debug, $"Skipping process restart for '{restartProcess}' (restarts suppressed - parent will restart)");
-            if (!string.IsNullOrEmpty(restartService))
-                logService.Log(LogLevel.Debug, $"Skipping service restart for '{restartService}' (restarts suppressed - parent will restart)");
+            LogSkippedRestart("restarts suppressed", restartProcess, restartService);
             return Task.CompletedTask;
         }
 
         if (configImportState.IsActive)
         {
-            if (!string.IsNullOrEmpty(restartProcess))
-                logService.Log(LogLevel.Debug, $"Skipping process restart for '{restartProcess}' (config import mode - will restart at end)");
-            if (!string.IsNullOrEmpty(restartService))
-                logService.Log(LogLevel.Debug, $"Skipping service restart for '{restartService}' (config import mode - will restart at end)");
+            LogSkippedRestart("config import mode", restartProcess, restartService);
             return Task.CompletedTask;
         }
 
@@ -351,12 +345,7 @@ internal class ProcessRestartManager(
                     {
                         try
                         {
-                            if (svc.Status == ServiceControllerStatus.Running)
-                            {
-                                svc.Stop();
-                                svc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
-                                svc.Start();
-                            }
+                            RestartServiceController(svc);
                         }
                         catch (Exception svcEx)
                         {
@@ -373,17 +362,29 @@ internal class ProcessRestartManager(
             else
             {
                 using var sc = new ServiceController(serviceName);
-                if (sc.Status == ServiceControllerStatus.Running)
-                {
-                    sc.Stop();
-                    sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
-                    sc.Start();
-                }
+                RestartServiceController(sc);
             }
         }
         catch (Exception ex)
         {
             logService.Log(LogLevel.Warning, $"Failed to restart service '{serviceName}': {ex.Message}");
         }
+    }
+
+    private void LogSkippedRestart(string reason, string? restartProcess, string? restartService)
+    {
+        if (!string.IsNullOrEmpty(restartProcess))
+            logService.Log(LogLevel.Debug, $"Skipping process restart for '{restartProcess}' ({reason} - parent will restart)");
+        if (!string.IsNullOrEmpty(restartService))
+            logService.Log(LogLevel.Debug, $"Skipping service restart for '{restartService}' ({reason} - parent will restart)");
+    }
+
+    private static void RestartServiceController(ServiceController svc)
+    {
+        if (svc.Status != ServiceControllerStatus.Running)
+            return;
+        svc.Stop();
+        svc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
+        svc.Start();
     }
 }

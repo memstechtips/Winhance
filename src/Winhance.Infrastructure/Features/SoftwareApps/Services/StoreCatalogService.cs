@@ -70,11 +70,7 @@ internal sealed class StoreCatalogService(
 
             return updates;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
             logService.LogWarning($"Store catalog check failed: {ex.Message}");
             return new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);
@@ -99,11 +95,7 @@ internal sealed class StoreCatalogService(
             await using var body = await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
             return StoreCatalogPackages.PickVersionByFamily(body, OsArchitecture, PackedVersion.FromVersion(Environment.OSVersion.Version));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
             logService.LogWarning($"Store catalog check failed: {ex.Message}");
             return new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
@@ -141,11 +133,7 @@ internal sealed class StoreCatalogService(
             logService.LogDebug($"Store CLI found {updates.Count} update(s)");
             return updates;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
             logService.LogWarning($"Store CLI update check failed: {ex.Message}");
             return new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);

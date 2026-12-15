@@ -277,8 +277,6 @@ internal class TaskProgressService : ITaskProgressService, IMultiScriptProgressS
         DisposeCancellationSource();
     }
 
-    public bool ConsumeSkipNextRequest() => false;
-
     private void AppendTerminalLine(string text, bool isProgress)
     {
         if (_terminalOutputLines.Count > 0

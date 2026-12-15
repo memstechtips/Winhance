@@ -6,28 +6,13 @@ using Winhance.Core.Features.Common.Selections;
 
 namespace Winhance.Infrastructure.Features.Common.Services;
 
-internal class ConfigurationApplicationBridgeService : IConfigurationApplicationBridgeService
+internal class ConfigurationApplicationBridgeService(
+    ISettingApplicationService settingApplicationService,
+    ICatalogSettingsRegistry catalogSettingsRegistry,
+    ILogService logService,
+    IConfigImportState configImportState,
+    IFileStore fileStore) : IConfigurationApplicationBridgeService
 {
-    private readonly ISettingApplicationService _settingApplicationService;
-    private readonly ICatalogSettingsRegistry _catalogSettingsRegistry;
-    private readonly ILogService _logService;
-    private readonly IConfigImportState _configImportState;
-    private readonly IFileStore _fileStore;
-
-    public ConfigurationApplicationBridgeService(
-        ISettingApplicationService settingApplicationService,
-        ICatalogSettingsRegistry catalogSettingsRegistry,
-        ILogService logService,
-        IConfigImportState configImportState,
-        IFileStore fileStore)
-    {
-        _settingApplicationService = settingApplicationService;
-        _catalogSettingsRegistry = catalogSettingsRegistry;
-        _logService = logService;
-        _configImportState = configImportState;
-        _fileStore = fileStore;
-    }
-
     public async Task<bool> ApplyConfigurationSectionAsync(
         ConfigSection section,
         string sectionName,
@@ -35,11 +20,11 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
     {
         if (section?.Items == null || !section.Items.Any())
         {
-            _logService.Log(LogLevel.Warning, $"Section '{sectionName}' is empty or null");
+            logService.Log(LogLevel.Warning, $"Section '{sectionName}' is empty or null");
             return false;
         }
 
-        _logService.Log(LogLevel.Info, $"Applying {section.Items.Count} settings from {sectionName} section");
+        logService.Log(LogLevel.Info, $"Applying {section.Items.Count} settings from {sectionName} section");
 
         // Individual powercfg items in the file make the import the source of truth for power values, so the
         // power-plan activation skips its recommended re-apply, which would race these items in the same wave.
@@ -50,11 +35,11 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
                 i.Id != "power-plan-selection" &&
                 i.PowerSettings != null))
         {
-            _configImportState.ImportSuppliesPowerValues = true;
+            configImportState.ImportSuppliesPowerValues = true;
         }
 
         var waves = BuildDependencyWaves(section.Items);
-        _logService.Log(LogLevel.Info, $"Organized {section.Items.Count} settings into {waves.Count} parallel wave(s)");
+        logService.Log(LogLevel.Info, $"Organized {section.Items.Count} settings into {waves.Count} parallel wave(s)");
 
         var materialized = await MaterializeCarriedFilesAsync(waves.SelectMany(wave => wave).ToList())
             .ConfigureAwait(false);
@@ -70,10 +55,10 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
             int waveApplied = results.Count(applied => applied);
             appliedCount += waveApplied;
             failCount += results.Length - waveApplied;
-            _logService.Log(LogLevel.Debug, $"Wave completed: {waveApplied}/{wave.Count} applied");
+            logService.Log(LogLevel.Debug, $"Wave completed: {waveApplied}/{wave.Count} applied");
         }
 
-        _logService.Log(LogLevel.Info, $"Section '{sectionName}': {appliedCount} applied, {failCount} failed");
+        logService.Log(LogLevel.Info, $"Section '{sectionName}': {appliedCount} applied, {failCount} failed");
 
         return failCount == 0;
     }
@@ -101,7 +86,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
             files.Add(new CarriedFile(item.Id!, item.File!.Destination, item.File.Base64));
         }
 
-        var landed = await _fileStore
+        var landed = await fileStore
             .MaterializeAsync(SelectionSet.Empty with { Settings = choices, Files = files })
             .ConfigureAwait(false);
 
@@ -122,7 +107,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
             case ChoiceValue.Keyed k:
                 return k.Key;
             default:
-                _logService.Log(LogLevel.Warning,
+                logService.Log(LogLevel.Warning,
                     $"Config item '{item.Id}' is a selection but carries no resolvable value " +
                     "(no SelectedIndex, PowerSettings, or CustomStateValues); defaulting to option index 0. " +
                     "This usually means a stale toggle-era config entry for a setting that is now a selection.");
@@ -157,7 +142,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
 
             // Pair via the registry (alias-normalized + current-OS/hardware/existence scoped). A miss
             // drops silently.
-            var setting = _catalogSettingsRegistry.GetById(item.Id);
+            var setting = catalogSettingsRegistry.GetById(item.Id);
             if (setting != null)
             {
                 remainingItems.Add((item, setting));
@@ -188,7 +173,7 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
             if (currentWave.Count == 0 && remainingItems.Count > 0)
             {
                 var circularSettingIds = string.Join(", ", remainingItems.Select(x => x.setting.Id));
-                _logService.Log(LogLevel.Warning, $"Circular dependency detected in settings: {circularSettingIds}. Processing anyway.");
+                logService.Log(LogLevel.Warning, $"Circular dependency detected in settings: {circularSettingIds}. Processing anyway.");
                 currentWave.AddRange(remainingItems);
                 remainingItems.Clear();
             }
@@ -241,74 +226,49 @@ internal class ConfigurationApplicationBridgeService : IConfigurationApplication
 
                 if (!confirmed)
                 {
-                    _logService.Log(LogLevel.Info, $"User skipped setting '{item.Id}' during config import");
+                    logService.Log(LogLevel.Info, $"User skipped setting '{item.Id}' during config import");
                     return true;
                 }
 
                 checkboxResult = checkbox;
             }
 
-            object? valueToApply = null;
+            // Action settings only apply when explicitly selected. An unselected Action has
+            // no "reverse" semantic — falling through with Enable=false would write
+            // DisabledValue (delete the keys the action set), which is destructive.
+            if (isAction && !(item.IsSelected ?? false))
+            {
+                logService.Log(LogLevel.Debug, $"Skipping unselected Action setting: {item.Name}");
+                return true;
+            }
 
-            if (isSelection)
-            {
-                valueToApply = selectionValue;
-            }
-            else if (isNumericRange)
-            {
-                valueToApply = ResolveNumericRangeValue(setting, item);
-            }
-            else if (isText)
-            {
+            object? valueToApply = isSelection ? selectionValue
+                : isNumericRange ? ResolveNumericRangeValue(setting, item)
                 // An empty box is an answer (it clears the setting) and travels as ""; only a missing entry is null.
-                valueToApply = (Decoded(setting, item, materialized) as ChoiceValue.Text)?.Value;
-            }
+                : isText ? (Decoded(setting, item, materialized) as ChoiceValue.Text)?.Value
+                : null;
 
-            OperationResult result;
-            if (isAction)
+            var result = await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
             {
-                // Action settings only apply when explicitly selected. An unselected Action has
-                // no "reverse" semantic — falling through with Enable=false would write
-                // DisabledValue (delete the keys the action set), which is destructive.
-                if (!(item.IsSelected ?? false))
-                {
-                    _logService.Log(LogLevel.Debug, $"Skipping unselected Action setting: {item.Name}");
-                    return true;
-                }
-
-                // Enable=true matches the runtime button-click flow (RunActionAsync).
-                result = await _settingApplicationService.ApplySettingAsync(new ApplySettingRequest
-                {
-                    SettingId = item.Id,
-                    Enable = true,
-                    CheckboxResult = checkboxResult,
-                    SkipValuePrerequisites = true
-                }).ConfigureAwait(false);
-            }
-            else
-            {
-                result = await _settingApplicationService.ApplySettingAsync(new ApplySettingRequest
-                {
-                    SettingId = item.Id,
-                    Enable = item.IsSelected ?? false,
-                    Value = valueToApply,
-                    CheckboxResult = checkboxResult,
-                    SkipValuePrerequisites = true
-                }).ConfigureAwait(false);
-            }
+                SettingId = item.Id,
+                Enable = item.IsSelected ?? false,
+                Value = valueToApply,
+                CheckboxResult = checkboxResult,
+                SkipValuePrerequisites = true
+            }).ConfigureAwait(false);
 
             if (!result.Success)
             {
-                _logService.Log(LogLevel.Warning, $"Setting '{item.Name}' was not applied: {result.ErrorMessage}");
+                logService.Log(LogLevel.Warning, $"Setting '{item.Name}' was not applied: {result.ErrorMessage}");
                 return false;
             }
 
-            _logService.Log(LogLevel.Debug, $"Applied setting: {item.Name}");
+            logService.Log(LogLevel.Debug, $"Applied setting: {item.Name}");
             return true;
         }
         catch (Exception ex)
         {
-            _logService.Log(LogLevel.Error, $"Failed to apply setting '{item.Name}': {ex.Message}");
+            logService.Log(LogLevel.Error, $"Failed to apply setting '{item.Name}': {ex.Message}");
             return false;
         }
     }

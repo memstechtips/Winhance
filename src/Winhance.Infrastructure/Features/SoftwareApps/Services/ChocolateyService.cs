@@ -8,16 +8,15 @@ using Winhance.Infrastructure.Features.Common.Utilities;
 
 namespace Winhance.Infrastructure.Features.SoftwareApps.Services;
 
-internal class ChocolateyService : IChocolateyService
+internal class ChocolateyService(
+    ILogService logService,
+    ITaskProgressService taskProgressService,
+    ILocalizationService localization,
+    IProcessExecutor processExecutor,
+    IFileSystemService fileSystemService,
+    IUserPreferencesService preferences,
+    IDialogService? dialogService = null) : IChocolateyService
 {
-    private readonly ILogService _logService;
-    private readonly ITaskProgressService _taskProgressService;
-    private readonly ILocalizationService _localization;
-    private readonly IProcessExecutor _processExecutor;
-    private readonly IFileSystemService _fileSystemService;
-    private readonly IUserPreferencesService _preferences;
-    // Null where nothing can ask the user (the tray and maintenance hosts), so a checksum failure just fails.
-    private readonly IDialogService? _dialogService;
     private readonly object _installCheckLock = new();
     private bool? _isInstalled;
     private const int SearchPageSize = 30;
@@ -31,25 +30,17 @@ internal class ChocolateyService : IChocolateyService
         "KB3035131",
         "KB3033929",
     ];
-    private static readonly HashSet<string> LegacyKbDependencySet = new(LegacyKbDependencies, StringComparer.OrdinalIgnoreCase);
 
-    public ChocolateyService(
-        ILogService logService,
-        ITaskProgressService taskProgressService,
-        ILocalizationService localization,
-        IProcessExecutor processExecutor,
-        IFileSystemService fileSystemService,
-        IUserPreferencesService preferences,
-        IDialogService? dialogService = null)
+    private Action<string> StreamProgress(string statusText) => line =>
     {
-        _logService = logService;
-        _taskProgressService = taskProgressService;
-        _localization = localization;
-        _processExecutor = processExecutor;
-        _fileSystemService = fileSystemService;
-        _preferences = preferences;
-        _dialogService = dialogService;
-    }
+        logService.LogInformation(line);
+        taskProgressService?.UpdateDetailedProgress(new TaskProgressDetail
+        {
+            Progress = 50,
+            StatusText = statusText,
+            TerminalOutput = line
+        });
+    };
 
     public Task<bool> IsChocolateyInstalledAsync(CancellationToken cancellationToken = default)
     {
@@ -70,53 +61,44 @@ internal class ChocolateyService : IChocolateyService
 
         try
         {
-            var statusText = _localization.GetString("Progress_Choco_Installing");
-            _taskProgressService?.UpdateDetailedProgress(new TaskProgressDetail
+            var statusText = localization.GetString("Progress_Choco_Installing");
+            taskProgressService?.UpdateDetailedProgress(new TaskProgressDetail
             {
                 Progress = 10,
                 StatusText = statusText,
                 TerminalOutput = "Installing Chocolatey package manager..."
             });
-            _logService.LogInformation("Installing Chocolatey package manager...");
+            logService.LogInformation("Installing Chocolatey package manager...");
 
             var arguments = "-NoProfile -ExecutionPolicy Bypass -Command \"" +
                 "[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; " +
                 "iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))\"";
 
-            var result = await _processExecutor.ExecuteWithStreamingAsync(
+            var result = await processExecutor.ExecuteWithStreamingAsync(
                 "powershell.exe",
                 arguments,
-                onOutputLine: line =>
-                {
-                    _logService.LogInformation(line);
-                    _taskProgressService?.UpdateDetailedProgress(new TaskProgressDetail
-                    {
-                        Progress = 50,
-                        StatusText = statusText,
-                        TerminalOutput = line
-                    });
-                },
+                onOutputLine: StreamProgress(statusText),
                 ct: cancellationToken).ConfigureAwait(false);
 
             if (result.ExitCode == 0)
             {
                 lock (_installCheckLock) { _isInstalled = true; }
-                _logService.LogInformation("Chocolatey installed successfully");
-                _taskProgressService?.UpdateDetailedProgress(new TaskProgressDetail
+                logService.LogInformation("Chocolatey installed successfully");
+                taskProgressService?.UpdateDetailedProgress(new TaskProgressDetail
                 {
                     Progress = 100,
-                    StatusText = _localization.GetString("Progress_Choco_Installed"),
+                    StatusText = localization.GetString("Progress_Choco_Installed"),
                     TerminalOutput = "Chocolatey installed successfully"
                 });
                 return true;
             }
 
-            _logService.LogError($"Chocolatey installation failed (exit code {result.ExitCode}): {result.StandardError}");
+            logService.LogError($"Chocolatey installation failed (exit code {result.ExitCode}): {result.StandardError}");
             return false;
         }
         catch (Exception ex)
         {
-            _logService.LogError($"Failed to install Chocolatey: {ex.Message}");
+            logService.LogError($"Failed to install Chocolatey: {ex.Message}");
             return false;
         }
     }
@@ -128,28 +110,28 @@ internal class ChocolateyService : IChocolateyService
         var chocoPath = FindChocoExecutable();
         if (chocoPath == null)
         {
-            _logService.LogError("Chocolatey executable not found");
+            logService.LogError("Chocolatey executable not found");
             return false;
         }
 
         try
         {
-            _taskProgressService?.UpdateProgress(10, _localization.GetString("Progress_Choco_InstallingPackage", displayName));
-            _logService.LogInformation($"Installing '{chocoPackageId}' via Chocolatey...");
+            taskProgressService?.UpdateProgress(10, localization.GetString("Progress_Choco_InstallingPackage", displayName));
+            logService.LogInformation($"Installing '{chocoPackageId}' via Chocolatey...");
 
             var arguments = InstallArguments(chocoPackageId, options);
             var (success, alreadyInstalled, checksumFailed, legacyKbFailed) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
 
             if (!success && legacyKbFailed)
             {
-                _logService.LogWarning($"Legacy Windows 7/8.1 KB dependencies failed while installing '{chocoPackageId}'. Registering legacy KBs with --skip-powershell and retrying.");
+                logService.LogWarning($"Legacy Windows 7/8.1 KB dependencies failed while installing '{chocoPackageId}'. Registering legacy KBs with --skip-powershell and retrying.");
                 await RegisterLegacyKbDependenciesAsync(chocoPath, cancellationToken).ConfigureAwait(false);
                 (success, alreadyInstalled, checksumFailed, _) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
             }
 
             if (!success && checksumFailed && await AllowIgnoreChecksumsAsync(displayName).ConfigureAwait(false))
             {
-                _logService.LogWarning($"Retrying '{chocoPackageId}' without the Chocolatey checksum check.");
+                logService.LogWarning($"Retrying '{chocoPackageId}' without the Chocolatey checksum check.");
                 arguments += IgnoreChecksumsFlag;
                 (success, alreadyInstalled, _, _) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
             }
@@ -161,34 +143,29 @@ internal class ChocolateyService : IChocolateyService
             // reach Chocolatey's bookkeeping). Clear the record(s) and try once more.
             if (success && alreadyInstalled)
             {
-                _logService.LogWarning($"Chocolatey reports '{chocoPackageId}' as already-installed but Winhance detection saw it as missing. Clearing stale record and retrying install.");
+                logService.LogWarning($"Chocolatey reports '{chocoPackageId}' as already-installed but Winhance detection saw it as missing. Clearing stale record and retrying install.");
                 await CleanupStalePackageRecordAsync(chocoPackageId, displayName, cancellationToken).ConfigureAwait(false);
                 (success, alreadyInstalled, _, _) = await RunChocoInstallAsync(chocoPath, chocoPackageId, arguments, displayName, cancellationToken).ConfigureAwait(false);
 
                 if (alreadyInstalled)
                 {
-                    _logService.LogError($"Chocolatey still reports '{chocoPackageId}' as already-installed after ghost-cleanup. Install did not run.");
+                    logService.LogError($"Chocolatey still reports '{chocoPackageId}' as already-installed after ghost-cleanup. Install did not run.");
                     return false;
                 }
             }
 
             if (success)
             {
-                _logService.LogInformation($"Chocolatey successfully installed '{chocoPackageId}'");
-                _taskProgressService?.UpdateProgress(100, _localization.GetString("Progress_InstalledSuccess", displayName));
+                logService.LogInformation($"Chocolatey successfully installed '{chocoPackageId}'");
+                taskProgressService?.UpdateProgress(100, localization.GetString("Progress_InstalledSuccess", displayName));
                 return true;
             }
 
             return false;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService.LogInformation($"Chocolatey install of '{chocoPackageId}' was cancelled");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError($"Error installing '{chocoPackageId}' via Chocolatey: {ex.Message}");
+            logService.LogError($"Error installing '{chocoPackageId}' via Chocolatey: {ex.Message}");
             return false;
         }
     }
@@ -207,30 +184,30 @@ internal class ChocolateyService : IChocolateyService
     // A failed checksum is only retried without the check when the user has said so, now or earlier.
     private async Task<bool> AllowIgnoreChecksumsAsync(string displayName)
     {
-        if (_preferences.GetPreference(UserPreferenceKeys.ChocolateyIgnoreChecksums, false))
+        if (preferences.GetPreference(UserPreferenceKeys.ChocolateyIgnoreChecksums, false))
             return true;
 
-        if (_dialogService == null)
+        if (dialogService == null)
             return false;
 
-        var response = await _dialogService.ShowConfirmationAsync(new ConfirmationRequest
+        var response = await dialogService.ShowConfirmationAsync(new ConfirmationRequest
         {
-            Title = _localization.GetString("Dialog_ChocoChecksum_Title"),
-            Message = _localization.GetString("Dialog_ChocoChecksum_Message", displayName),
-            CheckboxText = _localization.GetString("Dialog_ChocoChecksum_Remember"),
-            ConfirmButtonText = _localization.GetString("Button_Yes"),
-            CancelButtonText = _localization.GetString("Button_No"),
+            Title = localization.GetString("Dialog_ChocoChecksum_Title"),
+            Message = localization.GetString("Dialog_ChocoChecksum_Message", displayName),
+            CheckboxText = localization.GetString("Dialog_ChocoChecksum_Remember"),
+            ConfirmButtonText = localization.GetString("Button_Yes"),
+            CancelButtonText = localization.GetString("Button_No"),
         }).ConfigureAwait(false);
 
         if (response.Confirmed && response.CheckboxChecked)
-            await _preferences.SetPreferenceAsync(UserPreferenceKeys.ChocolateyIgnoreChecksums, true).ConfigureAwait(false);
+            await preferences.SetPreferenceAsync(UserPreferenceKeys.ChocolateyIgnoreChecksums, true).ConfigureAwait(false);
 
         return response.Confirmed;
     }
 
     internal static bool HasLegacyKbDependencyFailure(string text, string requestedPackageId)
     {
-        if (string.IsNullOrWhiteSpace(text) || LegacyKbDependencySet.Contains(requestedPackageId))
+        if (string.IsNullOrWhiteSpace(text) || LegacyKbDependencies.Contains(requestedPackageId, StringComparer.OrdinalIgnoreCase))
             return false;
 
         foreach (var kb in LegacyKbDependencies)
@@ -278,7 +255,7 @@ internal class ChocolateyService : IChocolateyService
     {
         foreach (var kb in LegacyKbDependencies)
         {
-            var result = await _processExecutor.ExecuteAsync(
+            var result = await processExecutor.ExecuteAsync(
                 chocoPath,
                 $"install {kb} -y --skip-powershell --ignore-dependencies --no-progress",
                 cancellationToken).ConfigureAwait(false);
@@ -286,7 +263,7 @@ internal class ChocolateyService : IChocolateyService
             cancellationToken.ThrowIfCancellationRequested();
 
             if (result.ExitCode != 0)
-                _logService.LogWarning($"Pre-registration of legacy KB '{kb}' exited with code {result.ExitCode}: {result.StandardError}");
+                logService.LogWarning($"Pre-registration of legacy KB '{kb}' exited with code {result.ExitCode}: {result.StandardError}");
         }
     }
 
@@ -296,18 +273,13 @@ internal class ChocolateyService : IChocolateyService
         bool alreadyInstalled = false;
         bool checksumFailed = false;
         bool legacyKbFailed = false;
-        var result = await _processExecutor.ExecuteWithStreamingAsync(
+        var report = StreamProgress(localization.GetString("Progress_Choco_InstallingPackage", displayName));
+        var result = await processExecutor.ExecuteWithStreamingAsync(
             chocoPath,
             arguments,
             onOutputLine: line =>
             {
-                _logService.LogInformation(line);
-                _taskProgressService?.UpdateDetailedProgress(new TaskProgressDetail
-                {
-                    Progress = 50,
-                    StatusText = _localization.GetString("Progress_Choco_InstallingPackage", displayName),
-                    TerminalOutput = line
-                });
+                report(line);
                 if (IsRequestedPackageAlreadyInstalled(line, chocoPackageId))
                     alreadyInstalled = true;
                 if (line.Contains("checksum", StringComparison.OrdinalIgnoreCase))
@@ -321,9 +293,9 @@ internal class ChocolateyService : IChocolateyService
 
         bool succeeded = InstallerExitCode.IsSuccess(result.ExitCode);
         if (!succeeded)
-            _logService.LogError($"Chocolatey install of '{chocoPackageId}' failed (exit code {result.ExitCode}): {result.StandardError}");
+            logService.LogError($"Chocolatey install of '{chocoPackageId}' failed (exit code {result.ExitCode}): {result.StandardError}");
         else if (result.ExitCode != 0)
-            _logService.LogInformation($"Chocolatey install of '{chocoPackageId}' succeeded with reboot required (exit code {result.ExitCode}).");
+            logService.LogInformation($"Chocolatey install of '{chocoPackageId}' succeeded with reboot required (exit code {result.ExitCode}).");
 
         checksumFailed |= result.StandardError.Contains("checksum", StringComparison.OrdinalIgnoreCase);
         legacyKbFailed |= HasLegacyKbDependencyFailure(result.StandardError, chocoPackageId);
@@ -337,24 +309,15 @@ internal class ChocolateyService : IChocolateyService
 
         if (FindChocoExecutable() == null)
         {
-            _logService.LogError("Chocolatey executable not found");
+            logService.LogError("Chocolatey executable not found");
             return false;
         }
 
         try
         {
-            _taskProgressService?.UpdateProgress(10, _localization.GetString("Progress_Choco_UninstallingPackage", displayName));
-
-            void OnOutput(string line)
-            {
-                _logService.LogInformation(line);
-                _taskProgressService?.UpdateDetailedProgress(new TaskProgressDetail
-                {
-                    Progress = 50,
-                    StatusText = _localization.GetString("Progress_Choco_UninstallingPackage", displayName),
-                    TerminalOutput = line
-                });
-            }
+            var status = localization.GetString("Progress_Choco_UninstallingPackage", displayName);
+            taskProgressService?.UpdateProgress(10, status);
+            var onOutput = StreamProgress(status);
 
             // Primary uninstall keeps the autouninstaller so the app's real uninstaller runs.
             // --remove-dependencies cascades the meta -> .install/.portable bundle siblings,
@@ -362,33 +325,26 @@ internal class ChocolateyService : IChocolateyService
             const string flags = "-y --remove-dependencies --ignore-detected-reboot --no-progress";
 
             var (succeeded, failed, attempted) =
-                await SweepChocoUninstallVariantsAsync(chocoPackageId, flags, OnOutput, cancellationToken)
+                await SweepChocoUninstallVariantsAsync(chocoPackageId, flags, onOutput, cancellationToken)
                     .ConfigureAwait(false);
 
             // Fallback: installed-list lookup may have returned empty (timeout / choco glitch).
             // Try the bare ID directly when the variant sweep can't see anything to act on.
             if (!attempted)
             {
-                _logService.LogInformation($"Uninstalling '{chocoPackageId}' via Chocolatey (bare-ID fallback)...");
-                var fallback = await RunChocoUninstallAsync(chocoPackageId, flags, OnOutput, cancellationToken).ConfigureAwait(false);
+                logService.LogInformation($"Uninstalling '{chocoPackageId}' via Chocolatey (bare-ID fallback)...");
+                var fallback = await RunChocoUninstallAsync(chocoPackageId, flags, onOutput, cancellationToken).ConfigureAwait(false);
                 if (fallback) succeeded++; else failed++;
             }
 
             var allOk = failed == 0 && (succeeded > 0 || !attempted);
             if (allOk)
-            {
-                _taskProgressService?.UpdateProgress(100, _localization.GetString("Progress_UninstalledSuccess", displayName));
-            }
+                taskProgressService?.UpdateProgress(100, localization.GetString("Progress_UninstalledSuccess", displayName));
             return allOk;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService.LogInformation($"Chocolatey uninstall of '{chocoPackageId}' was cancelled");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError($"Error uninstalling '{chocoPackageId}' via Chocolatey: {ex.Message}");
+            logService.LogError($"Error uninstalling '{chocoPackageId}' via Chocolatey: {ex.Message}");
             return false;
         }
     }
@@ -423,7 +379,7 @@ internal class ChocolateyService : IChocolateyService
                 continue;
 
             attempted = true;
-            _logService.LogInformation($"Uninstalling '{candidate}' via Chocolatey...");
+            logService.LogInformation($"Uninstalling '{candidate}' via Chocolatey...");
 
             if (await RunChocoUninstallAsync(candidate, flags, onOutputLine, cancellationToken).ConfigureAwait(false))
             {
@@ -450,7 +406,7 @@ internal class ChocolateyService : IChocolateyService
         var chocoPath = FindChocoExecutable();
         if (chocoPath == null) return false;
 
-        var result = await _processExecutor.ExecuteWithStreamingAsync(
+        var result = await processExecutor.ExecuteWithStreamingAsync(
             chocoPath,
             $"uninstall {chocoPackageId} {flags}",
             onOutputLine: onOutputLine,
@@ -461,20 +417,18 @@ internal class ChocolateyService : IChocolateyService
         if (InstallerExitCode.IsSuccess(result.ExitCode))
         {
             if (result.ExitCode != 0)
-                _logService.LogInformation($"Chocolatey uninstalled '{chocoPackageId}' with reboot required (exit code {result.ExitCode}).");
+                logService.LogInformation($"Chocolatey uninstalled '{chocoPackageId}' with reboot required (exit code {result.ExitCode}).");
             else
-                _logService.LogInformation($"Chocolatey successfully uninstalled '{chocoPackageId}'");
+                logService.LogInformation($"Chocolatey successfully uninstalled '{chocoPackageId}'");
             return true;
         }
 
-        _logService.LogWarning($"Chocolatey uninstall of '{chocoPackageId}' exited with code {result.ExitCode}: {result.StandardError}");
+        logService.LogWarning($"Chocolatey uninstall of '{chocoPackageId}' exited with code {result.ExitCode}: {result.StandardError}");
         return false;
     }
 
     public async Task<bool> CleanupStalePackageRecordAsync(string chocoPackageId, string? displayName = null, CancellationToken cancellationToken = default)
     {
-        displayName ??= chocoPackageId;
-
         if (FindChocoExecutable() == null)
             return true;
 
@@ -486,121 +440,119 @@ internal class ChocolateyService : IChocolateyService
             // sibling so we don't leave the actual package half-cleaned.
             const string flags = "-y --remove-dependencies --skip-autouninstaller --skip-hooks --ignore-detected-reboot --no-progress";
 
-            void OnOutput(string line)
-            {
-                _logService.LogInformation(line);
-            }
-
             var (succeeded, failed, _) =
-                await SweepChocoUninstallVariantsAsync(chocoPackageId, flags, OnOutput, cancellationToken)
+                await SweepChocoUninstallVariantsAsync(chocoPackageId, flags, line => logService.LogInformation(line), cancellationToken)
                     .ConfigureAwait(false);
 
             if (failed > 0)
             {
-                _logService.LogWarning($"Chocolatey cleanup for '{chocoPackageId}' had {failed} failure(s); ghost record may persist.");
+                logService.LogWarning($"Chocolatey cleanup for '{chocoPackageId}' had {failed} failure(s); ghost record may persist.");
                 return false;
             }
 
             if (succeeded > 0)
-                _logService.LogInformation($"Chocolatey record for '{chocoPackageId}' cleaned up ({succeeded} variant(s)).");
+                logService.LogInformation($"Chocolatey record for '{chocoPackageId}' cleaned up ({succeeded} variant(s)).");
 
             return true;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService.LogInformation($"Chocolatey cleanup for '{chocoPackageId}' was cancelled");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService.LogWarning($"Chocolatey cleanup for '{chocoPackageId}' errored: {ex.Message}");
+            logService.LogWarning($"Chocolatey cleanup for '{chocoPackageId}' errored: {ex.Message}");
             return false;
         }
     }
 
-    public async Task<HashSet<string>> GetInstalledPackageIdsAsync(CancellationToken cancellationToken = default)
+    private async Task<T> RunChocoQueryAsync<T>(
+        string chocoPath,
+        string arguments,
+        int timeoutSeconds,
+        Func<string, T> parse,
+        string timeoutMessage,
+        Func<Exception, string> errorMessage,
+        T fallback,
+        bool propagateCallerCancel,
+        CancellationToken cancellationToken)
     {
-        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        var chocoPath = FindChocoExecutable();
-        if (chocoPath == null)
-            return result;
-
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(TimeSpan.FromSeconds(15));
-
-            var execResult = await _processExecutor.ExecuteAsync(chocoPath, "list -r", cts.Token).ConfigureAwait(false);
-
-            result.UnionWith(ParseIds(execResult.StandardOutput));
-
-            _logService.LogInformation($"Chocolatey: Found {result.Count} installed packages");
+            cts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+            var execResult = await processExecutor.ExecuteAsync(chocoPath, arguments, cts.Token).ConfigureAwait(false);
+            return parse(execResult.StandardOutput);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!propagateCallerCancel || !cancellationToken.IsCancellationRequested)
         {
-            _logService.LogWarning("Chocolatey package list timed out");
+            logService.LogWarning(timeoutMessage);
+            return fallback;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService.LogWarning($"Error querying Chocolatey packages: {ex.Message}");
+            logService.LogWarning(errorMessage(ex));
+            return fallback;
         }
-
-        return result;
     }
 
-    public async Task<IReadOnlyList<string>> SearchPackagesAsync(string query, CancellationToken cancellationToken = default)
+    public Task<HashSet<string>> GetInstalledPackageIdsAsync(CancellationToken cancellationToken = default)
     {
-        var chocoPath = FindChocoExecutable();
+        if (FindChocoExecutable() is not { } chocoPath)
+            return Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        return RunChocoQueryAsync(
+            chocoPath,
+            "list -r",
+            timeoutSeconds: 15,
+            output =>
+            {
+                var set = new HashSet<string>(ParseIds(output), StringComparer.OrdinalIgnoreCase);
+                logService.LogInformation($"Chocolatey: Found {set.Count} installed packages");
+                return set;
+            },
+            "Chocolatey package list timed out",
+            ex => $"Error querying Chocolatey packages: {ex.Message}",
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            propagateCallerCancel: false,
+            cancellationToken);
+    }
+
+    public Task<IReadOnlyList<string>> SearchPackagesAsync(string query, CancellationToken cancellationToken = default)
+    {
         var term = SearchTerm(query);
-        if (chocoPath == null || term.Length == 0)
-            return [];
+        if (term.Length == 0 || FindChocoExecutable() is not { } chocoPath)
+            return Task.FromResult<IReadOnlyList<string>>([]);
 
-        try
-        {
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(TimeSpan.FromSeconds(20));
-            var execResult = await _processExecutor.ExecuteAsync(chocoPath, $"search \"{term}\" -r --page-size={SearchPageSize}", cts.Token).ConfigureAwait(false);
-            return ParseIds(execResult.StandardOutput);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            _logService.LogWarning($"Chocolatey search for '{term}' timed out");
-            return [];
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logService.LogWarning($"Chocolatey search for '{term}' failed: {ex.Message}");
-            return [];
-        }
+        return RunChocoQueryAsync<IReadOnlyList<string>>(
+            chocoPath,
+            $"search \"{term}\" -r --page-size={SearchPageSize}",
+            timeoutSeconds: 20,
+            ParseIds,
+            $"Chocolatey search for '{term}' timed out",
+            ex => $"Chocolatey search for '{term}' failed: {ex.Message}",
+            [],
+            propagateCallerCancel: true,
+            cancellationToken);
     }
 
-    public async Task<IReadOnlyDictionary<string, string>?> GetOutdatedPackagesAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyDictionary<string, string>?> GetOutdatedPackagesAsync(CancellationToken cancellationToken = default)
     {
-        var chocoPath = FindChocoExecutable();
-        if (chocoPath == null)
-            return new Dictionary<string, string>();
+        if (FindChocoExecutable() is not { } chocoPath)
+            return Task.FromResult<IReadOnlyDictionary<string, string>?>(new Dictionary<string, string>());
 
-        try
-        {
-            // outdated asks the feed about every installed package, so it takes much longer than list.
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(TimeSpan.FromSeconds(90));
-            var execResult = await _processExecutor.ExecuteAsync(chocoPath, "outdated -r --ignore-unfound", cts.Token).ConfigureAwait(false);
-            var outdated = ParseOutdated(execResult.StandardOutput);
-            _logService.LogInformation($"Chocolatey: {outdated.Count} packages have updates");
-            return outdated;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            _logService.LogWarning("Chocolatey update check timed out");
-            return null;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logService.LogWarning($"Chocolatey update check failed: {ex.Message}");
-            return null;
-        }
+        // outdated asks the feed about every installed package, so it takes much longer than list.
+        return RunChocoQueryAsync<IReadOnlyDictionary<string, string>?>(
+            chocoPath,
+            "outdated -r --ignore-unfound",
+            timeoutSeconds: 90,
+            output =>
+            {
+                var outdated = ParseOutdated(output);
+                logService.LogInformation($"Chocolatey: {outdated.Count} packages have updates");
+                return outdated;
+            },
+            "Chocolatey update check timed out",
+            ex => $"Chocolatey update check failed: {ex.Message}",
+            fallback: null,
+            propagateCallerCancel: true,
+            cancellationToken);
     }
 
     // -r prints id|installed|available|pinned per outdated package. Only a feed version newer than the installed one
@@ -626,48 +578,34 @@ internal class ChocolateyService : IChocolateyService
         var chocoPath = FindChocoExecutable();
         if (chocoPath == null)
         {
-            _logService.LogError("Chocolatey executable not found");
+            logService.LogError("Chocolatey executable not found");
             return false;
         }
 
         try
         {
-            var status = _localization.GetString("Progress_Updating", displayName);
-            _taskProgressService?.UpdateProgress(10, status);
-            var result = await _processExecutor.ExecuteWithStreamingAsync(
+            var status = localization.GetString("Progress_Updating", displayName);
+            taskProgressService?.UpdateProgress(10, status);
+            var result = await processExecutor.ExecuteWithStreamingAsync(
                 chocoPath,
                 $"upgrade {chocoPackageId} -y --no-progress",
-                onOutputLine: line =>
-                {
-                    _logService.LogInformation(line);
-                    _taskProgressService?.UpdateDetailedProgress(new TaskProgressDetail
-                    {
-                        Progress = 50,
-                        StatusText = status,
-                        TerminalOutput = line,
-                    });
-                },
+                onOutputLine: StreamProgress(status),
                 ct: cancellationToken).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
 
             if (result.ExitCode != 0)
             {
-                _logService.LogError($"Chocolatey upgrade of '{chocoPackageId}' failed (exit code {result.ExitCode}): {result.StandardError}");
+                logService.LogError($"Chocolatey upgrade of '{chocoPackageId}' failed (exit code {result.ExitCode}): {result.StandardError}");
                 return false;
             }
 
-            _taskProgressService?.UpdateProgress(100, _localization.GetString("Progress_UpdatedSuccess", displayName));
+            taskProgressService?.UpdateProgress(100, localization.GetString("Progress_UpdatedSuccess", displayName));
             return true;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService.LogInformation($"Chocolatey upgrade of '{chocoPackageId}' was cancelled");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError($"Error upgrading '{chocoPackageId}' via Chocolatey: {ex.Message}");
+            logService.LogError($"Error upgrading '{chocoPackageId}' via Chocolatey: {ex.Message}");
             return false;
         }
     }
@@ -688,7 +626,7 @@ internal class ChocolateyService : IChocolateyService
     private string? FindChocoExecutable()
     {
         var standardPath = @"C:\ProgramData\chocolatey\bin\choco.exe";
-        if (_fileSystemService.FileExists(standardPath))
+        if (fileSystemService.FileExists(standardPath))
             return standardPath;
 
         var pathEnv = Environment.GetEnvironmentVariable("PATH");
@@ -697,7 +635,7 @@ internal class ChocolateyService : IChocolateyService
 
         return pathEnv
             .Split(Path.PathSeparator)
-            .Select(dir => _fileSystemService.CombinePath(dir, "choco.exe"))
-            .FirstOrDefault(_fileSystemService.FileExists);
+            .Select(dir => fileSystemService.CombinePath(dir, "choco.exe"))
+            .FirstOrDefault(fileSystemService.FileExists);
     }
 }

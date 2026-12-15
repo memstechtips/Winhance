@@ -615,9 +615,6 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
 
                 for (int i = 0; i < names.Count; i++)
                 {
-                    if (_progressService.ConsumeSkipNextRequest())
-                        continue;
-
                     current = names[i];
                     progress.Report(new TaskProgressDetail
                     {
@@ -699,9 +696,6 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
 
                 for (int i = 0; i < selectedItems.Count; i++)
                 {
-                    if (_progressService.ConsumeSkipNextRequest())
-                        continue;
-
                     var app = selectedItems[i];
                     current = app.Name;
                     var nextName = i + 1 < selectedItems.Count ? selectedItems[i + 1].Name : null;

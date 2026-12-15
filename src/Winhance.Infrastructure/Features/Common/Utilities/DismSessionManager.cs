@@ -97,11 +97,6 @@ internal static class DismSessionManager
 
             return await workTask.ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            log?.LogDebug($"Operation cancelled/timed out in ExecuteAsync<T>");
-            throw;
-        }
         finally
         {
             _lock.Release();

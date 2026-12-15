@@ -34,6 +34,9 @@ internal static class RecommendedSettingsResolver
         return null;
     }
 
+    internal static bool IsNoOpSelection(Setting setting, int idx) =>
+        idx >= 0 && idx < setting.States.Count && setting.States[idx].WritesNothing && setting.States.Any(s => !s.WritesNothing);
+
     // Deliberately no OS-compatibility helper here: the catalog registry gates OS membership via
     // CatalogMembershipFilter.IsAvailable, and a by-id consumer that still needs the check reads
     // Setting.Availability.Allows(build) directly.

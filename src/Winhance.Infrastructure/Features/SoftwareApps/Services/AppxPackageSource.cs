@@ -45,17 +45,13 @@ internal class AppxPackageSource(
 
             logService.LogInformation($"AppX detection via PackageManager: found {packageNames.Count} packages");
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             logService.LogWarning("PackageManager enumeration timed out after 15s, falling back to WMI");
 
             return await FallBackAsync().ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logService.LogWarning($"PackageManager failed ({ex.Message}), falling back to WMI");
 

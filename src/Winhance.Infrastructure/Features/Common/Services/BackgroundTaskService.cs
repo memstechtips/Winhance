@@ -95,12 +95,16 @@ internal partial class BackgroundTaskService(
 
     public IReadOnlyList<KeptApp> GetKeptApps() =>
         KeptIds()
-            .Select(id => new KeptApp(
-                id,
-                Catalog.Value.TryGetValue(id, out var item) ? item.Name : id,
-                ParseDate(registry.GetValue(KeptKey, id) as string),
-                registry.GetValue(StatusKey, id + ReturnCountSuffix) is int count ? count : 0,
-                Catalog.Value.TryGetValue(id, out var kept) ? CategoryOf(kept) : BloatRemovalScriptGenerator.ScriptName))
+            .Select(id =>
+            {
+                var item = Catalog.Value.GetValueOrDefault(id);
+                return new KeptApp(
+                    id,
+                    item?.Name ?? id,
+                    ParseDate(registry.GetValue(KeptKey, id) as string),
+                    registry.GetValue(StatusKey, id + ReturnCountSuffix) is int count ? count : 0,
+                    item is not null ? CategoryOf(item) : BloatRemovalScriptGenerator.ScriptName);
+            })
             .OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -196,7 +200,7 @@ internal partial class BackgroundTaskService(
             if (task is null && !scriptExists)
                 continue;
 
-            var content = scriptExists ? await fileSystem.ReadAllTextAsync(scriptPath).ConfigureAwait(false) : string.Empty;
+            var content = await ReadOptionalFileAsync(scriptPath).ConfigureAwait(false);
             states.Add(new RemovalTaskState(name, task?.Enabled, scriptExists, scriptPath, task?.LastRun, task?.LastResult, ItemsOf(name, content)));
         }
 
@@ -238,9 +242,7 @@ internal partial class BackgroundTaskService(
             return OperationResult.Failed($"'{name}' is not a Winhance removal task.");
 
         var scriptPath = KeepRemovedModeStore.ScriptPath(fileSystem, name);
-        var content = fileSystem.FileExists(scriptPath)
-            ? await fileSystem.ReadAllTextAsync(scriptPath).ConfigureAwait(false)
-            : string.Empty;
+        var content = await ReadOptionalFileAsync(scriptPath).ConfigureAwait(false);
         var result = await DeleteTaskAndScriptAsync(name).ConfigureAwait(false);
         if (!result.Success)
             return result;
@@ -554,9 +556,7 @@ internal partial class BackgroundTaskService(
         foreach (var state in await GetRemovalTasksAsync().ConfigureAwait(false))
         {
             var scriptPath = KeepRemovedModeStore.ScriptPath(fileSystem, state.Name);
-            var content = fileSystem.FileExists(scriptPath)
-                ? await fileSystem.ReadAllTextAsync(scriptPath).ConfigureAwait(false)
-                : string.Empty;
+            var content = await ReadOptionalFileAsync(scriptPath).ConfigureAwait(false);
             ids.UnionWith(ScriptMigrationService.ResolveKeptIds(state.Name, content));
         }
 
@@ -589,6 +589,9 @@ internal partial class BackgroundTaskService(
             .Where(item => (item.AppxPackageName ?? []).Any(name => name.Replace('.', '_').Equals(package, StringComparison.OrdinalIgnoreCase)))
             .Select(item => item.Id)];
     }
+
+    private Task<string> ReadOptionalFileAsync(string path) =>
+        fileSystem.FileExists(path) ? fileSystem.ReadAllTextAsync(path) : Task.FromResult(string.Empty);
 
     private async Task<OperationResult> DeleteTaskAndScriptAsync(string name, string? scriptPath = null)
     {

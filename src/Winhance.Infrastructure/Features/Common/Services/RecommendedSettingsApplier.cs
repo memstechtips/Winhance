@@ -52,44 +52,41 @@ internal class RecommendedSettingsApplier(
                     });
 
                     bool wroteNothing = false;
+                    bool enable = true;
+                    object? value = null;
+
                     if (TwoState.Is(setting.Control))
                     {
                         if (TwoState.GetRecommended(setting, currentBuild) is not bool enableValue) continue;
-                        await apply.ApplySettingAsync(new ApplySettingRequest
-                        {
-                            SettingId = setting.Id, Enable = enableValue, SkipValuePrerequisites = true
-                        }).ConfigureAwait(false);
+                        enable = enableValue;
                     }
                     else if (setting.Control == ControlKind.Selection)
                     {
                         var powerCfgValue = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: true);
                         if (powerCfgValue != null)
                         {
-                            await apply.ApplySettingAsync(new ApplySettingRequest
-                            {
-                                SettingId = setting.Id, Enable = true, Value = powerCfgValue, SkipValuePrerequisites = true
-                            }).ConfigureAwait(false);
+                            value = powerCfgValue;
                         }
                         else
                         {
-                            var idx = RecommendedSettingsResolver.GetRecommendedIndex(setting);
-                            if (idx is not int recommendedIndex) continue;
-                            wroteNothing = recommendedIndex >= 0 && recommendedIndex < setting.States.Count && setting.States[recommendedIndex].WritesNothing && setting.States.Any(s => !s.WritesNothing);
-                            await apply.ApplySettingAsync(new ApplySettingRequest
-                            {
-                                SettingId = setting.Id, Enable = true, Value = recommendedIndex, SkipValuePrerequisites = true
-                            }).ConfigureAwait(false);
+                            if (RecommendedSettingsResolver.GetRecommendedIndex(setting) is not int recommendedIndex) continue;
+                            wroteNothing = RecommendedSettingsResolver.IsNoOpSelection(setting, recommendedIndex);
+                            value = recommendedIndex;
                         }
                     }
                     else
                     {
-                        var valueToApply = RecommendedSettingsResolver.BuildNumericApplyValue(setting, useRecommended: true);
-                        if (valueToApply == null) continue;
-                        await apply.ApplySettingAsync(new ApplySettingRequest
-                        {
-                            SettingId = setting.Id, Enable = true, Value = valueToApply, SkipValuePrerequisites = true
-                        }).ConfigureAwait(false);
+                        if (RecommendedSettingsResolver.BuildNumericApplyValue(setting, useRecommended: true) is not { } valueToApply) continue;
+                        value = valueToApply;
                     }
+
+                    await apply.ApplySettingAsync(new ApplySettingRequest
+                    {
+                        SettingId = setting.Id,
+                        Enable = enable,
+                        Value = value,
+                        SkipValuePrerequisites = true
+                    }).ConfigureAwait(false);
 
                     if (!wroteNothing)
                         appliedForRestart.Add(setting);

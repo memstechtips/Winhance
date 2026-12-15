@@ -5,36 +5,19 @@ using Winhance.Infrastructure.Features.SoftwareApps.Services.WinGet.Utilities;
 
 namespace Winhance.Infrastructure.Features.SoftwareApps.Services.WinGet;
 
-internal class WinGetPackageInstaller : IWinGetPackageInstaller
+internal class WinGetPackageInstaller(
+    WinGetComSession comSession,
+    ITaskProgressService taskProgressService,
+    ILogService logService,
+    ILocalizationService localization,
+    IInteractiveUserService interactiveUserService,
+    IFileSystemService fileSystemService) : IWinGetPackageInstaller
 {
-    private readonly WinGetComSession _comSession;
-    private readonly ITaskProgressService _taskProgressService;
-    private readonly ILogService _logService;
-    private readonly ILocalizationService _localization;
-    private readonly IInteractiveUserService _interactiveUserService;
-    private readonly IFileSystemService _fileSystemService;
-
-    public WinGetPackageInstaller(
-        WinGetComSession comSession,
-        ITaskProgressService taskProgressService,
-        ILogService logService,
-        ILocalizationService localization,
-        IInteractiveUserService interactiveUserService,
-        IFileSystemService fileSystemService)
-    {
-        _comSession = comSession;
-        _taskProgressService = taskProgressService;
-        _logService = logService;
-        _localization = localization;
-        _interactiveUserService = interactiveUserService;
-        _fileSystemService = fileSystemService;
-    }
-
     private async Task<bool> IsWinGetInstalledAsync(CancellationToken cancellationToken)
     {
         // Bundled CLI is always available if the app is correctly installed
-        var exePath = WinGetCliRunner.GetWinGetExePath(_interactiveUserService);
-        if (exePath != null && _fileSystemService.FileExists(exePath))
+        var exePath = WinGetCliRunner.GetWinGetExePath(interactiveUserService);
+        if (exePath != null && fileSystemService.FileExists(exePath))
             return true;
 
         try
@@ -43,7 +26,7 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken, timeoutCts.Token);
 
-            return await Task.Run(() => _comSession.EnsureComInitialized(), linkedCts.Token).ConfigureAwait(false);
+            return await Task.Run(() => comSession.EnsureComInitialized(), linkedCts.Token).ConfigureAwait(false);
         }
         catch
         {
@@ -76,10 +59,10 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
     // The next winget lookup reconnects on its own once the update has registered.
     private async Task ReleaseWinGetServerAsync(CancellationToken cancellationToken)
     {
-        _comSession.Release();
+        comSession.Release();
         for (int i = 0; i < 20 && WinGetComSession.IsServerRunning(); i++)
             await Task.Delay(500, cancellationToken).ConfigureAwait(false);
-        _logService.LogInformation(WinGetComSession.IsServerRunning()
+        logService.LogInformation(WinGetComSession.IsServerRunning()
             ? "WinGet COM server still running; App Installer may only stage its update"
             : "Released the WinGet COM server before updating App Installer");
     }
@@ -91,6 +74,13 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
         return string.IsNullOrEmpty(source) ? arguments : arguments + $" --source {source}";
     }
 
+    private static string ScopeFlag(InstallScope scope) => scope switch
+    {
+        InstallScope.Machine => " --scope machine",
+        InstallScope.User => " --scope user",
+        _ => "",
+    };
+
     // --interactive shows the installer's own screens; --disable-interactivity only stops winget itself prompting.
     internal static string InstallArguments(string packageId, string? source, string? installerOverride, InstallOptions options)
     {
@@ -100,12 +90,7 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
             arguments += $" --source {source}";
         if (!string.IsNullOrWhiteSpace(installerOverride))
             arguments += $" --override \"{installerOverride}\"";
-        arguments += options.Scope switch
-        {
-            InstallScope.Machine => " --scope machine",
-            InstallScope.User => " --scope user",
-            _ => "",
-        };
+        arguments += ScopeFlag(options.Scope);
         arguments += options.Architecture switch
         {
             InstallArchitecture.X64 => " --architecture x64",
@@ -121,12 +106,7 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
         var arguments = $"uninstall --id {packageId} --exact --silent --accept-source-agreements --force --disable-interactivity";
         if (!string.IsNullOrEmpty(source))
             arguments += $" --source {source}";
-        return arguments + scope switch
-        {
-            InstallScope.Machine => " --scope machine",
-            InstallScope.User => " --scope user",
-            _ => "",
-        };
+        return arguments + ScopeFlag(scope);
     }
 
     internal static string ListArguments(string packageId, string? source)
@@ -150,29 +130,45 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
         return forAllUsers ? arguments + " --scope machine" : arguments;
     }
 
+    private static async Task<WinGetCliRunner.WinGetCliResult> RunStreamedAsync(
+        WinGetOutputStream output,
+        string headerExe,
+        string arguments,
+        CancellationToken cancellationToken,
+        int stallTimeoutMs = 0,
+        bool asShellUser = false,
+        string? exePathOverride = null,
+        IInteractiveUserService? userService = null)
+    {
+        output.WriteHeader(headerExe, arguments);
+        var result = await WinGetCliRunner.RunAsync(
+            arguments,
+            onOutputLine: output.HandleOutputLine,
+            onErrorLine: output.HandleErrorLine,
+            cancellationToken: cancellationToken,
+            timeoutMs: 0,
+            exePathOverride: exePathOverride,
+            interactiveUserService: userService,
+            onProgressLine: output.ForwardProgressLine,
+            onStall: output.ReportStall,
+            stallTimeoutMs: stallTimeoutMs,
+            asShellUser: asShellUser).ConfigureAwait(false);
+        output.WriteFooter(result);
+        return result;
+    }
+
     public async Task<PackageInstallResult> DownloadPackageAsync(string packageId, string architecture, bool forAllUsers, string destinationFolder, string? displayName, CancellationToken cancellationToken)
     {
         var arguments = DownloadArguments(packageId, architecture, forAllUsers, destinationFolder);
         var exePath = WinGetCliRunner.GetBundledWinGetExePath();
         var output = new WinGetOutputStream(
-            WinGetOperation.Download, displayName ?? packageId, _taskProgressService, _localization, _logService);
-        output.WriteHeader(exePath ?? "winget", arguments);
+            WinGetOperation.Download, displayName ?? packageId, taskProgressService, localization, logService);
 
         try
         {
-            var result = await WinGetCliRunner.RunAsync(
-                arguments,
-                onOutputLine: output.HandleOutputLine,
-                onErrorLine: output.HandleErrorLine,
-                cancellationToken: cancellationToken,
-                timeoutMs: 0,
-                exePathOverride: exePath,
-                // null keeps winget in this elevated process; under OTS it would run as the signed-in standard user.
-                interactiveUserService: null,
-                onProgressLine: output.ForwardProgressLine,
-                onStall: output.ReportStall).ConfigureAwait(false);
-
-            output.WriteFooter(result);
+            // null interactiveUserService keeps winget in this elevated process; under OTS it would run as the signed-in standard user.
+            var result = await RunStreamedAsync(
+                output, exePath ?? "winget", arguments, cancellationToken, exePathOverride: exePath).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -183,18 +179,14 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
             var tail = (text.Length > 500 ? text[^500..] : text).Trim();
             // Staging asks for each architecture in turn, so a package without one is expected, not a failure.
             if (result.ExitCode == WinGetExitCodes.NoApplicableInstallers)
-                _logService?.LogInformation($"{packageId} has no {architecture} installer");
+                logService?.LogInformation($"{packageId} has no {architecture} installer");
             else
-                _logService?.LogWarning($"winget download of {packageId} ({architecture}) failed with exit code 0x{result.ExitCode:X8}: {tail}");
+                logService?.LogWarning($"winget download of {packageId} ({architecture}) failed with exit code 0x{result.ExitCode:X8}: {tail}");
             return PackageInstallResult.Failed(WinGetExitCodes.MapExitCode(result.ExitCode), tail);
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService?.LogWarning($"winget download of {packageId} ({architecture}) failed: {ex.Message}");
+            logService?.LogWarning($"winget download of {packageId} ({architecture}) failed: {ex.Message}");
             return PackageInstallResult.Failed(InstallFailureReason.Other, ex.Message);
         }
     }
@@ -207,36 +199,30 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
 
         displayName ??= packageId;
 
-        _taskProgressService?.UpdateProgress(10, _localization.GetString(isUpgrade ? "Progress_Updating" : "Progress_WinGet_CheckingPrerequisites", displayName));
+        taskProgressService?.UpdateProgress(10, localization.GetString(isUpgrade ? "Progress_Updating" : "Progress_WinGet_CheckingPrerequisites", displayName));
 
         if (!await IsWinGetInstalledAsync(cancellationToken).ConfigureAwait(false))
         {
-            _taskProgressService?.UpdateProgress(0, _localization.GetString("Progress_WinGet_FailedInstallManager", displayName));
+            taskProgressService?.UpdateProgress(0, localization.GetString("Progress_WinGet_FailedInstallManager", displayName));
             return PackageInstallResult.Failed(InstallFailureReason.WinGetNotAvailable, "WinGet CLI not found");
         }
 
         try
         {
-            _taskProgressService?.UpdateProgress(20, _localization.GetString(isUpgrade ? "Progress_Updating" : "Progress_WinGet_StartingInstallation", displayName));
+            taskProgressService?.UpdateProgress(20, localization.GetString(isUpgrade ? "Progress_Updating" : "Progress_WinGet_StartingInstallation", displayName));
 
-            var wingetExe = WinGetCliRunner.GetWinGetExePath(_interactiveUserService) ?? "winget";
+            var wingetExe = WinGetCliRunner.GetWinGetExePath(interactiveUserService) ?? "winget";
             var output = new WinGetOutputStream(
-                operation, displayName, _taskProgressService, _localization, _logService);
-            output.WriteHeader(wingetExe, arguments);
+                operation, displayName, taskProgressService, localization, logService);
 
             var isMsStore = string.Equals(source, WinGetSources.MsStore, StringComparison.OrdinalIgnoreCase);
-            var result = await WinGetCliRunner.RunAsync(
+            var result = await RunStreamedAsync(
+                output,
+                wingetExe,
                 arguments,
-                onOutputLine: output.HandleOutputLine,
-                onErrorLine: output.HandleErrorLine,
-                cancellationToken: cancellationToken,
-                timeoutMs: 0,
-                interactiveUserService: _interactiveUserService,
-                onProgressLine: output.ForwardProgressLine,
-                onStall: output.ReportStall,
-                stallTimeoutMs: isMsStore ? WinGetCliRunner.StoreStallTimeoutMs : 0).ConfigureAwait(false);
-
-            output.WriteFooter(result);
+                cancellationToken,
+                stallTimeoutMs: isMsStore ? WinGetCliRunner.StoreStallTimeoutMs : 0,
+                userService: interactiveUserService).ConfigureAwait(false);
 
             // If the user cancelled while the process was running, throw before
             // checking the exit code so the OperationCanceledException handler fires
@@ -245,42 +231,42 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
 
             if (WinGetExitCodes.IsSuccess(result.ExitCode) && output.RegistrationDeferred)
             {
-                _logService?.LogInformation($"{packageId} was open, so Windows finishes installing the new version the next time it starts");
-                _taskProgressService?.UpdateProgress(100, _localization.GetString("Progress_UpdateFinishesOnNextStart", displayName));
+                logService?.LogInformation($"{packageId} was open, so Windows finishes installing the new version the next time it starts");
+                taskProgressService?.UpdateProgress(100, localization.GetString("Progress_UpdateFinishesOnNextStart", displayName));
                 return PackageInstallResult.Succeeded() with { RegistrationDeferred = true };
             }
 
             if (WinGetExitCodes.IsSuccess(result.ExitCode))
             {
-                _taskProgressService?.UpdateProgress(100, _localization.GetString(isUpgrade ? "Progress_UpdatedSuccess" : "Progress_WinGet_InstalledSuccess", displayName));
+                taskProgressService?.UpdateProgress(100, localization.GetString(isUpgrade ? "Progress_UpdatedSuccess" : "Progress_WinGet_InstalledSuccess", displayName));
                 return PackageInstallResult.Succeeded();
             }
 
             if (result.Termination == WinGetCliRunner.TerminationReason.StallTimeout)
             {
-                var timeoutMessage = _localization.GetString("Progress_WinGet_Error_StoreTimedOut", displayName);
-                _logService?.LogError($"Installation timed out with no progress for {packageId}: {timeoutMessage}");
-                _taskProgressService?.UpdateProgress(0, timeoutMessage);
+                var timeoutMessage = localization.GetString("Progress_WinGet_Error_StoreTimedOut", displayName);
+                logService?.LogError($"Installation timed out with no progress for {packageId}: {timeoutMessage}");
+                taskProgressService?.UpdateProgress(0, timeoutMessage);
                 return PackageInstallResult.Failed(InstallFailureReason.TimedOut, timeoutMessage);
             }
 
             var failureReason = WinGetExitCodes.MapExitCode(result.ExitCode);
             var errorMessage = GetInstallErrorMessageCli(packageId, failureReason, result.ExitCode, result.StandardOutput, result.StandardError);
-            _logService?.LogError($"Installation failed for {packageId}: {errorMessage} (exit code: 0x{result.ExitCode:X8})");
-            _taskProgressService?.UpdateProgress(0, errorMessage);
+            logService?.LogError($"Installation failed for {packageId}: {errorMessage} (exit code: 0x{result.ExitCode:X8})");
+            taskProgressService?.UpdateProgress(0, errorMessage);
             return PackageInstallResult.Failed(failureReason, errorMessage);
         }
         catch (OperationCanceledException)
         {
-            _taskProgressService?.UpdateProgress(0, _localization.GetString("Progress_WinGet_InstallationCancelled", displayName));
+            taskProgressService?.UpdateProgress(0, localization.GetString("Progress_WinGet_InstallationCancelled", displayName));
             throw;
         }
         catch (Exception ex)
         {
-            _logService?.LogError($"Error installing {packageId}: {ex.Message}");
+            logService?.LogError($"Error installing {packageId}: {ex.Message}");
 
-            var errorMessage = _localization.GetString("Progress_WinGet_InstallationError", displayName, ex.Message);
-            _taskProgressService?.UpdateProgress(0, errorMessage);
+            var errorMessage = localization.GetString("Progress_WinGet_InstallationError", displayName, ex.Message);
+            taskProgressService?.UpdateProgress(0, errorMessage);
             return PackageInstallResult.Failed(InstallFailureReason.Other, errorMessage);
         }
     }
@@ -292,54 +278,37 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
 
         displayName ??= packageId;
 
-        _taskProgressService?.UpdateProgress(10, _localization.GetString("Progress_WinGet_CheckingPrerequisitesUninstall", displayName));
+        taskProgressService?.UpdateProgress(10, localization.GetString("Progress_WinGet_CheckingPrerequisitesUninstall", displayName));
 
         if (!await IsWinGetInstalledAsync(cancellationToken).ConfigureAwait(false))
         {
-            _taskProgressService?.UpdateProgress(0, _localization.GetString("Progress_WinGet_NotInstalled"));
+            taskProgressService?.UpdateProgress(0, localization.GetString("Progress_WinGet_NotInstalled"));
             return false;
         }
 
         try
         {
-            _taskProgressService?.UpdateProgress(20, _localization.GetString("Progress_WinGet_StartingUninstallation", displayName));
+            taskProgressService?.UpdateProgress(20, localization.GetString("Progress_WinGet_StartingUninstallation", displayName));
 
-            var wingetExe = WinGetCliRunner.GetWinGetExePath(_interactiveUserService) ?? "winget";
+            var wingetExe = WinGetCliRunner.GetWinGetExePath(interactiveUserService) ?? "winget";
             var output = new WinGetOutputStream(
-                WinGetOperation.Uninstall, displayName, _taskProgressService, _localization, _logService);
-
-            async Task<WinGetCliRunner.WinGetCliResult> RunUninstallAsync(string arguments, bool asShellUser)
-            {
-                output.WriteHeader(wingetExe, arguments);
-                var run = await WinGetCliRunner.RunAsync(
-                    arguments,
-                    onOutputLine: output.HandleOutputLine,
-                    onErrorLine: output.HandleErrorLine,
-                    cancellationToken: cancellationToken,
-                    timeoutMs: 0,
-                    interactiveUserService: _interactiveUserService,
-                    onProgressLine: output.ForwardProgressLine,
-                    onStall: output.ReportStall,
-                    asShellUser: asShellUser).ConfigureAwait(false);
-                output.WriteFooter(run);
-                return run;
-            }
+                WinGetOperation.Uninstall, displayName, taskProgressService, localization, logService);
 
             async Task<WinGetCliRunner.WinGetCliResult> UninstallScopeAsync(InstallScope scope)
             {
                 var arguments = UninstallArguments(packageId, source, scope);
-                var run = await RunUninstallAsync(arguments, asShellUser: false).ConfigureAwait(false);
+                var run = await RunStreamedAsync(output, wingetExe, arguments, cancellationToken, userService: interactiveUserService).ConfigureAwait(false);
                 if (run.ExitCode != WinGetExitCodes.NoAdminUninstallForUserScope)
                     return run;
-                _logService?.LogInformation($"{packageId} is installed for the signed-in user only - retrying the uninstall unelevated");
-                return await RunUninstallAsync(arguments, asShellUser: true).ConfigureAwait(false);
+                logService?.LogInformation($"{packageId} is installed for the signed-in user only - retrying the uninstall unelevated");
+                return await RunStreamedAsync(output, wingetExe, arguments, cancellationToken, asShellUser: true, userService: interactiveUserService).ConfigureAwait(false);
             }
 
             var result = await UninstallScopeAsync(InstallScope.Default).ConfigureAwait(false);
             // winget refuses an id that matches a per-machine and a per-user install; one scope at a time matches one each.
             if (result.ExitCode == WinGetExitCodes.MultiplePackagesFound)
             {
-                _logService?.LogInformation($"{packageId} is installed more than once - uninstalling the machine and the user install in turn");
+                logService?.LogInformation($"{packageId} is installed more than once - uninstalling the machine and the user install in turn");
                 var machine = await UninstallScopeAsync(InstallScope.Machine).ConfigureAwait(false);
                 var user = await UninstallScopeAsync(InstallScope.User).ConfigureAwait(false);
                 result = result with { ExitCode = CombineScopedUninstalls(machine.ExitCode, user.ExitCode) };
@@ -349,42 +318,15 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
             {
                 // Verify the package is actually gone — some uninstallers are interactive
                 // and WinGet reports success as soon as it launches them.
-                _taskProgressService?.UpdateProgress(95, _localization.GetString("Progress_WinGet_VerifyingUninstall", displayName));
-
-                bool stillInstalled = await IsPackageStillInstalledAsync(packageId, source, cancellationToken).ConfigureAwait(false);
+                bool stillInstalled = await WaitUntilUninstalledAsync(
+                    packageId, source, displayName,
+                    $"{packageId} still detected after uninstall — waiting for interactive uninstaller",
+                    cancellationToken).ConfigureAwait(false);
 
                 if (stillInstalled)
-                {
-                    _logService?.LogInformation($"{packageId} still detected after uninstall — waiting for interactive uninstaller");
-                    _taskProgressService?.UpdateProgress(95, _localization.GetString("Progress_WinGet_WaitingForUninstaller", displayName));
+                    logService?.LogWarning($"{packageId} still detected after 60s wait — uninstaller may require user interaction");
 
-                    const int pollIntervalMs = 3000;
-                    const int maxWaitMs = 60_000;
-                    int elapsed = 0;
-
-                    while (elapsed < maxWaitMs)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        await Task.Delay(pollIntervalMs, cancellationToken).ConfigureAwait(false);
-                        elapsed += pollIntervalMs;
-
-                        if (!await IsPackageStillInstalledAsync(packageId, source, cancellationToken).ConfigureAwait(false))
-                        {
-                            stillInstalled = false;
-                            _logService?.LogInformation($"{packageId} confirmed uninstalled after {elapsed / 1000}s");
-                            break;
-                        }
-                    }
-                }
-
-                if (!stillInstalled)
-                {
-                    _taskProgressService?.UpdateProgress(100, _localization.GetString("Progress_WinGet_UninstalledSuccess", displayName));
-                    return true;
-                }
-
-                _logService?.LogWarning($"{packageId} still detected after 60s wait — uninstaller may require user interaction");
-                _taskProgressService?.UpdateProgress(100, _localization.GetString("Progress_WinGet_UninstalledSuccess", displayName));
+                taskProgressService?.UpdateProgress(100, localization.GetString("Progress_WinGet_UninstalledSuccess", displayName));
                 return true; // WinGet did report success; don't block the UI
             }
 
@@ -394,62 +336,74 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
             // Before declaring failure, verify whether the package is actually still installed.
             if (WinGetExitCodes.IsUninstallVerifiable(result.ExitCode))
             {
-                _logService?.LogInformation($"{packageId} returned 0x{result.ExitCode:X8} — verifying whether package was actually removed");
-                _taskProgressService?.UpdateProgress(95, _localization.GetString("Progress_WinGet_VerifyingUninstall", displayName));
-
-                bool stillInstalled = await IsPackageStillInstalledAsync(packageId, source, cancellationToken).ConfigureAwait(false);
-
-                if (stillInstalled)
-                {
-                    _logService?.LogInformation($"{packageId} still detected after failed uninstall — waiting for interactive uninstaller");
-                    _taskProgressService?.UpdateProgress(95, _localization.GetString("Progress_WinGet_WaitingForUninstaller", displayName));
-
-                    const int pollIntervalMs = 3000;
-                    const int maxWaitMs = 60_000;
-                    int elapsed = 0;
-
-                    while (elapsed < maxWaitMs)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        await Task.Delay(pollIntervalMs, cancellationToken).ConfigureAwait(false);
-                        elapsed += pollIntervalMs;
-
-                        if (!await IsPackageStillInstalledAsync(packageId, source, cancellationToken).ConfigureAwait(false))
-                        {
-                            stillInstalled = false;
-                            _logService?.LogInformation($"{packageId} confirmed uninstalled after {elapsed / 1000}s (despite exit code 0x{result.ExitCode:X8})");
-                            break;
-                        }
-                    }
-                }
+                logService?.LogInformation($"{packageId} returned 0x{result.ExitCode:X8} — verifying whether package was actually removed");
+                bool stillInstalled = await WaitUntilUninstalledAsync(
+                    packageId, source, displayName,
+                    $"{packageId} still detected after failed uninstall — waiting for interactive uninstaller",
+                    cancellationToken,
+                    $" (despite exit code 0x{result.ExitCode:X8})").ConfigureAwait(false);
 
                 if (!stillInstalled)
                 {
-                    _logService?.LogInformation($"{packageId} verified as uninstalled despite WinGet exit code 0x{result.ExitCode:X8}");
-                    _taskProgressService?.UpdateProgress(100, _localization.GetString("Progress_WinGet_UninstalledSuccess", displayName));
+                    logService?.LogInformation($"{packageId} verified as uninstalled despite WinGet exit code 0x{result.ExitCode:X8}");
+                    taskProgressService?.UpdateProgress(100, localization.GetString("Progress_WinGet_UninstalledSuccess", displayName));
                     return true;
                 }
 
-                _logService?.LogWarning($"{packageId} is still installed after verification — uninstall truly failed");
+                logService?.LogWarning($"{packageId} is still installed after verification — uninstall truly failed");
             }
 
             var failureReason = WinGetExitCodes.MapExitCode(result.ExitCode);
             var errorMessage = GetUninstallErrorMessageCli(packageId, failureReason, result.ExitCode, result.StandardOutput, result.StandardError);
-            _logService?.LogError($"Uninstallation failed for {packageId}: {errorMessage} (exit code: 0x{result.ExitCode:X8})");
-            _taskProgressService?.UpdateProgress(0, errorMessage);
+            logService?.LogError($"Uninstallation failed for {packageId}: {errorMessage} (exit code: 0x{result.ExitCode:X8})");
+            taskProgressService?.UpdateProgress(0, errorMessage);
             return false;
         }
         catch (OperationCanceledException)
         {
-            _taskProgressService?.UpdateProgress(0, _localization.GetString("Progress_WinGet_UninstallationCancelled", displayName));
+            taskProgressService?.UpdateProgress(0, localization.GetString("Progress_WinGet_UninstallationCancelled", displayName));
             throw;
         }
         catch (Exception ex)
         {
-            _logService?.LogError($"Error uninstalling {packageId}: {ex.Message}");
-            _taskProgressService?.UpdateProgress(0, _localization.GetString("Progress_WinGet_UninstallationError", displayName, ex.Message));
+            logService?.LogError($"Error uninstalling {packageId}: {ex.Message}");
+            taskProgressService?.UpdateProgress(0, localization.GetString("Progress_WinGet_UninstallationError", displayName, ex.Message));
             return false;
         }
+    }
+
+    private async Task<bool> WaitUntilUninstalledAsync(
+        string packageId,
+        string? source,
+        string displayName,
+        string stillWaitingLog,
+        CancellationToken cancellationToken,
+        string confirmedSuffix = "")
+    {
+        taskProgressService?.UpdateProgress(95, localization.GetString("Progress_WinGet_VerifyingUninstall", displayName));
+
+        if (!await IsPackageStillInstalledAsync(packageId, source, cancellationToken).ConfigureAwait(false))
+            return false;
+
+        logService?.LogInformation(stillWaitingLog);
+        taskProgressService?.UpdateProgress(95, localization.GetString("Progress_WinGet_WaitingForUninstaller", displayName));
+
+        const int pollIntervalMs = 3000;
+        const int maxWaitMs = 60_000;
+        for (int elapsed = 0; elapsed < maxWaitMs;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await Task.Delay(pollIntervalMs, cancellationToken).ConfigureAwait(false);
+            elapsed += pollIntervalMs;
+
+            if (!await IsPackageStillInstalledAsync(packageId, source, cancellationToken).ConfigureAwait(false))
+            {
+                logService?.LogInformation($"{packageId} confirmed uninstalled after {elapsed / 1000}s{confirmedSuffix}");
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private async Task<bool> IsPackageStillInstalledAsync(string packageId, string? source, CancellationToken cancellationToken)
@@ -460,7 +414,7 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
                 ListArguments(packageId, source),
                 cancellationToken: cancellationToken,
                 timeoutMs: 10_000,
-                interactiveUserService: _interactiveUserService).ConfigureAwait(false);
+                interactiveUserService: interactiveUserService).ConfigureAwait(false);
 
             // Exit code 0 = found (still installed), non-zero = not found
             return result.ExitCode == 0;
@@ -476,11 +430,11 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
     {
         return reason switch
         {
-            InstallFailureReason.PackageNotFound => _localization.GetString("Progress_WinGet_PackageNotFound", packageId),
-            InstallFailureReason.BlockedByPolicy => _localization.GetString("Progress_WinGet_Error_BlockedByPolicy", packageId),
-            InstallFailureReason.NoApplicableInstallers => _localization.GetString("Progress_WinGet_Error_NoApplicableInstallers", packageId),
-            InstallFailureReason.AgreementsNotAccepted => _localization.GetString("Progress_WinGet_Error_AgreementsNotAccepted", packageId),
-            InstallFailureReason.NetworkError => _localization.GetString("Progress_WinGet_NetworkError", packageId),
+            InstallFailureReason.PackageNotFound => localization.GetString("Progress_WinGet_PackageNotFound", packageId),
+            InstallFailureReason.BlockedByPolicy => localization.GetString("Progress_WinGet_Error_BlockedByPolicy", packageId),
+            InstallFailureReason.NoApplicableInstallers => localization.GetString("Progress_WinGet_Error_NoApplicableInstallers", packageId),
+            InstallFailureReason.AgreementsNotAccepted => localization.GetString("Progress_WinGet_Error_AgreementsNotAccepted", packageId),
+            InstallFailureReason.NetworkError => localization.GetString("Progress_WinGet_NetworkError", packageId),
             _ => WinGetExitCodes.DescribeFailure(exitCode, standardOutput, standardError),
         };
     }
@@ -489,9 +443,9 @@ internal class WinGetPackageInstaller : IWinGetPackageInstaller
     {
         return reason switch
         {
-            InstallFailureReason.PackageNotFound => _localization.GetString("Progress_WinGet_PackageNotInstalled", packageId),
-            InstallFailureReason.BlockedByPolicy => _localization.GetString("Progress_WinGet_Error_UninstallBlockedByPolicy", packageId),
-            _ => _localization.GetString("Progress_WinGet_Error_UninstallFailed", packageId, WinGetExitCodes.DescribeFailure(exitCode, standardOutput, standardError))
+            InstallFailureReason.PackageNotFound => localization.GetString("Progress_WinGet_PackageNotInstalled", packageId),
+            InstallFailureReason.BlockedByPolicy => localization.GetString("Progress_WinGet_Error_UninstallBlockedByPolicy", packageId),
+            _ => localization.GetString("Progress_WinGet_Error_UninstallFailed", packageId, WinGetExitCodes.DescribeFailure(exitCode, standardOutput, standardError))
         };
     }
 }

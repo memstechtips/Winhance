@@ -90,11 +90,7 @@ internal sealed class StagedAppInstaller(
 
             return true;
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             log.LogError($"Staged install of {installer.Name} failed: {ex.Message}");
             return false;

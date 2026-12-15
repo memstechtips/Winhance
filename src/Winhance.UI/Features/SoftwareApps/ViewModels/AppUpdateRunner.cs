@@ -29,8 +29,6 @@ internal static class AppUpdateRunner
             for (int i = 0; i < apps.Count; i++)
             {
                 cancellation.Token.ThrowIfCancellationRequested();
-                if (progressService.ConsumeSkipNextRequest())
-                    continue;
 
                 var app = apps[i];
                 progress.Report(new TaskProgressDetail

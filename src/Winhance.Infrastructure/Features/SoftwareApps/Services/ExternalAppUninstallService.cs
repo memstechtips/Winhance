@@ -33,7 +33,7 @@ internal class ExternalAppUninstallService(
             UninstallMethod.Chocolatey => await UninstallViaChocolateyAsync(item, cancellationToken).ConfigureAwait(false),
             UninstallMethod.AppX => await UninstallViaAppxAsync(item, cancellationToken).ConfigureAwait(false),
             UninstallMethod.Registry => await UninstallViaRegistryAsync(item, cancellationToken).ConfigureAwait(false),
-            UninstallMethod.FileSystem => await UninstallViaFileSystemAsync(item, cancellationToken).ConfigureAwait(false),
+            UninstallMethod.FileSystem => UninstallViaFileSystem(item, cancellationToken),
             _ => OperationResult<bool>.Failed($"No uninstall method available for {item.Name}")
         };
     }
@@ -85,24 +85,11 @@ internal class ExternalAppUninstallService(
     {
         try
         {
-            string? packageId;
-            string? source;
-
-            if (item.WinGetPackageId != null && item.WinGetPackageId.Length > 0)
-            {
-                packageId = item.WinGetPackageId[0];
-                source = WinGetSources.WinGet;
-            }
-            else if (!string.IsNullOrEmpty(item.MsStoreId))
-            {
-                packageId = item.MsStoreId;
-                source = WinGetSources.MsStore;
-            }
-            else
-            {
-                packageId = null;
-                source = null;
-            }
+            var (packageId, source) = item.WinGetPackageId is { Length: > 0 }
+                ? (item.WinGetPackageId[0], WinGetSources.WinGet)
+                : !string.IsNullOrEmpty(item.MsStoreId)
+                    ? (item.MsStoreId, WinGetSources.MsStore)
+                    : ((string?)null, (string?)null);
 
             if (string.IsNullOrEmpty(packageId))
             {
@@ -255,8 +242,7 @@ internal class ExternalAppUninstallService(
 
             await chocolateyService.CleanupStalePackageRecordAsync(item.ChocoPackageId, item.Name, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logService.LogWarning($"Chocolatey ghost-record cleanup for {item.Name} errored: {ex.Message}");
         }
@@ -352,14 +338,14 @@ internal class ExternalAppUninstallService(
         }
     }
 
-    private Task<OperationResult<bool>> UninstallViaFileSystemAsync(ItemDefinition item, CancellationToken cancellationToken)
+    private OperationResult<bool> UninstallViaFileSystem(ItemDefinition item, CancellationToken cancellationToken)
     {
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             if (item.DetectionPaths == null || item.DetectionPaths.Length == 0)
-                return Task.FromResult(OperationResult<bool>.Failed($"No detection paths configured for {item.Name}"));
+                return OperationResult<bool>.Failed($"No detection paths configured for {item.Name}");
 
             int deletedCount = 0;
             foreach (var rawPath in item.DetectionPaths)
@@ -384,20 +370,20 @@ internal class ExternalAppUninstallService(
             {
                 logService.LogInformation($"FileSystem uninstall for {item.Name} completed ({deletedCount} path(s) removed)");
                 taskProgressService.UpdateProgress(100, localization.GetString("Progress_UninstalledSuccess", item.Name));
-                return Task.FromResult(OperationResult<bool>.Succeeded(true));
+                return OperationResult<bool>.Succeeded(true);
             }
 
             logService.LogWarning($"No detection paths found on disk for {item.Name}");
-            return Task.FromResult(OperationResult<bool>.Failed($"No files found to remove for {item.Name}"));
+            return OperationResult<bool>.Failed($"No files found to remove for {item.Name}");
         }
         catch (OperationCanceledException)
         {
-            return Task.FromResult(OperationResult<bool>.Cancelled("Uninstall cancelled"));
+            return OperationResult<bool>.Cancelled("Uninstall cancelled");
         }
         catch (Exception ex)
         {
             logService.LogError($"FileSystem uninstall error for {item.Name}: {ex.Message}", ex);
-            return Task.FromResult(OperationResult<bool>.Failed($"Uninstall failed: {ex.Message}"));
+            return OperationResult<bool>.Failed($"Uninstall failed: {ex.Message}");
         }
     }
 
@@ -433,16 +419,12 @@ internal class ExternalAppUninstallService(
         // fuzzy-match the actual registry DisplayName ("AutoHotkey 1.1.37.02").
         if (!string.IsNullOrEmpty(item.RegistrySubKeyName)
             && InstalledStatus.MatchesPattern(entry.KeyName, item.RegistrySubKeyName))
-        {
             return true;
-        }
 
         if (!string.IsNullOrEmpty(item.RegistryDisplayName)
             && entry.DisplayName.Length > 0
             && InstalledStatus.MatchesPattern(entry.DisplayName, item.RegistryDisplayName))
-        {
             return true;
-        }
 
         // Only fall back to fuzzy name matching when the definition didn't
         // pin down a precise registry pattern. Apps that set RegistryDisplayName

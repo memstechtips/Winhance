@@ -231,7 +231,7 @@ internal class PowerPlanActivationService(
                 return new PowerPlanImportResult(false, "", "Failed to create plan");
             }
 
-            await ApplyRecommendedSettingsToPlanAsync(actualGuid).ConfigureAwait(false);
+            ApplyRecommendedSettingsToPlan(actualGuid);
             powerSettingsQueryService.InvalidateCache();
 
             logService.Log(LogLevel.Info, $"Successfully created Winhance Power Plan: {actualGuid}");
@@ -366,7 +366,7 @@ internal class PowerPlanActivationService(
         return string.Join("_", filename.Split(invalid, StringSplitOptions.RemoveEmptyEntries));
     }
 
-    private async Task ApplyRecommendedSettingsToPlanAsync(string planGuid)
+    private void ApplyRecommendedSettingsToPlan(string planGuid)
     {
         logService.Log(LogLevel.Info, $"Applying recommended settings to plan: {planGuid}");
 

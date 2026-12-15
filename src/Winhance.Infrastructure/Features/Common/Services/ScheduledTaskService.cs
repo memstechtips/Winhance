@@ -83,96 +83,85 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
         }).ConfigureAwait(false);
     }
 
-    public async Task<OperationResult> UnregisterScheduledTaskAsync(string taskName)
-    {
-        return await Task.Run(() =>
+    private Task<T> RunComAsync<T>(Func<ComScope, object?, T> work, Func<Exception, T> onError) =>
+        Task.Run(() =>
         {
             using var com = new ComScope();
             try
             {
-                object? found = GetWinhanceFolder(com, Connect(com));
-                if (found is null) return OperationResult.Succeeded();
-                dynamic folder = found;
-
-                try
-                {
-                    object? existingTask = com.Keep((object)folder.GetTask(taskName));
-                    if (existingTask is not null)
-                    {
-                        folder.DeleteTask(taskName, 0);
-                        logService.LogInformation($"Unregistered task: {taskName}");
-                    }
-                }
-                catch (Exception ex) when (IsTaskNotFound(ex))
-                {
-                    logService.Log(LogLevel.Debug, $"Task '{taskName}' not found: {ex.Message}");
-                }
-
-                return OperationResult.Succeeded();
+                return work(com, GetWinhanceFolder(com));
             }
             catch (Exception ex)
             {
-                logService.LogError($"Error unregistering task: {taskName}", ex);
-                return OperationResult.Failed(ex.Message, ex);
+                return onError(ex);
             }
-        }).ConfigureAwait(false);
-    }
+        });
 
-    public async Task<bool> IsTaskRegisteredAsync(string taskName)
-    {
-        return await Task.Run(() =>
+    public Task<OperationResult> UnregisterScheduledTaskAsync(string taskName) =>
+        RunComAsync((com, found) =>
         {
-            using var com = new ComScope();
+            if (found is null) return OperationResult.Succeeded();
+            dynamic folder = found;
+
             try
             {
-                object? found = GetWinhanceFolder(com, Connect(com));
-                if (found is null) return false;
-                dynamic folder = found;
-
-                return com.Keep((object)folder.GetTask(taskName)) is not null;
+                object? existingTask = com.Keep((object)folder.GetTask(taskName));
+                if (existingTask is not null)
+                {
+                    folder.DeleteTask(taskName, 0);
+                    logService.LogInformation($"Unregistered task: {taskName}");
+                }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (IsTaskNotFound(ex))
             {
-                logService.Log(LogLevel.Debug, $"Task '{taskName}' not registered: {ex.Message}");
-                return false;
+                logService.Log(LogLevel.Debug, $"Task '{taskName}' not found: {ex.Message}");
             }
-        }).ConfigureAwait(false);
-    }
 
-    public async Task<OperationResult> RunScheduledTaskAsync(string taskName)
-    {
-        return await Task.Run(() =>
+            return OperationResult.Succeeded();
+        }, ex =>
         {
-            using var com = new ComScope();
-            try
-            {
-                object? found = GetWinhanceFolder(com, Connect(com));
-                if (found is null)
-                {
-                    logService.LogError($"Winhance task folder not found when trying to run: {taskName}");
-                    return OperationResult.Failed("Winhance task folder not found");
-                }
-                dynamic folder = found;
+            logService.LogError($"Error unregistering task: {taskName}", ex);
+            return OperationResult.Failed(ex.Message, ex);
+        });
 
-                object? foundTask = com.Keep((object)folder.GetTask(taskName));
-                if (foundTask is null)
-                {
-                    logService.LogError($"Task not found: {taskName}");
-                    return OperationResult.Failed($"Task not found: {taskName}");
-                }
-                dynamic task = foundTask;
+    public Task<bool> IsTaskRegisteredAsync(string taskName) =>
+        RunComAsync((com, found) =>
+        {
+            if (found is null) return false;
+            dynamic folder = found;
+            return com.Keep((object)folder.GetTask(taskName)) is not null;
+        }, ex =>
+        {
+            logService.Log(LogLevel.Debug, $"Task '{taskName}' not registered: {ex.Message}");
+            return false;
+        });
 
-                task.Run(null);
-                logService.LogInformation($"Started task: {taskName}");
-                return OperationResult.Succeeded();
-            }
-            catch (Exception ex)
+    public Task<OperationResult> RunScheduledTaskAsync(string taskName) =>
+        RunComAsync((com, found) =>
+        {
+            if (found is null)
             {
-                logService.LogError($"Error running task: {taskName}", ex);
-                return OperationResult.Failed(ex.Message, ex);
+                logService.LogError($"Winhance task folder not found when trying to run: {taskName}");
+                return OperationResult.Failed("Winhance task folder not found");
             }
-        }).ConfigureAwait(false);
-    }
+            dynamic folder = found;
+
+            object? foundTask = com.Keep((object)folder.GetTask(taskName));
+            if (foundTask is null)
+            {
+                logService.LogError($"Task not found: {taskName}");
+                return OperationResult.Failed($"Task not found: {taskName}");
+            }
+            dynamic task = foundTask;
+
+            task.Run(null);
+            logService.LogInformation($"Started task: {taskName}");
+            return OperationResult.Succeeded();
+        }, ex =>
+        {
+            logService.LogError($"Error running task: {taskName}", ex);
+            return OperationResult.Failed(ex.Message, ex);
+        });
 
     public async Task<OperationResult> RegisterSignInTaskAsync(string taskName, string command, string arguments)
     {
@@ -206,80 +195,65 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
         }).ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyList<WinhanceTaskInfo>> GetWinhanceTasksAsync()
-    {
-        return await Task.Run(() =>
+    public Task<IReadOnlyList<WinhanceTaskInfo>> GetWinhanceTasksAsync() =>
+        RunComAsync<IReadOnlyList<WinhanceTaskInfo>>((com, found) =>
         {
             var tasks = new List<WinhanceTaskInfo>();
-            using var com = new ComScope();
-            try
+            if (found is null) return tasks;
+            dynamic folder = found;
+
+            dynamic collection = com.Keep((object)folder.GetTasks(1));   // TASK_ENUM_HIDDEN
+            foreach (var item in collection)
             {
-                object? found = GetWinhanceFolder(com, Connect(com));
-                if (found is null) return (IReadOnlyList<WinhanceTaskInfo>)tasks;
-                dynamic folder = found;
-
-                dynamic collection = com.Keep((object)folder.GetTasks(1));   // TASK_ENUM_HIDDEN
-                foreach (var item in collection)
+                dynamic task = com.Keep((object)item);
+                try
                 {
-                    dynamic task = com.Keep((object)item);
-                    try
+                    dynamic definition = com.Keep((object)task.Definition);
+                    dynamic principal = com.Keep((object)definition.Principal);
+                    dynamic actions = com.Keep((object)definition.Actions);
+                    string command = "";
+                    string arguments = "";
+                    foreach (var actionItem in actions)
                     {
-                        dynamic definition = com.Keep((object)task.Definition);
-                        dynamic principal = com.Keep((object)definition.Principal);
-                        dynamic actions = com.Keep((object)definition.Actions);
-                        string command = "";
-                        string arguments = "";
-                        foreach (var actionItem in actions)
-                        {
-                            dynamic action = com.Keep((object)actionItem);
-                            if ((int)action.Type != 0) continue;   // TASK_ACTION_EXEC
-                            command = (string)action.Path;
-                            arguments = (string)(action.Arguments ?? "");
-                            break;
-                        }
+                        dynamic action = com.Keep((object)actionItem);
+                        if ((int)action.Type != 0) continue;   // TASK_ACTION_EXEC
+                        command = (string)action.Path;
+                        arguments = (string)(action.Arguments ?? "");
+                        break;
+                    }
 
-                        tasks.Add(new WinhanceTaskInfo(
-                            (string)task.Name, command, arguments, (string)(principal.UserId ?? ""), (bool)task.Enabled,
-                            ReadLastRun((DateTime)task.LastRunTime), (int)task.LastTaskResult));
-                    }
-                    catch (Exception ex)
-                    {
-                        logService.Log(LogLevel.Debug, $"Could not read a Winhance task: {ex.Message}");
-                    }
+                    tasks.Add(new WinhanceTaskInfo(
+                        (string)task.Name, command, arguments, (string)(principal.UserId ?? ""), (bool)task.Enabled,
+                        ReadLastRun((DateTime)task.LastRunTime), (int)task.LastTaskResult));
+                }
+                catch (Exception ex)
+                {
+                    logService.Log(LogLevel.Debug, $"Could not read a Winhance task: {ex.Message}");
                 }
             }
-            catch (Exception ex)
-            {
-                logService.Log(LogLevel.Warning, $"Failed to list Winhance tasks: {ex.Message}");
-            }
 
-            return (IReadOnlyList<WinhanceTaskInfo>)tasks;
-        }).ConfigureAwait(false);
-    }
-
-    public async Task<bool> IsSignInTaskRegisteredForAsync(string taskName, string? userSid)
-    {
-        return await Task.Run(() =>
+            return tasks;
+        }, ex =>
         {
-            using var com = new ComScope();
-            try
-            {
-                object? found = GetWinhanceFolder(com, Connect(com));
-                if (found is null) return false;
-                dynamic folder = found;
+            logService.Log(LogLevel.Warning, $"Failed to list Winhance tasks: {ex.Message}");
+            return [];
+        });
 
-                dynamic task = com.Keep((object)folder.GetTask(taskName));
-                dynamic definition = com.Keep((object)task.Definition);
-                dynamic principal = com.Keep((object)definition.Principal);
-                return IsAccount((string)principal.UserId, userSid ?? WindowsIdentity.GetCurrent().User?.Value);
-            }
-            catch (Exception ex)
-            {
-                logService.Log(LogLevel.Debug, $"Task '{taskName}' not registered for this user: {ex.Message}");
-                return false;
-            }
-        }).ConfigureAwait(false);
-    }
+    public Task<bool> IsSignInTaskRegisteredForAsync(string taskName, string? userSid) =>
+        RunComAsync((com, found) =>
+        {
+            if (found is null) return false;
+            dynamic folder = found;
+
+            dynamic task = com.Keep((object)folder.GetTask(taskName));
+            dynamic definition = com.Keep((object)task.Definition);
+            dynamic principal = com.Keep((object)definition.Principal);
+            return IsAccount((string)principal.UserId, userSid ?? WindowsIdentity.GetCurrent().User?.Value);
+        }, ex =>
+        {
+            logService.Log(LogLevel.Debug, $"Task '{taskName}' not registered for this user: {ex.Message}");
+            return false;
+        });
 
     // A task that never ran reports the COM zero date, 1899-12-30.
     internal static DateTime? ReadLastRun(DateTime value) => value.Year < 2000 ? null : value;
@@ -367,10 +341,11 @@ internal class ScheduledTaskService(ILogService logService, IFileSystemService f
         }
     }
 
-    private object? GetWinhanceFolder(ComScope com, dynamic taskService)
+    private object? GetWinhanceFolder(ComScope com)
     {
         try
         {
+            dynamic taskService = Connect(com);
             dynamic rootFolder = com.Keep((object)taskService.GetFolder("\\"));
             return com.Keep((object)rootFolder.GetFolder("Winhance"));
         }

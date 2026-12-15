@@ -28,9 +28,26 @@ internal class AppInstallationService(
     // every servicing path reports this rather than an install it cannot vouch for.
     private const string HandedOffMessage = "Enable started in a separate window; success can only be determined there";
 
-    public async Task<OperationResult<bool>> InstallAppAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null, bool shouldRemoveFromBloatScript = true)
+    private async Task<OperationResult<bool>> RunWithResultAsync(string cancelMessage, string errorPrefix, Func<Task<OperationResult<bool>>> work)
     {
         try
+        {
+            return await work().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            logService.Log(LogLevel.Info, cancelMessage);
+            return OperationResult<bool>.Cancelled("Operation was cancelled");
+        }
+        catch (Exception ex)
+        {
+            logService.LogError($"{errorPrefix}: {ex.Message}");
+            return OperationResult<bool>.Failed(ex.Message);
+        }
+    }
+
+    public Task<OperationResult<bool>> InstallAppAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null, bool shouldRemoveFromBloatScript = true) =>
+        RunWithResultAsync($"Installation of '{app?.Id}' was cancelled", $"Failed to install app '{app?.Id}'", async () =>
         {
             if (shouldRemoveFromBloatScript)
             {
@@ -39,32 +56,20 @@ internal class AppInstallationService(
                 backgroundTaskService.RemoveKeptApp(app.Id);
             }
             return await InstallSingleAppAsync(app, progress).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            logService.Log(LogLevel.Info, $"Installation of '{app?.Id}' was cancelled");
-            return OperationResult<bool>.Cancelled("Operation was cancelled");
-        }
-        catch (Exception ex)
-        {
-            logService.LogError($"Failed to install app '{app?.Id}': {ex.Message}");
-            return OperationResult<bool>.Failed(ex.Message);
-        }
-    }
+        });
 
-    // Skips the package-id gate InstallSingleAppCoreAsync applies, so a Chocolatey-only app reaches Chocolatey.
-    public async Task<OperationResult<bool>> InstallOnNewPcAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null)
+    // Skips the package-id gate InstallSingleAppAsync applies, so a Chocolatey-only app reaches Chocolatey.
+    public Task<OperationResult<bool>> InstallOnNewPcAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null)
     {
         if (WinhancePackageIdentity.IsSelf(app))
         {
             logService.Log(LogLevel.Info, $"Skipping self-installation of '{app.Id}' during new-PC app installation");
-            return OperationResult<bool>.Succeeded(true);
+            return Task.FromResult(OperationResult<bool>.Succeeded(true));
         }
 
-        var cancellationToken = taskProgressService.GetCurrentCancellationToken();
-
-        try
+        return RunWithResultAsync($"Installation of '{app.Id}' was cancelled", $"Failed to install app '{app.Id}'", async () =>
         {
+            var cancellationToken = taskProgressService.GetCurrentCancellationToken();
             cancellationToken.ThrowIfCancellationRequested();
 
             OperationResult<bool> result;
@@ -92,24 +97,13 @@ internal class AppInstallationService(
                 changeHistory.LogAppChange(app.Name, AppChangeKind.Installed);
             }
             return result;
-        }
-        catch (OperationCanceledException)
-        {
-            logService.Log(LogLevel.Info, $"Installation of '{app.Id}' was cancelled");
-            return OperationResult<bool>.Cancelled("Operation was cancelled");
-        }
-        catch (Exception ex)
-        {
-            logService.LogError($"Failed to install app '{app.Id}': {ex.Message}");
-            return OperationResult<bool>.Failed(ex.Message);
-        }
+        });
     }
 
-    public async Task<OperationResult<bool>> EnableServicingBatchAsync(
+    public Task<OperationResult<bool>> EnableServicingBatchAsync(
         IReadOnlyList<ItemDefinition> apps,
-        IProgress<TaskProgressDetail>? progress = null)
-    {
-        try
+        IProgress<TaskProgressDetail>? progress = null) =>
+        RunWithResultAsync("Enabling was cancelled", "Failed to enable", async () =>
         {
             var batch = apps?
                 .Where(a => !string.IsNullOrEmpty(a.CapabilityName) || !string.IsNullOrEmpty(a.OptionalFeatureName))
@@ -153,82 +147,35 @@ internal class AppInstallationService(
                 return OperationResult<bool>.Failed("Failed to launch PowerShell");
 
             foreach (var app in batch)
-            {
                 changeHistory.LogAppChange(app.Name, AppChangeKind.EnableStarted);
-            }
 
             return OperationResult<bool>.DeferredSuccess(true, HandedOffMessage);
-        }
-        catch (OperationCanceledException)
-        {
-            logService.Log(LogLevel.Info, "Enabling was cancelled");
-            return OperationResult<bool>.Cancelled("Operation was cancelled");
-        }
-        catch (Exception ex)
-        {
-            logService.LogError($"Failed to enable: {ex.Message}");
-            return OperationResult<bool>.Failed(ex.Message);
-        }
-    }
+        });
 
     private async Task<OperationResult<bool>> InstallSingleAppAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null)
     {
-        var result = await InstallSingleAppCoreAsync(app, progress).ConfigureAwait(false);
-        if (result.Success)
-        {
-            changeHistory.LogAppChange(app.Name, AppChangeKind.Installed);
-        }
-        return result;
-    }
-
-    private async Task<OperationResult<bool>> InstallSingleAppCoreAsync(ItemDefinition app, IProgress<TaskProgressDetail>? progress = null)
-    {
         var cancellationToken = taskProgressService.GetCurrentCancellationToken();
+        cancellationToken.ThrowIfCancellationRequested();
 
-        try
+        if ((app?.WinGetPackageId != null && app.WinGetPackageId.Length > 0) ||
+            !string.IsNullOrEmpty(app?.MsStoreId) ||
+            !string.IsNullOrEmpty(app?.ChocoPackageId) ||
+            app?.ExternalApp?.RequiresDirectDownload == true ||
+            app?.ExternalApp?.DownloadUrl != null)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            var result = app.AppxPackageName?.Length > 0
+                ? await windowsAppsService.InstallAppAsync(app, progress).ConfigureAwait(false)
+                : await externalAppsService.InstallAppAsync(app, progress).ConfigureAwait(false);
 
-            if ((app?.WinGetPackageId != null && app.WinGetPackageId.Length > 0) ||
-                !string.IsNullOrEmpty(app?.MsStoreId) ||
-                !string.IsNullOrEmpty(app?.ChocoPackageId) ||
-                app?.ExternalApp?.RequiresDirectDownload == true ||
-                app?.ExternalApp?.DownloadUrl != null)
+            if (result.Success)
             {
-                bool isWindowsStoreApp = app.AppxPackageName?.Length > 0;
-
-                if (isWindowsStoreApp)
-                {
-                    var result = await windowsAppsService.InstallAppAsync(app, progress).ConfigureAwait(false);
-                    if (result.Success)
-                    {
-                        logService.Log(LogLevel.Success, $"Successfully installed app '{app.Id}'");
-                    }
-                    return result;
-                }
-                else
-                {
-                    var result = await externalAppsService.InstallAppAsync(app, progress).ConfigureAwait(false);
-                    if (result.Success)
-                    {
-                        logService.Log(LogLevel.Success, $"Successfully installed app '{app.Id}'");
-                    }
-                    return result;
-                }
+                logService.Log(LogLevel.Success, $"Successfully installed app '{app.Id}'");
+                changeHistory.LogAppChange(app.Name, AppChangeKind.Installed);
             }
+            return result;
+        }
 
-            return OperationResult<bool>.Failed($"App '{app?.Id}' not supported for installation");
-        }
-        catch (OperationCanceledException)
-        {
-            logService.Log(LogLevel.Info, $"Installation of '{app?.Id}' was cancelled");
-            return OperationResult<bool>.Cancelled("Operation was cancelled");
-        }
-        catch (Exception ex)
-        {
-            logService.LogError($"Failed to install app '{app?.Id}': {ex.Message}");
-            return OperationResult<bool>.Failed(ex.Message);
-        }
+        return OperationResult<bool>.Failed($"App '{app?.Id}' not supported for installation");
     }
 
     private async Task CleanupDedicatedRemovalArtifactsAsync(ItemDefinition app)

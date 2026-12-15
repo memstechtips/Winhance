@@ -263,14 +263,6 @@ public class TaskProgressServiceTests
     }
 
     [Fact]
-    public void ConsumeSkipNextRequest_WhenNotRequested_ReturnsFalse()
-    {
-        _sut.StartTask("Test");
-
-        _sut.ConsumeSkipNextRequest().Should().BeFalse();
-    }
-
-    [Fact]
     public void UpdateDetailedProgress_WhenNoTaskRunning_DoesNothing()
     {
         var detail = new TaskProgressDetail { Progress = 50, StatusText = "Status" };

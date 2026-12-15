@@ -44,19 +44,9 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
         _wmiApi = wmiApi;
 
         var currentSid = WindowsIdentity.GetCurrent().User?.Value;
-        string? detectedSid = null;
-
-        detectedSid = TryGetSidFromExplorerToken();
-
-        if (detectedSid == null)
-        {
-            detectedSid = TryGetSidFromWmi();
-        }
-
-        if (detectedSid == null)
-        {
-            detectedSid = TryGetSidFromWtsSession();
-        }
+        var detectedSid = TryGetSidFromExplorerToken()
+            ?? TryGetSidFromWmi()
+            ?? TryGetSidFromWtsSession();
 
         if (detectedSid != null && !string.Equals(detectedSid, currentSid, StringComparison.OrdinalIgnoreCase))
         {

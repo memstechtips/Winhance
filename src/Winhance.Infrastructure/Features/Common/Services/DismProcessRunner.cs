@@ -75,7 +75,7 @@ internal class DismProcessRunner : IDismProcessRunner
         return (result.ExitCode, combinedOutput);
     }
 
-    public async Task<bool> CheckDiskSpaceAsync(string path, long requiredBytes, string operationName)
+    public Task<bool> CheckDiskSpaceAsync(string path, long requiredBytes, string operationName)
     {
         try
         {
@@ -105,16 +105,12 @@ internal class DismProcessRunner : IDismProcessRunner
                 );
             }
 
-            return true;
+            return Task.FromResult(true);
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             _logService.LogWarning($"Could not check disk space: {ex.Message}");
-            return true;
+            return Task.FromResult(true);
         }
     }
 }

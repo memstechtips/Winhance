@@ -7,25 +7,42 @@ namespace Winhance.Infrastructure.Features.Common.Services;
 
 internal class ProcessExecutor : IProcessExecutor
 {
+    private static Process StartRedirected(string fileName, string arguments)
+    {
+        var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = fileName,
+                Arguments = arguments,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            }
+        };
+        process.Start();
+        return process;
+    }
+
+    private static Task ReadLinesAsync(StreamReader reader, StringBuilder buffer, Action<string>? onLine) =>
+        Task.Run(async () =>
+        {
+            while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
+            {
+                buffer.AppendLine(line);
+                onLine?.Invoke(line);
+            }
+        }, CancellationToken.None);
+
     public async Task<ProcessExecutionResult> ExecuteAsync(
         string fileName,
         string arguments,
         CancellationToken ct = default)
     {
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
-        {
-            FileName = fileName,
-            Arguments = arguments,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-
-        process.Start();
+        using var process = StartRedirected(fileName, arguments);
 
         // Read stdout and stderr concurrently to avoid deadlocks
         var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
@@ -52,45 +69,16 @@ internal class ProcessExecutor : IProcessExecutor
         var stdout = new StringBuilder();
         var stderr = new StringBuilder();
 
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
-        {
-            FileName = fileName,
-            Arguments = arguments,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-
-        process.Start();
+        using var process = StartRedirected(fileName, arguments);
 
         using var registration = ct.Register(() =>
         {
             try { process.Kill(entireProcessTree: true); } catch { }
         });
 
-        var readOutput = Task.Run(async () =>
-        {
-            while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
-            {
-                stdout.AppendLine(line);
-                onOutputLine?.Invoke(line);
-            }
-        }, CancellationToken.None);
-
-        var readError = Task.Run(async () =>
-        {
-            while (await process.StandardError.ReadLineAsync().ConfigureAwait(false) is { } line)
-            {
-                stderr.AppendLine(line);
-                onErrorLine?.Invoke(line);
-            }
-        }, CancellationToken.None);
-
-        await Task.WhenAll(readOutput, readError).ConfigureAwait(false);
+        await Task.WhenAll(
+            ReadLinesAsync(process.StandardOutput, stdout, onOutputLine),
+            ReadLinesAsync(process.StandardError, stderr, onErrorLine)).ConfigureAwait(false);
         // Both streams at EOF means the process is gone (the kill registration guarantees that on
         // cancellation). Waiting with the token would throw and lose the exit code and the output
         // collected so far; callers observe their own token to classify a kill as cancellation.
@@ -110,7 +98,7 @@ internal class ProcessExecutor : IProcessExecutor
         bool waitForExit = false,
         CancellationToken ct = default)
     {
-        var process = Process.Start(new ProcessStartInfo
+        using var process = Process.Start(new ProcessStartInfo
         {
             FileName = fileName,
             Arguments = arguments ?? string.Empty,
@@ -120,22 +108,10 @@ internal class ProcessExecutor : IProcessExecutor
         if (process == null)
             return null;
 
-        if (waitForExit)
-        {
-            try
-            {
-                await process.WaitForExitAsync(ct).ConfigureAwait(false);
-                return process.ExitCode;
-            }
-            finally
-            {
-                process.Dispose();
-            }
-        }
+        if (!waitForExit)
+            return 0;
 
-        // Fire-and-forget: dispose immediately to release the native handle.
-        // The child process continues running independently.
-        process.Dispose();
-        return 0;
+        await process.WaitForExitAsync(ct).ConfigureAwait(false);
+        return process.ExitCode;
     }
 }

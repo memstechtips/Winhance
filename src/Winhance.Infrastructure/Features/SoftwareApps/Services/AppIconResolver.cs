@@ -247,10 +247,7 @@ internal class AppIconResolver : IAppIconResolver
             if (bytes is null || bytes.Length == 0) continue;
 
             using var ms = new MemoryStream(bytes);
-            // Repo bytes are already validated as a decodable image by
-            // RepoIconSource, so a trim failure can safely fall back to raw.
-            await WriteStreamToCacheAsync(ms, cachePath, applyThemeAdaptation, ct,
-                allowRawFallback: true).ConfigureAwait(false);
+            await WriteStreamToCacheAsync(ms, cachePath, applyThemeAdaptation, ct).ConfigureAwait(false);
             PruneOldVersions(def.Id, Path.GetFileName(cachePath));
             def.IconPath = cachePath;
             return true;
@@ -276,8 +273,7 @@ internal class AppIconResolver : IAppIconResolver
     }
 
     private async Task WriteStreamToCacheAsync(
-        Stream source, string cachePath, bool applyThemeAdaptation, CancellationToken ct,
-        bool allowRawFallback = true)
+        Stream source, string cachePath, bool applyThemeAdaptation, CancellationToken ct)
     {
         var sourceBytes = await ReadAllBytesAsync(source, ct).ConfigureAwait(false);
 
@@ -285,14 +281,6 @@ internal class AppIconResolver : IAppIconResolver
         // App vendor logos keep whatever framing the vendor shipped; only the
         // basic transparent-border trim runs for them.
         var trimmed = await TryTrimTransparentBordersAsync(sourceBytes, applyThemeAdaptation, ct).ConfigureAwait(false);
-
-        // Untrusted sources (allowRawFallback == false) must decode as an image before
-        // we cache them. TryTrimTransparentBordersAsync returns null on any decode failure, so
-        // a null here means the bytes aren't a usable image. Reject rather than write arbitrary
-        // bytes to %ProgramData%; the caller logs and falls through to the next source / placeholder.
-        if (trimmed is null && !allowRawFallback)
-            throw new InvalidOperationException("Source bytes did not decode as an image; refusing to cache.");
-
         var primaryBytes = trimmed ?? sourceBytes;
 
         await WriteBytesAtomicAsync(cachePath, primaryBytes, ct).ConfigureAwait(false);

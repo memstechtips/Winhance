@@ -260,9 +260,6 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
 
                 for (int i = 0; i < installApps.Count; i++)
                 {
-                    if (_progressService.ConsumeSkipNextRequest())
-                        continue;
-
                     var app = installApps[i];
                     current = app.Name;
                     var nextName = i + 1 < installApps.Count ? installApps[i + 1].Name : null;

@@ -158,11 +158,7 @@ internal class ExternalAppsService(
                         failedStoreId = pkgId;
                     logService.LogWarning($"Install failed for '{item.Name}' via {src}/{pkgId}: {lastResult.FailureReason}");
                 }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logService.LogError($"Exception installing '{item.Name}' via {src}/{pkgId}: {ex.Message}");
                     lastResult = PackageInstallResult.Failed(InstallFailureReason.Other, ex.Message);
@@ -196,11 +192,7 @@ internal class ExternalAppsService(
                         logService.LogError("Failed to install Chocolatey, cannot proceed with Chocolatey install");
                     }
                 }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logService.LogWarning($"Chocolatey install failed for '{item.Name}': {ex.Message}");
                 }
@@ -218,11 +210,7 @@ internal class ExternalAppsService(
 
                     logService.LogWarning($"Direct download fallback failed for '{item.Name}'");
                 }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logService.LogWarning($"Direct download fallback failed for '{item.Name}': {ex.Message}");
                 }

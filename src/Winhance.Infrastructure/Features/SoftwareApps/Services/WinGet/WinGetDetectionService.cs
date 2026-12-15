@@ -372,11 +372,7 @@ internal class WinGetDetectionService : IWinGetDetectionService
                 _logService?.LogInformation($"WinGet CLI (export): Found {installedPackageIds.Count} installed packages");
                 break;
             }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logService?.LogError($"Error getting installed packages via winget export (attempt {attempt}/{maxRetries}): {ex.Message}");
                 if (attempt < maxRetries)

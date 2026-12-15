@@ -40,11 +40,7 @@ internal static class StoreUpdatePolicyRecovery
 
             logService?.LogWarning("Update policy state could not be determined at install-failure check");
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logService?.LogError($"Failed to check update policy state: {ex.Message}");
         }
@@ -95,11 +91,7 @@ internal static class StoreUpdatePolicyRecovery
             logService?.LogInformation($"Update policy changed to Paused. Retrying installation for '{appName}'...");
             return await retryInstallAsync().ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logService?.LogError($"Failed to change update policy or retry install for '{appName}': {ex.Message}");
             return null;
