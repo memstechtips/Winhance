@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon виконує вхід під обліковим записом, який не є адміністратором",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Ім'я облікового запису, яке Windows не прийме",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Два облікові записи мають однакове ім'я",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "На цьому носії немає вибраної мови встановлення",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Програми Microsoft Store не можуть встановитися, якщо Store видалено або Windows Update вимкнено",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Пошук останнього оновлення для цього носія...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) новіше за цей носій. Налаштування Windows установить його під час першого входу, тож комп'ютер буде оновлено з самого початку.",

@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon se přihlašuje pod účtem, který není administrátor",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Název účtu, který Windows nepřijme",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Dva účty mají stejný název",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Jazyk instalace není na tomto médiu k dispozici",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Aplikace z Microsoft Store nelze nainstalovat, pokud je Store odebrán nebo je zakázán Windows Update",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Hledání nejnovější aktualizace pro toto médium...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) je novější než toto médium. Instalace Windows ji nainstaluje při prvním přihlášení, takže je počítač aktuální od začátku.",

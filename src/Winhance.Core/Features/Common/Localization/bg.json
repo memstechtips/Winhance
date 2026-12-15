@@ -2083,6 +2083,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon влиза като акаунт, който не е администраторски",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Име на акаунт, което Windows не приема",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Два акаунта споделят едно и също име",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Езикът на инсталиране не е наличен на този носител",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Приложенията от Microsoft Store не могат да се инсталират, когато Store е премахнат или Windows Update е деактивиран",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Търся последната актуализация за този медиен файл...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) е по-нов от този носител. Инсталационната програма на Windows го инсталира при първото влизане, така че компютърът е актуален от самото начало.",

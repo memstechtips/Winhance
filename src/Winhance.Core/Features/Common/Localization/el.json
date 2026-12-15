@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "Το AutoLogon συνδέεται με λογαριασμό που δεν είναι διαχειριστής",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Ένα όνομα λογαριασμού που τα Windows δεν θα δεχτούν",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Δύο λογαριασμοί έχουν το ίδιο όνομα",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Η γλώσσα εγκατάστασης δεν είναι διαθέσιμη σε αυτό το μέσο",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Οι εφαρμογές του Microsoft Store δεν μπορούν να εγκατασταθούν όταν το Store έχει αφαιρεθεί ή το Windows Update είναι απενεργοποιημένο",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Αναζήτηση της τελευταίας ενημέρωσης για αυτό το μέσο...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "Η ενημέρωση {0} ({1}, {2}) είναι νεότερη από αυτό το μέσο. Η Εγκατάσταση των Windows την εγκαθιστά στην πρώτη σύνδεση, έτσι ο υπολογιστής είναι ενημερωμένος από την αρχή.",

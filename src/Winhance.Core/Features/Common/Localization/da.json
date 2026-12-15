@@ -2083,6 +2083,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon logger på med en konto, der ikke er administrator",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Et kontonavn, som Windows ikke vil acceptere",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "To konti har samme navn",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Installationssproget findes ikke på dette medie",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Microsoft Store-apps kan ikke installeres, når Store er fjernet eller Windows Update er deaktiveret",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Søger efter den nyeste opdatering til dette medie...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) er nyere end dette medie. Windows Installation installerer den ved første logon, så pc'en er opdateret fra starten.",

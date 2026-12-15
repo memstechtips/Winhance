@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon meld aan met 'n rekening wat nie 'n administrateur is nie",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "'n Rekeningnaam wat Windows nie sal aanvaar nie",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Twee rekeninge deel dieselfde naam",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Die opstelstaal is nie op hierdie medium beskikbaar nie",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Microsoft Store-programme kan nie installeer as Store verwyder of Windows Update gedeaktiveer is nie",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Soek tans die nuutste opdatering vir hierdie media...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) is nuwer as hierdie media. Windows-opstelling installeer dit met die eerste aanmelding, sodat die rekenaar van die begin af op datum is.",

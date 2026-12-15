@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon meldt zich aan met een account dat geen administrator is",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Een accountnaam die Windows niet accepteert",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Twee accounts hebben dezelfde naam",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "De installatietaal is niet beschikbaar op dit medium",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Microsoft Store-apps kunnen niet worden geïnstalleerd als Store is verwijderd of Windows Update is uitgeschakeld",
   "WIMUtil_Card_AddUpdate_Description_Looking": "De nieuwste update voor deze media opzoeken...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) is nieuwer dan deze media. Windows Setup installeert hem bij de eerste aanmelding, zodat de pc vanaf het begin up-to-date is.",

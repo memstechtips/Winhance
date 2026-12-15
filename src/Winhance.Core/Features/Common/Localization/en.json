@@ -2083,6 +2083,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon signs in as an account that is not an administrator",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "An account name Windows will not accept",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Two accounts share the same name",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Setup language is unavailable on this media",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Microsoft Store apps cannot install when Store is removed or Windows Update is disabled",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Looking up the latest update for this media...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) is newer than this media. Windows Setup installs it at the first sign-in, so the PC is up to date from the start.",

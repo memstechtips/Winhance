@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogonが管理者ではないアカウントとしてサインインします",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Windowsが受け付けないアカウント名です",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "2つのアカウントが同じ名前を持っています",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "このメディアにセットアップ言語がありません",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Microsoft Store が削除されているか Windows Update が無効な場合、Store アプリはインストールできません",
   "WIMUtil_Card_AddUpdate_Description_Looking": "このメディア向けの最新の更新プログラムを検索しています...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0}（{1}、{2}）はこのメディアより新しい更新プログラムです。Windows セットアップが初回サインイン時にインストールするため、PC は最初から最新の状態になります。",

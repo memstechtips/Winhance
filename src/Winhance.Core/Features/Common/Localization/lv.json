@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon pierakstās ar kontu, kas nav administrators",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Konta vārds, kuru Windows nepieņem",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Diviem kontiem ir vienāds vārds",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Šajā datu nesējā nav pieejama instalēšanas valoda",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Microsoft Store lietotnes nevar instalēt, ja Store ir noņemts vai Windows Update ir atspējots",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Meklē jaunāko atjauninājumu šim datu nesējam...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) ir jaunāks par šo datu nesēju. Windows iestatīšana to instalē pirmajā pierakstīšanās reizē, tāpēc dators ir atjaunināts jau no paša sākuma.",

@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon prisijungia paskyra, kuri nėra administratorius",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Paskyros vardas, kurio Windows nepriima",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Dvi paskyros turi tą patį vardą",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Šioje laikmenoje nėra pasirinktos diegimo kalbos",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Microsoft Store programų negalima įdiegti, kai Store pašalinta arba Windows Update išjungtas",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Ieškoma naujausio šios laikmenos naujinimo...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) yra naujesnis už šią laikmeną. „Windows“ sąranka jį įdiegia per pirmąjį prisijungimą, todėl kompiuteris atnaujintas nuo pat pradžių.",

@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon 使用的帳戶不是系統管理員",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Windows 不會接受的帳戶名稱",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "兩個帳戶的名稱相同",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "此媒體上沒有所選的安裝語言",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "移除 Microsoft Store 或停用 Windows Update 時，無法安裝 Microsoft Store 應用程式",
   "WIMUtil_Card_AddUpdate_Description_Looking": "正在尋找適用於此媒體的最新更新...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0}（{1}、{2}）比此媒體更新。Windows 安裝程式會在第一次登入時安裝它，因此電腦從一開始就是最新的。",

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 
@@ -52,8 +53,7 @@ internal static class TerminalLineRenderer
             return MetadataBrush;
         if (trimmed == "---")
             return SeparatorBrush;
-        if (line.Contains("error", StringComparison.OrdinalIgnoreCase)
-            || line.Contains("failed", StringComparison.OrdinalIgnoreCase))
+        if (TerminalLineClassifier.IsErrorLine(trimmed))
             return ErrorBrush;
         if (line.Contains("warning", StringComparison.OrdinalIgnoreCase))
             return WarningBrush;
@@ -130,4 +130,11 @@ internal static class TerminalLineRenderer
         }
         return false;
     }
+}
+
+internal static class TerminalLineClassifier
+{
+    // DISM lists feature names such as IIS-HttpErrors even on a successful query.
+    internal static bool IsErrorLine(string text) =>
+        Regex.IsMatch(text, @"\b(errors?|failed)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 }

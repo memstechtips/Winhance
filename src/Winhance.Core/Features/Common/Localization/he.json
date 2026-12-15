@@ -2083,6 +2083,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon מתחבר עם חשבון שאינו מנהל",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "שם חשבון ש-Windows לא יקבל",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "שני חשבונות חולקים את אותו שם",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "שפת ההתקנה אינה זמינה במדיה זו",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "לא ניתן להתקין אפליקציות Microsoft Store כאשר החנות הוסרה או Windows Update מושבת",
   "WIMUtil_Card_AddUpdate_Description_Looking": "מחפש את העדכון האחרון עבור המדיה הזו...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) חדש יותר מהמדיה הזו. התקנת Windows מתקינה אותו בכניסה הראשונה, כך שהמחשב מעודכן מההתחלה.",

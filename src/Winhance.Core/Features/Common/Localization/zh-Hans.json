@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon 使用的账户不是管理员",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Windows 不会接受的账户名",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "两个账户的名称相同",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "此介质上没有所选的安装语言",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "移除 Microsoft Store 或禁用 Windows 更新时，无法安装 Microsoft Store 应用",
   "WIMUtil_Card_AddUpdate_Description_Looking": "正在查找适用于此介质的最新更新...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0}（{1}，{2}）比此介质更新。Windows 安装程序会在首次登录时安装它，因此电脑从一开始就是最新的。",

@@ -39,6 +39,38 @@ public class AnswerFileValidatorTests
         return new AnswerFileValidator(_files.Object, _powerShell.Object).ValidateAsync(XmlPath);
     }
 
+    [Theory]
+    [InlineData("en-US", "en-us", 0)]
+    [InlineData("de-DE", "en-US", 0)]
+    [InlineData("en-ZA", "en-US", 1)]
+    [InlineData("en-US", "en-ZA", 1)]
+    [InlineData("en-ZA", "en-ZA", 1)]
+    public async Task ValidateAsync_SetupLanguages_ChecksBothAgainstMediaButAllowsSouthAfricanRegion(
+        string setup, string ui, int count)
+    {
+        const string path = @"C:\work\sources\lang.ini";
+        _files.Setup(f => f.FileExists(path)).Returns(true);
+        _files.Setup(f => f.ReadAllTextAsync(path, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("[Available UI Languages]\r\nen-us = 3\r\nde-de = 3\r\n");
+        var winPe = Component("Microsoft-Windows-International-Core-WinPE", "amd64",
+            $"<SetupUILanguage><UILanguage>{setup}</UILanguage></SetupUILanguage><UILanguage>{ui}</UILanguage>" +
+            "<InputLocale>en-ZA</InputLocale><UserLocale>en-ZA</UserLocale><SystemLocale>en-ZA</SystemLocale>");
+        var installed = Component("Microsoft-Windows-International-Core", "amd64",
+            "<InputLocale>1C09:00000409</InputLocale><UserLocale>en-ZA</UserLocale>");
+
+        var report = await ValidateAsync(RootOpen + $"<settings pass=\"windowsPE\">{winPe}</settings>" +
+            $"<settings pass=\"oobeSystem\">{installed}</settings></unattend>");
+
+        report.Findings.Should().HaveCount(count);
+        foreach (var finding in report.Findings)
+        {
+            finding.Rule.Should().Be(AnswerFileRule.SetupLanguageUnavailable);
+            finding.Severity.Should().Be(AnswerFileSeverity.Warning);
+            finding.Location.Should().Contain("en-ZA");
+            finding.Detail.Should().Contain("en-US").And.Contain("de-DE");
+        }
+    }
+
     private static string Escape(string text) =>
         text.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal);
 

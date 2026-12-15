@@ -2083,6 +2083,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon이 관리자가 아닌 계정으로 로그인합니다",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Windows에서 허용하지 않는 계정 이름입니다",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "두 계정의 이름이 같습니다",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "이 미디어에서 설치 언어를 사용할 수 없습니다",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Store가 제거되었거나 Windows Update가 비활성화된 경우 Microsoft Store 앱을 설치할 수 없습니다",
   "WIMUtil_Card_AddUpdate_Description_Looking": "이 미디어에 맞는 최신 업데이트를 찾는 중...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0}({1}, {2})은(는) 이 미디어보다 최신입니다. Windows 설치 프로그램이 첫 로그인 때 설치하므로 PC가 처음부터 최신 상태가 됩니다.",

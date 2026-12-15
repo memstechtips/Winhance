@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon выполняет вход под учётной записью, не являющейся администратором",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Имя учётной записи, которое Windows не примет",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Две учётные записи имеют одинаковое имя",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "На этом носителе нет выбранного языка установки",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Приложения Microsoft Store нельзя установить, если Store удален или Центр обновления Windows отключен",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Поиск последнего обновления для этого носителя...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) новее, чем этот носитель. Установка Windows установит его при первом входе, поэтому компьютер будет обновлён с самого начала.",

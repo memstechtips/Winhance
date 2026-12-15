@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon loguje się na konto, które nie jest administratorem",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Nazwa konta, której Windows nie akceptuje",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Dwa konta mają tę samą nazwę",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Język instalatora nie jest dostępny na tym nośniku",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Aplikacje z Microsoft Store nie mogą zostać zainstalowane, gdy Store jest usunięty lub Windows Update jest wyłączony",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Wyszukiwanie najnowszej aktualizacji dla tego nośnika...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) jest nowsza niż ten nośnik. Instalator systemu Windows zainstaluje ją przy pierwszym logowaniu, więc komputer jest aktualny od samego początku.",

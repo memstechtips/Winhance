@@ -1934,6 +1934,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "يسجّل AutoLogon الدخول بحساب ليس مسؤولاً",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "اسم حساب لن يقبله Windows",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "حسابان يتشاركان نفس الاسم",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "لغة الإعداد غير متوفرة على وسيط التثبيت هذا",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "لا يمكن تثبيت تطبيقات Microsoft Store عند إزالة المتجر أو تعطيل Windows Update",
   "WIMUtil_Card_AddUpdate_Description_Looking": "جارٍ البحث عن أحدث تحديث لهذا الوسيط...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}، {2}) أحدث من هذا الوسيط. يثبّته برنامج إعداد Windows عند أول تسجيل دخول، فيكون الكمبيوتر محدّثًا منذ البداية.",

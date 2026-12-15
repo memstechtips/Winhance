@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon accede con un account che non è amministratore",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Un nome account che Windows non accetterà",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Due account hanno lo stesso nome",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "La lingua di installazione non è disponibile su questo supporto",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Le app di Microsoft Store non possono essere installate se lo Store è rimosso o Windows Update è disabilitato",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Ricerca dell'ultimo aggiornamento per questo supporto...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) è più recente di questo supporto. Il programma di installazione di Windows lo installa al primo accesso, così il PC è aggiornato fin dall'inizio.",

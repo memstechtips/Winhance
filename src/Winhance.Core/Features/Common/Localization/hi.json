@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon ऐसे खाते के रूप में साइन इन करता है जो व्यवस्थापक नहीं है",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "एक खाता नाम जिसे Windows स्वीकार नहीं करेगा",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "दो खातों का नाम एक ही है",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "इस मीडिया पर सेटअप की भाषा उपलब्ध नहीं है",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Microsoft Store हटाए जाने या Windows Update अक्षम होने पर Microsoft Store ऐप इंस्टॉल नहीं हो सकते",
   "WIMUtil_Card_AddUpdate_Description_Looking": "इस मीडिया के लिए नवीनतम अपडेट खोजा जा रहा है...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) इस मीडिया से नया है। Windows सेटअप इसे पहली साइन-इन पर इंस्टॉल करता है, इसलिए पीसी शुरुआत से ही अप टू डेट रहता है।",

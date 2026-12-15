@@ -2083,6 +2083,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon با حسابی وارد می‌شود که مدیر نیست",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "نام حسابی که Windows آن را نمی‌پذیرد",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "دو حساب نام یکسانی دارند",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "زبان نصب در این رسانه موجود نیست",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "وقتی Microsoft Store حذف یا Windows Update غیرفعال باشد، برنامه‌های Store قابل نصب نیستند",
   "WIMUtil_Card_AddUpdate_Description_Looking": "در حال جست‌وجوی آخرین به‌روزرسانی برای این رسانه...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}، {2}) از این رسانه جدیدتر است. برنامه نصب ویندوز آن را هنگام اولین ورود نصب می‌کند، پس رایانه از همان ابتدا به‌روز است.",

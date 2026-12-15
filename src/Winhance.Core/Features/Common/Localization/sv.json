@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon loggar in som ett konto som inte är administratör",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Ett kontonamn som Windows inte accepterar",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Två konton har samma namn",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Installationsspråket saknas på det här mediet",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Microsoft Store-appar kan inte installeras när Store är borttagen eller Windows Update är inaktiverad",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Söker efter den senaste uppdateringen för det här mediet...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) är nyare än det här mediet. Windows Setup installerar den vid första inloggningen, så datorn är uppdaterad från start.",

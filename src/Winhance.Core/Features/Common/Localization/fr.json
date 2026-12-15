@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon se connecte avec un compte qui n'est pas administrateur",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Un nom de compte que Windows n'acceptera pas",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Deux comptes portent le même nom",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "La langue d’installation est absente de ce support",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Les applications du Microsoft Store ne peuvent pas s'installer si le Store est supprimé ou Windows Update désactivé",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Recherche de la dernière mise à jour pour ce média...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) est plus récente que ce média. L'installation de Windows l'installe à la première ouverture de session, le PC est donc à jour dès le départ.",

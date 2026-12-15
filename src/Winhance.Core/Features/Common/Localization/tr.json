@@ -2083,6 +2083,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "AutoLogon, yönetici olmayan bir hesapla oturum açıyor",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Windows'un kabul etmeyeceği bir hesap adı",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "İki hesap aynı adı paylaşıyor",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "Kurulum dili bu medyada mevcut değil",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "Store kaldırıldığında veya Windows Update devre dışı bırakıldığında Microsoft Store uygulamaları yüklenemez",
   "WIMUtil_Card_AddUpdate_Description_Looking": "Bu ortam için en son güncelleme aranıyor...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "{0} ({1}, {2}) bu ortamdan daha yeni. Windows Kurulumu bunu ilk oturum açmada yükler, böylece bilgisayar en baştan güncel olur.",

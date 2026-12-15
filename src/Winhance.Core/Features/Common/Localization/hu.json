@@ -2036,6 +2036,7 @@
   "WIMUtil_AnswerFile_Rule_AutoLogonNotAdministrator": "Az AutoLogon egy nem rendszergazda fiókkal jelentkezik be",
   "WIMUtil_AnswerFile_Rule_AccountNameInvalid": "Egy fióknév, amelyet a Windows nem fogad el",
   "WIMUtil_AnswerFile_Rule_DuplicateAccountName": "Két fióknak ugyanaz a neve",
+  "WIMUtil_AnswerFile_Rule_SetupLanguageUnavailable": "A telepítés nyelve nem érhető el ezen az adathordozón",
   "WIMUtil_AnswerFile_Rule_StoreAppsBlockedByConfig": "A Microsoft Store-alkalmazások nem telepíthetők, ha a Store el van távolítva vagy a Windows Update le van tiltva",
   "WIMUtil_Card_AddUpdate_Description_Looking": "A legújabb frissítés keresése ehhez a médiához...",
   "WIMUtil_Card_AddUpdate_Description_Offer": "A(z) {0} ({1}, {2}) újabb, mint ez a média. A Windows telepítője az első bejelentkezéskor telepíti, így a gép az elejétől fogva naprakész.",

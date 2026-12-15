@@ -147,6 +147,7 @@ internal sealed class AnswerFileValidator(IFileSystemService files, IPowerShellR
         var carriedPaths = CarriedFiles(root).Concat(staged).Select(f => (string?)f.Attribute("path") ?? string.Empty).ToList();
         CheckSettings(root, findings, scripts, carriedPaths);
         CheckProductKeys(root, findings);
+        await CheckSetupLanguageAsync(root, xmlPath, findings, cancellationToken).ConfigureAwait(false);
         CheckExtensions(root, findings, scripts);
         foreach (var entry in staged)
         {
@@ -191,6 +192,43 @@ internal sealed class AnswerFileValidator(IFileSystemService files, IPowerShellR
         }
 
         return new AnswerFileReport(findings.Items) { IsWinhanceGenerated = isWinhanceGenerated };
+    }
+
+    // Only the two Setup UI fields must match the media. A regional format or keyboard can differ.
+    private async Task CheckSetupLanguageAsync(XElement root, string xmlPath, Findings findings, CancellationToken token)
+    {
+        var requested = root.Elements(Unattend + "settings")
+            .Where(pass => (string?)pass.Attribute("pass") == "windowsPE")
+            .Elements(Unattend + "component")
+            .Where(component => (string?)component.Attribute("name") == "Microsoft-Windows-International-Core-WinPE")
+            .SelectMany(component => component.Elements(Unattend + "UILanguage")
+                .Concat(component.Elements(Unattend + "SetupUILanguage").Elements(Unattend + "UILanguage")))
+            .Select(element => element.Value.Trim())
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (requested.Count == 0)
+            return;
+
+        var langIni = Path.Combine(Path.GetDirectoryName(xmlPath) ?? string.Empty, "sources", "lang.ini");
+        if (!files.FileExists(langIni))
+            return;
+
+        try
+        {
+            var available = MediaLanguages.Parse(await files.ReadAllTextAsync(langIni, token).ConfigureAwait(false));
+            if (available.Count == 0)
+                return;
+
+            var names = available.Select(language => language.Name).ToList();
+            foreach (var name in requested.Except(names, StringComparer.OrdinalIgnoreCase))
+                findings.Warning(AnswerFileRule.SetupLanguageUnavailable, $"windowsPE / UILanguage: {name}",
+                    $@"sources\lang.ini: {string.Join(", ", names)}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            findings.Warning(AnswerFileRule.FileUnreadable, langIni, ex.Message);
+        }
     }
 
     // Parsed from the raw bytes on purpose: a declaration that disagrees with the bytes (utf-16
