@@ -123,7 +123,7 @@ public static partial class ExternalAppDefinitions
                         Description = "Health, firmware updates and benchmarks for Samsung SSDs",
                         ChocoPackageId = "samsung-magician",
                         MsStoreId = "XPDDT99J9GKB5C",
-                        WebsiteUrl = "https://semiconductor.samsung.com/consumer-storage/magician/",
+                        WebsiteUrl = "https://semiconductor.samsung.com/consumer-storage/support/tools/",
                     },
                     new()
                     {
