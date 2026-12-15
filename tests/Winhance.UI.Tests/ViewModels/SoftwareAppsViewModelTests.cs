@@ -7,10 +7,12 @@ using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Enums;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.TestSupport;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.SoftwareApps.Models;
 using Winhance.UI.Features.SoftwareApps.Services;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 
 namespace Winhance.UI.Tests.ViewModels;
@@ -48,30 +50,12 @@ public class SoftwareAppsViewModelTests
 
     public SoftwareAppsViewModelTests()
     {
-        _dispatcherService.Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(a => a());
-        _dispatcherService.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-        _dispatcherService.Setup(d => d.RunOnUIThreadWithContextAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
+        _dispatcherService.Inline(runWithContext: true, withEnqueue: false, syncAsync: true);
+        _extDispatcherService.Inline(runWithContext: true, withEnqueue: false, syncAsync: true);
 
-        _extDispatcherService.Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(a => a());
-        _extDispatcherService.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-        _extDispatcherService.Setup(d => d.RunOnUIThreadWithContextAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-
-        _parentLocalizationService.Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns<string>(k => k);
-        _localizationService.Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns<string>(k => k);
-        _extLocalizationService.Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns<string>(k => k);
+        _parentLocalizationService.PassThrough(mirrorTryGet: false);
+        _localizationService.PassThrough(mirrorTryGet: false);
+        _extLocalizationService.PassThrough(mirrorTryGet: false);
 
         _userPreferencesService.Setup(u => u.GetPreference(It.IsAny<string>(), It.IsAny<string>()))
             .Returns("Table");

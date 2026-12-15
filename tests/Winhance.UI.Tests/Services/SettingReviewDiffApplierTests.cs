@@ -10,6 +10,7 @@ using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Common.Services;
 using Winhance.UI.Features.Optimize.ViewModels;
 using System.Collections.ObjectModel;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -27,19 +28,8 @@ public class SettingReviewDiffApplierTests
 
     public SettingReviewDiffApplierTests()
     {
-        _mockDispatcher
-            .Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(action => action());
-
-        _mockDispatcher
-            .Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Returns<Func<Task>>(action => action());
-
-        _mockLocalizationService
-            .Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns((string key) => key);
-        // Mirrors the stub above onto TryGetString - an unstubbed Moq answers "missing" for every key.
-        _mockLocalizationService.MirrorTryGetString();
+        _mockDispatcher.Inline(withEnqueue: false);
+        _mockLocalizationService.PassThrough();
 
         _mockLocalizationService
             .Setup(l => l.GetString("Review_Mode_Diff_Toggle"))
@@ -271,28 +261,15 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Toggle_WithDiff_RegistersDiff()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "test-setting",
-                                Name = "Test",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Optimize(false, false, "Privacy", 
+            new ConfigurationItem
+                                        {
+                                            Id = "test-setting",
+                                            Name = "Test",
+                                            IsSelected = true,
+                                            InputType = InputType.Toggle
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("test-setting"))
@@ -317,28 +294,15 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_CheckBox_WithDiff_UsesTheCardsOwnTexts()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "check-setting",
-                                Name = "Check",
-                                IsSelected = true,
-                                InputType = InputType.CheckBox
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Optimize(false, false, "Privacy", 
+            new ConfigurationItem
+                                        {
+                                            Id = "check-setting",
+                                            Name = "Check",
+                                            IsSelected = true,
+                                            InputType = InputType.CheckBox
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("check-setting"))
@@ -362,28 +326,15 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Toggle_NoDiff_DoesNotRegister()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "test-setting",
-                                Name = "Test",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Optimize(false, false, "Privacy", 
+            new ConfigurationItem
+                                        {
+                                            Id = "test-setting",
+                                            Name = "Test",
+                                            IsSelected = true,
+                                            InputType = InputType.Toggle
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("test-setting"))
@@ -404,28 +355,15 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Selection_WithDifferentIndex_RegistersDiff()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Taskbar"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "selection-setting",
-                                Name = "Selection",
-                                InputType = InputType.Selection,
-                                SelectedIndex = 2
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Customize(false, false, "Taskbar", 
+            new ConfigurationItem
+                                        {
+                                            Id = "selection-setting",
+                                            Name = "Selection",
+                                            InputType = InputType.Selection,
+                                            SelectedIndex = 2
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("selection-setting"))
@@ -459,28 +397,15 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_KeyedSelection_WithLegacyIndexInConfig_NoDiff()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Taskbar"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "fake-keyed",
-                                Name = "Keyed",
-                                InputType = InputType.Selection,
-                                SelectedIndex = 1
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Customize(false, false, "Taskbar", 
+            new ConfigurationItem
+                                        {
+                                            Id = "fake-keyed",
+                                            Name = "Keyed",
+                                            InputType = InputType.Selection,
+                                            SelectedIndex = 1
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("fake-keyed"))
@@ -503,28 +428,15 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Selection_SameIndex_NoDiff()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Taskbar"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "selection-setting",
-                                Name = "Selection",
-                                InputType = InputType.Selection,
-                                SelectedIndex = 1
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Customize(false, false, "Taskbar", 
+            new ConfigurationItem
+                                        {
+                                            Id = "selection-setting",
+                                            Name = "Selection",
+                                            InputType = InputType.Selection,
+                                            SelectedIndex = 1
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("selection-setting"))
@@ -555,28 +467,15 @@ public class SettingReviewDiffApplierTests
     [InlineData("10.0.0.1", true)]
     public void ApplyReviewDiffToViewModel_Selection_CustomValues_DiffOnlyWhenThePcReadsOtherValues(string pcServer, bool expectDiff)
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Taskbar"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "selection-setting",
-                                Name = "Selection",
-                                InputType = InputType.Selection,
-                                CustomStateValues = new Dictionary<string, object> { ["Preferred"] = "192.168.10.1" }
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Customize(false, false, "Taskbar", 
+            new ConfigurationItem
+                                        {
+                                            Id = "selection-setting",
+                                            Name = "Selection",
+                                            InputType = InputType.Selection,
+                                            CustomStateValues = new Dictionary<string, object> { ["Preferred"] = "192.168.10.1" }
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("selection-setting"))
@@ -609,28 +508,15 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Selection_WithNullSelectedIndex_NoDiff()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Power"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "selection-setting",
-                                Name = "Selection",
-                                InputType = InputType.Selection,
-                                SelectedIndex = null
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Optimize(false, false, "Power", 
+            new ConfigurationItem
+                                        {
+                                            Id = "selection-setting",
+                                            Name = "Selection",
+                                            InputType = InputType.Selection,
+                                            SelectedIndex = null
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("selection-setting"))
@@ -653,28 +539,15 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_FindsSettingInCustomizeSection()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["WindowsTheme"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "theme-setting",
-                                Name = "Theme",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Customize(false, false, "WindowsTheme", 
+            new ConfigurationItem
+                                        {
+                                            Id = "theme-setting",
+                                            Name = "Theme",
+                                            IsSelected = true,
+                                            InputType = InputType.Toggle
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("theme-setting"))
@@ -696,31 +569,18 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_NumericRange_WithACValueDiff_SetsHasReviewDiff()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Power"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "numeric-power",
-                                Name = "Numeric Power",
-                                InputType = InputType.NumericRange,
-                                PowerSettings = new Dictionary<string, object>
-                                {
-                                    ["ACValue"] = 60
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Optimize(false, false, "Power", 
+            new ConfigurationItem
+                                        {
+                                            Id = "numeric-power",
+                                            Name = "Numeric Power",
+                                            InputType = InputType.NumericRange,
+                                            PowerSettings = new Dictionary<string, object>
+                                            {
+                                                ["ACValue"] = 60
+                                            }
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("numeric-power"))
@@ -749,31 +609,18 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_NumericRange_SameACValue_NoReviewDiff()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Power"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "numeric-same",
-                                Name = "Numeric Same",
-                                InputType = InputType.NumericRange,
-                                PowerSettings = new Dictionary<string, object>
-                                {
-                                    ["ACValue"] = 30
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Optimize(false, false, "Power", 
+            new ConfigurationItem
+                                        {
+                                            Id = "numeric-same",
+                                            Name = "Numeric Same",
+                                            InputType = InputType.NumericRange,
+                                            PowerSettings = new Dictionary<string, object>
+                                            {
+                                                ["ACValue"] = 30
+                                            }
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("numeric-same"))
@@ -799,28 +646,15 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_NumericRange_NoPowerSettings_NoReviewDiff()
     {
-        var activeConfig = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Power"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "numeric-nopower",
-                                Name = "Numeric No Power",
-                                InputType = InputType.NumericRange,
-                                PowerSettings = null
-                            }
-                        }
-                    }
-                }
-            }
-        };
+        var activeConfig = ConfigFile.Optimize(false, false, "Power", 
+            new ConfigurationItem
+                                        {
+                                            Id = "numeric-nopower",
+                                            Name = "Numeric No Power",
+                                            InputType = InputType.NumericRange,
+                                            PowerSettings = null
+                                        }
+        );
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("numeric-nopower"))

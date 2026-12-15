@@ -5,6 +5,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.Infrastructure.Features.SoftwareApps.Services;
+using Winhance.TestSupport;
 using Xunit;
 
 namespace Winhance.Infrastructure.Tests.Services;
@@ -22,29 +23,15 @@ public class ChocolateyServiceTests
 
     public ChocolateyServiceTests()
     {
-        _mockLocalization
-            .Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns((string key) => key);
-        _mockLocalization
-            .Setup(l => l.GetString(It.IsAny<string>(), It.IsAny<object[]>()))
-            .Returns((string key, object[] args) => string.Format(key, args));
-
-        _mockFileSystem
-            .Setup(f => f.FileExists(It.IsAny<string>()))
-            .Returns(false);
-        _mockFileSystem
-            .Setup(f => f.CombinePath(It.IsAny<string[]>()))
-            .Returns((string[] parts) => string.Join("\\", parts));
-
-        _sut = new ChocolateyService(
-            _mockLog.Object,
-            _mockProgress.Object,
-            _mockLocalization.Object,
-            _mockProcessExecutor.Object,
-            _mockFileSystem.Object,
-            _mockPrefs.Object,
-            _mockDialog.Object);
+        _mockLocalization.PassThrough(mirrorTryGet: false, formatWithArgs: true);
+        _mockFileSystem.Setup(f => f.FileExists(It.IsAny<string>())).Returns(false);
+        _mockFileSystem.WithPathHelpers();
+        _sut = CreateSut();
     }
+
+    private ChocolateyService CreateSut() => new(
+        _mockLog.Object, _mockProgress.Object, _mockLocalization.Object,
+        _mockProcessExecutor.Object, _mockFileSystem.Object, _mockPrefs.Object, _mockDialog.Object);
 
     [Fact]
     public async Task IsChocolateyInstalledAsync_WhenChocoNotFound_ReturnsFalse()
@@ -62,14 +49,7 @@ public class ChocolateyServiceTests
             .Returns(true);
 
         // Need a new instance since the old one already cached _isInstalled
-        var sut = new ChocolateyService(
-            _mockLog.Object,
-            _mockProgress.Object,
-            _mockLocalization.Object,
-            _mockProcessExecutor.Object,
-            _mockFileSystem.Object,
-            _mockPrefs.Object,
-            _mockDialog.Object);
+        var sut = CreateSut();
 
         var result = await sut.IsChocolateyInstalledAsync();
 
@@ -92,14 +72,7 @@ public class ChocolateyServiceTests
             .Setup(f => f.FileExists(@"C:\ProgramData\chocolatey\bin\choco.exe"))
             .Returns(true);
 
-        var sut = new ChocolateyService(
-            _mockLog.Object,
-            _mockProgress.Object,
-            _mockLocalization.Object,
-            _mockProcessExecutor.Object,
-            _mockFileSystem.Object,
-            _mockPrefs.Object,
-            _mockDialog.Object);
+        var sut = CreateSut();
 
         var result = await sut.InstallChocolateyAsync();
 
@@ -162,14 +135,7 @@ public class ChocolateyServiceTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ProcessExecutionResult { ExitCode = 0 });
 
-        var sut = new ChocolateyService(
-            _mockLog.Object,
-            _mockProgress.Object,
-            _mockLocalization.Object,
-            _mockProcessExecutor.Object,
-            _mockFileSystem.Object,
-            _mockPrefs.Object,
-            _mockDialog.Object);
+        var sut = CreateSut();
 
         var result = await sut.InstallPackageAsync("notepadplusplus", "Notepad++", InstallOptions.Default, CancellationToken.None);
 
@@ -191,14 +157,7 @@ public class ChocolateyServiceTests
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OperationCanceledException());
 
-        var sut = new ChocolateyService(
-            _mockLog.Object,
-            _mockProgress.Object,
-            _mockLocalization.Object,
-            _mockProcessExecutor.Object,
-            _mockFileSystem.Object,
-            _mockPrefs.Object,
-            _mockDialog.Object);
+        var sut = CreateSut();
 
         var act = () => sut.InstallPackageAsync("pkg", null, InstallOptions.Default, CancellationToken.None);
 
@@ -222,14 +181,7 @@ public class ChocolateyServiceTests
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
 
-        var sut = new ChocolateyService(
-            _mockLog.Object,
-            _mockProgress.Object,
-            _mockLocalization.Object,
-            _mockProcessExecutor.Object,
-            _mockFileSystem.Object,
-            _mockPrefs.Object,
-            _mockDialog.Object);
+        var sut = CreateSut();
 
         var act = () => sut.InstallPackageAsync("pkg", null, InstallOptions.Default, cancelled.Token);
 
@@ -677,14 +629,7 @@ public class ChocolateyServiceTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ProcessExecutionResult { ExitCode = 0 });
 
-        var sut = new ChocolateyService(
-            _mockLog.Object,
-            _mockProgress.Object,
-            _mockLocalization.Object,
-            _mockProcessExecutor.Object,
-            _mockFileSystem.Object,
-            _mockPrefs.Object,
-            _mockDialog.Object);
+        var sut = CreateSut();
 
         var result = await sut.UninstallPackageAsync("notepadplusplus", "Notepad++");
 
@@ -716,14 +661,7 @@ public class ChocolateyServiceTests
                 StandardOutput = "git|2.43.0\nnotepadplusplus|8.6.2\n7zip|23.01\n"
             });
 
-        var sut = new ChocolateyService(
-            _mockLog.Object,
-            _mockProgress.Object,
-            _mockLocalization.Object,
-            _mockProcessExecutor.Object,
-            _mockFileSystem.Object,
-            _mockPrefs.Object,
-            _mockDialog.Object);
+        var sut = CreateSut();
 
         var result = await sut.GetInstalledPackageIdsAsync();
 
@@ -750,14 +688,7 @@ public class ChocolateyServiceTests
                 StandardOutput = "Git|2.43.0\n"
             });
 
-        var sut = new ChocolateyService(
-            _mockLog.Object,
-            _mockProgress.Object,
-            _mockLocalization.Object,
-            _mockProcessExecutor.Object,
-            _mockFileSystem.Object,
-            _mockPrefs.Object,
-            _mockDialog.Object);
+        var sut = CreateSut();
 
         var result = await sut.GetInstalledPackageIdsAsync();
 

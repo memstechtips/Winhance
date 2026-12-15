@@ -12,6 +12,7 @@ using Winhance.UI.Features.Common.Helpers;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Optimize.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 
 namespace Winhance.UI.Tests.ViewModels;
@@ -31,9 +32,8 @@ public class SettingItemViewModelDependencyTests
 
     public SettingItemViewModelDependencyTests()
     {
-        _dispatcher.Setup(d => d.RunOnUIThread(It.IsAny<Action>())).Callback<Action>(a => a());
-        _localization.Setup(l => l.GetString(It.IsAny<string>())).Returns((string key) => key);
-        _localization.MirrorTryGetString();
+        _dispatcher.Inline(withEnqueue: false);
+        _localization.PassThrough();
         _mode.Setup(m => m.CurrentMode).Returns(WinhanceMode.Builder);
         _mode.Setup(m => m.IsIncluded(It.IsAny<string>())).Returns(true);
         _dependency.Setup(d => d.HasRequiresInvolvement(DependentId)).Returns(true);

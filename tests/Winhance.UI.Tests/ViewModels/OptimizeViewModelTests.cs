@@ -27,12 +27,19 @@ public class OptimizeViewModelTests
         _mockBadgeService = new Mock<IConfigReviewBadgeService>();
         _mockReviewModeService = new Mock<IConfigReviewModeService>();
 
-        _mockLocalizationService
-            .Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns((string key) => key);
-
-        _mockLocalizationService.MirrorTryGetString();
+        _mockLocalizationService.PassThrough();
     }
+
+    private OptimizeViewModel CreateSut(IEnumerable<ISettingsFeatureViewModel>? features = null) =>
+        new(
+            _mockLogService.Object,
+            _mockLocalizationService.Object,
+            features ?? CreateFeatureViewModels(),
+            _mockBadgeService.Object,
+            _mockReviewModeService.Object,
+            _mockRegistry.Object,
+            _mockScope.Object,
+            _mockModeService.Object);
 
     private IEnumerable<ISettingsFeatureViewModel> CreateFeatureViewModels()
     {
@@ -64,15 +71,7 @@ public class OptimizeViewModelTests
     [Fact]
     public void Constructor_WithValidDependencies_CreatesInstance()
     {
-        var vm = new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         vm.Should().NotBeNull();
     }
@@ -82,15 +81,7 @@ public class OptimizeViewModelTests
     {
         var featureViewModels = CreateFeatureViewModels();
 
-        var action = () => new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            featureViewModels,
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var action = () => CreateSut(featureViewModels);
 
         action.Should().NotThrow();
     }
@@ -160,15 +151,7 @@ public class OptimizeViewModelTests
             .Setup(l => l.GetString("Category_Optimize_Title"))
             .Returns("Optimize");
 
-        var vm = new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         vm.PageTitle.Should().Be("Optimize");
     }
@@ -180,15 +163,7 @@ public class OptimizeViewModelTests
             .Setup(l => l.GetString("Category_Optimize_StatusText"))
             .Returns("Optimize your system");
 
-        var vm = new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         vm.PageDescription.Should().Be("Optimize your system");
     }
@@ -200,15 +175,7 @@ public class OptimizeViewModelTests
             .Setup(l => l.GetString("Category_Optimize_Title"))
             .Returns("Optimize");
 
-        var vm = new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         vm.BreadcrumbRootText.Should().Be("Optimize");
     }
@@ -216,15 +183,7 @@ public class OptimizeViewModelTests
     [Fact]
     public void CurrentSectionKey_DefaultsToOverview()
     {
-        var vm = new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         vm.CurrentSectionKey.Should().Be("Overview");
     }
@@ -232,15 +191,7 @@ public class OptimizeViewModelTests
     [Fact]
     public void IsLoading_DefaultsToTrue()
     {
-        var vm = new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         vm.IsLoading.Should().BeTrue();
     }
@@ -248,15 +199,7 @@ public class OptimizeViewModelTests
     [Fact]
     public void SearchText_DefaultsToEmptyString()
     {
-        var vm = new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         vm.SearchText.Should().BeEmpty();
     }
@@ -264,15 +207,7 @@ public class OptimizeViewModelTests
     [Fact]
     public void Dispose_DoesNotThrow()
     {
-        var vm = new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         var action = () => vm.Dispose();
 
@@ -282,15 +217,7 @@ public class OptimizeViewModelTests
     [Fact]
     public void OnNavigatedFrom_ClearsSearchText()
     {
-        var vm = new OptimizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         vm.SearchText = "test";
 

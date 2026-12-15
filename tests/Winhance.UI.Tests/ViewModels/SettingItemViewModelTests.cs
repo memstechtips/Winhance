@@ -13,6 +13,7 @@ using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Common.ViewModels;
 using Winhance.UI.Features.Optimize.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -34,12 +35,7 @@ public class SettingItemViewModelTests
 
     public SettingItemViewModelTests()
     {
-        _mockDispatcherService
-            .Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(a => a());
-        _mockDispatcherService
-            .Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Returns<Func<Task>>(f => f());
+        _mockDispatcherService.Inline(withEnqueue: false);
 
         // Default localization returns null so fallbacks are used
         _mockLocalizationService

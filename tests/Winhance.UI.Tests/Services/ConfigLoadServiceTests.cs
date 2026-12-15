@@ -71,22 +71,9 @@ public class ConfigLoadServiceTests
     {
         HiddenOnThisMachine("privacy-timeline-suggestions");
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "privacy-timeline-suggestions", Name = "Timeline Suggestions" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", 
+            new ConfigurationItem { Id = "privacy-timeline-suggestions", Name = "Timeline Suggestions" }
+        );
 
         var service = CreateService();
         var result = service.DetectIncompatibleSettings(config);
@@ -101,22 +88,9 @@ public class ConfigLoadServiceTests
     {
         HiddenOnThisMachine("start-recommended-section");
 
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Explorer"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "start-recommended-section", Name = "Recommended section" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Customize(false, false, "Explorer", 
+            new ConfigurationItem { Id = "start-recommended-section", Name = "Recommended section" }
+        );
 
         var service = CreateService();
         var result = service.DetectIncompatibleSettings(config);
@@ -129,22 +103,7 @@ public class ConfigLoadServiceTests
     public void DetectIncompatibleSettings_ASettingThisMachineShows_IsCompatible()
     {
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Gaming"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "gaming-game-mode", Name = "Game Mode" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Gaming", new ConfigurationItem { Id = "gaming-game-mode", Name = "Game Mode" });
 
         var service = CreateService();
         var result = service.DetectIncompatibleSettings(config);
@@ -157,22 +116,7 @@ public class ConfigLoadServiceTests
     {
         // An id with no catalog peer is not a setting - it is neither flagged incompatible nor gated.
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["TestFeature"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "totally-unknown-id", Name = "Unknown" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "TestFeature", new ConfigurationItem { Id = "totally-unknown-id", Name = "Unknown" });
 
         var service = CreateService();
         var result = service.DetectIncompatibleSettings(config);
@@ -235,22 +179,7 @@ public class ConfigLoadServiceTests
     public void FilterConfigForCurrentSystem_KeepsUnknownIds()
     {
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["TestFeature"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "unknown", Name = "Unknown Setting" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "TestFeature", new ConfigurationItem { Id = "unknown", Name = "Unknown Setting" });
 
         var service = CreateService();
         var result = service.FilterConfigForCurrentSystem(config);
@@ -491,16 +420,7 @@ public class ConfigLoadServiceTests
     public void DetectIncompatibleSettings_WithANullItem_SkipsItAndStillJudgesTheItemsBesideIt()
     {
         HiddenOnThisMachine("privacy-timeline-suggestions");
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection { Items = [null!, new ConfigurationItem { Id = "privacy-timeline-suggestions" }] },
-                },
-            },
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", null!, new ConfigurationItem { Id = "privacy-timeline-suggestions" });
         var service = CreateService();
 
         service.DetectIncompatibleSettings(config).Should().ContainSingle();
@@ -511,16 +431,7 @@ public class ConfigLoadServiceTests
     public void DetectIncompatibleSettings_WithARetiredId_JudgesItBySettingItNowNames()
     {
         HiddenOnThisMachine("region-short-date");
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Explorer"] = new ConfigSection { Items = [new ConfigurationItem { Id = "explorer-customization-short-date" }] },
-                },
-            },
-        };
+        var config = ConfigFile.Customize(false, false, "Explorer", new ConfigurationItem { Id = "explorer-customization-short-date" });
         var service = CreateService();
 
         service.DetectIncompatibleSettings(config).Should().ContainSingle()
@@ -549,16 +460,9 @@ public class ConfigLoadServiceTests
     public void ParseConfiguration_OfAProfileWithAWallpaper_AllocatesLittleBeyondTheCarriedString()
     {
         var wallpaper = new CarriedFileItem { Destination = @"C:\Windows\Web\Wallpaper\Winhance\big.jpg", Base64 = new string('A', 3_000_000) };
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Windows Theme"] = new ConfigSection { Items = [new ConfigurationItem { Id = "theme-wallpaper-picture", File = wallpaper }] },
-                },
-            },
-        };
+        var config = ConfigFile.Customize(false, false, "Windows Theme", 
+            new ConfigurationItem { Id = "theme-wallpaper-picture", File = wallpaper }
+        );
         var bytes = System.Text.Encoding.UTF8.GetBytes(Json(config));
         var service = CreateService();
         service.ParseConfiguration(bytes, ConfigPath);

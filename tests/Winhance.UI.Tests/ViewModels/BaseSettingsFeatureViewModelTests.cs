@@ -15,6 +15,7 @@ using Winhance.Core.Features.Common.Selections;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Optimize.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 using ISettingsLoadingService = Winhance.UI.Features.Common.Interfaces.ISettingsLoadingService;
 using Winhance.TestSupport;
@@ -60,32 +61,8 @@ public class BaseSettingsFeatureViewModelTests
         _mockEventBus = new Mock<IEventBus>();
         _mockApplicationModeService = new Mock<IApplicationModeService>();
 
-        _mockLocalizationService
-            .Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns((string key) => key);
-        // Mirrors the stub above onto TryGetString - an unstubbed Moq answers "missing" for every key.
-        _mockLocalizationService.MirrorTryGetString();
-
-        _mockDispatcherService
-            .Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(action => action());
-
-        _mockDispatcherService
-            .Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Returns<Func<Task>>(asyncAction => asyncAction());
-
-        _mockDispatcherService
-            .Setup(d => d.Enqueue(It.IsAny<Action>()))
-            .Callback<Action>(action => action());
-        // Fires the tick on Restart, so a debounced search filters at once.
-        _mockDispatcherService
-            .Setup(d => d.CreateDebounceTimer(It.IsAny<TimeSpan>(), It.IsAny<Action>()))
-            .Returns<TimeSpan, Action>((_, tick) =>
-            {
-                var timer = new Mock<IDebounceTimer>();
-                timer.Setup(t => t.Restart()).Callback(tick);
-                return timer.Object;
-            });
+        _mockLocalizationService.PassThrough();
+        _mockDispatcherService.Inline(withDebounce: true);
 
         _mockEventBus
             .Setup(e => e.Subscribe(It.IsAny<Action<SettingAppliedEvent>>()))

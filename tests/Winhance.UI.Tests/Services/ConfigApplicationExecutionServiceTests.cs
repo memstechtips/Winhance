@@ -4,6 +4,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.TestSupport;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Services;
 using Xunit;
@@ -34,13 +35,7 @@ public class ConfigApplicationExecutionServiceTests
     {
         _mockConfigImportState.Setup(s => s.Begin()).Returns(_importScope.Object);
 
-        _mockLocalizationService
-            .Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns((string key) => key);
-
-        _mockLocalizationService
-            .Setup(l => l.GetString(It.IsAny<string>(), It.IsAny<object[]>()))
-            .Returns((string key, object[] args) => string.Format(key, args));
+        _mockLocalizationService.PassThrough(mirrorTryGet: false, formatWithArgs: true);
 
         _mockChangeHistoryService
             .Setup(h => h.BeginBatch(It.IsAny<string>()))
@@ -253,22 +248,7 @@ public class ConfigApplicationExecutionServiceTests
     [Fact]
     public async Task ExecuteConfigImportAsync_ShowsAndHidesOverlay()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "setting1", Name = "Setting 1" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", new ConfigurationItem { Id = "setting1", Name = "Setting 1" });
 
         var options = new ImportOptions();
 
@@ -297,22 +277,7 @@ public class ConfigApplicationExecutionServiceTests
     [Fact]
     public async Task ExecuteConfigImportAsync_OpensAndClosesOneImportScope()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "s1", Name = "S1" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", new ConfigurationItem { Id = "s1", Name = "S1" });
 
         var options = new ImportOptions();
 
@@ -345,17 +310,7 @@ public class ConfigApplicationExecutionServiceTests
         _importScope.Setup(d => d.Dispose()).Callback(() => calls.Add("dispose"));
         _mockConfigImportState.Setup(s => s.TakeNotApplied()).Callback(() => calls.Add("take")).Returns(["Skipped"]);
         CaptureAppliedSections();
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection { IsIncluded = true, Items = [new ConfigurationItem { Id = "s1", Name = "S1", IsSelected = true }] },
-                },
-            },
-        };
+        var config = ConfigFile.Optimize("Privacy", new ConfigurationItem { Id = "s1", Name = "S1", IsSelected = true });
 
         var notApplied = await CreateService().ApplySettingsQuietlyAsync(config, "Gaming", isWindowsDefaults: false, restartExplorer: false, broadcastRegional: false);
 
@@ -463,24 +418,7 @@ public class ConfigApplicationExecutionServiceTests
     [Fact]
     public async Task ExecuteConfigImportAsync_WindowsDefaults_CallsPolicyCleanup()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "test-setting", Name = "Test", IsSelected = true }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize("Privacy", new ConfigurationItem { Id = "test-setting", Name = "Test", IsSelected = true });
 
         var options = new ImportOptions { IsWindowsDefaults = true };
 
@@ -512,24 +450,7 @@ public class ConfigApplicationExecutionServiceTests
     [Fact]
     public async Task ExecuteConfigImportAsync_NonWindowsDefaults_DoesNotCallPolicyCleanup()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "test-setting", Name = "Test", IsSelected = true }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize("Privacy", new ConfigurationItem { Id = "test-setting", Name = "Test", IsSelected = true });
 
         var options = new ImportOptions { IsWindowsDefaults = false };
 
@@ -561,24 +482,7 @@ public class ConfigApplicationExecutionServiceTests
     [Fact]
     public async Task ExecuteConfigImportAsync_TellsTheUserWhatWasSetAside()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "test-setting", Name = "Test", IsSelected = true }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize("Privacy", new ConfigurationItem { Id = "test-setting", Name = "Test", IsSelected = true });
         var options = new ImportOptions { IsWindowsDefaults = false };
 
         _mockConfigLoadService
@@ -615,24 +519,7 @@ public class ConfigApplicationExecutionServiceTests
     [Fact]
     public async Task ExecuteConfigImportAsync_TellsTheUserWhatWasNotApplied()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "test-setting", Name = "Test", IsSelected = true }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize("Privacy", new ConfigurationItem { Id = "test-setting", Name = "Test", IsSelected = true });
         var options = new ImportOptions { IsWindowsDefaults = false };
 
         _mockConfigLoadService
@@ -695,21 +582,9 @@ public class ConfigApplicationExecutionServiceTests
                 It.IsAny<string>(),
                 It.IsAny<Func<string, object?, Task<(bool confirmed, bool checkboxResult)>>>()))
             .ReturnsAsync(true);
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["TimeRegion"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = [new ConfigurationItem { Id = "region-short-date", Name = "Short date", IsSelected = true }],
-                    },
-                },
-            },
-        };
+        var config = ConfigFile.Customize("TimeRegion", 
+            new ConfigurationItem { Id = "region-short-date", Name = "Short date", IsSelected = true }
+        );
 
         await CreateService().ApplySettingsQuietlyAsync(config, "Gaming", isWindowsDefaults: false, restartExplorer, broadcastRegional);
     }
@@ -768,24 +643,9 @@ public class ConfigApplicationExecutionServiceTests
     public async Task ApplyConfiguration_UntickedCleanTaskbarBox_DropsTheFilesCleanItem()
     {
         var applied = CaptureAppliedSections();
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Taskbar"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "taskbar-clean", Name = "Clean Taskbar", IsSelected = true },
-                        },
-                    },
-                },
-            },
-        };
+        var config = ConfigFile.Customize("Taskbar", 
+            new ConfigurationItem { Id = "taskbar-clean", Name = "Clean Taskbar", IsSelected = true }
+        );
 
         await CreateService().ApplyConfigurationWithOptionsAsync(
             config,
@@ -811,21 +671,7 @@ public class ConfigApplicationExecutionServiceTests
             .ReturnsAsync(true);
         _mockWindowsUIManagementService.Setup(w => w.IsProcessRunning("explorer")).Returns(true);
 
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    [feature] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem> { new ConfigurationItem { Id = settingId, Name = settingId, IsSelected = true } },
-                    },
-                },
-            },
-        };
+        var config = ConfigFile.Customize(feature, new ConfigurationItem { Id = settingId, Name = settingId, IsSelected = true });
 
         await CreateService().ApplyConfigurationWithOptionsAsync(
             config,
@@ -854,21 +700,9 @@ public class ConfigApplicationExecutionServiceTests
             .ReturnsAsync(true);
         _mockWindowsUIManagementService.Setup(w => w.IsProcessRunning("explorer")).Returns(true);
 
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Taskbar"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem> { new ConfigurationItem { Id = "taskbar-show-search", Name = "Search", IsSelected = true } },
-                    },
-                },
-            },
-        };
+        var config = ConfigFile.Customize("Taskbar", 
+            new ConfigurationItem { Id = "taskbar-show-search", Name = "Search", IsSelected = true }
+        );
 
         await CreateService().ApplyConfigurationWithOptionsAsync(
             config,

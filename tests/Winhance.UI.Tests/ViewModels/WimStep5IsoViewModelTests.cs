@@ -202,18 +202,6 @@ public class WimStep5IsoViewModelTests
         _sut.OutputIsoPath = "D:\\Output\\test.iso";
         _sut.WorkingDirectory = "C:\\WorkDir";
 
-        _mockTaskProgressService
-            .Setup(t => t.StartTask(It.IsAny<string>(), It.IsAny<bool>()))
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CurrentTaskCancellationSource)
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CreateDetailedProgress())
-            .Returns(new Progress<TaskProgressDetail>());
-
         _mockIsoService
             .Setup(i => i.CreateIsoAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<BootFileReplacements>(),
@@ -235,18 +223,6 @@ public class WimStep5IsoViewModelTests
     {
         _sut.OutputIsoPath = "D:\\Output\\test.iso";
         _sut.WorkingDirectory = "C:\\WorkDir";
-
-        _mockTaskProgressService
-            .Setup(t => t.StartTask(It.IsAny<string>(), It.IsAny<bool>()))
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CurrentTaskCancellationSource)
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CreateDetailedProgress())
-            .Returns(new Progress<TaskProgressDetail>());
 
         _mockIsoService
             .Setup(i => i.CreateIsoAsync(
@@ -293,18 +269,6 @@ public class WimStep5IsoViewModelTests
         _sut.OutputIsoPath = "D:\\Output\\test.iso";
         _sut.WorkingDirectory = "C:\\WorkDir";
 
-        _mockTaskProgressService
-            .Setup(t => t.StartTask(It.IsAny<string>(), It.IsAny<bool>()))
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CurrentTaskCancellationSource)
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CreateDetailedProgress())
-            .Returns(new Progress<TaskProgressDetail>());
-
         _mockIsoService
             .Setup(i => i.CreateIsoAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<BootFileReplacements>(),
@@ -326,18 +290,6 @@ public class WimStep5IsoViewModelTests
         _sut.OutputIsoPath = "D:\\Output\\test.iso";
         _sut.WorkingDirectory = "C:\\WorkDir";
         bool wasDisabledDuring = false;
-
-        _mockTaskProgressService
-            .Setup(t => t.StartTask(It.IsAny<string>(), It.IsAny<bool>()))
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CurrentTaskCancellationSource)
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CreateDetailedProgress())
-            .Returns(new Progress<TaskProgressDetail>());
 
         _mockIsoService
             .Setup(i => i.CreateIsoAsync(

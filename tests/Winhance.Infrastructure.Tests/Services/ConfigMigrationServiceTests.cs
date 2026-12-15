@@ -5,6 +5,7 @@ using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Infrastructure.Features.Common.Services;
+using Winhance.TestSupport;
 using Xunit;
 
 namespace Winhance.Infrastructure.Tests.Services;
@@ -22,19 +23,7 @@ public class ConfigMigrationServiceTests
 
     private static WinhanceConfigFile CreateConfigWithCustomizeItem(ConfigurationItem item)
     {
-        return new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["TaskbarCustomizations"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem> { item },
-                    },
-                },
-            },
-        };
+        return ConfigFile.Customize(false, false, "TaskbarCustomizations", item);
     }
 
     [Fact]
@@ -225,19 +214,7 @@ public class ConfigMigrationServiceTests
             IsSelected = true,
         };
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["SomeOptimization"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem> { item },
-                    },
-                },
-            },
-        };
+        var config = ConfigFile.Optimize(false, false, "SomeOptimization", item);
 
         _sut.MigrateConfig(config);
 
@@ -449,19 +426,7 @@ public class ConfigMigrationServiceTests
             IsSelected = false,
         };
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["SomeFeature"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem> { item },
-                    },
-                },
-            },
-        };
+        var config = ConfigFile.Optimize(false, false, "SomeFeature", item);
 
         _sut.MigrateConfig(config);
 
@@ -606,16 +571,7 @@ public class ConfigMigrationServiceTests
             IsSelected = isSelected,
         };
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["GamingAndPerformance"] = new ConfigSection { Items = [item] },
-                },
-            },
-        };
+        var config = ConfigFile.Optimize(false, false, "GamingAndPerformance", item);
 
         _sut.MigrateConfig(config);
 

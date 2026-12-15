@@ -12,50 +12,20 @@ using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Optimize.ViewModels;
 using Winhance.TestSupport;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 
 namespace Winhance.UI.Tests.ViewModels;
 
 public class SettingItemViewModelKeyedSelectionTests
 {
-    private readonly Mock<ISettingApplicationService> _applyService = new();
-    private readonly Mock<ILogService> _logService = new();
-    private readonly Mock<IDispatcherService> _dispatcherService = new();
-    private readonly Mock<IDialogService> _dialogService = new();
-    private readonly Mock<ILocalizationService> _localizationService = new();
-    private readonly Mock<IApplicationModeService> _modeService = new();
+    private readonly SettingItemTestHarness _h = new SettingItemTestHarness().UseBuilderMode();
+    private Mock<ISettingApplicationService> _applyService => _h.ApplyService;
+    private Mock<ILocalizationService> _localizationService => _h.LocalizationService;
+    private Mock<IApplicationModeService> _modeService => _h.ModeService;
+    private Dictionary<string, SettingChoice> _authored => _h.Authored;
 
-    private readonly Dictionary<string, SettingChoice> _authored = new();
-
-    public SettingItemViewModelKeyedSelectionTests()
-    {
-        _localizationService.Setup(l => l.GetString(It.IsAny<string>())).Returns((string k) => k);
-        _localizationService.MirrorTryGetString();
-
-        _modeService.SetupGet(m => m.CurrentMode).Returns(WinhanceMode.Builder);
-        _modeService.Setup(m => m.RecordBuilderEdit(It.IsAny<SettingChoice>()))
-            .Callback<SettingChoice>(e => _authored[e.SettingId] = e);
-        _modeService.Setup(m => m.GetBuilderEdit(It.IsAny<string>()))
-            .Returns<string>(id => _authored.TryGetValue(id, out var e) ? e : null);
-        _modeService.Setup(m => m.GetBuilderEdits())
-            .Returns(() => _authored.Values.ToList());
-        _modeService.Setup(m => m.IsIncluded(It.IsAny<string>())).Returns(true);
-    }
-
-    private SettingItemViewModel CreateSut(SettingItemViewModelConfig config) =>
-        new(
-            config,
-            SettingWriteStrategies.Selector(
-                _applyService.Object, _dialogService.Object, _localizationService.Object,
-                _logService.Object, _modeService.Object),
-            _logService.Object,
-            _dispatcherService.Object,
-            _dialogService.Object,
-            _localizationService.Object,
-            null,
-            null,
-            null,
-            _modeService.Object);
+    private SettingItemViewModel CreateSut(SettingItemViewModelConfig config) => _h.Create(config);
 
     private static SettingItemViewModelConfig Config(Setting setting, InputType inputType) =>
         new()

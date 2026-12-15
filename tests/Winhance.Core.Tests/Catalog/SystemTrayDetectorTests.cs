@@ -1,5 +1,4 @@
 using Winhance.Core.Features.Common.Catalog;
-using Winhance.Core.Features.Common.Interfaces;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -7,20 +6,16 @@ namespace Winhance.Core.Tests.Catalog;
 
 public class SystemTrayDetectorTests
 {
-    private sealed class FakeCtx : IDetectionContext
+    private static FakeDetectionContext TrayCtx(params (string SubKey, int? IsPromoted)[] entries)
     {
-        public WinBuild CurrentBuild => new(int.MaxValue);
-        public string[] SubKeys = System.Array.Empty<string>();
-        public Dictionary<string, object?> Values = new(); // "path\\name" -> value
-        public string[] GetSubKeyNames(string keyPath) => SubKeys;
-        public object? GetValue(string keyPath, string? valueName) =>
-            Values.TryGetValue($"{keyPath}\\{valueName}", out var v) ? v : null;
-        public bool KeyExists(string keyPath) => false;
-        public bool? ScheduledTaskEnabled(string taskPath) => null;
-        public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => System.Array.Empty<DnsServer>();
-        public bool IsSystemRestoreEnabled() => false;
-        public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) => null;
-        public string? ActivePowerPlanGuid() => null;
+        var ctx = new FakeDetectionContext { CurrentBuild = new(int.MaxValue) }
+            .Sub(Key, entries.Select(e => e.SubKey).ToArray());
+        foreach (var (sub, val) in entries)
+        {
+            if (val is int v)
+                ctx.Set($@"{Key}\{sub}", "IsPromoted", v);
+        }
+        return ctx;
     }
 
     private const string Key = @"HKEY_CURRENT_USER\Control Panel\NotifyIconSettings";
@@ -30,41 +25,31 @@ public class SystemTrayDetectorTests
     [Fact]
     public void Detect_AllPromoted_ReturnsShowAll()
     {
-        var ctx = new FakeCtx { SubKeys = new[] { "a", "b" } };
-        ctx.Values[$@"{Key}\a\IsPromoted"] = 1;
-        ctx.Values[$@"{Key}\b\IsPromoted"] = 1;
-        Assert.Equal("Show all", Det.Detect(Dummy, ctx));
+        Assert.Equal("Show all", Det.Detect(Dummy, TrayCtx(("a", 1), ("b", 1))));
     }
 
     [Fact]
     public void Detect_NonePromoted_ReturnsHideAll()
     {
-        var ctx = new FakeCtx { SubKeys = new[] { "a", "b" } };
-        ctx.Values[$@"{Key}\a\IsPromoted"] = 0;
-        ctx.Values[$@"{Key}\b\IsPromoted"] = 0;
-        Assert.Equal("Hide all", Det.Detect(Dummy, ctx));
+        Assert.Equal("Hide all", Det.Detect(Dummy, TrayCtx(("a", 0), ("b", 0))));
     }
 
     [Fact]
     public void Detect_MixedPromotion_ReturnsCustom()
     {
-        var ctx = new FakeCtx { SubKeys = new[] { "a", "b" } };
-        ctx.Values[$@"{Key}\a\IsPromoted"] = 1;
-        ctx.Values[$@"{Key}\b\IsPromoted"] = 0;
-        Assert.Equal("Custom", Det.Detect(Dummy, ctx));
+        Assert.Equal("Custom", Det.Detect(Dummy, TrayCtx(("a", 1), ("b", 0))));
     }
 
     [Fact]
     public void Detect_NoSubkeys_ReturnsCustom()
     {
-        Assert.Equal("Custom", Det.Detect(Dummy, new FakeCtx()));
+        Assert.Equal("Custom", Det.Detect(Dummy, TrayCtx()));
     }
 
     [Fact]
     public void Detect_NoIsPromotedValues_ReturnsCustom()
     {
-        var ctx = new FakeCtx { SubKeys = new[] { "a" } }; // subkey exists but no IsPromoted value
-        Assert.Equal("Custom", Det.Detect(Dummy, ctx));
+        Assert.Equal("Custom", Det.Detect(Dummy, TrayCtx(("a", null))));
     }
 
     [Fact]
@@ -72,7 +57,7 @@ public class SystemTrayDetectorTests
     {
         var setting = SettingCatalog.All.Single(s => s.Id == "taskbar-system-tray-icons-11");
 
-        var label = Assert.IsType<SystemTrayDetector>(setting.Detector).Detect(setting, new FakeCtx());
+        var label = Assert.IsType<SystemTrayDetector>(setting.Detector).Detect(setting, TrayCtx());
 
         Assert.Equal(2, setting.States.ToList().FindIndex(s => s.Label.Value == label));
     }
@@ -80,17 +65,14 @@ public class SystemTrayDetectorTests
     [Fact]
     public void Detect_PromotedPlusUnsetSubkeys_ReturnsCustom()
     {
-        var ctx = new FakeCtx { SubKeys = new[] { "onedrive", "winhance", "security" } };
-        ctx.Values[$@"{Key}\onedrive\IsPromoted"] = 1;
-        Assert.Equal("Custom", Det.Detect(Dummy, ctx));
+        Assert.Equal("Custom", Det.Detect(Dummy, TrayCtx(("onedrive", 1), ("winhance", null), ("security", null))));
     }
 
     [Fact]
     public void CatalogEntry_AllPromoted_DetectsShowAll()
     {
         var setting = SettingCatalog.All.Single(s => s.Id == "taskbar-system-tray-icons-11");
-        var ctx = new FakeCtx { SubKeys = new[] { "a" } };
-        ctx.Values[$@"{Key}\a\IsPromoted"] = 1;
+        var ctx = TrayCtx(("a", 1));
 
         var label = setting.Detector!.Detect(setting, ctx);
 

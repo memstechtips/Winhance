@@ -1,5 +1,4 @@
 using Winhance.Core.Features.Common.Catalog;
-using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
 using Winhance.TestSupport;
 using Xunit;
@@ -8,18 +7,7 @@ namespace Winhance.Core.Tests.Catalog;
 
 public class DnsTargetTests
 {
-    private sealed class FakeCtx(params DnsServer[] servers) : IDetectionContext
-    {
-        public WinBuild CurrentBuild => new(int.MaxValue);
-        public object? GetValue(string keyPath, string? valueName) => null;
-        public string[] GetSubKeyNames(string keyPath) => System.Array.Empty<string>();
-        public bool KeyExists(string keyPath) => false;
-        public bool? ScheduledTaskEnabled(string taskPath) => null;
-        public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => servers;
-        public bool IsSystemRestoreEnabled() => false;
-        public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) => null;
-        public string? ActivePowerPlanGuid() => null;
-    }
+    private static FakeDetectionContext FakeCtx(params DnsServer[] servers) => new() { CurrentBuild = new(int.MaxValue), DnsServers = servers };
 
     private static Setting Dns => SettingCatalog.Find("gaming-dns-server")!;
 
@@ -29,17 +17,17 @@ public class DnsTargetTests
 
     [Fact]
     public void Detect_NoServers_ReadsAsAutomatic()
-        => Assert.Equal(LocKey.Setting.GamingDnsServer.Option0.Value, CatalogDiscovery.Detect(Dns, new FakeCtx()).Label);
+        => Assert.Equal(LocKey.Setting.GamingDnsServer.Option0.Value, CatalogDiscovery.Detect(Dns, FakeCtx()).Label);
 
     [Fact]
     public void Detect_PresetPair_ReadsAsItsPreset()
         => Assert.Equal(LocKey.Setting.GamingDnsServer.Option4.Value,
-            CatalogDiscovery.Detect(Dns, new FakeCtx(new DnsServer("8.8.8.8"), new DnsServer("8.8.4.4"))).Label);
+            CatalogDiscovery.Detect(Dns, FakeCtx(new DnsServer("8.8.8.8"), new DnsServer("8.8.4.4"))).Label);
 
     // A preset names only its servers, so encrypting them keeps the preset.
     [Fact]
     public void Detect_EncryptedPreset_StillReadsAsItsPreset()
-        => Assert.Equal(LocKey.Setting.GamingDnsServer.Option1.Value, CatalogDiscovery.Detect(Dns, new FakeCtx(
+        => Assert.Equal(LocKey.Setting.GamingDnsServer.Option1.Value, CatalogDiscovery.Detect(Dns, FakeCtx(
             new DnsServer("1.1.1.1", DohMode.Automatic), new DnsServer("1.0.0.1", DohMode.Automatic))).Label);
 
     // The preset is the pair, so a lone preferred server or a typed pair is Custom.
@@ -48,13 +36,13 @@ public class DnsTargetTests
     [InlineData("10.0.0.1", "10.0.0.2")]
     public void Detect_ServersNoPresetNames_ReadsAsCustom(string preferred, string? alternate)
         => Assert.Null(CatalogDiscovery.Detect(Dns, alternate is null
-            ? new FakeCtx(new DnsServer(preferred))
-            : new FakeCtx(new DnsServer(preferred), new DnsServer(alternate))).Label);
+            ? FakeCtx(new DnsServer(preferred))
+            : FakeCtx(new DnsServer(preferred), new DnsServer(alternate))).Label);
 
     [Fact]
     public void ReadDns_EachBox_ReadsItsOwnSlotAndFamily()
     {
-        var ctx = new FakeCtx(
+        var ctx = FakeCtx(
             new DnsServer("10.0.0.1"),
             new DnsServer("2001:db8::1", DohMode.Manual, "https://dns.example/q", Fallback: true));
 
@@ -69,7 +57,7 @@ public class DnsTargetTests
     // Off reads as absent, so only an encryption the user chose shows up in a saved config.
     [Fact]
     public void ReadDns_UnencryptedServer_ReadsNoEncryption()
-        => Assert.False(CatalogDiscovery.ReadDns(Target("primaryDoh"), new FakeCtx(new DnsServer("10.0.0.1"))).Present);
+        => Assert.False(CatalogDiscovery.ReadDns(Target("primaryDoh"), FakeCtx(new DnsServer("10.0.0.1"))).Present);
 
     [Fact]
     public void Build_Preset_AppliesItsServersUnencrypted()

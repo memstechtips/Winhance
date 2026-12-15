@@ -11,6 +11,7 @@ using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.Core.Features.WimUtil.Interfaces;
 using Winhance.Core.Features.WimUtil.Models;
 using Winhance.Infrastructure.Features.Common.Services;
+using Winhance.TestSupport;
 using Xunit;
 
 namespace Winhance.Infrastructure.Tests.Services;
@@ -42,18 +43,7 @@ public class HeadlessCliServiceTests
     public HeadlessCliServiceTests()
     {
         _registry.Setup(r => r.GetAll(It.IsAny<CatalogScope>())).Returns(SettingCatalog.ByFeature);
-        _files.Setup(f => f.FileExists(It.IsAny<string>()))
-            .Returns((string path) => _virtualFiles.ContainsKey(path));
-        _files.Setup(f => f.ReadAllTextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string path, CancellationToken _) => _virtualFiles[path]);
-        _files.Setup(f => f.MoveFileReplacing(It.IsAny<string>(), It.IsAny<string>()))
-            .Callback<string, string>((src, dst) =>
-            {
-                if (_virtualFiles.Remove(src, out var content))
-                    _virtualFiles[dst] = content;
-            });
-        _files.Setup(f => f.DeleteFile(It.IsAny<string>()))
-            .Callback<string>(path => _virtualFiles.Remove(path));
+        _files.UseVirtualFiles(_virtualFiles);
         _fileStore.Setup(s => s.LoadAsync(It.IsAny<SelectionSet>()))
             .ReturnsAsync((SelectionSet set) => set);
         _writer.Setup(w => w.WriteAsync(It.IsAny<SelectionSet>(), It.IsAny<CatalogScope>(), It.IsAny<string>()))

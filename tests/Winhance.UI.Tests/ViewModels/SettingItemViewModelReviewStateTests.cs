@@ -1,53 +1,24 @@
 using System.Reflection;
 using FluentAssertions;
-using Moq;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Enums;
-using Winhance.Core.Features.Common.Interfaces;
-using Winhance.UI.Features.Common.Interfaces;
-using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Optimize.ViewModels;
 using Winhance.TestSupport;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 
 namespace Winhance.UI.Tests.ViewModels;
 
 public class SettingItemViewModelReviewStateTests
 {
-    private readonly Mock<ISettingApplicationService> _applyService = new();
-    private readonly Mock<ILogService> _logService = new();
-    private readonly Mock<IDispatcherService> _dispatcherService = new();
-    private readonly Mock<IDialogService> _dialogService = new();
-    private readonly Mock<ILocalizationService> _localizationService = new();
+    private readonly SettingItemTestHarness _h = new();
 
-    private SettingItemViewModel CreateSut()
-    {
-        _localizationService.Setup(l => l.GetString(It.IsAny<string>())).Returns((string k) => k);
-        _localizationService.MirrorTryGetString();
-
-        var setting = new Setting
+    private SettingItemViewModel CreateSut() =>
+        _h.Create(new Setting
         {
             Id = "review-test",
             Display = new() { Name = TestKeys.Of("Review Test"), Description = TestKeys.Of("d") },
-        };
-
-        return new SettingItemViewModel(
-            new SettingItemViewModelConfig
-            {
-                Setting = setting,
-                SettingId = setting.Id,
-                Name = setting.Display.Name.Value,
-                Description = setting.Display.Description.Value,
-                InputType = InputType.Toggle,
-                IsSelected = false,
-            },
-            SettingWriteStrategies.Selector(
-                _applyService.Object, _dialogService.Object, _localizationService.Object, _logService.Object),
-            _logService.Object,
-            _dispatcherService.Object,
-            _dialogService.Object,
-            _localizationService.Object);
-    }
+        }, InputType.Toggle, withMode: false);
 
     // Discovered rather than listed, so a review property added later is covered without anyone remembering to come back.
     private static IReadOnlyList<PropertyInfo> ReviewProjections() =>

@@ -11,6 +11,7 @@ using Winhance.TestSupport;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Optimize.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 
 namespace Winhance.UI.Tests.ViewModels;
@@ -30,10 +31,8 @@ public class SettingItemViewModelGateTests
 
     public SettingItemViewModelGateTests()
     {
-        _localization.Setup(l => l.GetString(It.IsAny<string>())).Returns((string key) => key);
-        _localization.MirrorTryGetString();
-        _dispatcher.Setup(d => d.RunOnUIThread(It.IsAny<Action>())).Callback<Action>(action => action());
-        _dispatcher.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>())).Returns<Func<Task>>(a => a());
+        _localization.PassThrough();
+        _dispatcher.Inline(withEnqueue: false);
         _eventBus.Setup(e => e.Subscribe(It.IsAny<Action<SettingAppliedEvent>>()))
             .Returns(new Mock<ISubscriptionToken>().Object);
         _eventBus.Setup(e => e.SubscribeAsync(It.IsAny<Func<FilterStateChangedEvent, Task>>()))

@@ -7,34 +7,17 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Selections;
 using Winhance.Core.Features.Customize.Catalogs;
 using Winhance.UI.Features.Common.Interfaces;
-using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Optimize.ViewModels;
-using Winhance.TestSupport;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 
 namespace Winhance.UI.Tests.ViewModels;
 
 public class SettingItemViewModelTextBoxTests
 {
-    private readonly Mock<ISettingApplicationService> _applyService = new();
-    private readonly Mock<ILogService> _logService = new();
-    private readonly Mock<IDispatcherService> _dispatcherService = new();
-    private readonly Mock<IDialogService> _dialogService = new();
-    private readonly Mock<ILocalizationService> _localizationService = new();
-    private readonly Mock<IApplicationModeService> _modeService = new();
-
-    private readonly Dictionary<string, SettingChoice> _authored = new();
-
-    public SettingItemViewModelTextBoxTests()
-    {
-        _localizationService.Setup(l => l.GetString(It.IsAny<string>())).Returns((string k) => k);
-        _localizationService.MirrorTryGetString();
-
-        _modeService.SetupGet(m => m.CurrentMode).Returns(WinhanceMode.Builder);
-        _modeService.Setup(m => m.RecordBuilderEdit(It.IsAny<SettingChoice>()))
-            .Callback<SettingChoice>(e => _authored[e.SettingId] = e);
-        _modeService.Setup(m => m.IsIncluded(It.IsAny<string>())).Returns(true);
-    }
+    private readonly SettingItemTestHarness _h = new SettingItemTestHarness().UseBuilderMode(recordGetEdits: false);
+    private Mock<IApplicationModeService> _modeService => _h.ModeService;
+    private Dictionary<string, SettingChoice> _authored => _h.Authored;
 
     private static readonly Setting ProductKey =
         AutounattendCatalog.All.Single(s => s.Id == "autounattend-product-key");
@@ -46,27 +29,7 @@ public class SettingItemViewModelTextBoxTests
         WindowsThemeCustomizationsCatalog.All.Single(s => s.Id == "theme-wallpaper-album");
 
     private SettingItemViewModel CreateSut(Setting setting, IFilePickerService? picker = null) =>
-        new(
-            new SettingItemViewModelConfig
-            {
-                Setting = setting,
-                SettingId = setting.Id,
-                Name = setting.Display.Name.Value,
-                Description = setting.Display.Description.Value,
-                InputType = InputType.TextBox,
-            },
-            SettingWriteStrategies.Selector(
-                _applyService.Object, _dialogService.Object, _localizationService.Object,
-                _logService.Object, _modeService.Object),
-            _logService.Object,
-            _dispatcherService.Object,
-            _dialogService.Object,
-            _localizationService.Object,
-            null,
-            null,
-            null,
-            _modeService.Object,
-            picker);
+        _h.Create(setting, InputType.TextBox, customPicker: picker);
 
     private ChoiceValue Recorded(string settingId) => _authored[settingId].Value;
 

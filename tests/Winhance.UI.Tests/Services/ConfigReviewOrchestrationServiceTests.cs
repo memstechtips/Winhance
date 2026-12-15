@@ -6,6 +6,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.WimUtil.Models;
+using Winhance.TestSupport;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Services;
 using Winhance.UI.Features.WimUtil.Models;
@@ -42,13 +43,7 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     {
         _mockConfigImportState.Setup(s => s.Begin()).Returns(Mock.Of<IDisposable>());
 
-        _mockLocalizationService
-            .Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns((string key) => key);
-
-        _mockLocalizationService
-            .Setup(l => l.GetString(It.IsAny<string>(), It.IsAny<object[]>()))
-            .Returns((string key, object[] args) => string.Format(key, args));
+        _mockLocalizationService.PassThrough(mirrorTryGet: false, formatWithArgs: true);
 
         _mockChangeHistoryService
             .Setup(h => h.BeginBatch(It.IsAny<string>()))
@@ -548,22 +543,7 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     [Fact]
     public async Task ApplyReviewedConfigAsync_WithApprovedDiffs_CallsExecutionService()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "setting1", Name = "S1" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", new ConfigurationItem { Id = "setting1", Name = "S1" });
 
         var approvedDiffs = new List<ConfigReviewDiff>
         {
@@ -599,23 +579,10 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     public async Task ApplyReviewedConfigAsync_AnApprovedItemTheFileListsUnderItsWin10Id_IsApplied()
     {
         var listedUnderTheOldId = new ConfigurationItem { Id = "explorer-customization-thispc-folder-desktop-win10", Name = "Desktop" };
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Explorer"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            listedUnderTheOldId,
-                            new ConfigurationItem { Id = "not-approved", Name = "Other" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Customize(false, false, "Explorer", 
+            listedUnderTheOldId,
+                                        new ConfigurationItem { Id = "not-approved", Name = "Other" }
+        );
 
         _mockConfigReviewModeService.Setup(r => r.IsInReviewMode).Returns(true);
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(config);
@@ -649,19 +616,7 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     // One approved setting as well, so the apply runs whether or not an app action was picked.
     private void GivenReviewWithCheckedExternalApps(bool install, bool remove)
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem> { new ConfigurationItem { Id = "s1", Name = "S1" } }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", new ConfigurationItem { Id = "s1", Name = "S1" });
 
         _mockConfigReviewModeService.Setup(r => r.IsInReviewMode).Returns(true);
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(config);
@@ -710,22 +665,7 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
 
     private void GivenAReviewWithOneApprovedSetting()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "setting1", Name = "S1" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", new ConfigurationItem { Id = "setting1", Name = "S1" });
 
         var approvedDiffs = new List<ConfigReviewDiff>
         {
@@ -804,22 +744,7 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     [Fact]
     public async Task ApplyReviewedConfigAsync_ExitsReviewModeAfterApplying()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "s1", Name = "S1" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", new ConfigurationItem { Id = "s1", Name = "S1" });
 
         var approvedDiffs = new List<ConfigReviewDiff>
         {
@@ -848,22 +773,7 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     [Fact]
     public async Task ApplyReviewedConfigAsync_OnException_HidesOverlayAndExitsReviewMode()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "s1", Name = "S1" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", new ConfigurationItem { Id = "s1", Name = "S1" });
 
         _mockConfigReviewModeService.Setup(r => r.IsInReviewMode).Returns(true);
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(config);
@@ -910,22 +820,7 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     [Fact]
     public async Task ApplyReviewedConfigAsync_WindowsDefaults_CallsPolicyCleanup()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "s1", Name = "S1" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", new ConfigurationItem { Id = "s1", Name = "S1" });
 
         var approvedDiffs = new List<ConfigReviewDiff>
         {
@@ -958,22 +853,7 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     [Fact]
     public async Task ApplyReviewedConfigAsync_NonWindowsDefaults_DoesNotCallPolicyCleanup()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "s1", Name = "S1" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize(false, false, "Privacy", new ConfigurationItem { Id = "s1", Name = "S1" });
 
         var approvedDiffs = new List<ConfigReviewDiff>
         {

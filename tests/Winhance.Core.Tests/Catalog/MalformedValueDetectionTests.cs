@@ -1,7 +1,6 @@
 using Microsoft.Win32;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Enums;
-using Winhance.Core.Features.Common.Interfaces;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -16,20 +15,7 @@ public class MalformedValueDetectionTests
 {
     private const string Path = @"HKEY_CURRENT_USER\Control Panel\Desktop";
 
-    private sealed class Ctx : IDetectionContext
-    {
-        private readonly object? _value;
-        public Ctx(object? value) => _value = value;
-        public WinBuild CurrentBuild => new(int.MaxValue);
-        public object? GetValue(string keyPath, string? valueName) => _value;
-        public bool KeyExists(string keyPath) => false;
-        public string[] GetSubKeyNames(string keyPath) => Array.Empty<string>();
-        public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => Array.Empty<DnsServer>();
-        public bool IsSystemRestoreEnabled() => false;
-        public bool? ScheduledTaskEnabled(string taskPath) => null;
-        public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) => null;
-        public string? ActivePowerPlanGuid() => null;
-    }
+    private static FakeDetectionContext Ctx(object? value) => new() { CurrentBuild = new(int.MaxValue), OnGetValue = (_, _) => value };
 
     private static RegTarget BitTarget() =>
         new("UserPreferencesMask", new[] { Path }, "UserPreferencesMask", RegistryValueKind.Binary)
@@ -60,7 +46,7 @@ public class MalformedValueDetectionTests
     [Fact]
     public void Read_BitmaskTargetHoldingString_IsKindMismatchAndNotPresent()
     {
-        var reading = RegTargetReader.Read(BitTarget(), new Ctx("ነ考"));
+        var reading = RegTargetReader.Read(BitTarget(), Ctx("ነ考"));
 
         Assert.True(reading.KindMismatch);
         // Must NOT be present: a malformed value that reached the matchers could match a state by accident.
@@ -71,13 +57,13 @@ public class MalformedValueDetectionTests
     [Fact]
     public void Read_BitmaskTargetHoldingDword_IsKindMismatch()
     {
-        Assert.True(RegTargetReader.Read(BitTarget(), new Ctx(1)).KindMismatch);
+        Assert.True(RegTargetReader.Read(BitTarget(), Ctx(1)).KindMismatch);
     }
 
     [Fact]
     public void Read_BitmaskTargetHoldingBytes_ReducesNormally()
     {
-        var reading = RegTargetReader.Read(BitTarget(), new Ctx(new byte[] { 0x00, 0x08 }));
+        var reading = RegTargetReader.Read(BitTarget(), Ctx(new byte[] { 0x00, 0x08 }));
 
         Assert.False(reading.KindMismatch);
         Assert.True(reading.Present);
@@ -89,14 +75,14 @@ public class MalformedValueDetectionTests
     {
         var t = new RegTarget("Settings", new[] { Path }, "Settings", RegistryValueKind.Binary)
         { ByteIndex = 8, ByteOnly = true };
-        Assert.True(RegTargetReader.Read(t, new Ctx("nonsense")).KindMismatch);
+        Assert.True(RegTargetReader.Read(t, Ctx("nonsense")).KindMismatch);
     }
 
     [Fact]
     public void Read_StringFlagTargetHoldingBytes_IsKindMismatch()
     {
         var t = new RegTarget("Flags", new[] { Path }, "Flags", RegistryValueKind.String) { StringFlagMask = 0x04 };
-        Assert.True(RegTargetReader.Read(t, new Ctx(new byte[] { 1, 2 })).KindMismatch);
+        Assert.True(RegTargetReader.Read(t, Ctx(new byte[] { 1, 2 })).KindMismatch);
     }
 
     [Fact]
@@ -104,7 +90,7 @@ public class MalformedValueDetectionTests
     {
         var t = new RegTarget("Packed", new[] { Path }, "Packed", RegistryValueKind.String)
         { CompositeStringKey = "Sub" };
-        Assert.True(RegTargetReader.Read(t, new Ctx(new byte[] { 1 })).KindMismatch);
+        Assert.True(RegTargetReader.Read(t, Ctx(new byte[] { 1 })).KindMismatch);
     }
 
     [Fact]
@@ -113,7 +99,7 @@ public class MalformedValueDetectionTests
         var t = new RegTarget("V", new[] { Path }, "V", RegistryValueKind.DWord);
 
         // A DWord target holding REG_SZ "1" reads fine and still matches Of(1) via the lenient comparer.
-        var reading = RegTargetReader.Read(t, new Ctx("1"));
+        var reading = RegTargetReader.Read(t, Ctx("1"));
         Assert.False(reading.KindMismatch);
         Assert.True(reading.Present);
         Assert.True(StateValue.Of(1).Matches(reading.Value, reading.Present));
@@ -124,7 +110,7 @@ public class MalformedValueDetectionTests
     {
         // Right type, just too short for the byte index - genuinely different from a wrong type: there is
         // nothing to repair.
-        var reading = RegTargetReader.Read(BitTarget(), new Ctx(new byte[] { 0x00 }));
+        var reading = RegTargetReader.Read(BitTarget(), Ctx(new byte[] { 0x00 }));
         Assert.False(reading.KindMismatch);
         Assert.False(reading.Present);
     }
@@ -133,7 +119,7 @@ public class MalformedValueDetectionTests
     public void Read_UnparseableFlagsString_IsAbsentNotMalformed()
     {
         var t = new RegTarget("Flags", new[] { Path }, "Flags", RegistryValueKind.String) { StringFlagMask = 0x04 };
-        var reading = RegTargetReader.Read(t, new Ctx("not-a-number"));
+        var reading = RegTargetReader.Read(t, Ctx("not-a-number"));
         Assert.False(reading.KindMismatch);
         Assert.False(reading.Present);
     }
@@ -143,7 +129,7 @@ public class MalformedValueDetectionTests
     {
         var t = new RegTarget("Packed", new[] { Path }, "Packed", RegistryValueKind.String)
         { CompositeStringKey = "Sub" };
-        var reading = RegTargetReader.Read(t, new Ctx("Other=1;Another=2"));
+        var reading = RegTargetReader.Read(t, Ctx("Other=1;Another=2"));
         Assert.False(reading.KindMismatch);
         Assert.False(reading.Present);
     }
@@ -151,7 +137,7 @@ public class MalformedValueDetectionTests
     [Fact]
     public void Detect_MalformedTarget_ReportsMalformed()
     {
-        var detection = CatalogDiscovery.Detect(BitSetting(), new Ctx("ነ考"));
+        var detection = CatalogDiscovery.Detect(BitSetting(), Ctx("ነ考"));
 
         Assert.Equal(SettingDetectionOutcome.Malformed, detection.Outcome);
         Assert.Null(detection.Label);
@@ -164,7 +150,7 @@ public class MalformedValueDetectionTests
     {
         // The regression this guards: a malformed value must not quietly resolve to the IsFallback state.
         // Absence falls back; an unreadable value does not - we do not know what it says.
-        var detection = CatalogDiscovery.Detect(BitSetting(), new Ctx("ነ考"));
+        var detection = CatalogDiscovery.Detect(BitSetting(), Ctx("ነ考"));
         Assert.NotEqual("Disabled", detection.Label);
         Assert.Equal(SettingDetectionOutcome.Malformed, detection.Outcome);
     }
@@ -184,14 +170,14 @@ public class MalformedValueDetectionTests
             },
         };
 
-        var detection = CatalogDiscovery.Detect(setting, new Ctx(7));
+        var detection = CatalogDiscovery.Detect(setting, Ctx(7));
         Assert.Equal(SettingDetectionOutcome.Custom, detection.Outcome);
     }
 
     [Fact]
     public void Detect_ResolvingSetting_ReportsResolved()
     {
-        var detection = CatalogDiscovery.Detect(BitSetting(), new Ctx(new byte[] { 0x00, 0x08 }));
+        var detection = CatalogDiscovery.Detect(BitSetting(), Ctx(new byte[] { 0x00, 0x08 }));
         Assert.Equal(SettingDetectionOutcome.Resolved, detection.Outcome);
         Assert.Equal(LocKey.Common.Enabled.Value, detection.Label);
     }
@@ -220,7 +206,7 @@ public class MalformedValueDetectionTests
 
         // The single Ctx value ("1") is served for BOTH targets: it resolves the plain one and would be a
         // kind mismatch on the ApplyOnly mirror.
-        var detection = CatalogDiscovery.Detect(setting, new Ctx(1));
+        var detection = CatalogDiscovery.Detect(setting, Ctx(1));
         Assert.Equal(SettingDetectionOutcome.Resolved, detection.Outcome);
         Assert.Equal(LocKey.Common.Enabled.Value, detection.Label);
     }
