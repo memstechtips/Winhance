@@ -61647,8 +61647,8 @@
         },
         {
           "id": "privacy-diagnostics",
-          "name": "Send Diagnostic Data",
-          "description": "Send diagnostic data to Microsoft to help improve Windows and keep it secure",
+          "name": "Send optional diagnostic data",
+          "description": "Turning this off limits diagnostic data. Windows may still send required data.",
           "group": "Diagnostics \u0026 Feedback",
           "icon": {
             "pack": "Fluent",
@@ -62329,10 +62329,10 @@
                 "option": "Off",
                 "chips": [
                   {
-                    "text": "Requires: Send Diagnostic Data (set automatically)",
-                    "tooltip": "Send Diagnostic Data = Common_Enabled",
+                    "text": "Requires: Send optional diagnostic data (set automatically)",
+                    "tooltip": "Send optional diagnostic data = Common_Enabled",
                     "linkSettingId": "privacy-diagnostics",
-                    "linkText": "Send Diagnostic Data",
+                    "linkText": "Send optional diagnostic data",
                     "hasLink": true
                   }
                 ]

@@ -2834,7 +2834,7 @@
           },
           {
             "Id": "privacy-diagnostics",
-            "Name": "Send Diagnostic Data",
+            "Name": "Send optional diagnostic data",
             "IsSelected": false,
             "InputType": 0
           },
