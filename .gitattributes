@@ -22,3 +22,9 @@
 *.jpeg binary
 *.gif binary
 *.bmp binary
+
+# Generated exports and probe manifests
+extras/docs-export/catalog.json linguist-generated=true
+extras/docs-export/theme.json linguist-generated=true
+extras/probe/catalog-probe-manifest.json linguist-generated=true
+extras/probe/Probe-WinhanceDefaults.ps1 linguist-generated=true

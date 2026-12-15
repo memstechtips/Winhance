@@ -67,4 +67,15 @@ public class ReadyToRunReleaseTests
         var installer = File.ReadAllText(Path.Combine(RepoPaths.SolutionDir(), "extras", "Winhance.Installer.iss"));
         Regex.Count(installer, @"^Source: ""C:\\Winhance\\src\\", RegexOptions.Multiline).Should().Be(1);
     }
+
+    [Fact]
+    public void Installer_ExcludesLeftoverBuildArtifacts()
+    {
+        var installer = File.ReadAllText(Path.Combine(RepoPaths.SolutionDir(), "extras", "Winhance.Installer.iss"));
+        var filesLine = Regex.Match(installer, @"^Source: ""C:\\Winhance\\src\\.*$", RegexOptions.Multiline).Value;
+
+        filesLine.Should().Contain("*.pdb")
+            .And.Contain("*.xml")
+            .And.Contain(@"winget-cli\winget-version.txt");
+    }
 }

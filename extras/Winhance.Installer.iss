@@ -80,36 +80,20 @@ procedure CleanupOldInstallation;
 var
   FindRec: TFindRec;
   OldInstallPath: String;
-  ScriptsPath: String;
-  HasScriptsFolder: Boolean;
 begin
   OldInstallPath := ExpandConstant('{app}');
-  ScriptsPath := OldInstallPath + '\Scripts';
-  HasScriptsFolder := DirExists(ScriptsPath);
-  
+
   // Only perform cleanup if this is an update (directory already exists)
   if DirExists(OldInstallPath) then
   begin
-    // Delete all files in the root directory
+    // Delete root files and preserve scripts and portable user data directories
     if FindFirst(OldInstallPath + '\*.*', FindRec) then
     begin
       try
         repeat
           if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0 then
-            DeleteFile(OldInstallPath + '\' + FindRec.Name);
-        until not FindNext(FindRec);
-      finally
-        FindClose(FindRec);
-      end;
-    end;
-    
-    // Preserve scripts and portable user data
-    if FindFirst(OldInstallPath + '\*.*', FindRec) then
-    begin
-      try
-        repeat
-          if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
-             (FindRec.Name <> '.') and (FindRec.Name <> '..') and
+            DeleteFile(OldInstallPath + '\' + FindRec.Name)
+          else if (FindRec.Name <> '.') and (FindRec.Name <> '..') and
              (CompareText(FindRec.Name, 'Scripts') <> 0) and
              (CompareText(FindRec.Name, 'Data') <> 0) then
             DelTree(OldInstallPath + '\' + FindRec.Name, True, True, True);
@@ -210,7 +194,9 @@ Name: "regularinstall\startmenuicon"; Description: "Create a shortcut in the Sta
 ;    excluding them makes the installer ~13 MB smaller. The metapackage can't be
 ;    slimmed at the NuGet level (icon/control packages depend on it); see
 ;    microsoft/WindowsAppSDK#5969.
-Source: "C:\Winhance\src\Winhance.UI\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\*"; Excludes: "nul,onnxruntime.dll,DirectML.dll"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+;  - *.pdb / *.xml / winget-cli\winget-version.txt: debug symbols, NuGet XML docs,
+;    and build-time version tracking metadata that are unneeded at runtime.
+Source: "C:\Winhance\src\Winhance.UI\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\*"; Excludes: "nul,onnxruntime.dll,DirectML.dll,*.pdb,*.xml,winget-cli\winget-version.txt"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Create a marker file for portable installations
 Source: "C:\Winhance\extras\portable.marker"; DestDir: "{app}"; Flags: ignoreversion; Tasks: portableinstall
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
