@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.UI.Dispatching;
 using Moq;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Enums;
@@ -29,6 +30,8 @@ public class SettingItemViewModelDependencyTests
     private readonly Mock<IApplicationModeService> _mode = new();
     private readonly Mock<ISettingDependencyService> _dependency = new();
     private readonly Mock<IEventBus> _eventBus = new();
+    private readonly Mock<ICatalogScopeProvider> _scopeProvider = new();
+    private readonly Mock<ICatalogSettingsRegistry> _catalogRegistry = new();
 
     public SettingItemViewModelDependencyTests()
     {
@@ -42,9 +45,17 @@ public class SettingItemViewModelDependencyTests
         _dependency.Setup(d => d.AreRelated(PrerequisiteId, DependentId)).Returns(true);
         _eventBus.Setup(e => e.Subscribe(It.IsAny<Action<SettingAppliedEvent>>()))
             .Returns(new Mock<ISubscriptionToken>().Object);
+        _scopeProvider.Setup(p => p.Current).Returns(CatalogScope.CurrentMachine);
+        _catalogRegistry
+            .Setup(r => r.GetById(It.IsAny<string>(), It.IsAny<CatalogScope>()))
+            .Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
     }
 
-    private SettingItemViewModel CreateCard(string settingId, bool isSelected)
+    private SettingItemViewModel CreateCard(
+        string settingId,
+        bool isSelected,
+        ICatalogScopeProvider? scopeProvider = null,
+        ICatalogSettingsRegistry? catalogRegistry = null)
     {
         var setting = SettingCatalog.Find(settingId)!;
         var config = new SettingItemViewModelConfig
@@ -73,7 +84,9 @@ public class SettingItemViewModelDependencyTests
             _localization.Object,
             applicationModeService: _mode.Object,
             dependencyService: _dependency.Object,
-            eventBus: _eventBus.Object);
+            eventBus: _eventBus.Object,
+            scopeProvider: scopeProvider,
+            catalogSettingsRegistry: catalogRegistry);
     }
 
     [Fact]
@@ -87,7 +100,7 @@ public class SettingItemViewModelDependencyTests
             .Returns("Enabled");
         _localization.MirrorTryGetString();
 
-        _dependency.Setup(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>()))
+        _dependency.Setup(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>(), It.IsAny<CatalogScope>()))
             .ReturnsAsync(new SettingDependencyConflict(PrerequisiteId, LocKey.Common.Enabled, IsDependentSide: true));
 
         var vm = CreateCard(DependentId, isSelected: true);
@@ -111,7 +124,7 @@ public class SettingItemViewModelDependencyTests
     [Fact]
     public async Task RefreshDependencyWarningAsync_WhenPrerequisiteConflictDetected_SetsInlineLinkAndNavigates()
     {
-        _dependency.Setup(d => d.GetConflictAsync(PrerequisiteId, It.IsAny<LocKey?>()))
+        _dependency.Setup(d => d.GetConflictAsync(PrerequisiteId, It.IsAny<LocKey?>(), It.IsAny<CatalogScope>()))
             .ReturnsAsync(new SettingDependencyConflict(DependentId, LocKey.Common.Enabled, IsDependentSide: false));
 
         var vm = CreateCard(PrerequisiteId, isSelected: false);
@@ -131,7 +144,7 @@ public class SettingItemViewModelDependencyTests
     [Fact]
     public async Task RefreshDependencyWarningAsync_WhenConflictCleared_ClearsBanner()
     {
-        _dependency.SetupSequence(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>()))
+        _dependency.SetupSequence(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>(), It.IsAny<CatalogScope>()))
             .ReturnsAsync(new SettingDependencyConflict(PrerequisiteId, LocKey.Common.Enabled, IsDependentSide: true))
             .ReturnsAsync((SettingDependencyConflict?)null);
 
@@ -148,7 +161,7 @@ public class SettingItemViewModelDependencyTests
     [Fact]
     public async Task BuilderStateChanged_WhenRelatedSettingChanges_RefreshesDependencyWarning()
     {
-        _dependency.Setup(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>()))
+        _dependency.Setup(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>(), It.IsAny<CatalogScope>()))
             .ReturnsAsync(new SettingDependencyConflict(PrerequisiteId, LocKey.Common.Enabled, IsDependentSide: true));
 
         var vm = CreateCard(DependentId, isSelected: true);
@@ -171,5 +184,48 @@ public class SettingItemViewModelDependencyTests
         link.Link.Should().Be("Služby určování polohy");
         link.After.Should().Be(" Povoleno.");
         link.PlainText.Should().Be("Aby toto nastavení fungovalo, musí být Služby určování polohy Povoleno.");
+    }
+
+    [Fact]
+    public async Task RefreshDependencyWarningAsync_PassesCurrentScopeToDependencyService()
+    {
+        var expandedScope = new CatalogScope(IncludeOtherOsVersions: true, IncludeOtherHardware: false);
+        _scopeProvider.Setup(p => p.Current).Returns(expandedScope);
+        _dependency.Setup(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>(), expandedScope))
+            .ReturnsAsync(new SettingDependencyConflict(PrerequisiteId, LocKey.Common.Enabled, IsDependentSide: true));
+
+        var vm = CreateCard(DependentId, isSelected: true, _scopeProvider.Object, _catalogRegistry.Object);
+        await vm.RefreshDependencyWarningAsync();
+
+        _dependency.Verify(d => d.GetConflictAsync(DependentId, It.IsAny<LocKey?>(), expandedScope), Times.Once);
+        vm.HasDependencyWarning.Should().BeTrue();
+    }
+
+    [Fact]
+    public void RefreshTechnicalDetails_OmitsOutOfScopeLinksAndRestoresWhenScopeExpands()
+    {
+        const string repairMenuId = "context-menu-repair-menu";
+        const string classicMenuId = "context-menu-classic";
+
+        _dispatcher
+            .Setup(d => d.RunOnUIThread(It.IsAny<DispatcherQueuePriority>(), It.IsAny<Action>()))
+            .Callback<DispatcherQueuePriority, Action>((_, action) => action());
+
+        var expandedScope = new CatalogScope(IncludeOtherOsVersions: true, IncludeOtherHardware: false);
+        _catalogRegistry
+            .Setup(r => r.GetById(classicMenuId, CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+
+        var vm = CreateCard(repairMenuId, isSelected: true, _scopeProvider.Object, _catalogRegistry.Object);
+        vm.RefreshTechnicalDetails();
+
+        vm.TechnicalDetailMatrix!.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)
+            .Should().NotContain(classicMenuId);
+
+        _scopeProvider.Setup(p => p.Current).Returns(expandedScope);
+        vm.RefreshTechnicalDetails();
+
+        vm.TechnicalDetailMatrix!.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)
+            .Should().Contain(classicMenuId);
     }
 }

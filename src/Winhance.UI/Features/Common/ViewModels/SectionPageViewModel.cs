@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Helpers;
@@ -317,7 +318,8 @@ public abstract partial class SectionPageViewModel<TSectionInfo>
     }
 
     // Asking the sections is deliberate: they are the only thing that knows what they hold; a separate id-to-section
-    // map would be a second copy of that fact, free to drift the moment a setting moves.
+    // map would be a second copy of that fact, free to drift the moment a setting moves. Falls back to the
+    // registry when a section has not rebuilt yet against the current scope.
     public string? FindSectionForSetting(string settingId)
     {
         if (string.IsNullOrEmpty(settingId)) return null;
@@ -330,6 +332,16 @@ public abstract partial class SectionPageViewModel<TSectionInfo>
                     return sectionKey;
             }
         }
+
+        var normalizedId = SettingIdAliases.Normalize(settingId);
+        if (_registry.GetById(normalizedId, _scope.Current) is not null
+            && _registry.GetFeatureIdForSetting(normalizedId) is { } featureId)
+        {
+            return SectionDefinitions
+                .FirstOrDefault(s => string.Equals(s.ModuleId, featureId, StringComparison.Ordinal))
+                ?.Key;
+        }
+
         return null;
     }
 

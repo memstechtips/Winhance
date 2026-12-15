@@ -18,6 +18,7 @@ public class SettingDependencyServiceTests
 
     private readonly Mock<IApplicationModeService> _modeService = new();
     private readonly Mock<ICatalogSettingStateProvider> _stateProvider = new();
+    private readonly Mock<ICatalogSettingsRegistry> _catalogRegistry = new();
 
     public SettingDependencyServiceTests()
     {
@@ -26,9 +27,12 @@ public class SettingDependencyServiceTests
         _stateProvider
             .Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
             .ReturnsAsync(new Dictionary<string, SettingStateResult>());
+        _catalogRegistry
+            .Setup(r => r.GetById(It.IsAny<string>(), It.IsAny<CatalogScope>()))
+            .Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
     }
 
-    private SettingDependencyService CreateSut() => new(_modeService.Object, _stateProvider.Object);
+    private SettingDependencyService CreateSut() => new(_modeService.Object, _stateProvider.Object, _catalogRegistry.Object);
 
     [Fact]
     public async Task GetConflictAsync_WhenDependentEnabledAndPrerequisiteDisabledInBuilderMode_ReturnsConflictOnBothSides()
@@ -194,5 +198,153 @@ public class SettingDependencyServiceTests
             .Should().Be(new SettingDependencyConflict(diagnosticsId, LocKey.Common.Enabled, IsDependentSide: true));
         (await sut.GetConflictAsync(diagnosticsId))
             .Should().Be(new SettingDependencyConflict(inkingId, LocKey.Common.Enabled, IsDependentSide: false));
+    }
+
+    [Fact]
+    public async Task GetConflictAsync_WhenDependentIsOutsideScope_ReturnsNullWithoutDetecting_AndAppearsWhenScopeExpands()
+    {
+        const string transparencyId = "theme-transparency";
+        const string taskbarTransparentId = "taskbar-transparent";
+        var allVersionsScope = new CatalogScope(IncludeOtherOsVersions: true, IncludeOtherHardware: false);
+
+        _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        _catalogRegistry
+            .Setup(r => r.GetById(taskbarTransparentId, CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+        _stateProvider
+            .Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync((IReadOnlyList<Setting> settings) => settings.ToDictionary(
+                s => s.Id,
+                s => new SettingStateResult
+                {
+                    Success = true,
+                    Outcome = SettingDetectionOutcome.Resolved,
+                    IsEnabled = s.Id != transparencyId,
+                    CurrentValue = s.Id == taskbarTransparentId ? 1 : null,
+                }));
+
+        var sut = CreateSut();
+
+        (await sut.GetConflictAsync(transparencyId, LocKey.Common.Disabled, CatalogScope.CurrentMachine))
+            .Should().BeNull();
+        _stateProvider.Verify(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()), Times.Never);
+
+        (await sut.GetConflictAsync(transparencyId, LocKey.Common.Disabled, allVersionsScope))
+            .Should().Be(new SettingDependencyConflict(taskbarTransparentId, LocKey.Common.Enabled, IsDependentSide: false));
+        (await sut.GetConflictAsync(taskbarTransparentId, LocKey.Setting.TaskbarTransparent.Option1, allVersionsScope))
+            .Should().Be(new SettingDependencyConflict(transparencyId, LocKey.Common.Enabled, IsDependentSide: true));
+    }
+
+    [Fact]
+    public async Task GetConflictAsync_WhenPrerequisiteWithIncomingDependentsIsOutsideScope_OmitsPrerequisiteAndReturnsNull()
+    {
+        const string repairMenuId = "context-menu-repair-menu";
+        const string classicMenuId = "context-menu-classic";
+
+        _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        _catalogRegistry
+            .Setup(r => r.GetById(classicMenuId, CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+
+        var sut = CreateSut();
+
+        (await sut.GetConflictAsync(repairMenuId, LocKey.Common.Enabled, CatalogScope.CurrentMachine))
+            .Should().BeNull();
+        _stateProvider.Verify(
+            p => p.GetStatesAsync(It.Is<IReadOnlyList<Setting>>(batch => batch.All(s => s.Id != classicMenuId))),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task GetConflictAsync_WhenOnlyPrerequisiteIsOutsideScope_ReturnsNullWithoutDetecting()
+    {
+        const string spotlightId = "privacy-rotating-lock-screen";
+        const string recommendedSectionId = "start-recommended-section";
+
+        _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        _catalogRegistry
+            .Setup(r => r.GetById(recommendedSectionId, CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+
+        var sut = CreateSut();
+
+        (await sut.GetConflictAsync(spotlightId, LocKey.Common.Enabled, CatalogScope.CurrentMachine))
+            .Should().BeNull();
+        _stateProvider.Verify(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetConflictAsync_WhenOnePrerequisiteIsOutOfScopeAndAnotherConflicts_ReturnsInScopeConflict()
+    {
+        const string sfcId = "context-menu-sfc";
+        const string classicMenuId = "context-menu-classic";
+        const string repairMenuId = "context-menu-repair-menu";
+
+        _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        _catalogRegistry
+            .Setup(r => r.GetById(classicMenuId, CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+        _stateProvider
+            .Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>
+            {
+                [repairMenuId] = new() { Success = true, Outcome = SettingDetectionOutcome.Resolved, IsEnabled = false },
+            });
+
+        var sut = CreateSut();
+
+        (await sut.GetConflictAsync(sfcId, LocKey.Common.Enabled, CatalogScope.CurrentMachine))
+            .Should().Be(new SettingDependencyConflict(repairMenuId, LocKey.Common.Enabled, IsDependentSide: true));
+    }
+
+    [Fact]
+    public async Task GetConflictAsync_WhenHardwareDependentIsOutsideScope_ReturnsNull()
+    {
+        const string troubleshootingMenuId = "context-menu-troubleshooting-menu";
+        const string batteryReportId = "context-menu-battery-report";
+        const string classicMenuId = "context-menu-classic";
+
+        _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        _catalogRegistry
+            .Setup(r => r.GetById(batteryReportId, CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+        _catalogRegistry
+            .Setup(r => r.GetById(classicMenuId, CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+        _stateProvider
+            .Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync((IReadOnlyList<Setting> settings) => settings.ToDictionary(
+                s => s.Id,
+                s => new SettingStateResult
+                {
+                    Success = true,
+                    Outcome = SettingDetectionOutcome.Resolved,
+                    IsEnabled = s.Id == batteryReportId,
+                }));
+
+        var sut = CreateSut();
+
+        (await sut.GetConflictAsync(troubleshootingMenuId, LocKey.Common.Disabled, CatalogScope.CurrentMachine))
+            .Should().BeNull();
+        _stateProvider.Verify(
+            p => p.GetStatesAsync(It.Is<IReadOnlyList<Setting>>(batch => batch.All(s => s.Id != batteryReportId))),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task GetConflictAsync_WhenSelfIsOutsideScope_ReturnsNullWithoutDetecting()
+    {
+        const string taskbarTransparentId = "taskbar-transparent";
+
+        _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        _catalogRegistry
+            .Setup(r => r.GetById(taskbarTransparentId, CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+
+        var sut = CreateSut();
+
+        (await sut.GetConflictAsync(taskbarTransparentId, LocKey.Setting.TaskbarTransparent.Option1, CatalogScope.CurrentMachine))
+            .Should().BeNull();
+        _stateProvider.Verify(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()), Times.Never);
     }
 }

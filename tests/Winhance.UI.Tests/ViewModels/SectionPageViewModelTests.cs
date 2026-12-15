@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using FluentAssertions;
 using Moq;
+using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Interfaces;
@@ -797,5 +798,34 @@ public class SectionPageViewModelTests
         vm.StateFilter.Should().Be(SettingStateFilter.All);
         vm.IsStateFilterActive.Should().BeFalse();
         vm.IsShowAllVisible.Should().BeFalse();
+    }
+
+    [Fact]
+    public void FindSectionForSetting_WhenSectionHasNotLoadedYet_FallsBackToScopedRegistry()
+    {
+        var scope = new CatalogScope(IncludeOtherOsVersions: true, IncludeOtherHardware: false);
+        _mockScope.Setup(s => s.Current).Returns(scope);
+        _mockRegistry.Setup(r => r.GetById("taskbar-transparent", scope))
+            .Returns(SettingCatalog.Find("taskbar-transparent"));
+        _mockRegistry.Setup(r => r.GetFeatureIdForSetting("taskbar-transparent"))
+            .Returns("ModuleB");
+
+        var vm = CreateViewModel();
+
+        vm.FindSectionForSetting("taskbar-transparent").Should().Be("SectionB");
+    }
+
+    [Fact]
+    public void FindSectionForSetting_WhenOutsideCurrentScope_ReturnsNull()
+    {
+        _mockScope.Setup(s => s.Current).Returns(CatalogScope.CurrentMachine);
+        _mockRegistry.Setup(r => r.GetById("taskbar-transparent", CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+        _mockRegistry.Setup(r => r.GetFeatureIdForSetting("taskbar-transparent"))
+            .Returns("ModuleB");
+
+        var vm = CreateViewModel();
+
+        vm.FindSectionForSetting("taskbar-transparent").Should().BeNull();
     }
 }

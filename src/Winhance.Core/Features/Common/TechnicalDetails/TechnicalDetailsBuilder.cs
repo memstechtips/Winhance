@@ -12,10 +12,11 @@ public static class TechnicalDetailsBuilder
         Setting? setting,
         SettingStateSnapshot snapshot,
         ILocalizationService loc,
-        WinBuild build)
+        WinBuild build,
+        Func<string, bool>? isRelatedInScope = null)
     {
         if (setting is null) return null;
-        return BuildMatrix(new BuildContext(setting, snapshot, loc, build));
+        return BuildMatrix(new BuildContext(setting, snapshot, loc, build, isRelatedInScope));
     }
 
     // Every mechanism shares ONE table, grouped by destination, so a setting that touches both the registry and a
@@ -272,6 +273,7 @@ public static class TechnicalDetailsBuilder
 
             foreach (var link in state.Links)
             {
+                if (!ctx.IsRelatedInScope(link.OtherId)) continue;
                 if (!seen.Add($"link:{link.Kind}:{link.OtherId}:{link.RequiredState}")) continue;
                 var verb = link.Kind == LinkKind.Requires
                     ? ctx.Text(TechnicalDetailKeys.RelRequires, "Requires")
@@ -289,6 +291,7 @@ public static class TechnicalDetailsBuilder
             {
                 foreach (var pair in state.Controls)
                 {
+                    if (!ctx.IsRelatedInScope(pair.Key)) continue;
                     if (!seen.Add($"controls:{pair.Key}:{pair.Value.Value}")) continue;
                     var controlled = ctx.SettingName(pair.Key);
                     var childState = ctx.Text(pair.Value);
@@ -1222,11 +1225,14 @@ public static class TechnicalDetailsBuilder
                 yield return (i, effect);
     }
 
-    private sealed class BuildContext(Setting setting, SettingStateSnapshot snapshot, ILocalizationService loc, WinBuild build)
+    private sealed class BuildContext(Setting setting, SettingStateSnapshot snapshot, ILocalizationService loc, WinBuild build, Func<string, bool>? isRelatedInScope = null)
     {
         public Setting Setting { get; } = setting;
         public SettingStateSnapshot Snapshot { get; } = snapshot;
         public WinBuild Build { get; } = build;
+
+        public bool IsRelatedInScope(string settingId) =>
+            isRelatedInScope?.Invoke(SettingIdAliases.Normalize(settingId)) ?? true;
 
         public string Current { get; } = TextFrom(loc, TechnicalDetailKeys.Current, "Current");
         public string Recommended { get; } = TextFrom(loc, TechnicalDetailKeys.Recommended, "Recommended");

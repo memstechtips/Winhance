@@ -101,7 +101,9 @@ public class SettingViewModelFactory : ISettingViewModelFactory
             _viewModelDeps.ApplicationModeService,
             _viewModelDeps.FilePickerService,
             _viewModelDeps.DependencyService,
-            _viewModelDeps.EventBus);
+            _viewModelDeps.EventBus,
+            _viewModelDeps.ScopeProvider,
+            _viewModelDeps.CatalogSettingsRegistry);
 
         // Typed fields open read-only; the pencil unlocks them.
         viewModel.IsLocked = setting.Fields.Count > 0;

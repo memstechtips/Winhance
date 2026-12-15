@@ -58,6 +58,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
     private readonly IFilePickerService? _filePickerService;
     private readonly ISettingDependencyService? _dependencyService;
     private readonly IEventBus? _eventBus;
+    private readonly ICatalogScopeProvider? _scopeProvider;
     private readonly IDispatcherService _dispatcherService;
     private ISubscriptionToken? _settingAppliedSubscription;
     private readonly SettingStatusBannerManager _statusBannerManager;
@@ -1415,6 +1416,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         OnPropertyChanged(nameof(ShowPasswordBanner));
         ShowWallpaperExportBanner = SettingId == "theme-wallpaper" && AuthorsIntent;
         RefreshDependencyWarningAsync().FireAndForget(_logService);
+        if (Setting is { } setting && setting.States.Any(s => s.Links.Count > 0 || s.Controls is { Count: > 0 }))
+            RefreshTechnicalDetails();
     }
 
     internal void SetIncludedFromSession(bool included)
@@ -1754,7 +1757,9 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         IApplicationModeService? applicationModeService = null,
         IFilePickerService? filePickerService = null,
         ISettingDependencyService? dependencyService = null,
-        IEventBus? eventBus = null)
+        IEventBus? eventBus = null,
+        ICatalogScopeProvider? scopeProvider = null,
+        ICatalogSettingsRegistry? catalogSettingsRegistry = null)
     {
         LiveInstanceTracker.Shared.Register(this);
         _writeStrategySelector = writeStrategySelector;
@@ -1768,6 +1773,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         _filePickerService = filePickerService;
         _dependencyService = dependencyService;
         _eventBus = eventBus;
+        _scopeProvider = scopeProvider;
 
         _localizationService.LanguageChanged += OnLanguageChanged;
         if (_applicationModeService is { } modeService)
@@ -1822,7 +1828,10 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             dispatcherService,
             regeditLauncher,
             _localizationService,
-            _build);
+            _build,
+            catalogSettingsRegistry is not null && scopeProvider is not null
+                ? id => catalogSettingsRegistry.GetById(id, scopeProvider.Current) is not null
+                : null);
 
         InitializeHasBadgeData();
         ComputeBadgeState();
@@ -3317,7 +3326,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             return;
 
         var version = Interlocked.Increment(ref _dependencyRefreshVersion);
-        var conflict = await _dependencyService.GetConflictAsync(SettingId, CurrentKnownStateLabel());
+        var scope = _scopeProvider?.Current ?? CatalogScope.CurrentMachine;
+        var conflict = await _dependencyService.GetConflictAsync(SettingId, CurrentKnownStateLabel(), scope);
         _dispatcherService.RunOnUIThread(() =>
         {
             if (version == Volatile.Read(ref _dependencyRefreshVersion))

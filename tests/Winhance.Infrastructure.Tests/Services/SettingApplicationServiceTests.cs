@@ -1442,4 +1442,53 @@ public class SettingApplicationServiceTests
         scopeOpen.Should().BeFalse("the scope must close so its one broadcast goes out");
         _mockRestart.Verify(r => r.CoalesceBroadcasts(), Times.Once);
     }
+
+    [Fact]
+    public async Task ApplySettingAsync_ThemeTransparencyDisabled_SkipsOutOfScopeTaskbarTransparentCascade()
+    {
+        SetupSettingInRegistry("theme-transparency");
+
+        var result = await _service.ApplySettingAsync(new ApplySettingRequest
+        {
+            SettingId = "theme-transparency",
+            Enable = false,
+        });
+
+        result.Success.Should().BeTrue();
+        _mockCatalogDetection.Verify(d => d.DetectAsync(It.IsAny<IReadOnlyCollection<Setting>>()), Times.Never);
+        _mockEventBus.Verify(e => e.Publish(It.Is<SettingAppliedEvent>(x => x.SettingId == "taskbar-transparent")), Times.Never);
+    }
+
+    [Fact]
+    public async Task ApplySettingAsync_MultiLinkDependentWithOutOfScopePrerequisite_SkipsOutOfScopeAndAppliesInScope()
+    {
+        const string sfcId = "context-menu-sfc";
+        const string repairMenuId = "context-menu-repair-menu";
+        const string classicMenuId = "context-menu-classic";
+        SetupSettingInRegistry(sfcId);
+        SetupSettingInRegistry(repairMenuId);
+
+        IReadOnlyCollection<Setting>? detectedScope = null;
+        _mockCatalogDetection
+            .Setup(d => d.DetectAsync(It.IsAny<IReadOnlyCollection<Setting>>()))
+            .Callback((IReadOnlyCollection<Setting> batch) => detectedScope = batch)
+            .ReturnsAsync(new Dictionary<string, CatalogDetectionResult>
+            {
+                [repairMenuId] = new() { StateLabel = LocKey.Common.Disabled.Value, Detected = true },
+            });
+
+        var result = await _service.ApplySettingAsync(new ApplySettingRequest
+        {
+            SettingId = sfcId,
+            Enable = true,
+        });
+
+        result.Success.Should().BeTrue();
+        detectedScope.Should().NotBeNull();
+        detectedScope!.Should().Contain(s => s.Id == repairMenuId);
+        detectedScope!.Should().NotContain(s => s.Id == classicMenuId);
+        _mockEventBus.Verify(e => e.Publish(It.Is<SettingAppliedEvent>(x => x.SettingId == repairMenuId)), Times.Once);
+        _mockEventBus.Verify(e => e.Publish(It.Is<SettingAppliedEvent>(x => x.SettingId == classicMenuId)), Times.Never);
+        _mockLog.Verify(l => l.Log(LogLevel.Warning, It.IsAny<string>(), It.IsAny<Exception?>(), It.IsAny<string>()), Times.Never);
+    }
 }

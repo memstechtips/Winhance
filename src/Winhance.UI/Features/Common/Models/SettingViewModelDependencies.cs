@@ -13,5 +13,7 @@ public record SettingViewModelDependencies(
     IApplicationModeService ApplicationModeService,
     IFilePickerService FilePickerService,
     ISettingDependencyService? DependencyService = null,
-    IEventBus? EventBus = null
+    IEventBus? EventBus = null,
+    ICatalogScopeProvider? ScopeProvider = null,
+    ICatalogSettingsRegistry? CatalogSettingsRegistry = null
 );

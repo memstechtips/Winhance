@@ -934,6 +934,36 @@ public class TechnicalDetailsBuilderTests
     }
 
     [Fact]
+    public void OptionLinks_FilterOutRelatedSettingsOutsideTheActiveScope()
+    {
+        var adsMaster = SettingCatalog.Find("privacy-ads-promotional-master")!;
+        var filteredAds = MatrixOf(TechnicalDetailsBuilder.Build(
+            adsMaster,
+            Snap(),
+            FallbackLoc(),
+            Build,
+            id => id is not ("start-show-suggestions" or "privacy-timeline-suggestions")));
+
+        filteredAds.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)
+            .Should().NotContain(["start-show-suggestions", "privacy-timeline-suggestions"]);
+        filteredAds.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)
+            .Should().Contain("privacy-content-delivery-allowed");
+
+        var repairMenu = SettingCatalog.Find("context-menu-repair-menu")!;
+        var filteredRepair = MatrixOf(TechnicalDetailsBuilder.Build(
+            repairMenu,
+            Snap(),
+            FallbackLoc(),
+            Build,
+            id => id != "context-menu-classic"));
+
+        filteredRepair.OptionLinks.Should().ContainSingle("only the Disable row still has in-scope Controls chips");
+        filteredRepair.OptionLinks[0].Chips.Select(c => c.LinkSettingId)
+            .Should().NotContain("context-menu-classic")
+            .And.Contain("context-menu-sfc");
+    }
+
+    [Fact]
     public void Requirements_HoldOnlyWhatTheSettingItselfDoes()
     {
         // What one OPTION changes is not a fact about the setting, and the strip has no room for it:

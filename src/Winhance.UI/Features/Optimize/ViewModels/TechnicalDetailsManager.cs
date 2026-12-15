@@ -18,6 +18,7 @@ internal sealed partial class TechnicalDetailsManager
     private readonly IRegeditLauncher? _regeditLauncher;
     private readonly ILocalizationService _localizationService;
     private readonly WinBuild _build;
+    private readonly Func<string, bool>? _isRelatedInScope;
 
     public TechnicalDetailsManager(
         Func<string> getSettingId,
@@ -26,7 +27,8 @@ internal sealed partial class TechnicalDetailsManager
         IDispatcherService dispatcherService,
         IRegeditLauncher? regeditLauncher,
         ILocalizationService localizationService,
-        WinBuild build)
+        WinBuild build,
+        Func<string, bool>? isRelatedInScope = null)
     {
         _getSettingId = getSettingId;
         _setMatrix = setMatrix;
@@ -35,6 +37,7 @@ internal sealed partial class TechnicalDetailsManager
         _regeditLauncher = regeditLauncher;
         _localizationService = localizationService;
         _build = build;
+        _isRelatedInScope = isRelatedInScope;
     }
 
     public void Update(Setting? setting, SettingStateSnapshot snapshot)
@@ -43,7 +46,7 @@ internal sealed partial class TechnicalDetailsManager
         {
             try
             {
-                var matrix = TechnicalDetailsBuilder.Build(setting, snapshot, _localizationService, _build);
+                var matrix = TechnicalDetailsBuilder.Build(setting, snapshot, _localizationService, _build, _isRelatedInScope);
                 _setMatrix(matrix);
             }
             catch (Exception ex)

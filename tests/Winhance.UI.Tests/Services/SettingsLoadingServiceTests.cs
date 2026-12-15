@@ -1,8 +1,10 @@
 using FluentAssertions;
+using Microsoft.UI.Dispatching;
 using Moq;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
+using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
@@ -446,11 +448,67 @@ public class SettingsLoadingServiceTests
         vm.HasStatusBanner.Should().BeFalse();
     }
 
-    private static SettingItemViewModel CreateMockSettingItemViewModel(string settingId, ISettingsFeatureViewModel? parent = null, Availability? availability = null)
+    [Fact]
+    public async Task RefreshScopeDerivedStateAsync_RefreshesDependencyWarningAndTechnicalDetailsOnSurvivors()
+    {
+        const string repairMenuId = "context-menu-repair-menu";
+        const string classicMenuId = "context-menu-classic";
+        var expandedScope = new CatalogScope(IncludeOtherOsVersions: true, IncludeOtherHardware: false);
+
+        var mockDependency = new Mock<ISettingDependencyService>();
+        mockDependency.Setup(d => d.HasRequiresInvolvement(repairMenuId)).Returns(true);
+        mockDependency
+            .Setup(d => d.GetConflictAsync(repairMenuId, It.IsAny<LocKey?>(), expandedScope))
+            .ReturnsAsync(new SettingDependencyConflict(classicMenuId, LocKey.Common.Enabled, IsDependentSide: true));
+        mockDependency
+            .Setup(d => d.GetConflictAsync(repairMenuId, It.IsAny<LocKey?>(), CatalogScope.CurrentMachine))
+            .ReturnsAsync((SettingDependencyConflict?)null);
+
+        _mockCatalogSettingsRegistry
+            .Setup(r => r.GetById(It.IsAny<string>(), It.IsAny<CatalogScope>()))
+            .Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
+        _mockCatalogSettingsRegistry
+            .Setup(r => r.GetById(classicMenuId, CatalogScope.CurrentMachine))
+            .Returns((Setting?)null);
+
+        var vm = CreateMockSettingItemViewModel(
+            repairMenuId,
+            catalogSetting: SettingCatalog.Find(repairMenuId),
+            isSelected: true,
+            outcome: SettingDetectionOutcome.Resolved,
+            dependencyService: mockDependency.Object,
+            scopeProvider: _mockScopeProvider.Object,
+            catalogSettingsRegistry: _mockCatalogSettingsRegistry.Object);
+
+        _mockScopeProvider.Setup(p => p.Current).Returns(expandedScope);
+        await _sut.RefreshScopeDerivedStateAsync([vm]);
+
+        vm.HasDependencyWarning.Should().BeTrue();
+        vm.TechnicalDetailMatrix!.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)
+            .Should().Contain(classicMenuId);
+
+        _mockScopeProvider.Setup(p => p.Current).Returns(CatalogScope.CurrentMachine);
+        await _sut.RefreshScopeDerivedStateAsync([vm]);
+
+        vm.HasDependencyWarning.Should().BeFalse();
+        vm.TechnicalDetailMatrix!.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)
+            .Should().NotContain(classicMenuId);
+    }
+
+    private static SettingItemViewModel CreateMockSettingItemViewModel(
+        string settingId,
+        ISettingsFeatureViewModel? parent = null,
+        Availability? availability = null,
+        Setting? catalogSetting = null,
+        bool isSelected = false,
+        SettingDetectionOutcome outcome = SettingDetectionOutcome.Custom,
+        ISettingDependencyService? dependencyService = null,
+        ICatalogScopeProvider? scopeProvider = null,
+        ICatalogSettingsRegistry? catalogSettingsRegistry = null)
     {
         var config = new SettingItemViewModelConfig
         {
-            Setting = new Setting { Id = settingId, Display = new() { Name = TestKeys.Of(settingId), Description = TestKeys.Of("Test") }, Availability = availability ?? Availability.Everywhere },
+            Setting = catalogSetting ?? new Setting { Id = settingId, Display = new() { Name = TestKeys.Of(settingId), Description = TestKeys.Of("Test") }, Availability = availability ?? Availability.Everywhere },
             ParentFeatureViewModel = parent,
             SettingId = settingId,
             Name = settingId,
@@ -459,7 +517,8 @@ public class SettingsLoadingServiceTests
             Icon = string.Empty,
             IconPack = "Fluent",
             InputType = InputType.Toggle,
-            IsSelected = false,
+            IsSelected = isSelected,
+            Outcome = outcome,
             OnText = "On",
             OffText = "Off",
             ActionButtonText = "Apply"
@@ -469,6 +528,7 @@ public class SettingsLoadingServiceTests
         var mockLog = new Mock<ILogService>();
         var mockDispatcher = new Mock<IDispatcherService>();
         mockDispatcher.Setup(d => d.RunOnUIThread(It.IsAny<Action>())).Callback<Action>(a => a());
+        mockDispatcher.Setup(d => d.RunOnUIThread(It.IsAny<DispatcherQueuePriority>(), It.IsAny<Action>())).Callback<DispatcherQueuePriority, Action>((_, a) => a());
         var mockDialog = new Mock<IDialogService>();
         var mockLocalization = new Mock<ILocalizationService>();
         mockLocalization.Setup(l => l.GetString(It.IsAny<string>())).Returns((string k) => k);
@@ -486,6 +546,9 @@ public class SettingsLoadingServiceTests
             mockDialog.Object,
             mockLocalization.Object,
             mockUserPrefs.Object,
-            mockRegeditLauncher.Object);
+            mockRegeditLauncher.Object,
+            dependencyService: dependencyService,
+            scopeProvider: scopeProvider,
+            catalogSettingsRegistry: catalogSettingsRegistry);
     }
 }

@@ -594,6 +594,11 @@ public sealed partial class MainWindow : Window
     private async Task OpenLinkedSettingAsync(SettingLinkRequestedEvent request)
     {
         var normalizedId = SettingIdAliases.Normalize(request.SettingId);
+        var registry = App.Services.GetRequiredService<ICatalogSettingsRegistry>();
+        var scopeProvider = App.Services.GetRequiredService<ICatalogScopeProvider>();
+        if (registry.GetById(normalizedId, scopeProvider.Current) is null)
+            return;
+
         if (!SettingCatalog.FeatureById.TryGetValue(normalizedId, out var featureId)
             || FeatureDefinitions.Get(featureId)?.Category is not { } pageTag)
             return;

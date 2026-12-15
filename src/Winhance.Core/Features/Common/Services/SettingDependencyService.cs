@@ -9,7 +9,8 @@ namespace Winhance.Core.Features.Common.Services;
 
 public sealed class SettingDependencyService(
     IApplicationModeService applicationModeService,
-    ICatalogSettingStateProvider settingStateProvider) : ISettingDependencyService
+    ICatalogSettingStateProvider settingStateProvider,
+    ICatalogSettingsRegistry catalogSettingsRegistry) : ISettingDependencyService
 {
     private sealed record IncomingRequirement(Setting Dependent, LocKey DependentState, Link Link);
 
@@ -62,13 +63,13 @@ public sealed class SettingDependencyService(
         return first == second || RelatedPairs.Contains((first, second));
     }
 
-    public async Task<SettingDependencyConflict?> GetConflictAsync(string settingId, LocKey? knownState = null)
+    public async Task<SettingDependencyConflict?> GetConflictAsync(string settingId, LocKey? knownState = null, CatalogScope scope = default)
     {
         if (string.IsNullOrEmpty(settingId))
             return null;
 
         var id = SettingIdAliases.Normalize(settingId);
-        if (!InvolvedIds.Contains(id) || SettingCatalog.Find(id) is not { } setting)
+        if (!InvolvedIds.Contains(id) || catalogSettingsRegistry.GetById(id, scope) is not { } setting)
             return null;
 
         bool isBuilder = applicationModeService.Capabilities().AuthorsIntent;
@@ -101,7 +102,7 @@ public sealed class SettingDependencyService(
             if (isBuilder && !applicationModeService.IsIncluded(candidateId))
                 continue;
 
-            if (SettingCatalog.Find(candidateId) is not { } candidate)
+            if (catalogSettingsRegistry.GetById(candidateId, scope) is not { } candidate)
                 continue;
 
             if (isBuilder && applicationModeService.GetBuilderEdit(candidateId) is { } edit)

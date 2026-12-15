@@ -256,18 +256,21 @@ internal class SettingApplicationService(
 
         var targetState = setting.States.FirstOrDefault(st => st.Label == target);
 
-        // Scope detection strictly to the catalog superset reachable by Forward, ReverseSync, or ReverseCascade.
+        // Scope detection strictly to the in-scope catalog superset reachable by Forward, ReverseSync, or ReverseCascade.
         var syncParents = SettingCatalog.All
-            .Where(p => p.States.Any(st => st.Controls?.ContainsKey(setting.Id) == true))
+            .Where(p => p.States.Any(st => st.Controls?.ContainsKey(setting.Id) == true)
+                && settingsRegistry.GetById(p.Id) is not null)
             .ToList();
 
         var cascadeDependents = SettingCatalog.All
             .Where(d => d.States.Any(st => st.Links.Any(l =>
-                l.Kind == LinkKind.Requires && l.OtherId == setting.Id && l.ReverseCascade)))
+                l.Kind == LinkKind.Requires && l.OtherId == setting.Id && l.ReverseCascade))
+                && settingsRegistry.GetById(d.Id) is not null)
             .ToList();
 
         bool forwardPossible = targetState is not null
-            && (targetState.Links.Count > 0 || targetState.Controls is { Count: > 0 });
+            && (targetState.Links.Any(l => settingsRegistry.GetById(l.OtherId) is not null)
+                || (targetState.Controls is { Count: > 0 } && targetState.Controls.Keys.Any(k => settingsRegistry.GetById(k) is not null)));
 
         if (!forwardPossible && syncParents.Count == 0 && cascadeDependents.Count == 0)
         {
@@ -280,7 +283,7 @@ internal class SettingApplicationService(
         if (targetState is not null)
         {
             foreach (var link in targetState.Links)
-                if (link.Kind == LinkKind.Requires)
+                if (link.Kind == LinkKind.Requires && settingsRegistry.GetById(link.OtherId) is not null)
                     scopeIds.Add(link.OtherId);
         }
         foreach (var parent in syncParents)
@@ -347,10 +350,10 @@ internal class SettingApplicationService(
     // relationship is skipped, never thrown. State index == ComboBox option index by construction.
     private ApplySettingRequest? ToRequest(string targetId, LocKey label, bool isReset)
     {
-        var target = SettingCatalog.Find(targetId);
+        var target = settingsRegistry.GetById(targetId);
         if (target is null)
         {
-            logService.Log(LogLevel.Warning, $"Relationship target '{targetId}' is not in the catalog - skipping");
+            logService.Log(LogLevel.Debug, $"Relationship target '{targetId}' is outside this machine's scope - skipping");
             return null;
         }
 
