@@ -20,12 +20,17 @@ internal static class InstalledAppsBuilder
         IReadOnlyDictionary<string, StoreCatalogUpdate> storeUpdates,
         Action<string>? traceStoreApp = null)
     {
-        var byProductCode = new Dictionary<string, WinGetInstalledPackage>(StringComparer.OrdinalIgnoreCase);
+        var byProductCode = new Dictionary<string, WinGetInstalledPackage?>(StringComparer.OrdinalIgnoreCase);
         var byFamilyName = new Dictionary<string, WinGetInstalledPackage>(StringComparer.OrdinalIgnoreCase);
         foreach (var package in winGetPackages)
         {
             foreach (var code in package.ProductCodes)
-                byProductCode.TryAdd(code, package);
+            {
+                // Several editions can share an uninstall key. Enumeration order cannot identify the edition.
+                if (!byProductCode.TryAdd(code, package) && byProductCode[code] is { } previous
+                    && !string.Equals(previous.Id, package.Id, StringComparison.OrdinalIgnoreCase))
+                    byProductCode[code] = null;
+            }
             foreach (var family in package.PackageFamilyNames)
                 byFamilyName.TryAdd(family, package);
         }
@@ -34,7 +39,10 @@ internal static class InstalledAppsBuilder
         foreach (var entry in programs)
         {
             var winGet = byProductCode.GetValueOrDefault(entry.KeyName);
-            var definition = catalog.FirstOrDefault(d => MatchesProgram(d, entry, winGet));
+            if (winGet?.SourceName is not null && IsFreeOfferForPaidEdition(entry.DisplayName, winGet.Name))
+                winGet = null;
+            var definition = catalog.FirstOrDefault(d => MatchesProgram(d, entry, winGet)
+                && !IsFreeOfferForPaidEdition(entry.DisplayName, d.Name));
             apps.Add(WithSources(new InstalledApp($"{ProgramKeyPrefix}{(entry.PerUser ? "user" : "machine")}:{entry.KeyName}", entry.DisplayName, InstalledAppKind.Program)
             {
                 Publisher = entry.Publisher,
@@ -103,6 +111,21 @@ internal static class InstalledAppsBuilder
             d.AppxPackageName?.Contains(package.Name, StringComparer.OrdinalIgnoreCase) == true
             || (winGet?.SourceName == WinGetSources.MsStore
                 && string.Equals(d.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase)));
+
+    // Only reject an explicit edition conflict. A product name alone cannot establish a licence.
+    private static bool IsFreeOfferForPaidEdition(string installed, string offered)
+    {
+        static bool HasWord(string name, string word) =>
+            name.Split([' ', '-', '(', ')', '.', '_'], StringSplitOptions.RemoveEmptyEntries)
+                .Contains(word, StringComparer.OrdinalIgnoreCase);
+
+        if (!offered.Contains("Free", StringComparison.OrdinalIgnoreCase) || !HasWord(offered, "Free")
+            || HasWord(installed, "Free"))
+            return false;
+
+        return HasWord(installed, "Pro") || HasWord(installed, "Professional")
+            || HasWord(installed, "Premium") || HasWord(installed, "Enterprise");
+    }
 
     private static bool MatchesProgram(ItemDefinition definition, UninstallEntry entry, WinGetInstalledPackage? winGet)
     {
