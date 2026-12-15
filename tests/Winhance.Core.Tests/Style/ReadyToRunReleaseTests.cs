@@ -55,6 +55,25 @@ public class ReadyToRunReleaseTests
     }
 
     [Fact]
+    public void ReleaseScript_SignedBuild_VerifiesAppAssembliesBeforePackaging()
+    {
+        Project.Should().Contain("PublishReadyToRunExclude Include=");
+        Project.Should().Contain("Winhance.dll;Winhance.Core.dll;Winhance.Infrastructure.dll;WindowsPackageManager.Interop.dll");
+        var binaries = Script.IndexOf("$applicationBinaries = @(", StringComparison.Ordinal);
+        binaries.Should().BePositive();
+        var packaging = Script.IndexOf("& $innoCompiler", StringComparison.Ordinal);
+        packaging.Should().BeGreaterThan(binaries);
+        var step = Script[binaries..packaging];
+        step.Should().Contain("'Winhance.exe', 'Winhance.dll', 'Winhance.Core.dll', 'Winhance.Infrastructure.dll', 'WindowsPackageManager.Interop.dll'");
+        step.Should().Contain("Get-AuthenticodeSignature").And.Contain("Microsoft.WinUI.dll");
+        step.Should().Contain("foreach ($binary in $applicationBinaries)");
+        step.Should().Contain("Set-FileSignature").And.Contain("throw");
+        Script.Should().Contain("Get-AuthenticodeSignature -LiteralPath $FilePath");
+        Script.Should().Contain("$signature.SignerCertificate.Thumbprint -eq $thumbprint");
+        Script.Should().NotContain("Continuing with unsigned");
+    }
+
+    [Fact]
     public void Installer_UpgradePreservesPortableData()
     {
         var installer = File.ReadAllText(Path.Combine(RepoPaths.SolutionDir(), "extras", "Winhance.Installer.iss"));

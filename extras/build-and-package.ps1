@@ -166,8 +166,13 @@ function Set-FileSignature {
     
     $result = & $signtoolPath sign /tr $TimestampServer /td sha256 /fd sha256 /sha1 $thumbprint $FilePath 2>&1
     if ($LASTEXITCODE -eq 0) {
-        Write-Host ("Successfully signed {0}" -f $FilePath) -ForegroundColor Green
-        return $true
+        $signature = Get-AuthenticodeSignature -LiteralPath $FilePath -ErrorAction Stop
+        if ($signature.Status -eq 'Valid' -and $signature.SignerCertificate.Thumbprint -eq $thumbprint) {
+            Write-Host ("Signed and verified {0}" -f $FilePath) -ForegroundColor Green
+            return $true
+        }
+        Write-Host ("Signature verification failed for {0}: {1}" -f $FilePath, $signature.StatusMessage) -ForegroundColor Red
+        return $false
     }
     Write-Host ("Failed to sign {0}. Error code: {1}" -f $FilePath, $LASTEXITCODE) -ForegroundColor Red
     Write-Host $result -ForegroundColor Red
@@ -198,7 +203,7 @@ if (-not (Test-Path $OutputDir)) {
 # inside Get-SigningCertificate to return empty input instantly if we do it
 # later in the script. Resolving the cert here also fails fast on cert problems
 # before spending several minutes on a build we'd throw away. The cert and
-# shouldSign state are reused by Step 4 (exe signing), Step 5/6 (Inno Setup
+# shouldSign state are reused by Step 4 (application signing), Step 5/6 (Inno Setup
 # uninstaller signing), and Step 7 (installer signing) below.
 if ($SignApplication -or (Read-Host "Do you want to sign the application? (y/n)").ToLower() -eq 'y') {
     $certificate = Get-SigningCertificate -Subject $CertificateSubject -Thumbprint $CertificateThumbprint
@@ -208,7 +213,7 @@ if ($SignApplication -or (Read-Host "Do you want to sign the application? (y/n)"
         $shouldSign = $true
     }
     else {
-        Write-Host "No certificate selected. Continuing with unsigned build..." -ForegroundColor Yellow
+        throw "Signing was requested but no certificate was selected."
     }
 }
 else {
@@ -350,22 +355,20 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "Some apps have no live winget id. Winhance hides them until their ids are fixed." -ForegroundColor Yellow
 }
 
-# Step 4: Sign the application executable using the cert resolved at script start
-$mainExecutable = "$publishOutputPath\Winhance.exe"
-if ($shouldSign -and $certificate) {
-    Write-Host "Signing application executable..." -ForegroundColor Cyan
-    $signResult = Set-FileSignature -FilePath $mainExecutable -Certificate $certificate
-    if ($signResult) {
-        Write-Host "Application executable signed successfully." -ForegroundColor Green
+# Step 4: Sign only our own published binaries. Preserve signatures on vendor dependencies.
+if ($shouldSign) {
+    $applicationBinaries = @('Winhance.exe', 'Winhance.dll', 'Winhance.Core.dll', 'Winhance.Infrastructure.dll', 'WindowsPackageManager.Interop.dll')
+    # A signed installer cannot restore a dependency signature lost during publishing.
+    $winUI = Get-AuthenticodeSignature -LiteralPath (Join-Path $publishOutputPath 'Microsoft.WinUI.dll') -ErrorAction Stop
+    if ($winUI.Status -ne 'Valid' -or $winUI.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') {
+        throw "Microsoft.WinUI.dll did not retain a valid Microsoft signature."
     }
-    else {
-        Write-Host "Warning: Failed to sign the application. Continuing with unsigned application..." -ForegroundColor Yellow
-        # Failed exe signing disables downstream installer signing too (matches previous behavior)
-        $shouldSign = $false
+    foreach ($binary in $applicationBinaries) {
+        $path = Join-Path $publishOutputPath $binary
+        if (-not (Set-FileSignature -FilePath $path -Certificate $certificate)) {
+            throw "Could not sign and verify $binary. Packaging stopped."
+        }
     }
-}
-else {
-    Write-Host "Skipping application signing..." -ForegroundColor Yellow
 }
 
 # Step 5: Update the InnoSetup script with correct paths
@@ -440,19 +443,8 @@ if ($signBatPath -and (Test-Path $signBatPath)) {
 # Sign the installer if the executable was signed
 $installerFilename = if ($Beta) { "Winhance.Installer.Beta.exe" } else { "Winhance.Installer.exe" }
 $installerPath = "$OutputDir\$installerFilename"
-if ($shouldSign -and $certificate -and (Test-Path $installerPath)) {
-    Write-Host "Signing the installer..." -ForegroundColor Cyan
-    $installerSignResult = Set-FileSignature -FilePath $installerPath -Certificate $certificate
-
-    if ($installerSignResult) {
-        Write-Host "Installer successfully signed." -ForegroundColor Green
-    }
-    else {
-        Write-Host "Warning: Failed to sign the installer." -ForegroundColor Yellow
-    }
-}
-elseif (-not $shouldSign) {
-    Write-Host "Skipping installer signing (executable was not signed)." -ForegroundColor Yellow
+if ($shouldSign -and -not (Set-FileSignature -FilePath $installerPath -Certificate $certificate)) {
+    throw "Could not sign and verify the installer."
 }
 
 Write-Host "Build and packaging completed successfully!" -ForegroundColor Cyan
@@ -462,14 +454,9 @@ Write-Host "Installer created at: $installerPath" -ForegroundColor Green
 if ($shouldSign) {
     Write-Host "`nSigning Summary:" -ForegroundColor Cyan
     Write-Host "  Certificate: $($certificate.Subject)" -ForegroundColor Green
-    Write-Host "  Executable: Signed" -ForegroundColor Green
+    Write-Host "  Executable and Winhance DLLs: Signed and verified" -ForegroundColor Green
     Write-Host "  Uninstaller: Signed (embedded in installer)" -ForegroundColor Green
-    if ($installerSignResult) {
-        Write-Host "  Installer: Signed" -ForegroundColor Green
-    }
-    else {
-        Write-Host "  Installer: Failed to sign" -ForegroundColor Red
-    }
+    Write-Host "  Installer: Signed and verified" -ForegroundColor Green
 }
 else {
     Write-Host "`nSigning Summary: No files were signed" -ForegroundColor Yellow
