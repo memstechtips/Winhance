@@ -871,7 +871,7 @@
   "Setting_taskbar-system-tray-icons_Name": "永遠顯示所有系統匣圖示",
   "Setting_taskbar-system-tray-icons_Description": "將所有系統匣圖示直接顯示在工作列上，而不是隱藏在溢出功能表中。要控制個別圖示的可見性，請前往工作列設定並選擇哪些圖示顯示在工作列上",
   "Setting_taskbar-system-tray-icons-11_Name": "系統匣圖示",
-  "Setting_taskbar-system-tray-icons-11_Description": "選擇系統匣圖示在工作列上的顯示方式。「顯示所有圖示」將每個圖示直接顯示在工作列上；「隱藏所有圖示」將它們收入溢出功能表；「自訂」會保持您在 Windows 設定 > 個人化 > 工作列 > 其他系統匣圖示中針對個別圖示的選擇不變。",
+  "Setting_taskbar-system-tray-icons-11_Description": "顯示或隱藏目前所有系統匣圖示。新應用程式新增圖示後，請重新套用此設定。自訂模式會保留每個圖示的個別設定。",
   "Setting_taskbar-system-tray-icons-11_Option_0": "顯示所有圖示",
   "Setting_taskbar-system-tray-icons-11_Option_1": "隱藏所有圖示",
   "Setting_taskbar-system-tray-icons-11_Option_2": "自訂",

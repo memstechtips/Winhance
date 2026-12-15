@@ -871,7 +871,7 @@
   "Setting_taskbar-system-tray-icons_Name": "常にすべてのシステム トレイ アイコンを表示",
   "Setting_taskbar-system-tray-icons_Description": "すべてのシステム トレイ アイコンをオーバーフローメニューに隠すのではなく、タスク バーに直接表示します。個々のアイコンの表示を制御するには、タスク バーの設定に移動し、タスク バーに表示するアイコンを選択してください",
   "Setting_taskbar-system-tray-icons-11_Name": "システム トレイ アイコン",
-  "Setting_taskbar-system-tray-icons-11_Description": "システム トレイ アイコンをタスク バーにどのように表示するかを選択します。「すべてのアイコンを表示」はすべてのアイコンをタスク バーに直接表示します。「すべてのアイコンを非表示」はそれらをオーバーフローメニューにまとめます。「カスタム」はWindowsの設定 > 個人用設定 > タスク バー > その他のシステム トレイ アイコンでのアイコンごとの選択をそのまま維持します。",
+  "Setting_taskbar-system-tray-icons-11_Description": "現在のシステム トレイ アイコンをすべて表示または非表示にします。新しいアプリがアイコンを追加したら、もう一度適用してください。カスタムでは個別の設定が維持されます。",
   "Setting_taskbar-system-tray-icons-11_Option_0": "すべてのアイコンを表示",
   "Setting_taskbar-system-tray-icons-11_Option_1": "すべてのアイコンを非表示",
   "Setting_taskbar-system-tray-icons-11_Option_2": "カスタム",

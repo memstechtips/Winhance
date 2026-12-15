@@ -871,7 +871,7 @@
   "Setting_taskbar-system-tray-icons_Name": "Visada rodyti visas sistemos dėklo piktogramas",
   "Setting_taskbar-system-tray-icons_Description": "Rodyti visas sistemos dėklo piktogramas tiesiogiai užduočių juostoje, užuot jas slėpus perpildymo meniu. Norėdami valdyti atskirų piktogramų matomumą, eikite į užduočių juostos parametrus ir pasirinkite, kurios piktogramos rodomos užduočių juostoje",
   "Setting_taskbar-system-tray-icons-11_Name": "Sistemos dėklo piktogramos",
-  "Setting_taskbar-system-tray-icons-11_Description": "Pasirinkite, kaip sistemos dėklo piktogramos rodomos užduoties juostoje. „Rodyti visas piktogramas“ kiekvieną piktogramą perkelia tiesiai į užduoties juostą; „Slėpti visas piktogramas“ jas sutraukia į perpildymo meniu; „Pasirinktinis“ palieka nepakeistus jūsų atskirų piktogramų pasirinkimus iš „Windows“ parametrai > Suasmeninimas > Užduoties juosta > Kitos sistemos dėklo piktogramos.",
+  "Setting_taskbar-system-tray-icons-11_Description": "Rodyti arba slėpti visas dabartines pranešimų srities piktogramas. Kai nauja programa pridės piktogramą, pritaikykite dar kartą. Pasirinktinis režimas išsaugo kiekvienos piktogramos nuostatas.",
   "Setting_taskbar-system-tray-icons-11_Option_0": "Rodyti visas piktogramas",
   "Setting_taskbar-system-tray-icons-11_Option_1": "Slėpti visas piktogramas",
   "Setting_taskbar-system-tray-icons-11_Option_2": "Pasirinktinis",

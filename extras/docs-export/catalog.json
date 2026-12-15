@@ -25301,7 +25301,7 @@
         {
           "id": "taskbar-system-tray-icons-11",
           "name": "System tray icons",
-          "description": "Choose how system tray icons appear on the taskbar. \u201CShow all icons\u201D promotes every icon to the taskbar; \u201CHide all icons\u201D folds them into the overflow menu; \u201CCustom\u201D leaves your per-icon choices from Windows Settings \u003E Personalization \u003E Taskbar \u003E Other system tray icons unchanged.",
+          "description": "Show or hide all current tray icons. Apply again after a new app adds its icon. Custom keeps your individual choices.",
           "group": "Taskbar Behavior",
           "icon": {
             "pack": "Fluent",

@@ -871,7 +871,7 @@
   "Setting_taskbar-system-tray-icons_Name": "Mindig mutassa az összes rendszertálca-ikont",
   "Setting_taskbar-system-tray-icons_Description": "Az összes rendszertálca-ikon megjelenítése közvetlenül a tálcán a túlcsordulási menüben való elrejtés helyett. Az egyes ikonok láthatóságának szabályozásához lépjen a tálcabeállításokba, és válassza ki, mely ikonok jelenjenek meg a tálcán",
   "Setting_taskbar-system-tray-icons-11_Name": "Rendszertálca-ikonok",
-  "Setting_taskbar-system-tray-icons-11_Description": "Válassza ki, hogyan jelenjenek meg a rendszertálca-ikonok a tálcán. A „Minden ikon megjelenítése” minden ikont közvetlenül a tálcára helyez; a „Minden ikon elrejtése” a túlcsordulási menübe húzza őket; az „Egyéni” változatlanul hagyja az egyes ikonokra vonatkozó beállításait a Windows Beállítások > Személyre szabás > Tálca > Egyéb rendszertálca-ikonok menüpontból.",
+  "Setting_taskbar-system-tray-icons-11_Description": "Megjeleníti vagy elrejti az értesítési terület összes jelenlegi ikonját. Ha egy új alkalmazás hozzáadja az ikonját, alkalmazza újra. Az egyéni mód megőrzi az ikononkénti beállításokat.",
   "Setting_taskbar-system-tray-icons-11_Option_0": "Minden ikon megjelenítése",
   "Setting_taskbar-system-tray-icons-11_Option_1": "Minden ikon elrejtése",
   "Setting_taskbar-system-tray-icons-11_Option_2": "Egyéni",

@@ -918,7 +918,7 @@
   "Setting_taskbar-system-tray-icons_Name": "הצגת כל סמלי מגש המערכת תמיד",
   "Setting_taskbar-system-tray-icons_Description": "הצג את כל סמלי מגש המערכת ישירות בשורת המשימות במקום להסתיר אותם בתפריט הגלישה. כדי לקבוע את ההצגה של כל סמל בנפרד, עבור אל הגדרות שורת המשימות ובחר אילו סמלים יופיעו בשורת המשימות",
   "Setting_taskbar-system-tray-icons-11_Name": "סמלי מגשי מערכת",
-  "Setting_taskbar-system-tray-icons-11_Description": "בחר כיצד סמלי מגש המערכת יופיעו בשורת המשימות. 'הצג את כל הסמלים' מעלה כל סמל לשורת המשימות; 'הסתר את כל הסמלים' מקפל את כולם לתפריט הגלישה; 'מותאם אישית' משאיר ללא שינוי את הבחירות שלך עבור כל סמל בהגדרות Windows > התאמה אישית > שורת המשימות > סמלים אחרים של מגש המערכת.",
+  "Setting_taskbar-system-tray-icons-11_Description": "הצגה או הסתרה של כל הסמלים הנוכחיים במגש המערכת. יש להחיל שוב לאחר שיישום חדש מוסיף סמל. מצב מותאם אישית שומר על הבחירה לכל סמל.",
   "Setting_taskbar-system-tray-icons-11_Option_0": "הצג את כל הסמלים",
   "Setting_taskbar-system-tray-icons-11_Option_1": "הסתר את כל הסמלים",
   "Setting_taskbar-system-tray-icons-11_Option_2": "מותאם אישית",

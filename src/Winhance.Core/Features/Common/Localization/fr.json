@@ -871,7 +871,7 @@
   "Setting_taskbar-system-tray-icons_Name": "Toujours afficher toutes les icônes de la barre d'état système",
   "Setting_taskbar-system-tray-icons_Description": "Afficher toutes les icônes de la barre d'état système directement sur la barre des tâches au lieu de les masquer dans le menu de dépassement. Pour contrôler la visibilité de chaque icône, accédez aux paramètres de la barre des tâches et sélectionnez les icônes à afficher",
   "Setting_taskbar-system-tray-icons-11_Name": "Icônes de la barre d'état système",
-  "Setting_taskbar-system-tray-icons-11_Description": "Choisissez comment les icônes de la barre d'état système apparaissent sur la barre des tâches. « Afficher toutes les icônes » place chaque icône directement sur la barre des tâches ; « Masquer toutes les icônes » les replie dans le menu de dépassement ; « Personnalisé » laisse inchangés vos choix par icône depuis Paramètres Windows > Personnalisation > Barre des tâches > Autres icônes de barre d'état système.",
+  "Setting_taskbar-system-tray-icons-11_Description": "Affiche ou masque toutes les icônes actuelles de la zone de notification. Réappliquez ce réglage quand une nouvelle application ajoute son icône. Le mode personnalisé conserve vos choix pour chaque icône.",
   "Setting_taskbar-system-tray-icons-11_Option_0": "Afficher toutes les icônes",
   "Setting_taskbar-system-tray-icons-11_Option_1": "Masquer toutes les icônes",
   "Setting_taskbar-system-tray-icons-11_Option_2": "Personnalisé",

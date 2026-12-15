@@ -918,7 +918,7 @@
   "Setting_taskbar-system-tray-icons_Name": "Vis altid alle proceslinje-ikoner",
   "Setting_taskbar-system-tray-icons_Description": "Vis alle proceslinje-ikoner direkte på proceslinjen i stedet for at skjule dem i overløbsmenuen. For at styre synligheden af de enkelte ikoner skal du gå til Indstillinger for proceslinjen og vælge, hvilke ikoner der vises på proceslinjen",
   "Setting_taskbar-system-tray-icons-11_Name": "Proceslinje-ikoner",
-  "Setting_taskbar-system-tray-icons-11_Description": "Vælg, hvordan proceslinje-ikoner vises på proceslinjen. »Vis alle ikoner« flytter alle ikoner ud på proceslinjen; »Skjul alle ikoner« samler dem i overløbsmenuen; »Brugerdefineret« lader dine valg for de enkelte ikoner fra Windows-indstillinger > Tilpasning > Proceslinje > Andre proceslinje-ikoner være uændrede.",
+  "Setting_taskbar-system-tray-icons-11_Description": "Vis eller skjul alle aktuelle ikoner på proceslinjens meddelelsesområde. Anvend igen, når en ny app tilføjer sit ikon. Brugerdefineret bevarer dine individuelle valg.",
   "Setting_taskbar-system-tray-icons-11_Option_0": "Vis alle ikoner",
   "Setting_taskbar-system-tray-icons-11_Option_1": "Skjul alle ikoner",
   "Setting_taskbar-system-tray-icons-11_Option_2": "Brugerdefineret",
