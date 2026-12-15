@@ -199,7 +199,7 @@ public class RegTargetReaderTests
 
     private static readonly string[] Interfaces = [@"HKEY_LOCAL_MACHINE\Interfaces"];
 
-    private static Ctx InterfaceCtx(params (string Sub, object? Value)[] subKeys) =>
+    private static FakeDetectionContext InterfaceCtx(params (string Sub, object? Value)[] subKeys) =>
         new((p, v) => subKeys.Where(s => p.EndsWith($@"\Interfaces\{s.Sub}")).Select(s => s.Value).FirstOrDefault(),
             subKeys: p => p.EndsWith(@"\Interfaces") ? subKeys.Select(s => s.Sub).ToArray() : Array.Empty<string>());
 

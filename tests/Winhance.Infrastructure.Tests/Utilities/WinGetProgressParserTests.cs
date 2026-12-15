@@ -117,37 +117,37 @@ public class WinGetProgressParserTests
     }
 
     [Theory]
-    [InlineData("Found Google Chrome [Google.Chrome]", WinGetPhase.Found, null)]
-    [InlineData("package found: Google Chrome", WinGetPhase.Found, null)]
-    [InlineData("ReportIdentityFound Chrome [Google.Chrome] ShowVersion 120.0", WinGetPhase.Found, null)]
-    [InlineData("No package found matching input criteria", WinGetPhase.Found, null)]
-    [InlineData("No installed package found", WinGetPhase.Found, null)]
-    [InlineData("Downloading 52%", WinGetPhase.Downloading, 52.0)]
-    [InlineData("\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588  100%", WinGetPhase.Downloading, 100.0)]
-    [InlineData("Download progress: 52.3%", WinGetPhase.Downloading, 52.3)]
-    [InlineData("1.2 MB / 2.4 MB", WinGetPhase.Downloading, 50.0)]
-    [InlineData("0.5 GB / 1.0 GB", WinGetPhase.Downloading, 50.0)]
-    [InlineData("Downloading...", WinGetPhase.Downloading, null)]
-    [InlineData("Progress: 45%", WinGetPhase.Downloading, 45.0)]
-    [InlineData("Installing package...", WinGetPhase.Installing, null)]
-    [InlineData("Starting package install...", WinGetPhase.Installing, null)]
-    [InlineData("InstallFlowStartingPackageInstall", WinGetPhase.Installing, null)]
-    [InlineData("InstallerHashVerified", WinGetPhase.Installing, null)]
-    [InlineData("ExtractingArchive", WinGetPhase.Installing, null)]
-    [InlineData("ExtractArchiveSucceeded", WinGetPhase.Installing, null)]
-    [InlineData("Installing 75%", WinGetPhase.Installing, 75.0)]
-    [InlineData("Uninstalling package...", WinGetPhase.Uninstalling, null)]
-    [InlineData("Successfully installed", WinGetPhase.Complete, 100.0)]
-    [InlineData("Installation successful", WinGetPhase.Complete, 100.0)]
-    [InlineData("Successfully uninstalled", WinGetPhase.Complete, 100.0)]
-    [InlineData("Uninstall successful", WinGetPhase.Complete, 100.0)]
-    [InlineData("InstallFlowInstallSuccess", WinGetPhase.Complete, 100.0)]
-    [InlineData("No applicable installer found", WinGetPhase.Error, null)]
-    public void ParseLine_MapsLinesToPhaseAndPercent(string line, WinGetPhase phase, double? percent)
+    [InlineData("Found Google Chrome [Google.Chrome]", "Found", null)]
+    [InlineData("package found: Google Chrome", "Found", null)]
+    [InlineData("ReportIdentityFound Chrome [Google.Chrome] ShowVersion 120.0", "Found", null)]
+    [InlineData("No package found matching input criteria", "Found", null)]
+    [InlineData("No installed package found", "Found", null)]
+    [InlineData("Downloading 52%", "Downloading", 52.0)]
+    [InlineData("\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588  100%", "Downloading", 100.0)]
+    [InlineData("Download progress: 52.3%", "Downloading", 52.3)]
+    [InlineData("1.2 MB / 2.4 MB", "Downloading", 50.0)]
+    [InlineData("0.5 GB / 1.0 GB", "Downloading", 50.0)]
+    [InlineData("Downloading...", "Downloading", null)]
+    [InlineData("Progress: 45%", "Downloading", 45.0)]
+    [InlineData("Installing package...", "Installing", null)]
+    [InlineData("Starting package install...", "Installing", null)]
+    [InlineData("InstallFlowStartingPackageInstall", "Installing", null)]
+    [InlineData("InstallerHashVerified", "Installing", null)]
+    [InlineData("ExtractingArchive", "Installing", null)]
+    [InlineData("ExtractArchiveSucceeded", "Installing", null)]
+    [InlineData("Installing 75%", "Installing", 75.0)]
+    [InlineData("Uninstalling package...", "Uninstalling", null)]
+    [InlineData("Successfully installed", "Complete", 100.0)]
+    [InlineData("Installation successful", "Complete", 100.0)]
+    [InlineData("Successfully uninstalled", "Complete", 100.0)]
+    [InlineData("Uninstall successful", "Complete", 100.0)]
+    [InlineData("InstallFlowInstallSuccess", "Complete", 100.0)]
+    [InlineData("No applicable installer found", "Error", null)]
+    public void ParseLine_MapsLinesToPhaseAndPercent(string line, string phaseName, double? percent)
     {
         var result = WinGetProgressParser.ParseLine(line);
         result.Should().NotBeNull();
-        result!.Phase.Should().Be(phase);
+        result!.Phase.Should().Be(Enum.Parse<WinGetPhase>(phaseName));
         if (percent is double p)
             result.Percent.Should().Be(p);
         else if (line is "Found Google Chrome [Google.Chrome]" or "Installing package..." or "Uninstalling package..." or "No applicable installer found" or "Downloading...")
