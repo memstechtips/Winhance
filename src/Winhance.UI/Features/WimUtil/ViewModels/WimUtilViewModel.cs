@@ -42,6 +42,12 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         nameof(FormatWimText), nameof(FormatEsdText),
     ];
 
+    private static readonly string[] AnswerFileBannerProperties =
+    [
+        nameof(AnswerFileBannerOpen), nameof(AnswerFileBannerSeverity), nameof(AnswerFileBannerTitle),
+        nameof(AnswerFileBannerSummary), nameof(AnswerFileBannerMessage),
+    ];
+
     private readonly ILocalizationService _localizationService;
     private readonly IFileSystemService _fileSystemService;
     private readonly ILogService _logService;
@@ -142,7 +148,6 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
 
     public string MountFolderWarningText => _localizationService.GetString("WIMUtil_Msg_MountFolderUnsupported");
 
-    // Step 2's answer-file choice.
     public string AnswerFileChoiceTitle => _localizationService.GetString("WIMUtil_AnswerFile_Title");
     public string AnswerFileChoiceDescription => _localizationService.GetString("WIMUtil_AnswerFile_Description");
     public string AnswerFileBuilderText => _localizationService.GetString("WIMUtil_AnswerFile_Builder");
@@ -181,11 +186,11 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
             ImageFormat.IsBuiltIntoImage = builtIntoImage;
     }
 
-    public string AnswerFileCardTitle => Step2.UsesOwnAnswerFile
+    public string AnswerFileCardTitle => Step2.IsOwnXmlChosen
         ? Step2.OwnAnswerFileName
         : _localizationService.GetString("WIMUtil_Step3_AnswerFile_Title");
     public string AnswerFileCardDescription => _localizationService.GetString(
-        Step2.UsesOwnAnswerFile ? "WIMUtil_Step3_AnswerFile_OwnFile" : "WIMUtil_Step3_AnswerFile_Description");
+        Step2.IsOwnXmlChosen ? "WIMUtil_Step3_AnswerFile_OwnFile" : "WIMUtil_Step3_AnswerFile_Description");
     public string ChangeInAutounattendText
     {
         get
@@ -647,7 +652,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
                 case nameof(WimStep2XmlViewModel.Choice):
                     PushBuildChoices();
                     break;
-                case nameof(WimStep2XmlViewModel.UsesOwnAnswerFile):
+                case nameof(WimStep2XmlViewModel.IsOwnXmlChosen):
                     OnPropertyChanged(nameof(AnswerFileCardTitle));
                     OnPropertyChanged(nameof(AnswerFileCardDescription));
                     break;
@@ -714,11 +719,8 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
     private void OnAnswerFileCheckChanged(object? sender, PropertyChangedEventArgs e)
     {
         UpdateStepStates();
-        OnPropertyChanged(nameof(AnswerFileBannerOpen));
-        OnPropertyChanged(nameof(AnswerFileBannerSeverity));
-        OnPropertyChanged(nameof(AnswerFileBannerTitle));
-        OnPropertyChanged(nameof(AnswerFileBannerSummary));
-        OnPropertyChanged(nameof(AnswerFileBannerMessage));
+        foreach (var name in AnswerFileBannerProperties)
+            OnPropertyChanged(name);
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)

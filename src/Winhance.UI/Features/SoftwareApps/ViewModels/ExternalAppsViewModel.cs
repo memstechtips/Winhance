@@ -276,43 +276,20 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
         ResolveIconsAsync(added).FireAndForget(_logService);
     }
 
-    protected override async Task LoadCoreAsync()
+    protected override string NoSelectionTitleKey => "ExternalApps_NoSelection_Title";
+
+    protected override async Task FetchDefinitionsAsync()
     {
-        IsLoading = true;
-        StatusKey = LoadingStatusKey;
+        var allItems = await _externalAppsService.GetAppsAsync();
+        LoadAppsIntoItems(allItems);
+    }
 
-        try
-        {
-            ClearItems();
-
-            var allItems = await _externalAppsService.GetAppsAsync();
-            LoadAppsIntoItems(allItems);
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError("Error loading app definitions", ex);
-        }
-
-        // The unavailable-app lookup runs beside the scan, and the rows are hidden once the scan says which are installed.
-        try
-        {
-            var unavailable = FindUnavailableAsync();
-            await RefreshInstalledAppsAsync();
-            HideUnavailable(await unavailable);
-        }
-        catch (Exception ex)
-        {
-            _logService.LogWarning($"Install status check failed, items loaded without status: {ex.Message}");
-        }
-
-        FinalizeLoad();
-
-        // Resolve icons in the background — never block the load flow. Callers such
-        // as config-import review-mode setup await LoadItemsAsync, and the icon
-        // pipeline is network-bound (rate-limit retries can run for over a minute).
-        // Awaiting it here would keep the import command's task pending that whole time,
-        // leaving the Import Config button greyed out.
-        ResolveIconsAsync(Items.ToList()).FireAndForget(_logService);
+    // The unavailable-app lookup runs beside the scan, and the rows are hidden once the scan says which are installed.
+    protected override async Task LoadInitialStatusAsync()
+    {
+        var unavailable = FindUnavailableAsync();
+        await RefreshInstalledAppsAsync();
+        HideUnavailable(await unavailable);
     }
 
     // One read of the PC gives every catalog app its status, version and update, and lists the installed apps the
@@ -456,61 +433,9 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
         await InstallAppsInternalAsync(selectedItems);
     }
 
-    private async Task<List<AppItemViewModel>?> RequireSelectionAsync(string emptyMessageKey)
-    {
-        var selected = Items.Where(a => a.IsSelected).ToList();
-        if (selected.Count > 0) return selected;
-        await _dialogService.ShowWarningAsync(
-            _localizationService.GetString(emptyMessageKey),
-            _localizationService.GetString("ExternalApps_NoSelection_Title"));
-        return null;
-    }
-
-    [RelayCommand]
-    public async Task InstallAppsAsync()
-    {
-        if (await RequireSelectionAsync("ExternalApps_NoSelection_Install") is not { } selectedItems) return;
-        if (!await ConfirmInstallAsync(selectedItems)) return;
-        await InstallAppsInternalAsync(selectedItems);
-    }
-
     // Ticked apps with an update update first; only non-update installs prompt. Cancelling updates cancels installs.
-    public async Task InstallOrUpdateSelectedAsync()
-    {
-        if (await RequireSelectionAsync("ExternalApps_NoSelection_Install") is not { } selectedItems) return;
-
-        var toUpdate = selectedItems.Where(a => a.HasUpdate).ToList();
-        var toInstall = selectedItems.Except(toUpdate).ToList();
-        if (toUpdate.Count > 0 && IsBusy)
-        {
-            await _dialogService.ShowWarningAsync(_localizationService.GetString("ExternalApps_UpdateBusy_Message"));
-            return;
-        }
-
-        if (toInstall.Count > 0 && !await ConfirmInstallAsync(toInstall))
-            return;
-
-        var run = await UpdateAppsAsync(toUpdate, askToCloseOpenApps: true);
-        if (run.UpdatesKnown)
-        {
-            // An app the fresh scan still shows an update for did not update, and stays ticked for another try.
-            foreach (var app in toUpdate)
-                app.IsSelected = app.HasUpdate;
-        }
-
-        if (run.Cancelled)
-            return;
-
-        if (toInstall.Count > 0)
-            await InstallAppsInternalAsync(toInstall);
-    }
-
-    private async Task<bool> ConfirmInstallAsync(List<AppItemViewModel> apps)
-    {
-        var response = await _dialogService.ShowConfirmationAsync(
-            AppOperationConfirmation.Build(AppOperation.Install, apps.Select(a => a.Name), null, _localizationService));
-        return response.Confirmed;
-    }
+    public Task InstallOrUpdateSelectedAsync() =>
+        InstallOrUpdateSelectedCoreAsync("ExternalApps_NoSelection_Install", InstallAppsInternalAsync);
 
     private async Task InstallAppsInternalAsync(List<AppItemViewModel> selectedItems)
     {
@@ -602,27 +527,17 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
         var failedInstallers = new List<StagedInstaller>(ownInstallers);
         var triedAndFailed = new List<string>();
         var failureReasons = new Dictionary<string, string>(StringComparer.Ordinal);
-        var current = string.Empty;
 
-        IsTaskRunning = true;
-
-        try
-        {
-            var finished = await _dialogService.RunOrShowErrorAsync(_logService, async () =>
+        await RunTaskQueueAsync(
+            "Progress_Task_InstallingExternalApps",
+            "Installing External Apps",
+            async (progress, token, setCurrent) =>
             {
-                var cancellation = _progressService.StartTask(_localizationService.GetStringOrDefault("Progress_Task_InstallingExternalApps", "Installing External Apps"), false);
-                var progress = _progressService.CreateDetailedProgress();
-
                 for (int i = 0; i < names.Count; i++)
                 {
-                    current = names[i];
-                    progress.Report(new TaskProgressDetail
-                    {
-                        StatusText = _localizationService.GetString("Progress_Installing", names[i]),
-                        QueueTotal = names.Count,
-                        QueueCurrent = i + 1,
-                        QueueNextItemName = i + 1 < names.Count ? names[i + 1] : null
-                    });
+                    setCurrent(names[i]);
+                    ReportQueueProgress(progress, "Progress_Installing", names[i], i, names.Count,
+                        i + 1 < names.Count ? names[i + 1] : null);
 
                     if (i < apps.Count)
                     {
@@ -632,7 +547,7 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
                             apps[i].IsInstalled = true;
                             failedApps.Remove(apps[i]);
                         }
-                        else if (!cancellation.IsCancellationRequested)
+                        else if (!token.IsCancellationRequested)
                         {
                             var reason = result.ErrorMessage?.Trim();
                             if (!string.IsNullOrEmpty(reason))
@@ -649,29 +564,18 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
                     else
                     {
                         var installer = ownInstallers[i - apps.Count];
-                        if (await _stagedAppInstaller.InstallAsync(installer, progress, cancellation.Token))
+                        if (await _stagedAppInstaller.InstallAsync(installer, progress, token))
                             failedInstallers.Remove(installer);
-                        else if (!cancellation.IsCancellationRequested)
+                        else if (!token.IsCancellationRequested)
                             triedAndFailed.Add(names[i]);
                     }
                 }
-            }, ex => _localizationService.GetString("Progress_WinGet_InstallationError", current, ex.Message));
-            if (!finished)
-                _progressService.FailTask();
-        }
-        finally
-        {
-            if (_progressService.IsTaskRunning)
-            {
-                _progressService.CompleteTask();
-            }
-            IsTaskRunning = false;
-        }
+            },
+            "Progress_WinGet_InstallationError");
 
         return (failedApps, failedInstallers, triedAndFailed, failureReasons);
     }
 
-    [RelayCommand]
     public async Task UninstallAppsAsync()
     {
         if (await RequireSelectionAsync("ExternalApps_NoSelection_Uninstall") is not { } selectedItems) return;
@@ -679,52 +583,29 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
         var itemNames = selectedItems.Select(a => a.Name).ToList();
         var r = await _dialogService.ShowConfirmationAsync(
             AppOperationConfirmation.Build(AppOperation.Remove, itemNames, null, _localizationService));
-        bool confirmed = r.Confirmed;
-        if (!confirmed) return;
+        if (!r.Confirmed) return;
 
-        IsTaskRunning = true;
-        string current = string.Empty;
         var failed = new List<AppItemViewModel>();
-        var finished = false;
-
-        try
-        {
-            finished = await _dialogService.RunOrShowErrorAsync(_logService, async () =>
+        var finished = await RunTaskQueueAsync(
+            "Progress_Task_UninstallingExternalApps",
+            "Uninstalling External Apps",
+            async (progress, token, setCurrent) =>
             {
-                var cancellation = _progressService.StartTask(_localizationService.GetStringOrDefault("Progress_Task_UninstallingExternalApps", "Uninstalling External Apps"), false);
-                var progress = _progressService.CreateDetailedProgress();
-
                 for (int i = 0; i < selectedItems.Count; i++)
                 {
                     var app = selectedItems[i];
-                    current = app.Name;
-                    var nextName = i + 1 < selectedItems.Count ? selectedItems[i + 1].Name : null;
-                    progress.Report(new TaskProgressDetail
-                    {
-                        StatusText = _localizationService.GetString("Progress_Uninstalling", app.Name),
-                        QueueTotal = selectedItems.Count,
-                        QueueCurrent = i + 1,
-                        QueueNextItemName = nextName
-                    });
+                    setCurrent(app.Name);
+                    ReportQueueProgress(progress, "Progress_Uninstalling", app.Name, i, selectedItems.Count,
+                        i + 1 < selectedItems.Count ? selectedItems[i + 1].Name : null);
 
                     var result = await _externalAppsService.UninstallAppAsync(app.Definition, progress);
                     if (result.Success && result.Result)
                         app.IsInstalled = false;
-                    else if (!cancellation.IsCancellationRequested)
+                    else if (!token.IsCancellationRequested)
                         failed.Add(app);
                 }
-            }, ex => _localizationService.GetString("Progress_WinGet_UninstallationError", current, ex.Message));
-            if (!finished)
-                _progressService.FailTask();
-        }
-        finally
-        {
-            if (_progressService.IsTaskRunning)
-            {
-                _progressService.CompleteTask();
-            }
-            IsTaskRunning = false;
-        }
+            },
+            "Progress_WinGet_UninstallationError");
 
         await RefreshAfterOperationAsync();
 

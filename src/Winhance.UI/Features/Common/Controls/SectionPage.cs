@@ -133,15 +133,12 @@ public abstract class SectionPage : Page, IPageReadiness
 
         // Raised from inside the overview/flyout item templates, whose instances do not exist
         // yet — the shell forwards them with the original sender, whose Tag is the section key.
-        shell.SectionCardClicked += SectionCard_Click;
-        shell.SectionFlyoutItemClicked += SectionFlyoutItem_Click;
+        shell.SectionCardClicked += SectionTag_Click;
+        shell.SectionFlyoutItemClicked += SectionTag_Click;
         shell.OutcomeBannerNavigationRequested += OnOutcomeBannerNavigationRequested;
 
         // PageUp/PageDown fast-scroll + Home/End jump for the overview scroller (issue #581).
         PageScrollHelper.Attach(this, chrome.OverviewScroller);
-
-        _configReviewService.ReviewModeChanged += OnReviewModeChanged;
-        _applicationModeService.ModeChanged += OnApplicationModeChanged;
     }
 
     public virtual Task WhenReadyAsync() => _navigatedTo.Task;
@@ -161,10 +158,10 @@ public abstract class SectionPage : Page, IPageReadiness
             // subscription left behind keeps an uncached page and its whole visual tree alive after it is gone.
             PageViewModel.PropertyChanged -= OnPageViewModelPropertyChanged;
             PageViewModel.PropertyChanged += OnPageViewModelPropertyChanged;
-            _configReviewService.ReviewModeChanged -= OnReviewModeChanged;
-            _configReviewService.ReviewModeChanged += OnReviewModeChanged;
-            _applicationModeService.ModeChanged -= OnApplicationModeChanged;
-            _applicationModeService.ModeChanged += OnApplicationModeChanged;
+            _configReviewService.ReviewModeChanged -= OnModeChanged;
+            _configReviewService.ReviewModeChanged += OnModeChanged;
+            _applicationModeService.ModeChanged -= OnModeChanged;
+            _applicationModeService.ModeChanged += OnModeChanged;
 
             _settingsRefreshedSubscription?.Dispose();
             _settingsRefreshedSubscription = _eventBus.Subscribe<SettingsRefreshedEvent>(_ =>
@@ -201,8 +198,8 @@ public abstract class SectionPage : Page, IPageReadiness
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
-        _configReviewService.ReviewModeChanged -= OnReviewModeChanged;
-        _applicationModeService.ModeChanged -= OnApplicationModeChanged;
+        _configReviewService.ReviewModeChanged -= OnModeChanged;
+        _applicationModeService.ModeChanged -= OnModeChanged;
         _settingsRefreshedSubscription?.Dispose();
         _settingsRefreshedSubscription = null;
         _authoringModeExitedSubscription?.Dispose();
@@ -248,11 +245,6 @@ public abstract class SectionPage : Page, IPageReadiness
         _chrome.ContentFrame.Navigate(
             typeof(SectionDetailPage),
             new SectionDetailNavigation(sectionKey, searchText, PageViewModel, item.Feature));
-
-        if (_configReviewService.IsInReviewMode && FeatureIdFor(sectionKey) is { } featureId)
-        {
-            _configReviewService.MarkFeatureVisited(featureId);
-        }
     }
 
     protected void NavigateToOverview()
@@ -263,9 +255,6 @@ public abstract class SectionPage : Page, IPageReadiness
         NativeHeaps.ReleaseDroppedMemoryLater(_dispatcherService, _logService);
     }
 
-    private string? FeatureIdFor(string sectionKey) =>
-        PageViewModel.OverviewItems.FirstOrDefault(i => i.SectionKey == sectionKey)?.FeatureId;
-
     protected void InnerContentFrame_Navigated(object sender, NavigationEventArgs e)
     {
         // The parameter names the section; one page type serves them all, so the type cannot.
@@ -275,13 +264,7 @@ public abstract class SectionPage : Page, IPageReadiness
         NativeHeaps.ReleaseDroppedMemoryLater(_dispatcherService, _logService);
     }
 
-    protected void SectionCard_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: string sectionKey })
-            NavigateToSection(sectionKey);
-    }
-
-    protected void SectionFlyoutItem_Click(object sender, RoutedEventArgs e)
+    protected void SectionTag_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string sectionKey })
             NavigateToSection(sectionKey);
@@ -292,15 +275,8 @@ public abstract class SectionPage : Page, IPageReadiness
     protected void OnOutcomeBannerNavigationRequested(object? sender, FeatureOutcomeNavigationEventArgs e)
         => NavigateToSection(e.SectionKey, e.SettingName);
 
-    private void OnReviewModeChanged(object? sender, EventArgs e)
-    {
+    private void OnModeChanged(object? sender, EventArgs e) =>
         _dispatcherService.Enqueue(UpdateQuickActionsForReviewMode);
-    }
-
-    private void OnApplicationModeChanged(object? sender, EventArgs e)
-    {
-        _dispatcherService.Enqueue(UpdateQuickActionsForReviewMode);
-    }
 
     // Suggestions carry the section that holds the setting, so this resolves without consulting the ViewModel.
     protected void SearchBox_SuggestionChosen(
@@ -392,26 +368,21 @@ public abstract class SectionPage : Page, IPageReadiness
         }
     }
 
-    protected void ViewTechnicalDetails_Click(object sender, RoutedEventArgs e)
+    private void ApplyViewToggle(ref bool field, ToggleMenuFlyoutItem item, string key)
     {
-        _isTechnicalDetailsVisible = _chrome.TechnicalDetailsToggle.IsChecked;
+        field = item.IsChecked;
         SyncViewStateToSettings();
-        SavePreference(UserPreferenceKeys.ShowTechnicalDetails, _isTechnicalDetailsVisible);
+        SavePreference(key, field);
     }
 
-    protected void ViewInfoBadges_Click(object sender, RoutedEventArgs e)
-    {
-        _isInfoBadgesVisible = _chrome.InfoBadgesToggle.IsChecked;
-        SyncViewStateToSettings();
-        SavePreference(UserPreferenceKeys.ShowInfoBadges, _isInfoBadgesVisible);
-    }
+    protected void ViewTechnicalDetails_Click(object sender, RoutedEventArgs e) =>
+        ApplyViewToggle(ref _isTechnicalDetailsVisible, _chrome.TechnicalDetailsToggle, UserPreferenceKeys.ShowTechnicalDetails);
 
-    protected void ViewNewBadges_Click(object sender, RoutedEventArgs e)
-    {
-        _isNewBadgesVisible = _chrome.NewBadgesToggle.IsChecked;
-        SyncViewStateToSettings();
-        SavePreference(UserPreferenceKeys.ShowNewBadges, _isNewBadgesVisible);
-    }
+    protected void ViewInfoBadges_Click(object sender, RoutedEventArgs e) =>
+        ApplyViewToggle(ref _isInfoBadgesVisible, _chrome.InfoBadgesToggle, UserPreferenceKeys.ShowInfoBadges);
+
+    protected void ViewNewBadges_Click(object sender, RoutedEventArgs e) =>
+        ApplyViewToggle(ref _isNewBadgesVisible, _chrome.NewBadgesToggle, UserPreferenceKeys.ShowNewBadges);
 
     private void SavePreference<T>(string key, T value) =>
         _userPreferencesService.SetPreferenceAsync(key, value).FireAndForget(_logService);
@@ -468,43 +439,18 @@ public abstract class SectionPage : Page, IPageReadiness
 
     private IEnumerable<SettingItemViewModel> SettingsInScope() => SectionsInScope().SelectMany(i => i.Feature.Settings);
 
-    // The try/catch is not optional here: async void means an escaped exception is unobserved and
-    // takes the process down. Every path below ends at ContentDialog.ShowAsync(), which throws when a
-    // second dialog opens while one is already showing - a double-click on the flyout item.
+    protected void ApplyRecommended_Click(object sender, RoutedEventArgs e) =>
+        ExecuteQuickActionAsync(BulkActionType.ApplyRecommended, reviewApproved: true).FireAndForget(_logService);
 
-    protected async void ApplyRecommended_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (_configReviewService.IsInReviewMode)
-                await ExecuteReviewBulkActionAsync(approved: true);
-            else if (_applicationModeService.Capabilities().AuthorsIntent)
-                await ExecuteBuilderBulkActionAsync(BulkActionType.ApplyRecommended);
-            else
-                await ExecuteBulkActionAsync(BulkActionType.ApplyRecommended);
-        }
-        catch (Exception ex)
-        {
-            LogStartup($"ApplyRecommended_Click EXCEPTION: {ex}");
-        }
-    }
+    protected void ResetDefaults_Click(object sender, RoutedEventArgs e) =>
+        ExecuteQuickActionAsync(BulkActionType.ResetToDefaults, reviewApproved: false).FireAndForget(_logService);
 
-    protected async void ResetDefaults_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (_configReviewService.IsInReviewMode)
-                await ExecuteReviewBulkActionAsync(approved: false);
-            else if (_applicationModeService.Capabilities().AuthorsIntent)
-                await ExecuteBuilderBulkActionAsync(BulkActionType.ResetToDefaults);
-            else
-                await ExecuteBulkActionAsync(BulkActionType.ResetToDefaults);
-        }
-        catch (Exception ex)
-        {
-            LogStartup($"ResetDefaults_Click EXCEPTION: {ex}");
-        }
-    }
+    private Task ExecuteQuickActionAsync(BulkActionType actionType, bool reviewApproved) =>
+        _configReviewService.IsInReviewMode
+            ? ExecuteReviewBulkActionAsync(reviewApproved)
+            : _applicationModeService.Capabilities().AuthorsIntent
+                ? ExecuteBuilderBulkActionAsync(actionType)
+                : ExecuteBulkActionAsync(actionType);
 
     private async Task<bool> ConfirmAsync(string message)
     {
@@ -601,37 +547,26 @@ public abstract class SectionPage : Page, IPageReadiness
 
     private async Task ExecuteReviewBulkActionAsync(bool approved)
     {
-        var settingIds = SettingIdsInScope();
-        int diffCount = settingIds.Count(id => _configReviewService.GetDiffForSetting(id) != null);
-        if (diffCount == 0) return;
+        var targets = SettingsInScope()
+            .Where(s => !string.IsNullOrEmpty(s.SettingId) && _configReviewService.GetDiffForSetting(s.SettingId) is not null)
+            .ToList();
+        if (targets.Count == 0) return;
 
         var messageKey = approved ? "QuickActions_AcceptConfirmMessage" : "QuickActions_RejectConfirmMessage";
         var fallback = approved
             ? "This will accept {0} changes on this page. Continue?"
             : "This will reject {0} changes on this page. Continue?";
 
-        if (!await ConfirmAsync(string.Format(_localizationService.GetStringOrDefault(messageKey, fallback), diffCount)))
+        if (!await ConfirmAsync(string.Format(_localizationService.GetStringOrDefault(messageKey, fallback), targets.Count)))
             return;
 
-        foreach (var id in settingIds)
+        foreach (var setting in targets)
         {
-            var diff = _configReviewService.GetDiffForSetting(id);
-            if (diff == null) continue;
-
+            var id = setting.SettingId;
+            var diff = _configReviewService.GetDiffForSetting(id)!;
             _configReviewService.SetSettingApproval(id, approved);
-
             if (diff.IsActionSetting)
                 _configReviewService.SetActionApproval(id, approved);
-
-            UpdateSettingViewModelReviewState(id, approved);
-        }
-    }
-
-    private void UpdateSettingViewModelReviewState(string settingId, bool approved)
-    {
-        foreach (var setting in SettingsInScope())
-        {
-            if (setting.SettingId != settingId) continue;
 
             if (setting.HasReviewDiff)
             {
@@ -643,15 +578,8 @@ public abstract class SectionPage : Page, IPageReadiness
                 setting.IsReviewActionApproved = approved;
                 setting.IsReviewActionRejected = !approved;
             }
-            return;
         }
     }
-
-    private List<string> SettingIdsInScope() =>
-        SettingsInScope()
-            .Select(s => s.SettingId)
-            .Where(id => !string.IsNullOrEmpty(id))
-            .ToList();
 
     private void UpdateQuickActionsForReviewMode()
     {

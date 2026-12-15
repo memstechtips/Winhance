@@ -71,9 +71,6 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string EsdFileSize { get; set; }
 
-    [ObservableProperty]
-    public partial ImageDetectionResult? DetectionResult { get; set; }
-
     public WimImageFormatViewModel(
         IWimImageService wimImageService,
         IDialogService dialogService,
@@ -140,7 +137,6 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
                 if (token.IsCancellationRequested || _disposed)
                     return;
 
-                DetectionResult = detection;
                 BothFormatsExist = detection.BothExist;
                 CurrentImageFormat = detection.PrimaryFormat;
                 ShowConversionCard = detection.HasAnyFormat;

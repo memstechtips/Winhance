@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using FluentIcons.Common;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
@@ -67,6 +66,8 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
 
     protected override string LoadingStatusKey => "Progress_LoadingWindowsApps";
 
+    protected override string NoSelectionTitleKey => "WindowsApps_NoSelection_Title";
+
     // Windows Apps get theme adaptation (backplate crop + light/dark variant synthesis for monochrome system icons).
     protected override bool ApplyThemeAdaptationToIcons => true;
 
@@ -83,42 +84,18 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
     private AppCategory Section(string groupName, string header, Icon icon, Func<AppItemViewModel, bool> kind) =>
         new(groupName, header, icon, AppSortHelper.Order(Items.Where(a => kind(a) && FilterItem(a)), SortMode).ToList());
 
-    protected override async Task LoadCoreAsync()
+    protected override async Task FetchDefinitionsAsync()
     {
-        IsLoading = true;
-        StatusKey = LoadingStatusKey;
+        var allItems = await _windowsAppsService.GetAppsAsync();
+        var apps = allItems.Where(x => x.AppxPackageName?.Length > 0 || (x.WinGetPackageId != null && x.WinGetPackageId.Length > 0));
+        var capabilities = allItems.Where(x => !string.IsNullOrEmpty(x.CapabilityName));
+        var features = allItems.Where(x => !string.IsNullOrEmpty(x.OptionalFeatureName));
 
-        try
-        {
-            ClearItems();
-
-            var allItems = await _windowsAppsService.GetAppsAsync();
-            var apps = allItems.Where(x => x.AppxPackageName?.Length > 0 || (x.WinGetPackageId != null && x.WinGetPackageId.Length > 0));
-            var capabilities = allItems.Where(x => !string.IsNullOrEmpty(x.CapabilityName));
-            var features = allItems.Where(x => !string.IsNullOrEmpty(x.OptionalFeatureName));
-
-            LoadAppsIntoItems(apps.Concat(capabilities).Concat(features));
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError("Error loading app definitions", ex);
-        }
-
-        try
-        {
-            await ScanAsync(Items.Select(item => item.Definition).ToList());
-        }
-        catch (Exception ex)
-        {
-            _logService.LogWarning(
-                $"Install status check failed, items loaded without status ({ex.GetType().FullName}, HRESULT=0x{ex.HResult:X8}): {ex.Message}");
-        }
-
-        FinalizeLoad();
-
-        // Icons fill in after the loader clears: a cold icon cache downloads them, which can take far longer than detection.
-        ResolveIconsAsync(Items.ToList()).FireAndForget(_logService);
+        LoadAppsIntoItems(apps.Concat(capabilities).Concat(features));
     }
+
+    protected override Task LoadInitialStatusAsync() =>
+        ScanAsync(Items.Select(item => item.Definition).ToList());
 
     // The install status of the given rows and the updates of the apps among them, from one read of the PC. Callers
     // that arrive together share that read; the apply is synchronous, so two of them cannot interleave. False when
@@ -199,46 +176,8 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
 
     public override Task RemoveSelectedFromTabAsync() => RemoveAppsAsync();
 
-    [RelayCommand]
-    public async Task InstallAppsAsync()
-    {
-        var selectedItems = Items.Where(a => a.IsSelected).ToList();
-        if (selectedItems.Count == 0)
-        {
-            await _dialogService.ShowWarningAsync(
-                _localizationService.GetString("WindowsApps_NoSelection_Install"),
-                _localizationService.GetString("WindowsApps_NoSelection_Title"));
-            return;
-        }
-
-        var toUpdate = selectedItems.Where(a => a.HasUpdate).ToList();
-        var toInstall = selectedItems.Except(toUpdate).ToList();
-        if (toUpdate.Count > 0 && IsBusy)
-        {
-            await _dialogService.ShowWarningAsync(_localizationService.GetString("ExternalApps_UpdateBusy_Message"));
-            return;
-        }
-
-        if (toInstall.Count > 0)
-        {
-            var r = await _dialogService.ShowConfirmationAsync(
-                AppOperationConfirmation.Build(AppOperation.Install, toInstall.Select(a => a.Name).ToList(), null, _localizationService));
-            if (!r.Confirmed) return;
-        }
-
-        var run = await UpdateAppsAsync(toUpdate, askToCloseOpenApps: true);
-        if (run.UpdatesKnown)
-        {
-            // An app the fresh scan still shows an update for did not update, and stays ticked for another try.
-            foreach (var app in toUpdate)
-                app.IsSelected = app.HasUpdate;
-        }
-
-        if (run.Cancelled || toInstall.Count == 0)
-            return;
-
-        await InstallSelectedAsync(toInstall);
-    }
+    public Task InstallAppsAsync() =>
+        InstallOrUpdateSelectedCoreAsync("WindowsApps_NoSelection_Install", InstallSelectedAsync);
 
     private async Task InstallSelectedAsync(List<AppItemViewModel> selectedItems)
     {
@@ -247,52 +186,32 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
         int queueTotal = installApps.Count + (servicingApps.Count > 0 ? 1 : 0);
 
         var failedNames = new List<string>();
-        var current = string.Empty;
-        IsTaskRunning = true;
         IsEnableHandedOffNoteVisible = false;
 
-        try
-        {
-            var finished = await _dialogService.RunOrShowErrorAsync(_logService, async () =>
+        await RunTaskQueueAsync(
+            "Progress_Task_InstallingWindowsApps",
+            "Installing Windows Apps",
+            async (progress, token, setCurrent) =>
             {
-                var cancellation = _progressService.StartTask(_localizationService.GetStringOrDefault("Progress_Task_InstallingWindowsApps", "Installing Windows Apps"), false);
-                var progress = _progressService.CreateDetailedProgress();
-
                 for (int i = 0; i < installApps.Count; i++)
                 {
                     var app = installApps[i];
-                    current = app.Name;
-                    var nextName = i + 1 < installApps.Count ? installApps[i + 1].Name : null;
-                    progress.Report(new TaskProgressDetail
-                    {
-                        StatusText = _localizationService.GetString("Progress_Installing", app.Name),
-                        QueueTotal = queueTotal,
-                        QueueCurrent = i + 1,
-                        QueueNextItemName = nextName
-                    });
+                    setCurrent(app.Name);
+                    ReportQueueProgress(progress, "Progress_Installing", app.Name, i, queueTotal,
+                        i + 1 < installApps.Count ? installApps[i + 1].Name : null);
 
                     var result = await _appInstallationService.InstallAppAsync(app.Definition, progress, shouldRemoveFromBloatScript: true);
                     if (result.Success && result.Result)
                         app.IsInstalled = true;
-                    else if (!cancellation.IsCancellationRequested)
+                    else if (!token.IsCancellationRequested)
                         failedNames.Add(app.Name);
                 }
 
-                current = string.Join(", ", servicingApps.Select(a => a.Name));
+                setCurrent(string.Join(", ", servicingApps.Select(a => a.Name)));
                 IsEnableHandedOffNoteVisible = servicingApps.Count > 0
                     && await DispatchEnableBatchAsync(servicingApps, progress, queueTotal);
-            }, ex => _localizationService.GetString("Progress_WinGet_InstallationError", current, ex.Message));
-            if (!finished)
-                _progressService.FailTask();
-        }
-        finally
-        {
-            if (_progressService.IsTaskRunning)
-            {
-                _progressService.CompleteTask();
-            }
-            IsTaskRunning = false;
-        }
+            },
+            "Progress_WinGet_InstallationError");
 
         await RefreshAfterOperationAsync();
 
@@ -310,12 +229,7 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
         int queueTotal)
     {
         var names = string.Join(", ", apps.Select(a => a.Name));
-        progress.Report(new TaskProgressDetail
-        {
-            StatusText = _localizationService.GetString("Progress_Installing", names),
-            QueueTotal = queueTotal,
-            QueueCurrent = queueTotal
-        });
+        ReportQueueProgress(progress, "Progress_Installing", names, queueTotal - 1, queueTotal);
 
         var result = await _appInstallationService.EnableServicingBatchAsync(
             apps.Select(a => a.Definition).ToList(), progress);
@@ -356,17 +270,9 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
         await RemoveAppsInternalAsync(selectedItems, saveRemovalScripts);
     }
 
-    [RelayCommand]
     public async Task RemoveAppsAsync()
     {
-        var selectedItems = Items.Where(a => a.IsSelected).ToList();
-        if (selectedItems.Count == 0)
-        {
-            await _dialogService.ShowWarningAsync(
-                _localizationService.GetString("WindowsApps_NoSelection_Remove"),
-                _localizationService.GetString("WindowsApps_NoSelection_Title"));
-            return;
-        }
+        if (await RequireSelectionAsync("WindowsApps_NoSelection_Remove") is not { } selectedItems) return;
         var (confirmed, saveScripts) = await ConfirmRemovalAsync(selectedItems);
         if (confirmed)
             await RemoveAppsInternalAsync(selectedItems, saveScripts);

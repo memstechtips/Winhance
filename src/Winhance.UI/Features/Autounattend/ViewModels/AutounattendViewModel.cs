@@ -697,6 +697,14 @@ public partial class IncludedAppsCardViewModel(string pageTag, string? featureId
 public sealed partial class InstalledAppsCardViewModel(string pageTag, string? featureId, string iconResourceKey, Action<string, string?> openPage)
     : IncludedAppsCardViewModel(pageTag, featureId, iconResourceKey, openPage)
 {
+    private static readonly string[] CardProperties =
+    [
+        nameof(HasInstallerCards), nameof(StageOnMedia), nameof(StageOnMediaLabel),
+        nameof(OwnInstallersName), nameof(OwnInstallersDescription), nameof(AddOwnInstallerLabel),
+        nameof(OwnInstallerRows), nameof(HasOwnInstallers), nameof(OwnInstallersCornerRadius),
+        nameof(CornerRadius), nameof(ListCornerRadius),
+    ];
+
     private SettingItemViewModel? _ownInstallers;
     private SettingItemViewModel? _stageApps;
 
@@ -761,16 +769,7 @@ public sealed partial class InstalledAppsCardViewModel(string pageTag, string? f
 
     private void ShowCards()
     {
-        OnPropertyChanged(nameof(HasInstallerCards));
-        OnPropertyChanged(nameof(StageOnMedia));
-        OnPropertyChanged(nameof(StageOnMediaLabel));
-        OnPropertyChanged(nameof(OwnInstallersName));
-        OnPropertyChanged(nameof(OwnInstallersDescription));
-        OnPropertyChanged(nameof(AddOwnInstallerLabel));
-        OnPropertyChanged(nameof(OwnInstallerRows));
-        OnPropertyChanged(nameof(HasOwnInstallers));
-        OnPropertyChanged(nameof(OwnInstallersCornerRadius));
-        OnPropertyChanged(nameof(CornerRadius));
-        OnPropertyChanged(nameof(ListCornerRadius));
+        foreach (var name in CardProperties)
+            OnPropertyChanged(name);
     }
 }

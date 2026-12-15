@@ -822,32 +822,6 @@ public class ConfigReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public void MarkFeatureVisited_TracksVisitedFeatures()
-    {
-        var service = CreateService();
-
-        bool badgeChanged = false;
-        service.BadgeStateChanged += (_, _) => badgeChanged = true;
-
-        service.MarkFeatureVisited("Privacy");
-
-        badgeChanged.Should().BeTrue();
-    }
-
-    [Fact]
-    public void MarkFeatureVisited_CalledTwice_OnlyFiresOnce()
-    {
-        var service = CreateService();
-        int fireCount = 0;
-        service.BadgeStateChanged += (_, _) => fireCount++;
-
-        service.MarkFeatureVisited("Privacy");
-        service.MarkFeatureVisited("Privacy");
-
-        fireCount.Should().Be(1);
-    }
-
-    [Fact]
     public void GetNavBadgeCount_WhenNotInReviewMode_ReturnsZero()
     {
         var service = CreateService();

@@ -3,7 +3,6 @@
     x:Class="Winhance.UI.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:Winhance.UI"
     xmlns:resources="using:Winhance.UI.Features.Common.Resources">
     <Application.Resources>
         <ResourceDictionary>

@@ -7,7 +7,6 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:fluentIcons="using:FluentIcons.WinUI"
     xmlns:helpers="using:Winhance.UI.Features.Common.Helpers"
-    xmlns:local="using:Winhance.UI.Features.Common.Controls"
     mc:Ignorable="d"
     d:DesignHeight="60"
     d:DesignWidth="400">

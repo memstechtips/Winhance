@@ -468,86 +468,36 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        var plan = await PrepareBuildAsync("WIMUtil_Status_CreatingIso", usb: null);
-        if (plan is null)
-            return false;
-
-        var answerFileChanged = false;
-        var created = false;
-        var cancelled = false;
-        try
-        {
-            await _dialogService.RunOrShowErrorAsync(_logService, async () =>
+        return await ExecuteMediaWriteAsync(
+            SelectOutputCard,
+            usb: null,
+            "WIMUtil_Status_CreatingIso",
+            "WIMUtil_Desc_IsoCreateCancelled",
+            markCardFailure: false,
+            setDescription: (key, args) => SelectOutputCard.Description = args.Length == 0
+                ? _localizationService.GetString(key)
+                : string.Format(_localizationService.GetString(key), args),
+            (progress, token, replacements) => _isoService.CreateIsoAsync(WorkingDirectory, OutputIsoPath, replacements, progress, token),
+            async () =>
             {
-                try
+                SelectOutputCard.Description = _localizationService.GetString("WIMUtil_Desc_IsoCreatedSuccess");
+                var openFolder = (await _dialogService.ShowConfirmationAsync(new ConfirmationRequest
                 {
-                    SelectOutputCard.IsEnabled = false;
-
-                    (answerFileChanged, var progress, var token, var replacements) =
-                        await StartMediaWriteAsync(plan, "WIMUtil_Status_CreatingIso");
-
-                    var success = await _isoService.CreateIsoAsync(WorkingDirectory, OutputIsoPath, replacements, progress, token);
-                    _taskProgressService.CompleteTask();
-
-                    SelectOutputCard.IsEnabled = true;
-
-                    if (success)
-                    {
-                        IsIsoCreated = true;
-                        created = true;
-                        _mediaCard.IsComplete = true;
-                        SelectOutputCard.Description = _localizationService.GetString("WIMUtil_Desc_IsoCreatedSuccess");
-
-                        var openFolder = (await _dialogService.ShowConfirmationAsync(new ConfirmationRequest
-                        {
-                            Message = string.Format(_localizationService.GetString("WIMUtil_Msg_IsoCreatedSuccess"), OutputIsoPath),
-                            Title = _localizationService.GetString("WIMUtil_Desc_IsoCreatedSuccess"),
-                            ConfirmButtonText = _localizationService.GetString("WIMUtil_Button_OpenFolder"),
-                            CancelButtonText = _localizationService.GetString("Button_Close"),
-                        })).Confirmed;
-                        if (openFolder)
-                        {
-                            _processExecutor.ShellExecuteAsync("explorer.exe", $"/select,\"{OutputIsoPath}\"").FireAndForget(_logService);
-                        }
-                    }
-                    else
-                    {
-                        _taskProgressService.FailTask();
-                        SelectOutputCard.Description = _localizationService.GetString("WIMUtil_Desc_IsoCreateFailed");
-                        await _dialogService.ShowErrorAsync(
-                            _localizationService.GetString("WIMUtil_Msg_IsoCreationFailed"));
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    cancelled = true;
-                    _taskProgressService.CancelTask();
-                    SelectOutputCard.IsEnabled = true;
-                    SelectOutputCard.Description = _localizationService.GetString("WIMUtil_Desc_IsoCreateCancelled");
-                }
-                catch (InsufficientDiskSpaceException spaceEx)
-                {
-                    SelectOutputCard.IsEnabled = true;
-                    SelectOutputCard.Description = string.Format(_localizationService.GetString("WIMUtil_Status_InsufficientDiskSpace"), spaceEx.DriveName);
-                    await ShowInsufficientSpaceWarningAsync(spaceEx);
-                }
-            }, ex =>
+                    Message = string.Format(_localizationService.GetString("WIMUtil_Msg_IsoCreatedSuccess"), OutputIsoPath),
+                    Title = _localizationService.GetString("WIMUtil_Desc_IsoCreatedSuccess"),
+                    ConfirmButtonText = _localizationService.GetString("WIMUtil_Button_OpenFolder"),
+                    CancelButtonText = _localizationService.GetString("Button_Close"),
+                })).Confirmed;
+                if (openFolder)
+                    _processExecutor.ShellExecuteAsync("explorer.exe", $"/select,\"{OutputIsoPath}\"").FireAndForget(_logService);
+            },
+            async () =>
             {
-                _taskProgressService.FailTask();
-                SelectOutputCard.IsEnabled = true;
-                SelectOutputCard.Description = string.Format(_localizationService.GetString("WIMUtil_Status_ErrorPrefix"), ex.Message);
-                return string.Format(_localizationService.GetString("WIMUtil_Msg_IsoCreationError"), ex.Message);
-            });
-        }
-        finally
-        {
-            SettleBuildCards(failed: !created && !cancelled);
-            _taskProgressService.CompleteTask();
-        }
-
-        if (answerFileChanged && !plan.RequiresStrictAnswerFile)
-            await RecheckServicedAnswerFileAsync();
-        return created;
+                SelectOutputCard.Description = _localizationService.GetString("WIMUtil_Desc_IsoCreateFailed");
+                await _dialogService.ShowErrorAsync(_localizationService.GetString("WIMUtil_Msg_IsoCreationFailed"));
+            },
+            ex => $"Error creating ISO: {ex.Message}",
+            ex => string.Format(_localizationService.GetString("WIMUtil_Msg_IsoCreationError"), ex.Message));
     }
 
     private sealed record BuildPlan(
@@ -565,10 +515,10 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
     // one dialog that can stop the run. Null means nothing more happens; the cards stay up so the user sees how far it got.
     private async Task<BuildPlan?> PrepareBuildAsync(string mediaTitleKey, RemovableDrive? usb)
     {
-        BuildPlan plan;
+        var stage = "generating";
         try
         {
-            plan = await PlanBuildAsync();
+            var plan = await PlanBuildAsync();
             var pending = _choices.Where(choice => choice.NeedsApply).ToList();
             var choiceCards = ShowStageCards(plan, pending);
             ShowServicingCards(plan, mediaTitleKey);
@@ -578,44 +528,30 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
                 return null;
             }
 
-            if (!await ApplyChoicesAsync(pending, choiceCards))
+            if (await ApplyChoicesAsync(pending, choiceCards))
             {
-                SettleBuildCards(failed: false);
-                return null;
+                await EnsureInstallStepsAsync();
+                stage = "checking";
+                if (await GoAheadAsync(plan, usb))
+                    return plan;
             }
+
+            SettleBuildCards(failed: false);
+            return null;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stage == "generating")
         {
             SettleBuildCards(failed: false);
             return null;
         }
         catch (Exception ex)
         {
-            _logService.LogError($"Error generating XML: {ex.Message}", ex);
             SettleBuildCards(failed: true);
+            _logService.LogError($"Error {stage} XML: {ex.Message}", ex);
             await _dialogService.ShowErrorAsync(
                 string.Format(_localizationService.GetString("WIMUtil_Msg_XmlGenError"), ex.Message));
             return null;
         }
-
-        await EnsureInstallStepsAsync();
-
-        try
-        {
-            if (await GoAheadAsync(plan, usb))
-                return plan;
-        }
-        catch (Exception ex)
-        {
-            SettleBuildCards(failed: true);
-            _logService.LogError($"Error checking XML: {ex.Message}", ex);
-            await _dialogService.ShowErrorAsync(
-                string.Format(_localizationService.GetString("WIMUtil_Msg_XmlGenError"), ex.Message));
-            return null;
-        }
-
-        SettleBuildCards(failed: false);
-        return null;
     }
 
     private async Task<BuildPlan> PlanBuildAsync()
@@ -751,40 +687,25 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
 
     private void AddPhaseCard(ServicingPhase phase)
     {
-        var card = new WizardActionCard { Title = _localizationService.GetString(PhaseTitleKey(phase)), Icon = PhaseIcon(phase) };
+        var (titleKey, icon) = PhaseMeta(phase);
+        var card = new WizardActionCard { Title = _localizationService.GetString(titleKey), Icon = icon };
         _phaseCards[phase] = card;
         BuildCards.Add(card);
     }
 
-    private static string PhaseTitleKey(ServicingPhase phase) => phase switch
+    private static (string TitleKey, Icon Icon) PhaseMeta(ServicingPhase phase) => phase switch
     {
-        ServicingPhase.PrepareImage => "WIMUtil_Progress_PreparingImage",
-        ServicingPhase.Mount => "WIMUtil_Progress_Mounting",
-        ServicingPhase.Update => "WIMUtil_Progress_AddingUpdate",
-        ServicingPhase.Drivers => "WIMUtil_Progress_AddingDrivers",
-        ServicingPhase.RemoveApps => "WIMUtil_Progress_RemovingApps",
-        ServicingPhase.ApplySettings => "WIMUtil_Progress_ApplyingSettings",
-        ServicingPhase.Cleanup => "WIMUtil_Progress_CleaningUp",
-        ServicingPhase.DotNet => "WIMUtil_Progress_EnablingDotNet",
-        ServicingPhase.Save => "WIMUtil_Progress_Saving",
-        ServicingPhase.Export => "WIMUtil_Progress_Exporting",
-        ServicingPhase.RemoveDotNetSource => "WIMUtil_Progress_RemovingDotNetSource",
-        _ => throw new ArgumentOutOfRangeException(nameof(phase), phase, null),
-    };
-
-    private static Icon PhaseIcon(ServicingPhase phase) => phase switch
-    {
-        ServicingPhase.PrepareImage => Icon.WrenchScrewdriver,
-        ServicingPhase.Mount => Icon.HardDrive,
-        ServicingPhase.Update => Icon.ArrowSync,
-        ServicingPhase.Drivers => Icon.DeveloperBoard,
-        ServicingPhase.RemoveApps => Icon.Delete,
-        ServicingPhase.ApplySettings => Icon.Settings,
-        ServicingPhase.Cleanup => Icon.Broom,
-        ServicingPhase.DotNet => Icon.Code,
-        ServicingPhase.Save => Icon.Save,
-        ServicingPhase.Export => Icon.Layer,
-        ServicingPhase.RemoveDotNetSource => Icon.FolderProhibited,
+        ServicingPhase.PrepareImage => ("WIMUtil_Progress_PreparingImage", Icon.WrenchScrewdriver),
+        ServicingPhase.Mount => ("WIMUtil_Progress_Mounting", Icon.HardDrive),
+        ServicingPhase.Update => ("WIMUtil_Progress_AddingUpdate", Icon.ArrowSync),
+        ServicingPhase.Drivers => ("WIMUtil_Progress_AddingDrivers", Icon.DeveloperBoard),
+        ServicingPhase.RemoveApps => ("WIMUtil_Progress_RemovingApps", Icon.Delete),
+        ServicingPhase.ApplySettings => ("WIMUtil_Progress_ApplyingSettings", Icon.Settings),
+        ServicingPhase.Cleanup => ("WIMUtil_Progress_CleaningUp", Icon.Broom),
+        ServicingPhase.DotNet => ("WIMUtil_Progress_EnablingDotNet", Icon.Code),
+        ServicingPhase.Save => ("WIMUtil_Progress_Saving", Icon.Save),
+        ServicingPhase.Export => ("WIMUtil_Progress_Exporting", Icon.Layer),
+        ServicingPhase.RemoveDotNetSource => ("WIMUtil_Progress_RemovingDotNetSource", Icon.FolderProhibited),
         _ => throw new ArgumentOutOfRangeException(nameof(phase), phase, null),
     };
 
@@ -1147,29 +1068,23 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
         if (editions is null)
             return rows;
 
-        if (editions.RemovesChosen && !IsBuiltIntoImage)
+        void AddWarning(bool when, string titleKey, string detail)
         {
-            rows.Add(new(SummaryIcon.Status,
-                _localizationService.GetString("WIMUtil_Generate_Plan_ChosenEditionRemoved"),
-                _localizationService.GetString("WIMUtil_Generate_Plan_ChosenEditionRemoved_Detail"),
-                Tone: SummaryTone.Warning));
+            if (when)
+                rows.Add(new(SummaryIcon.Status, _localizationService.GetString(titleKey), detail, Tone: SummaryTone.Warning));
         }
 
-        if (editions.NoneMatched && !IsBuiltIntoImage)
-        {
-            rows.Add(new(SummaryIcon.Status,
-                _localizationService.GetString("WIMUtil_Generate_Plan_NoEditionLeft"),
-                _localizationService.GetString("WIMUtil_Generate_Plan_NoEditionLeft_Detail"),
-                Tone: SummaryTone.Warning));
-        }
-
-        if (editions.ChosenNotOnMedia is { } held)
-        {
-            rows.Add(new(SummaryIcon.Status,
-                _localizationService.GetString("WIMUtil_Generate_Plan_ChosenNotOnMedia"),
-                _localizationService.GetString("WIMUtil_Generate_Plan_ChosenNotOnMedia_Detail", held.Name),
-                Tone: SummaryTone.Warning));
-        }
+        AddWarning(editions.RemovesChosen && !IsBuiltIntoImage,
+            "WIMUtil_Generate_Plan_ChosenEditionRemoved",
+            _localizationService.GetString("WIMUtil_Generate_Plan_ChosenEditionRemoved_Detail"));
+        AddWarning(editions.NoneMatched && !IsBuiltIntoImage,
+            "WIMUtil_Generate_Plan_NoEditionLeft",
+            _localizationService.GetString("WIMUtil_Generate_Plan_NoEditionLeft_Detail"));
+        AddWarning(editions.ChosenNotOnMedia is not null,
+            "WIMUtil_Generate_Plan_ChosenNotOnMedia",
+            editions.ChosenNotOnMedia is { } held
+                ? _localizationService.GetString("WIMUtil_Generate_Plan_ChosenNotOnMedia_Detail", held.Name)
+                : string.Empty);
 
         return rows;
     }
@@ -1184,82 +1099,125 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        var plan = await PrepareBuildAsync("WIMUtil_Status_WritingUsb", target);
+        return await ExecuteMediaWriteAsync(
+            SelectUsbCard,
+            target,
+            "WIMUtil_Status_WritingUsb",
+            "WIMUtil_Desc_UsbWriteCancelled",
+            markCardFailure: true,
+            setDescription: (key, args) => ShowUsbDescription(key, args),
+            async (progress, token, replacements) =>
+            {
+                await Task.Run(() => _usbMediaWriter.Write(target, WorkingDirectory, replacements, progress, token), token);
+                return true;
+            },
+            async () =>
+            {
+                SelectUsbCard.IsComplete = true;
+                ShowUsbDescription("WIMUtil_Desc_UsbWriteSuccess");
+                await _dialogService.ShowInformationAsync(
+                    string.Format(_localizationService.GetString("WIMUtil_Msg_UsbWriteSuccess"), target.Model),
+                    _localizationService.GetStringOrDefault("Dialog_Success", "Success"));
+            },
+            onFalseAsync: null,
+            ex => $"Could not write the USB drive: {ex.Message}",
+            ex =>
+            {
+                var message = string.Format(_localizationService.GetString("WIMUtil_Msg_UsbWriteFailed"), ex.Message);
+                if (ex is UsbMediaErasedException failedAfterErase)
+                {
+                    message += Environment.NewLine + Environment.NewLine
+                        + string.Format(_localizationService.GetString("WIMUtil_Msg_UsbDriveErased"), failedAfterErase.Target?.Model);
+                }
+                return message;
+            });
+    }
+
+    private async Task<bool> ExecuteMediaWriteAsync(
+        WizardActionCard card,
+        RemovableDrive? usb,
+        string statusKey,
+        string cancelledDescKey,
+        bool markCardFailure,
+        Action<string, object[]> setDescription,
+        Func<IProgress<TaskProgressDetail>, CancellationToken, BootFileReplacements, Task<bool>> writeAsync,
+        Func<Task> onSuccessAsync,
+        Func<Task>? onFalseAsync,
+        Func<Exception, string> logError,
+        Func<Exception, string> dialogError)
+    {
+        var plan = await PrepareBuildAsync(statusKey, usb);
         if (plan is null)
             return false;
 
         var answerFileChanged = false;
-        var written = false;
+        var succeeded = false;
         var cancelled = false;
         try
         {
-            SelectUsbCard.IsEnabled = false;
+            card.IsEnabled = false;
 
             (answerFileChanged, var progress, var token, var replacements) =
-                await StartMediaWriteAsync(plan, "WIMUtil_Status_WritingUsb");
+                await StartMediaWriteAsync(plan, statusKey);
 
-            await Task.Run(() => _usbMediaWriter.Write(target, WorkingDirectory, replacements, progress, token), token);
+            succeeded = await writeAsync(progress, token, replacements);
             _taskProgressService.CompleteTask();
+            card.IsEnabled = true;
 
-            IsIsoCreated = true;
-            written = true;
-            _mediaCard.IsComplete = true;
-            SelectUsbCard.IsComplete = true;
-            ShowUsbDescription("WIMUtil_Desc_UsbWriteSuccess");
-
-            await _dialogService.ShowInformationAsync(
-                string.Format(_localizationService.GetString("WIMUtil_Msg_UsbWriteSuccess"), target.Model),
-                _localizationService.GetStringOrDefault("Dialog_Success", "Success"));
+            if (succeeded)
+            {
+                IsIsoCreated = true;
+                _mediaCard.IsComplete = true;
+                await onSuccessAsync();
+            }
+            else if (onFalseAsync is not null)
+            {
+                _taskProgressService.FailTask();
+                await onFalseAsync();
+            }
         }
         catch (InsufficientDiskSpaceException spaceEx)
         {
-            SelectUsbCard.HasFailed = true;
-            ShowUsbDescription("WIMUtil_Status_InsufficientDiskSpace", spaceEx.DriveName);
+            card.IsEnabled = true;
+            if (markCardFailure) card.HasFailed = true;
+            setDescription("WIMUtil_Status_InsufficientDiskSpace", [spaceEx.DriveName]);
             await ShowInsufficientSpaceWarningAsync(spaceEx);
         }
         catch (UsbMediaErasedException erased) when (erased.WasCancelled)
         {
             cancelled = true;
             _taskProgressService.CancelTask();
-            ShowUsbDescription("WIMUtil_Desc_UsbWriteCancelled");
+            setDescription(cancelledDescKey, []);
             await _dialogService.ShowWarningAsync(
                 string.Format(_localizationService.GetString("WIMUtil_Msg_UsbDriveErased"), erased.Target?.Model),
-                _localizationService.GetString("WIMUtil_Desc_UsbWriteCancelled"));
+                _localizationService.GetString(cancelledDescKey));
         }
         catch (OperationCanceledException)
         {
             cancelled = true;
             _taskProgressService.CancelTask();
-            ShowUsbDescription("WIMUtil_Desc_UsbWriteCancelled");
+            card.IsEnabled = true;
+            setDescription(cancelledDescKey, []);
         }
         catch (Exception ex)
         {
             _taskProgressService.FailTask();
-            _logService.LogError($"Could not write the USB drive: {ex.Message}", ex);
-            SelectUsbCard.HasFailed = true;
-            ShowUsbDescription("WIMUtil_Status_ErrorPrefix", ex.Message);
-
-            // Once the drive has been wiped, "could not write" on its own reads as "nothing
-            // happened", and the user unplugs a blank stick.
-            var message = string.Format(_localizationService.GetString("WIMUtil_Msg_UsbWriteFailed"), ex.Message);
-            if (ex is UsbMediaErasedException failedAfterErase)
-            {
-                message += Environment.NewLine + Environment.NewLine
-                    + string.Format(_localizationService.GetString("WIMUtil_Msg_UsbDriveErased"), failedAfterErase.Target?.Model);
-            }
-
-            await _dialogService.ShowErrorAsync(message);
+            _logService.LogError(logError(ex), ex);
+            card.IsEnabled = true;
+            if (markCardFailure) card.HasFailed = true;
+            setDescription("WIMUtil_Status_ErrorPrefix", [ex.Message]);
+            await _dialogService.ShowErrorAsync(dialogError(ex));
         }
         finally
         {
-            SelectUsbCard.IsEnabled = true;
-            SettleBuildCards(failed: !written && !cancelled);
+            card.IsEnabled = true;
+            SettleBuildCards(failed: !succeeded && !cancelled);
             _taskProgressService.CompleteTask();
         }
 
         if (answerFileChanged && !plan.RequiresStrictAnswerFile)
             await RecheckServicedAnswerFileAsync();
-        return written;
+        return succeeded;
     }
 
     private async Task<(bool AnswerFileChanged, IProgress<TaskProgressDetail> Progress, CancellationToken Token, BootFileReplacements Replacements)> StartMediaWriteAsync(

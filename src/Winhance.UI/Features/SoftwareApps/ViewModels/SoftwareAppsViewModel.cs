@@ -554,21 +554,15 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         if (_isSubscribed) return;
         _isSubscribed = true;
 
-        var savedViewMode = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsViewMode, "Card");
-        ViewMode = savedViewMode switch
-        {
-            "Compact" => SoftwareAppsViewMode.Compact,
-            "Table" => SoftwareAppsViewMode.Table,
-            _ => SoftwareAppsViewMode.Card,
-        };
+        var savedViewMode = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsViewMode, nameof(SoftwareAppsViewMode.Card));
+        ViewMode = Enum.TryParse<SoftwareAppsViewMode>(savedViewMode, out var viewMode) && Enum.IsDefined(viewMode)
+            ? viewMode
+            : SoftwareAppsViewMode.Card;
 
-        var savedSortMode = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsSortMode, "NameAscInstalledFirst");
-        SortMode = savedSortMode switch
-        {
-            "NameAsc" => AppSortMode.NameAsc,
-            "NameDesc" => AppSortMode.NameDesc,
-            _ => AppSortMode.NameAscInstalledFirst,
-        };
+        var savedSortMode = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsSortMode, nameof(AppSortMode.NameAscInstalledFirst));
+        SortMode = Enum.TryParse<AppSortMode>(savedSortMode, out var sortMode) && Enum.IsDefined(sortMode)
+            ? sortMode
+            : AppSortMode.NameAscInstalledFirst;
 
         // A preferences file written before SoftwareAppsFilter existed holds the choice as this bool.
         var legacyFilter = _userPreferencesService.GetPreference("SoftwareAppsShowInstalledOnly", false)

@@ -299,18 +299,8 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
         // .dark.png if synthesized (only mono-dark sources have one, e.g.
         // Xbox Game Bar; mono-light sources fall through to the primary
         // which already renders correctly in dark mode).
-        if (_themeService.GetEffectiveTheme() == ElementTheme.Light)
-        {
-            var lightPath = stem + ".light.png";
-            if (File.Exists(lightPath)) return lightPath;
-        }
-        else
-        {
-            var darkPath = stem + ".dark.png";
-            if (File.Exists(darkPath)) return darkPath;
-        }
-
-        return basePath;
+        var variant = stem + (_themeService.GetEffectiveTheme() == ElementTheme.Light ? ".light.png" : ".dark.png");
+        return File.Exists(variant) ? variant : basePath;
     }
 
     public bool HasIcon => !string.IsNullOrEmpty(Definition.IconPath);

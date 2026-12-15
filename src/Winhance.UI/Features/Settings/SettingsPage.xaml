@@ -13,7 +13,11 @@
     NavigationCacheMode="Disabled">
 
     <Page.Resources>
-        <Style x:Key="ExpanderInfoBarStyle" TargetType="InfoBar"/>
+        <Style x:Key="ExpanderInfoBarStyle" TargetType="InfoBar">
+            <Setter Property="IsOpen" Value="True"/>
+            <Setter Property="IsClosable" Value="False"/>
+            <Setter Property="Margin" Value="{StaticResource ExpanderInfoBarMargin}"/>
+        </Style>
         <local:BackgroundRowTemplateSelector x:Key="BackgroundRowTemplateSelector">
             <local:BackgroundRowTemplateSelector.ModeTemplate>
                 <DataTemplate x:DataType="viewModels:ModeRow">
@@ -39,10 +43,7 @@
                     <InfoBar
                         x:Name="KeepRemovedEmptyInfoBar"
                         Style="{StaticResource ExpanderInfoBarStyle}"
-                        IsOpen="True"
-                        IsClosable="False"
                         Severity="Informational"
-                        Margin="{StaticResource ExpanderInfoBarMargin}"
                         Message="{x:Bind Message}">
                         <InfoBar.ActionButton>
                             <Button
@@ -58,10 +59,7 @@
                     <InfoBar
                         x:Name="TaskSafetyProtectedInfoBar"
                         Style="{StaticResource ExpanderInfoBarStyle}"
-                        IsOpen="True"
-                        IsClosable="False"
                         Severity="Success"
-                        Margin="{StaticResource ExpanderInfoBarMargin}"
                         Message="{x:Bind Message}"/>
                 </DataTemplate>
             </local:BackgroundRowTemplateSelector.FolderSafeTemplate>
@@ -70,10 +68,7 @@
                     <InfoBar
                         x:Name="TaskSafetyNeedsRepairInfoBar"
                         Style="{StaticResource ExpanderInfoBarStyle}"
-                        IsOpen="True"
-                        IsClosable="False"
                         Severity="Warning"
-                        Margin="{StaticResource ExpanderInfoBarMargin}"
                         Message="{x:Bind Message}">
                         <InfoBar.ActionButton>
                             <Button
@@ -127,9 +122,9 @@
             </local:BackgroundRowTemplateSelector.CategoryTemplate>
             <local:BackgroundRowTemplateSelector.TaskTemplate>
                 <DataTemplate x:DataType="viewModels:TaskRow">
-                    <controls:SettingsCard Header="{x:Bind Title}" Description="{x:Bind Detail}" Opacity="{x:Bind Opacity}">
+                    <controls:SettingsCard Header="{x:Bind Title}" Description="{x:Bind Detail}">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlRowSpacing}">
-                            <Button x:Name="TaskPrimaryButton" x:Load="{x:Bind HasPrimary}" Content="{x:Bind PrimaryText}" Command="{x:Bind Primary}" CommandParameter="{x:Bind}"/>
+                            <Button x:Name="TaskPrimaryButton" Content="{x:Bind PrimaryText}" Command="{x:Bind Primary}" CommandParameter="{x:Bind}"/>
                             <Button x:Name="TaskSecondaryButton" x:Load="{x:Bind HasSecondary}" Content="{x:Bind SecondaryText}" Command="{x:Bind Secondary}"/>
                         </StackPanel>
                     </controls:SettingsCard>

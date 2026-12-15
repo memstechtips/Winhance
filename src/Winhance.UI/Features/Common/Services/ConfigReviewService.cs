@@ -27,7 +27,6 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     private readonly ConcurrentDictionary<string, ConfigReviewDiff> _diffs = new();
     private readonly ConcurrentDictionary<string, int> _configItemCounts = new();
     private readonly ConcurrentDictionary<string, byte> _featuresInConfig = new();
-    private readonly ConcurrentDictionary<string, byte> _visitedFeatures = new();
     private readonly Dictionary<string, SettingChoice> _builderEdits = new();
     private readonly HashSet<string> _excluded = new();
 
@@ -98,29 +97,15 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         // drives the teardown itself rather than routing through SetMode.
         LeaveCurrentMode();
 
+        ClearReviewArtifacts();
         ActiveConfig = config;
         IsWindowsDefaults = isWindowsDefaults;
         SetAside = setAside ?? [];
-        _diffs.Clear();
-        _configItemCounts.Clear();
-        _featuresInConfig.Clear();
-        _visitedFeatures.Clear();
         CurrentMode = WinhanceMode.ConfigReview;
 
         ComputeConfigItemCounts(config);
 
         await ComputeEagerDiffsAsync(config);
-
-        foreach (var featureId in _featuresInConfig.Keys)
-        {
-            if (FeatureDefinitions.IsSettingsFeature(featureId))
-            {
-                if (GetFeatureDiffCount(featureId) == 0)
-                {
-                    _visitedFeatures.TryAdd(featureId, 0);
-                }
-            }
-        }
 
         _logService.Log(LogLevel.Info,
             $"Entered review mode with {TotalConfigItems} total config items, {TotalChanges} actual diffs");
@@ -187,7 +172,6 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         _diffs.Clear();
         _configItemCounts.Clear();
         _featuresInConfig.Clear();
-        _visitedFeatures.Clear();
         TotalConfigItems = 0;
         IsWindowsDefaults = false;
     }
@@ -360,16 +344,6 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         ApprovalCountChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void MarkFeatureVisited(string featureId)
-    {
-        if (_visitedFeatures.TryAdd(featureId, 0))
-        {
-            _logService.Log(LogLevel.Debug,
-                $"Feature '{featureId}' marked as visited");
-            BadgeStateChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
     public int GetNavBadgeCount(string sectionTag)
     {
         if (!IsInReviewMode) return 0;
@@ -447,40 +421,19 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     private void ComputeConfigItemCounts(WinhanceConfigFile config)
     {
         int total = 0;
-
-        if (config.WindowsApps.IsIncluded && config.WindowsApps.Items.Count > 0)
+        void Count(string id, ConfigSection section)
         {
-            _configItemCounts[FeatureIds.WindowsApps] = config.WindowsApps.Items.Count;
-            _featuresInConfig.TryAdd(FeatureIds.WindowsApps, 0);
-            total += config.WindowsApps.Items.Count;
+            if (!section.IsIncluded || section.Items.Count == 0)
+                return;
+            _configItemCounts[id] = section.Items.Count;
+            _featuresInConfig.TryAdd(id, 0);
+            total += section.Items.Count;
         }
 
-        if (config.ExternalApps.IsIncluded && config.ExternalApps.Items.Count > 0)
-        {
-            _configItemCounts[FeatureIds.ExternalApps] = config.ExternalApps.Items.Count;
-            _featuresInConfig.TryAdd(FeatureIds.ExternalApps, 0);
-            total += config.ExternalApps.Items.Count;
-        }
-
-        foreach (var kvp in config.Optimize.Features)
-        {
-            if (kvp.Value.IsIncluded && kvp.Value.Items.Count > 0)
-            {
-                _configItemCounts[kvp.Key] = kvp.Value.Items.Count;
-                _featuresInConfig.TryAdd(kvp.Key, 0);
-                total += kvp.Value.Items.Count;
-            }
-        }
-
-        foreach (var kvp in config.Customize.Features)
-        {
-            if (kvp.Value.IsIncluded && kvp.Value.Items.Count > 0)
-            {
-                _configItemCounts[kvp.Key] = kvp.Value.Items.Count;
-                _featuresInConfig.TryAdd(kvp.Key, 0);
-                total += kvp.Value.Items.Count;
-            }
-        }
+        Count(FeatureIds.WindowsApps, config.WindowsApps);
+        Count(FeatureIds.ExternalApps, config.ExternalApps);
+        foreach (var kvp in config.Optimize.Features) Count(kvp.Key, kvp.Value);
+        foreach (var kvp in config.Customize.Features) Count(kvp.Key, kvp.Value);
 
         TotalConfigItems = total;
     }
@@ -607,8 +560,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                     _diffs[setting.Id] = diff;
 
                     _logService.Log(LogLevel.Debug,
-                        $"Eager diff for '{setting.Id}' in '{featureId}': " +
-                        $"{(isActionSetting ? "" : "")}{currentDisplay} -> {configDisplay}");
+                        $"Eager diff for '{setting.Id}' in '{featureId}': {currentDisplay} -> {configDisplay}");
                 }
             }
         }
@@ -629,6 +581,8 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
             _ => string.Empty
         };
     }
+
+    private static readonly (bool, string, string, string?, string?) NoDiff = (false, string.Empty, string.Empty, null, null);
 
     private async Task<(bool hasDiff, string currentDisplay, string configDisplay, string? currentKey, string? configKey)> ComputeEagerDiffAsync(
         Setting setting,
@@ -655,14 +609,14 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                     return (true, currentBool ? on : off, configBool ? on : off,
                         currentBool ? onKey : offKey, configBool ? onKey : offKey);
                 }
-                return (false, string.Empty, string.Empty, null, null);
+                return NoDiff;
             }
 
             case ControlKind.KeyedSelection:
             {
                 // Through the mapper: a file written before 26.09.10 spells the power plan as PowerPlanGuid/PowerPlanName.
                 if (ConfigFileMapper.DecodeValue(setting, configItem) is not ChoiceValue.Keyed saved)
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 // Empty means unread; taken raw it counts as a diff and then beats the unknown text in the fallback below.
                 var liveKey = currentState.DynamicSelection is { Length: > 0 } read ? read : null;
@@ -670,7 +624,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
 
                 if (live is not null
                     && await KeyedChoiceMatch.IsSameAsync(_optionProviders, _fileStore, setting, saved, live, configItem.File?.Base64).ConfigureAwait(false))
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 // Neither side may be empty: the card's banner and approve control need both, and a blank side leaves
                 // a counted change nobody can approve, with Apply disabled for the whole config.
@@ -683,11 +637,11 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
             case ControlKind.TextBox:
             {
                 if (ConfigFileMapper.DecodeValue(setting, configItem) is not ChoiceValue.Text saved)
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 var seeded = currentState.CurrentValue as string ?? string.Empty;
                 if (string.Equals(seeded, saved.Value, StringComparison.Ordinal))
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 return (true,
                     seeded.Length > 0 ? seeded : UnknownValueText,
@@ -698,38 +652,40 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
 
             case ControlKind.Selection:
             {
+                (string Display, string? RawKey) StateDisplay(int index, string? negativeFallback = null)
+                {
+                    var rawKey = DisplayKeyForStateIndex(setting, index);
+                    var display = rawKey != null
+                        ? LocalizeComboBoxDisplayText(rawKey)
+                        : (negativeFallback is not null && index < 0 ? negativeFallback : index.ToString());
+                    return (display, rawKey);
+                }
+
                 var currentIndex = currentState.CurrentValue is int idx
                     ? idx
                     : (setting.States.Count > 0 ? 0 : -1);
                 if (configItem.CustomStateValues != null)
                 {
                     if (ConfigFileMapper.CustomValuesMatch(configItem, currentState.Readings))
-                        return (false, string.Empty, string.Empty, null, null);
-                    var currentRawKey = DisplayKeyForStateIndex(setting, currentIndex);
-                    var currentDisplayName = currentRawKey != null
-                        ? LocalizeComboBoxDisplayText(currentRawKey)
-                        : (currentIndex >= 0 ? currentIndex.ToString() : UnknownValueText);
+                        return NoDiff;
+                    var current = StateDisplay(currentIndex, UnknownValueText);
                     var configDisplayName = _localizationService.GetStringOrDefault(LocKey.Common.CustomState.Value, "Custom");
-                    if (!string.Equals(currentDisplayName, configDisplayName, StringComparison.OrdinalIgnoreCase))
-                        return (true, currentDisplayName, configDisplayName, currentRawKey, LocKey.Common.CustomState.Value);
-                    return (false, string.Empty, string.Empty, null, null);
+                    if (!string.Equals(current.Display, configDisplayName, StringComparison.OrdinalIgnoreCase))
+                        return (true, current.Display, configDisplayName, current.RawKey, LocKey.Common.CustomState.Value);
+                    return NoDiff;
                 }
 
                 if (configItem.SelectedIndex == null)
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 var configIndex = configItem.SelectedIndex.Value;
                 if (currentIndex != configIndex)
                 {
-                    var rawCurrentKey = DisplayKeyForStateIndex(setting, currentIndex);
-                    var rawConfigKey = DisplayKeyForStateIndex(setting, configIndex);
-                    var currentDisplayName = rawCurrentKey != null
-                        ? LocalizeComboBoxDisplayText(rawCurrentKey) : currentIndex.ToString();
-                    var configDisplayName = rawConfigKey != null
-                        ? LocalizeComboBoxDisplayText(rawConfigKey) : configIndex.ToString();
-                    return (true, currentDisplayName, configDisplayName, rawCurrentKey, rawConfigKey);
+                    var current = StateDisplay(currentIndex);
+                    var configState = StateDisplay(configIndex);
+                    return (true, current.Display, configState.Display, current.RawKey, configState.RawKey);
                 }
-                return (false, string.Empty, string.Empty, null, null);
+                return NoDiff;
             }
 
             case ControlKind.Slider:
@@ -743,11 +699,11 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                 };
                 if (targetVal is int tv && currentVal != tv)
                     return (true, currentVal.ToString(), tv.ToString(), null, null);
-                return (false, string.Empty, string.Empty, null, null);
+                return NoDiff;
             }
 
             default:
-                return (false, string.Empty, string.Empty, null, null);
+                return NoDiff;
         }
     }
 

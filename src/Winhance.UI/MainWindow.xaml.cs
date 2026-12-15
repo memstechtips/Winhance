@@ -34,6 +34,7 @@ namespace Winhance.UI;
 public sealed partial class MainWindow : Window
 {
     private readonly IDispatcherService _dispatcherService = App.Services.GetRequiredService<IDispatcherService>();
+    private readonly ILogService _logService = App.Services.GetRequiredService<ILogService>();
     private WindowSizeManager? _windowSizeManager;
 
     private const double CompactPaneBelowWidth = 1008;
@@ -45,7 +46,6 @@ public sealed partial class MainWindow : Window
     private IConfigReviewService? _configReviewService;
     private IApplicationModeService? _applicationModeService;
     private INavBadgeService? _navBadgeService;
-    private ILogService? _logService;
     private bool _isStartupLoading = true;
 
     private TaskProgressCoordinator? _taskProgressCoordinator;
@@ -67,7 +67,8 @@ public sealed partial class MainWindow : Window
         StartupLogger.Log("InitializeComponent completed");
 
         // Initialize DispatcherService - MUST be done before any service uses it
-        InitializeDispatcherService();
+        if (_dispatcherService is DispatcherService concreteService)
+            concreteService.Initialize(this.DispatcherQueue);
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -150,9 +151,14 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        NavSidebar.SelectedTag = "SoftwareApps";
-        _navigationRouter?.NavigateToPage(ContentFrame, "SoftwareApps", applyNavBadges: ApplyNavBadges);
+        NavigateTo("SoftwareApps");
         StartupLogger.Log("SoftwareApps selected");
+    }
+
+    private void NavigateTo(string tag)
+    {
+        _navigationRouter?.NavigateToPage(ContentFrame, tag, applyNavBadges: ApplyNavBadges);
+        NavSidebar.SelectedTag = tag;
     }
 
     // Called by App.xaml.cs after Activate + InitializeTheme.
@@ -175,7 +181,6 @@ public sealed partial class MainWindow : Window
         try
         {
             var userPreferencesService = App.Services.GetRequiredService<IUserPreferencesService>();
-            _logService = App.Services.GetRequiredService<ILogService>();
             _windowSizeManager = new WindowSizeManager(this.AppWindow, userPreferencesService, _logService);
             _windowSizeManager.Initialize();
 
@@ -220,8 +225,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowAppUpdates()
     {
-        NavSidebar.SelectedTag = "SoftwareApps";
-        _navigationRouter?.NavigateToPage(ContentFrame, "SoftwareApps", applyNavBadges: ApplyNavBadges);
+        NavigateTo("SoftwareApps");
         var softwareApps = App.Services.GetRequiredService<SoftwareAppsViewModel>();
         softwareApps.ShowAppUpdates();
     }
@@ -232,12 +236,11 @@ public sealed partial class MainWindow : Window
         try
         {
             var prefs = App.Services.GetRequiredService<IUserPreferencesService>();
-            _logService ??= App.Services.GetRequiredService<ILogService>();
             _uiZoomManager = new UiZoomManager(ZoomViewport, ZoomHost, prefs, _logService);
 
             // Main-row +/- keys (OemPlus=187, OemMinus=189) — not expressible in XAML.
-            RootGrid.KeyboardAccelerators.Add(MakeZoomAccelerator((VirtualKey)187, ZoomInAccelerator_Invoked));
-            RootGrid.KeyboardAccelerators.Add(MakeZoomAccelerator((VirtualKey)189, ZoomOutAccelerator_Invoked));
+            RootGrid.KeyboardAccelerators.Add(MakeZoomAccelerator((VirtualKey)187, ZoomAccelerator_Invoked));
+            RootGrid.KeyboardAccelerators.Add(MakeZoomAccelerator((VirtualKey)189, ZoomAccelerator_Invoked));
 
             // Ctrl+MouseWheel, caught even if an inner ScrollViewer already handled the wheel.
             ZoomViewport.AddHandler(
@@ -315,43 +318,13 @@ public sealed partial class MainWindow : Window
 
     private void RootGrid_Loaded(object sender, RoutedEventArgs e)
     {
-        InitializeDialogService();
+        if (App.Services.GetRequiredService<IDialogService>() is DialogService dialogService)
+            dialogService.XamlRoot = RootGrid.XamlRoot;
         _titleBarManager?.ApplyThemeToCaptionButtons(RootGrid.ActualTheme);
     }
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args) =>
         _titleBarManager?.ApplyThemeToCaptionButtons(RootGrid.ActualTheme);
-
-    private void InitializeDispatcherService()
-    {
-        try
-        {
-            if (_dispatcherService is DispatcherService concreteService)
-            {
-                concreteService.Initialize(this.DispatcherQueue);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logService?.LogDebug($"Failed to initialize DispatcherService: {ex.Message}");
-        }
-    }
-
-    private void InitializeDialogService()
-    {
-        try
-        {
-            var dialogService = App.Services.GetRequiredService<IDialogService>();
-            if (dialogService is DialogService concreteService)
-            {
-                concreteService.XamlRoot = RootGrid.XamlRoot;
-            }
-        }
-        catch (Exception ex)
-        {
-            _logService?.LogDebug($"Failed to initialize DialogService: {ex.Message}");
-        }
-    }
 
     private void AppTitleBar_Loaded(object sender, RoutedEventArgs e)
     {
@@ -667,18 +640,15 @@ public sealed partial class MainWindow : Window
                 _navBadgeService?.SubscribeToSoftwareAppsChanges(() =>
                     _dispatcherService.Enqueue(ApplyNavBadges));
                 ApplyNavBadges();
-
-                LeaveUnavailablePage();
             }
             else
             {
                 NavSidebar.ClearAllBadges();
                 _navBadgeService?.UnsubscribeFromSoftwareAppsChanges();
-
-                LeaveUnavailablePage();
             }
 
-            NativeHeaps.ReleaseDroppedMemoryLater(_dispatcherService, _logService!);
+            LeaveUnavailablePage();
+            NativeHeaps.ReleaseDroppedMemoryLater(_dispatcherService, _logService);
         });
     }
 
@@ -704,8 +674,7 @@ public sealed partial class MainWindow : Window
     {
         if (_navigationRouter is not { } router || router.GetTagForCurrentPage(ContentFrame.CurrentSourcePageType) != "Settings")
             return;
-        router.NavigateToPage(ContentFrame, "Optimize", applyNavBadges: ApplyNavBadges);
-        NavSidebar.SelectedTag = "Optimize";
+        NavigateTo("Optimize");
     }
 
     // A mode change can leave the frame on a page the new mode does not offer.
@@ -717,8 +686,7 @@ public sealed partial class MainWindow : Window
         if (NavLockPolicy.GateFor(currentTag, mode, target) == PageGate.Open)
             return;
 
-        _navigationRouter?.NavigateToPage(ContentFrame, "SoftwareApps", applyNavBadges: ApplyNavBadges);
-        NavSidebar.SelectedTag = "SoftwareApps";
+        NavigateTo("SoftwareApps");
     }
 
     private void ApplyNavBadges()
@@ -795,12 +763,13 @@ public sealed partial class MainWindow : Window
         {
             if (ViewModel != null)
             {
-                var bitmapImage = new BitmapImage();
-                bitmapImage.DecodePixelWidth = 40;
-                bitmapImage.DecodePixelHeight = 40;
-                bitmapImage.DecodePixelType = DecodePixelType.Logical;
-                bitmapImage.UriSource = new Uri(ViewModel.AppIconSource);
-                AppIcon.Source = bitmapImage;
+                AppIcon.Source = new BitmapImage
+                {
+                    DecodePixelWidth = 40,
+                    DecodePixelHeight = 40,
+                    DecodePixelType = DecodePixelType.Logical,
+                    UriSource = new Uri(ViewModel.AppIconSource),
+                };
             }
         }
         catch (Exception ex)
@@ -856,24 +825,21 @@ public sealed partial class MainWindow : Window
             NavSidebar.GetButton(tag)?.Focus(FocusState.Keyboard);
     }
 
-    private void ZoomInAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    private void ApplyZoom(Action<UiZoomManager> step)
     {
-        _uiZoomManager?.StepUp();
+        if (_uiZoomManager is not { } zoom) return;
+        step(zoom);
         ShowZoomIndicator();
-        args.Handled = true;
     }
 
-    private void ZoomOutAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    private void ZoomAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        _uiZoomManager?.StepDown();
-        ShowZoomIndicator();
-        args.Handled = true;
-    }
-
-    private void ZoomResetAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        _uiZoomManager?.Reset();
-        ShowZoomIndicator();
+        ApplyZoom(sender.Key switch
+        {
+            VirtualKey.Add or (VirtualKey)187 => z => z.StepUp(),
+            VirtualKey.Subtract or (VirtualKey)189 => z => z.StepDown(),
+            _ => z => z.Reset(),
+        });
         args.Handled = true;
     }
 
@@ -883,12 +849,7 @@ public sealed partial class MainWindow : Window
             return;
 
         var delta = e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta;
-        if (delta > 0)
-            _uiZoomManager?.StepUp();
-        else if (delta < 0)
-            _uiZoomManager?.StepDown();
-
-        ShowZoomIndicator();
+        ApplyZoom(z => { if (delta > 0) z.StepUp(); else if (delta < 0) z.StepDown(); });
         e.Handled = true;
     }
 

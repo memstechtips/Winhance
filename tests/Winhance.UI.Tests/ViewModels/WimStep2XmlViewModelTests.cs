@@ -354,7 +354,7 @@ public class WimStep2XmlViewModelTests : IDisposable
     public async Task ChooseOwnXmlCommand_AFileWinhanceDidNotMake_IsReportedAsTheUsersOwnFile()
     {
         var path = ArrangeSelectedFile();
-        _sut.UsesOwnAnswerFile.Should().BeFalse();
+        _sut.IsOwnXmlChosen.Should().BeFalse();
 
         try
         {
@@ -365,7 +365,7 @@ public class WimStep2XmlViewModelTests : IDisposable
             File.Delete(path);
         }
 
-        _sut.UsesOwnAnswerFile.Should().BeTrue();
+        _sut.IsOwnXmlChosen.Should().BeTrue();
         _sut.OwnAnswerFileName.Should().Be(Path.GetFileName(path));
     }
 
@@ -670,7 +670,7 @@ public class WimStep2XmlViewModelTests : IDisposable
         _sut.IsBuilderChosen.Should().BeFalse();
         _sut.IsOwnXmlChosen.Should().BeFalse();
         _sut.NeedsApply.Should().BeFalse();
-        _sut.UsesOwnAnswerFile.Should().BeFalse();
+        _sut.IsOwnXmlChosen.Should().BeFalse();
     }
 
     [Fact]

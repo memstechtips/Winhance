@@ -341,7 +341,7 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
-    public async Task InstallAppsAsync_WhenNoItemsSelected_ShowsWarning()
+    public async Task InstallOrUpdateSelectedAsync_WhenNoItemsSelected_ShowsWarning()
     {
         _externalAppsService.Setup(s => s.GetAppsAsync())
             .ReturnsAsync(new[] { CreateTestItem("app1") });
@@ -351,7 +351,7 @@ public class ExternalAppsViewModelTests
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
 
-        await sut.InstallAppsAsync();
+        await sut.InstallOrUpdateSelectedAsync();
 
         _dialogService.Verify(d => d.ShowWarningAsync(
             It.Is<string>(s => s.Contains("ExternalApps_NoSelection_Install")),
@@ -359,7 +359,7 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
-    public async Task InstallAppsAsync_WhenUserCancelsConfirmation_DoesNotInstall()
+    public async Task InstallOrUpdateSelectedAsync_WhenUserCancelsConfirmation_DoesNotInstall()
     {
         _externalAppsService.Setup(s => s.GetAppsAsync())
             .ReturnsAsync(new[] { CreateTestItem("app1") });
@@ -372,7 +372,7 @@ public class ExternalAppsViewModelTests
         await sut.LoadAppsAndCheckInstallationStatusAsync();
         sut.Items[0].IsSelected = true;
 
-        await sut.InstallAppsAsync();
+        await sut.InstallOrUpdateSelectedAsync();
 
         _externalAppsService.Verify(s => s.InstallAppAsync(
             It.IsAny<ItemDefinition>(), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Never);
@@ -484,7 +484,7 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
-    public async Task InstallAppsAsync_WhenTheInstallThrows_ShowsTheErrorAndFailsTheTask()
+    public async Task InstallOrUpdateSelectedAsync_WhenTheInstallThrows_ShowsTheErrorAndFailsTheTask()
     {
         GivenCatalogForInstall(CreateTestItem("app1", "Alpha"));
         _dialogService.Setup(d => d.ShowConfirmationAsync(It.IsAny<ConfirmationRequest>()))
@@ -497,7 +497,7 @@ public class ExternalAppsViewModelTests
         await sut.LoadAppsAndCheckInstallationStatusAsync();
         sut.Items[0].IsSelected = true;
 
-        await sut.InstallAppsAsync();
+        await sut.InstallOrUpdateSelectedAsync();
 
         _dialogService.Verify(d => d.ShowErrorAsync(
             It.Is<string>(s => s.StartsWith("Progress_WinGet_InstallationError") && s.Contains("Alpha") && s.Contains("boom")),

@@ -294,9 +294,13 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
 
     protected abstract string LoadingStatusKey { get; }
 
+    protected abstract string NoSelectionTitleKey { get; }
+
     protected abstract IReadOnlyList<AppCategory> BuildGroups();
 
-    protected abstract Task LoadCoreAsync();
+    protected abstract Task FetchDefinitionsAsync();
+
+    protected abstract Task LoadInitialStatusAsync();
 
     protected abstract Task RecheckCoreAsync();
 
@@ -370,6 +374,132 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
 
         return new AppUpdateRun(Started: true, cancelled, await RefreshAfterUpdateAsync());
     }
+
+    private async Task LoadCoreAsync()
+    {
+        IsLoading = true;
+        StatusKey = LoadingStatusKey;
+
+        try
+        {
+            ClearItems();
+            await FetchDefinitionsAsync();
+        }
+        catch (Exception ex)
+        {
+            _logService.LogError("Error loading app definitions", ex);
+        }
+
+        try
+        {
+            await LoadInitialStatusAsync();
+        }
+        catch (Exception ex)
+        {
+            _logService.LogWarning(
+                $"Install status check failed, items loaded without status ({ex.GetType().FullName}, HRESULT=0x{ex.HResult:X8}): {ex.Message}");
+        }
+
+        FinalizeLoad();
+
+        // Icons fill in after the loader clears: a cold icon cache downloads them, which can take far longer than detection.
+        ResolveIconsAsync(Items.ToList()).FireAndForget(_logService);
+    }
+
+    protected async Task<List<AppItemViewModel>?> RequireSelectionAsync(string emptyMessageKey)
+    {
+        var selected = Items.Where(a => a.IsSelected).ToList();
+        if (selected.Count > 0) return selected;
+        await _dialogService.ShowWarningAsync(
+            _localizationService.GetString(emptyMessageKey),
+            _localizationService.GetString(NoSelectionTitleKey));
+        return null;
+    }
+
+    protected async Task<bool> ConfirmInstallAsync(IEnumerable<AppItemViewModel> apps)
+    {
+        var response = await _dialogService.ShowConfirmationAsync(
+            AppOperationConfirmation.Build(AppOperation.Install, apps.Select(a => a.Name), null, _localizationService));
+        return response.Confirmed;
+    }
+
+    protected async Task InstallOrUpdateSelectedCoreAsync(
+        string emptyMessageKey,
+        Func<List<AppItemViewModel>, Task> installSelectedAsync)
+    {
+        if (await RequireSelectionAsync(emptyMessageKey) is not { } selectedItems) return;
+
+        var toUpdate = selectedItems.Where(a => a.HasUpdate).ToList();
+        var toInstall = selectedItems.Except(toUpdate).ToList();
+        if (toUpdate.Count > 0 && IsBusy)
+        {
+            await _dialogService.ShowWarningAsync(_localizationService.GetString("ExternalApps_UpdateBusy_Message"));
+            return;
+        }
+
+        if (toInstall.Count > 0 && !await ConfirmInstallAsync(toInstall))
+            return;
+
+        var run = await UpdateAppsAsync(toUpdate, askToCloseOpenApps: true);
+        if (run.UpdatesKnown)
+        {
+            // An app the fresh scan still shows an update for did not update, and stays ticked for another try.
+            foreach (var app in toUpdate)
+                app.IsSelected = app.HasUpdate;
+        }
+
+        if (run.Cancelled || toInstall.Count == 0)
+            return;
+
+        await installSelectedAsync(toInstall);
+    }
+
+    protected async Task<bool> RunTaskQueueAsync(
+        string taskTitleKey,
+        string taskTitleFallback,
+        Func<IProgress<TaskProgressDetail>, CancellationToken, Action<string>, Task> work,
+        string errorKey)
+    {
+        var current = string.Empty;
+        var finished = false;
+        IsTaskRunning = true;
+
+        try
+        {
+            finished = await _dialogService.RunOrShowErrorAsync(_logService, async () =>
+            {
+                var cancellation = _progressService.StartTask(
+                    _localizationService.GetStringOrDefault(taskTitleKey, taskTitleFallback), false);
+                var progress = _progressService.CreateDetailedProgress();
+                await work(progress, cancellation.Token, name => current = name);
+            }, ex => _localizationService.GetString(errorKey, current, ex.Message));
+            if (!finished)
+                _progressService.FailTask();
+        }
+        finally
+        {
+            if (_progressService.IsTaskRunning)
+                _progressService.CompleteTask();
+            IsTaskRunning = false;
+        }
+
+        return finished;
+    }
+
+    protected void ReportQueueProgress(
+        IProgress<TaskProgressDetail> progress,
+        string statusKey,
+        string name,
+        int index,
+        int total,
+        string? nextName = null) =>
+        progress.Report(new TaskProgressDetail
+        {
+            StatusText = _localizationService.GetString(statusKey, name),
+            QueueTotal = total,
+            QueueCurrent = index + 1,
+            QueueNextItemName = nextName
+        });
 
     public static bool CanToggleIgnoreUpdates(AppItemViewModel? app) => app is { CanToggleIgnoreUpdates: true };
 

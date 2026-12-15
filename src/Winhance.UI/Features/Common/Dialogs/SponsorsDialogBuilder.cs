@@ -163,13 +163,7 @@ internal class SponsorsDialogBuilder
             walls.Children.Add(BuildSponsorsSection(cards));
         walls.Children.Add(BuildSupportersCard(data));
 
-        var scroller = new ScrollViewer
-        {
-            Content = walls,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            HorizontalScrollMode = ScrollMode.Disabled
-        };
+        var scroller = VerticalScroller(walls);
         var question = new TextBlock
         {
             Text = _localization.GetString("Support_Question"),
@@ -314,14 +308,7 @@ internal class SponsorsDialogBuilder
         };
         foreach (var sponsor in cards)
             wrap.Children.Add(BuildSponsorCard(sponsor));
-        section.Children.Add(new ScrollViewer
-        {
-            Content = wrap,
-            MaxHeight = SponsorWallMaxHeight,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            HorizontalScrollMode = ScrollMode.Disabled
-        });
+        section.Children.Add(VerticalScroller(wrap, SponsorWallMaxHeight));
 
         section.Children.Add(new TextBlock
         {
@@ -478,14 +465,7 @@ internal class SponsorsDialogBuilder
             if (supporters.Count > MaxSupporterChips)
                 wall.Children.Add(BuildChip(null, _localization.GetString("Support_ManyMore"), Named("CodeBuilt.TertiaryText"), null));
 
-            content.Children.Add(new ScrollViewer
-            {
-                Content = wall,
-                MaxHeight = SupporterWallMaxHeight,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                HorizontalScrollMode = ScrollMode.Disabled
-            });
+            content.Children.Add(VerticalScroller(wall, SupporterWallMaxHeight));
 
             if (shown.Any(s => s.Monthly))
                 content.Children.Add(BuildMonthlyKey());
@@ -634,4 +614,12 @@ internal class SponsorsDialogBuilder
         }
     }
 
+    private static ScrollViewer VerticalScroller(UIElement content, double maxHeight = double.PositiveInfinity) => new()
+    {
+        Content = content,
+        MaxHeight = maxHeight,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        HorizontalScrollMode = ScrollMode.Disabled
+    };
 }

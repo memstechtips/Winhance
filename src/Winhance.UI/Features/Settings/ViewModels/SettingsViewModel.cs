@@ -332,37 +332,28 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     // A ComboBox can push null back through its two-way binding; the picker keeps the saved choice instead.
-    partial void OnSelectedUpdateCheckOptionChanged(ComboBoxDisplayOption? oldValue, ComboBoxDisplayOption? newValue)
+    partial void OnSelectedUpdateCheckOptionChanged(ComboBoxDisplayOption? oldValue, ComboBoxDisplayOption? newValue) =>
+        OnPreferenceOptionChanged<AppUpdateCheckFrequency>(oldValue, newValue, UserPreferenceKeys.AppUpdateCheckFrequency, v => SelectedUpdateCheckOption = v);
+
+    partial void OnSelectedUpdateActionOptionChanged(ComboBoxDisplayOption? oldValue, ComboBoxDisplayOption? newValue) =>
+        OnPreferenceOptionChanged<AppUpdateAction>(oldValue, newValue, UserPreferenceKeys.AppUpdateAction, v => SelectedUpdateActionOption = v);
+
+    partial void OnSelectedWinhanceUpdateActionOptionChanged(ComboBoxDisplayOption? oldValue, ComboBoxDisplayOption? newValue) =>
+        OnPreferenceOptionChanged<AppUpdateAction>(oldValue, newValue, UserPreferenceKeys.WinhanceUpdateAction, v => SelectedWinhanceUpdateActionOption = v);
+
+    private void OnPreferenceOptionChanged<T>(
+        ComboBoxDisplayOption? oldValue,
+        ComboBoxDisplayOption? newValue,
+        string key,
+        Action<ComboBoxDisplayOption?> restore)
     {
         if (_isShowingState)
             return;
 
-        if (newValue?.Value is AppUpdateCheckFrequency frequency)
-            _preferencesService.SetPreferenceAsync(UserPreferenceKeys.AppUpdateCheckFrequency, frequency).FireAndForget(_logService);
+        if (newValue?.Value is T value)
+            _preferencesService.SetPreferenceAsync(key, value!).FireAndForget(_logService);
         else
-            ShowState(() => SelectedUpdateCheckOption = oldValue);
-    }
-
-    partial void OnSelectedUpdateActionOptionChanged(ComboBoxDisplayOption? oldValue, ComboBoxDisplayOption? newValue)
-    {
-        if (_isShowingState)
-            return;
-
-        if (newValue?.Value is AppUpdateAction action)
-            _preferencesService.SetPreferenceAsync(UserPreferenceKeys.AppUpdateAction, action).FireAndForget(_logService);
-        else
-            ShowState(() => SelectedUpdateActionOption = oldValue);
-    }
-
-    partial void OnSelectedWinhanceUpdateActionOptionChanged(ComboBoxDisplayOption? oldValue, ComboBoxDisplayOption? newValue)
-    {
-        if (_isShowingState)
-            return;
-
-        if (newValue?.Value is AppUpdateAction action)
-            _preferencesService.SetPreferenceAsync(UserPreferenceKeys.WinhanceUpdateAction, action).FireAndForget(_logService);
-        else
-            ShowState(() => SelectedWinhanceUpdateActionOption = oldValue);
+            ShowState(() => restore(oldValue));
     }
 
     // The task starts Winhance elevated without a UAC prompt; a failed registration puts the switch back.
@@ -614,16 +605,10 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task ImportConfigAsync()
-    {
-        await _configurationService.ImportConfigurationAsync();
-    }
+    private Task ImportConfigAsync() => _configurationService.ImportConfigurationAsync();
 
     [RelayCommand]
-    private async Task ExportConfigAsync()
-    {
-        await _configurationService.ExportConfigurationAsync();
-    }
+    private Task ExportConfigAsync() => _configurationService.ExportConfigurationAsync();
 
     [RelayCommand]
     private async Task CreateRestorePointAsync()

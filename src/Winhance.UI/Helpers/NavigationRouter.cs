@@ -91,8 +91,6 @@ internal sealed class NavigationRouter
 
                 if (tag == "SoftwareApps" && _configReviewService.IsInReviewMode)
                 {
-                    _configReviewService.MarkFeatureVisited(FeatureIds.WindowsApps);
-                    _configReviewService.MarkFeatureVisited(FeatureIds.ExternalApps);
                     _navBadgeService.SubscribeToSoftwareAppsChanges(() =>
                         _dispatcherService.Enqueue(() => applyNavBadges?.Invoke()));
                 }

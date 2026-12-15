@@ -348,6 +348,30 @@
         </StackPanel>
     </DataTemplate>
 
+    <DataTemplate x:Key="SettingRowsContentTemplate" x:DataType="viewModels:SettingItemViewModel">
+        <StackPanel Spacing="{StaticResource ItemStackSpacing}">
+            <!-- Nested: a SettingsListView item, the setting's card -->
+            <ItemsControl ItemsSource="{x:Bind Rows}" ItemTemplate="{StaticResource ListRowTemplate}" IsTabStop="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="{StaticResource ItemStackSpacing}"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <commonControls:QuietInfoBar
+                x:Name="PasswordBanner"
+                x:Load="{x:Bind ShowPasswordBanner, Mode=OneWay}"
+                Style="{StaticResource SettingCardBannerStyle}"
+                Severity="Informational"
+                Message="{x:Bind SavePasswordsNote, Mode=OneWay}">
+                <CheckBox
+                    Content="{x:Bind SavePasswordsLabel, Mode=OneWay}"
+                    IsChecked="{x:Bind SavePasswords, Mode=TwoWay}"
+                    Margin="{StaticResource BlockBottomMargin}"/>
+            </commonControls:QuietInfoBar>
+        </StackPanel>
+    </DataTemplate>
+
     <DataTemplate x:Key="SettingItemTemplate" x:DataType="viewModels:SettingItemViewModel">
         <!-- Collapsed, not unloaded, when filtered out: x:Load here made every search keystroke tear down and
              rebuild dozens of cards in one pass, which crashed XAML. The bottom margin is the gap between cards,
@@ -428,27 +452,7 @@
                         Margin="{StaticResource JoinedCardMargin}"
                         MinHeight="0"
                         Padding="{x:Bind RowPadding, Mode=OneWay}">
-                        <StackPanel Spacing="{StaticResource ItemStackSpacing}">
-                            <!-- Nested: a SettingsListView item, the setting's card -->
-                            <ItemsControl ItemsSource="{x:Bind Rows}" ItemTemplate="{StaticResource ListRowTemplate}" IsTabStop="False">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="{StaticResource ItemStackSpacing}"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                            <commonControls:QuietInfoBar
-                                x:Name="PasswordBanner"
-                                x:Load="{x:Bind ShowPasswordBanner, Mode=OneWay}"
-                                Style="{StaticResource SettingCardBannerStyle}"
-                                Severity="Informational"
-                                Message="{x:Bind SavePasswordsNote, Mode=OneWay}">
-                                <CheckBox
-                                    Content="{x:Bind SavePasswordsLabel, Mode=OneWay}"
-                                    IsChecked="{x:Bind SavePasswords, Mode=TwoWay}"
-                                    Margin="{StaticResource BlockBottomMargin}"/>
-                            </commonControls:QuietInfoBar>
-                        </StackPanel>
+                        <ContentControl Content="{x:Bind}" ContentTemplate="{StaticResource SettingRowsContentTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch"/>
                     </controls:SettingsCard>
                 </ContentControl>
 
@@ -760,27 +764,7 @@
                                         CornerRadius="{StaticResource JoinedCardCornerRadius}"
                                         Margin="{StaticResource JoinedCardMargin}"
                                         Padding="54,8,52,12">
-                                        <StackPanel Spacing="{StaticResource ItemStackSpacing}">
-                                            <!-- Nested: a SettingsListView item, the parent setting's card -->
-                                            <ItemsControl ItemsSource="{x:Bind Rows}" ItemTemplate="{StaticResource ListRowTemplate}" IsTabStop="False">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <StackPanel Spacing="{StaticResource ItemStackSpacing}"/>
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                            </ItemsControl>
-                                            <commonControls:QuietInfoBar
-                                                x:Name="ChildPasswordBanner"
-                                                x:Load="{x:Bind ShowPasswordBanner, Mode=OneWay}"
-                                                Style="{StaticResource SettingCardBannerStyle}"
-                                                Severity="Informational"
-                                                Message="{x:Bind SavePasswordsNote, Mode=OneWay}">
-                                                <CheckBox
-                                                    Content="{x:Bind SavePasswordsLabel, Mode=OneWay}"
-                                                    IsChecked="{x:Bind SavePasswords, Mode=TwoWay}"
-                                                    Margin="{StaticResource BlockBottomMargin}"/>
-                                            </commonControls:QuietInfoBar>
-                                        </StackPanel>
+                                        <ContentControl Content="{x:Bind}" ContentTemplate="{StaticResource SettingRowsContentTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch"/>
                                     </Border>
                                 </ContentControl>
 

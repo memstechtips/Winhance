@@ -6,12 +6,23 @@
     xmlns:fluentIcons="using:FluentIcons.WinUI"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:commonControls="using:Winhance.UI.Features.Common.Controls"
-    xmlns:local="using:Winhance.UI.Features.WimUtil"
     xmlns:wizard="using:Winhance.UI.Features.WimUtil.Controls"
     xmlns:models="using:Winhance.UI.Features.WimUtil.Models"
     xmlns:autounattend="using:Winhance.UI.Features.Autounattend"
     x:DefaultBindMode="OneWay"
     NavigationCacheMode="Disabled">
+
+    <Page.Resources>
+        <Style x:Key="CleanupChildCardStyle" TargetType="controls:SettingsCard">
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="ContentAlignment" Value="Vertical"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="BorderThickness" Value="1,0,1,1"/>
+            <Setter Property="Padding" Value="{StaticResource SettingsChildCardPadding}"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+    </Page.Resources>
 
     <Grid x:Name="PageRoot" Padding="{StaticResource PageRootPadding}">
         <Grid.RowDefinitions>
@@ -493,13 +504,7 @@
                                                 <fluentIcons:FluentIcon Icon="Delete" IconVariant="Regular"/>
                                             </controls:SettingsCard.HeaderIcon>
                                         </controls:SettingsCard>
-                                        <controls:SettingsCard IsTabStop="False"
-                                                               ContentAlignment="Vertical"
-                                                               HorizontalContentAlignment="Stretch"
-                                                               BorderThickness="1,0,1,1"
-                                                               Padding="{StaticResource SettingsChildCardPadding}"
-                                                               MinHeight="0"
-                                                               CornerRadius="0">
+                                        <controls:SettingsCard Style="{StaticResource CleanupChildCardStyle}">
                                             <StackPanel Spacing="{StaticResource TextLineSpacing}">
                                                 <CheckBox Content="{x:Bind ViewModel.CleanupResetBaseText}"
                                                           IsChecked="{x:Bind ViewModel.CleanupResetBase, Mode=TwoWay}"/>
@@ -510,42 +515,19 @@
                                                            Margin="32,0,0,0"/>
                                             </StackPanel>
                                         </controls:SettingsCard>
-                                        <controls:SettingsCard IsTabStop="False"
-                                                               ContentAlignment="Vertical"
-                                                               HorizontalContentAlignment="Stretch"
-                                                               BorderThickness="1,0,1,1"
-                                                               Padding="{StaticResource SettingsChildCardPadding}"
-                                                               MinHeight="0"
-                                                               CornerRadius="0">
+                                        <controls:SettingsCard Style="{StaticResource CleanupChildCardStyle}">
                                             <CheckBox Content="{x:Bind ViewModel.CleanupDownloadedUpdatesText}"
                                                       IsChecked="{x:Bind ViewModel.CleanupDownloadedUpdates, Mode=TwoWay}"/>
                                         </controls:SettingsCard>
-                                        <controls:SettingsCard IsTabStop="False"
-                                                               ContentAlignment="Vertical"
-                                                               HorizontalContentAlignment="Stretch"
-                                                               BorderThickness="1,0,1,1"
-                                                               Padding="{StaticResource SettingsChildCardPadding}"
-                                                               MinHeight="0"
-                                                               CornerRadius="0">
+                                        <controls:SettingsCard Style="{StaticResource CleanupChildCardStyle}">
                                             <CheckBox Content="{x:Bind ViewModel.CleanupServicingLogsText}"
                                                       IsChecked="{x:Bind ViewModel.CleanupServicingLogs, Mode=TwoWay}"/>
                                         </controls:SettingsCard>
-                                        <controls:SettingsCard IsTabStop="False"
-                                                               ContentAlignment="Vertical"
-                                                               HorizontalContentAlignment="Stretch"
-                                                               BorderThickness="1,0,1,1"
-                                                               Padding="{StaticResource SettingsChildCardPadding}"
-                                                               MinHeight="0"
-                                                               CornerRadius="0">
+                                        <controls:SettingsCard Style="{StaticResource CleanupChildCardStyle}">
                                             <CheckBox Content="{x:Bind ViewModel.CleanupTempFilesText}"
                                                       IsChecked="{x:Bind ViewModel.CleanupTempFiles, Mode=TwoWay}"/>
                                         </controls:SettingsCard>
-                                        <controls:SettingsCard IsTabStop="False"
-                                                               ContentAlignment="Vertical"
-                                                               HorizontalContentAlignment="Stretch"
-                                                               BorderThickness="1,0,1,1"
-                                                               Padding="{StaticResource SettingsChildCardPadding}"
-                                                               MinHeight="0"
+                                        <controls:SettingsCard Style="{StaticResource CleanupChildCardStyle}"
                                                                CornerRadius="{StaticResource JoinedCardCornerRadius}">
                                             <CheckBox Content="{x:Bind ViewModel.CleanupCrashReportsText}"
                                                       IsChecked="{x:Bind ViewModel.CleanupCrashReports, Mode=TwoWay}"/>

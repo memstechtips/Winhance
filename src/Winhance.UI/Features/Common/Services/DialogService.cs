@@ -118,20 +118,20 @@ public class DialogService : IDialogService
         });
     }
 
-    public async Task ShowInformationAsync(string message, string title = "", string buttonText = "")
-        => await ShowSimpleDialogAsync(message,
-            string.IsNullOrEmpty(title) ? _localization.GetString("Dialog_Information") : title,
+    private Task ShowMessageDialogAsync(string message, string title, string fallbackTitleKey, string buttonText) =>
+        ShowSimpleDialogAsync(
+            message,
+            string.IsNullOrEmpty(title) ? _localization.GetString(fallbackTitleKey) : title,
             string.IsNullOrEmpty(buttonText) ? _localization.GetString("Button_OK") : buttonText);
 
-    public async Task ShowWarningAsync(string message, string title = "", string buttonText = "")
-        => await ShowSimpleDialogAsync(message,
-            string.IsNullOrEmpty(title) ? _localization.GetString("Dialog_Warning") : title,
-            string.IsNullOrEmpty(buttonText) ? _localization.GetString("Button_OK") : buttonText);
+    public Task ShowInformationAsync(string message, string title = "", string buttonText = "")
+        => ShowMessageDialogAsync(message, title, "Dialog_Information", buttonText);
 
-    public async Task ShowErrorAsync(string message, string title = "", string buttonText = "")
-        => await ShowSimpleDialogAsync(message,
-            string.IsNullOrEmpty(title) ? _localization.GetString("Dialog_Error") : title,
-            string.IsNullOrEmpty(buttonText) ? _localization.GetString("Button_OK") : buttonText);
+    public Task ShowWarningAsync(string message, string title = "", string buttonText = "")
+        => ShowMessageDialogAsync(message, title, "Dialog_Warning", buttonText);
+
+    public Task ShowErrorAsync(string message, string title = "", string buttonText = "")
+        => ShowMessageDialogAsync(message, title, "Dialog_Error", buttonText);
 
     public async Task ShowSponsorsDialogAsync(SponsorsDialogMode mode)
     {
@@ -224,40 +224,42 @@ public class DialogService : IDialogService
             pixelHeight));
     }
 
-    public async Task<(ImportOption? Option, ImportOptions Options, bool HideExplanation)> ShowConfigImportOptionsDialogAsync(ModeEntryNotes notes)
-    {
-        return await ExecuteDialogAsync(async () =>
+    private Task<T> ShowConfiguredDialogAsync<T>(
+        Func<ContentDialog> createDialog,
+        Func<ContentDialogResult, T> mapResult,
+        T defaultValue) =>
+        ExecuteDialogAsync(async () =>
         {
-            var builder = new Dialogs.ConfigImportDialogBuilder(_localization, notes);
-            var dialog = builder.Build(XamlRoot!);
+            var dialog = createDialog();
             ConfigureDialog(dialog);
-            var result = await dialog.ShowAsync();
-            return builder.ExtractResult(result);
-        }, ((ImportOption?)null, new ImportOptions { ReviewBeforeApplying = true }, false));
+            return mapResult(await dialog.ShowAsync());
+        }, defaultValue);
+
+    public Task<(ImportOption? Option, ImportOptions Options, bool HideExplanation)> ShowConfigImportOptionsDialogAsync(ModeEntryNotes notes)
+    {
+        var builder = new Dialogs.ConfigImportDialogBuilder(_localization, notes);
+        return ShowConfiguredDialogAsync(
+            () => builder.Build(XamlRoot!),
+            builder.ExtractResult,
+            ((ImportOption?)null, new ImportOptions { ReviewBeforeApplying = true }, false));
     }
 
-    public async Task<(BuilderSeed? Seed, bool HideExplanation)> ShowBuilderSeedDialogAsync(ModeEntryNotes notes)
+    public Task<(BuilderSeed? Seed, bool HideExplanation)> ShowBuilderSeedDialogAsync(ModeEntryNotes notes)
     {
-        return await ExecuteDialogAsync(async () =>
-        {
-            var builder = new Dialogs.BuilderSeedDialogBuilder(_localization, notes);
-            var dialog = builder.Build();
-            ConfigureDialog(dialog);
-            var result = await dialog.ShowAsync();
-            return builder.ExtractResult(result);
-        }, ((BuilderSeed?)null, false));
+        var builder = new Dialogs.BuilderSeedDialogBuilder(_localization, notes);
+        return ShowConfiguredDialogAsync(
+            () => builder.Build(),
+            builder.ExtractResult,
+            ((BuilderSeed?)null, false));
     }
 
-    public async Task<InstallOptionsChoice?> ShowInstallOptionsDialogAsync(string? appName, InstallOptionsChoice current)
+    public Task<InstallOptionsChoice?> ShowInstallOptionsDialogAsync(string? appName, InstallOptionsChoice current)
     {
-        return await ExecuteDialogAsync(async () =>
-        {
-            var builder = new Dialogs.InstallOptionsDialogBuilder(_localization);
-            var dialog = builder.Build(appName, current, _installOptions.Defaults);
-            ConfigureDialog(dialog);
-            var result = await dialog.ShowAsync();
-            return builder.ExtractResult(result);
-        }, (InstallOptionsChoice?)null);
+        var builder = new Dialogs.InstallOptionsDialogBuilder(_localization);
+        return ShowConfiguredDialogAsync(
+            () => builder.Build(appName, current, _installOptions.Defaults),
+            builder.ExtractResult,
+            (InstallOptionsChoice?)null);
     }
 
     public async Task<ConfirmationResponse> ShowConfirmationAsync(ConfirmationRequest confirmationRequest)
@@ -390,16 +392,13 @@ public class DialogService : IDialogService
 
     public async Task<bool> ShowSummaryAsync(SummaryRequest request) => (await AskSummaryAsync(request)).Confirmed;
 
-    public async Task<ConfirmationResponse> AskSummaryAsync(SummaryRequest request)
+    public Task<ConfirmationResponse> AskSummaryAsync(SummaryRequest request)
     {
-        return await ExecuteDialogAsync(async () =>
-        {
-            var builder = new Dialogs.SummaryDialogBuilder(_localization);
-            var dialog = builder.Build(XamlRoot!, request);
-            ConfigureDialog(dialog);
-            var confirmed = await dialog.ShowAsync() == ContentDialogResult.Primary;
-            return new ConfirmationResponse { Confirmed = confirmed, CheckboxChecked = builder.CheckboxChecked };
-        }, new ConfirmationResponse());
+        var builder = new Dialogs.SummaryDialogBuilder(_localization);
+        return ShowConfiguredDialogAsync(
+            () => builder.Build(XamlRoot!, request),
+            result => new ConfirmationResponse { Confirmed = result == ContentDialogResult.Primary, CheckboxChecked = builder.CheckboxChecked },
+            new ConfirmationResponse());
     }
 
     public async Task<string?> AskTextAsync(TextInputRequest request)
