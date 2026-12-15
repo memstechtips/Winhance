@@ -230,27 +230,6 @@ public class WinGetDetectionServiceTests
     }
 
     [Fact]
-    public async Task GetInstallerTypeAsync_WithValidPackageId_DoesNotThrow()
-    {
-        // COM init will fail, CLI fallback will run "winget show"
-        // which may or may not succeed depending on environment
-        _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(false);
-
-        var result = await _sut.GetInstallerTypeAsync("Some.NonExistent.Package");
-    }
-
-    [Fact]
-    public async Task GetInstallerTypeAsync_WhenExceptionOccurs_ReturnsNull()
-    {
-        _comSession.ComInitTimedOut = true;
-        _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(false);
-
-        var result = await _sut.GetInstallerTypeAsync("Test.Package");
-
-        // The actual result depends on whether winget.exe is on the system, so nothing is asserted
-    }
-
-    [Fact]
     public async Task GetInstalledPackageIdsAsync_WhenComTimedOut_SkipsCom()
     {
         _comSession.ComInitTimedOut = true;

@@ -12,14 +12,6 @@ public class HardwareDetectionServiceTests
 
     private HardwareDetectionService CreateSut() => new(_mockLogService.Object);
 
-    [Fact]
-    public void Constructor_ValidLogService_CreatesInstance()
-    {
-        var service = CreateSut();
-
-        service.Should().NotBeNull();
-    }
-
     [Theory]
     [InlineData(128, false)]
     [InlineData(0, true)]

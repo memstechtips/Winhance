@@ -21,34 +21,6 @@ public class SystemInfoProviderTests
         new(_mockInteractiveUserService.Object, _wmiApi);
 
     [Fact]
-    public void Constructor_ValidService_CreatesInstance()
-    {
-        var provider = new SystemInfoProvider(_mockInteractiveUserService.Object, RealWmiApi);
-
-        provider.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void Collect_DoesNotThrow()
-    {
-        var provider = new SystemInfoProvider(_mockInteractiveUserService.Object, RealWmiApi);
-
-        var act = () => provider.Collect();
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void Collect_ReturnsNonNullSystemInfo()
-    {
-        var provider = new SystemInfoProvider(_mockInteractiveUserService.Object, RealWmiApi);
-
-        var info = provider.Collect();
-
-        info.Should().NotBeNull();
-    }
-
-    [Fact]
     public void Collect_WhenWmiQueryThrows_FieldsFallBackWithoutThrowing()
     {
         // The worker's real state: WMI answers nothing. Collect must degrade, not throw.
@@ -69,26 +41,6 @@ public class SystemInfoProviderTests
         info.Gpu.Should().Be("Unknown");
         info.DomainJoined.Should().Be("Unknown");
         info.Tpm.Should().Be("Not Detected");
-    }
-
-    [Fact]
-    public void Collect_Architecture_IsRecognizedValue()
-    {
-        var provider = new SystemInfoProvider(_mockInteractiveUserService.Object, RealWmiApi);
-
-        var info = provider.Collect();
-
-        info.Architecture.Should().BeOneOf("x64", "x86", "arm64", "arm");
-    }
-
-    [Fact]
-    public void Collect_OperatingSystem_ContainsWindows()
-    {
-        var provider = new SystemInfoProvider(_mockInteractiveUserService.Object, RealWmiApi);
-
-        var info = provider.Collect();
-
-        info.OperatingSystem.Should().Contain("Windows");
     }
 
     [Fact]
@@ -182,31 +134,18 @@ public class SystemInfoProviderTests
 
         var info = provider.Collect();
 
+        info.Should().NotBeNull();
+        info.Architecture.Should().BeOneOf("x64", "x86", "arm64", "arm");
+        info.OperatingSystem.Should().Contain("Windows");
         info.Ram.Should().EndWith(" GB");
         info.Cpu.Should().NotBe("Unknown");
         info.Gpu.Should().NotBe("Unknown");
         info.DeviceType.Should().NotBe("Unknown");
         info.DomainJoined.Should().MatchRegex(@"^(Yes \(.+\)|No)$");
-    }
-
-    [Fact]
-    public void Collect_Elevation_IsRecognizedValue()
-    {
-        var provider = new SystemInfoProvider(_mockInteractiveUserService.Object, RealWmiApi);
-
-        var info = provider.Collect();
-
         info.Elevation.Should().BeOneOf("Admin", "Admin (OTS)", "Standard");
-    }
-
-    [Fact]
-    public void Collect_DotNetRuntime_ContainsDotNet()
-    {
-        var provider = new SystemInfoProvider(_mockInteractiveUserService.Object, RealWmiApi);
-
-        var info = provider.Collect();
-
         info.DotNetRuntime.Should().Contain(".NET");
+        info.FirmwareType.Should().BeOneOf("UEFI", "Legacy BIOS", "Unknown");
+        info.SecureBoot.Should().BeOneOf("Enabled", "Disabled", "Not Supported", "Unknown");
     }
 
     [Fact]
@@ -247,23 +186,4 @@ public class SystemInfoProviderTests
         info.Tpm.Should().Be("2.0");
     }
 
-    [Fact]
-    public void Collect_FirmwareType_IsRecognizedValue()
-    {
-        var provider = new SystemInfoProvider(_mockInteractiveUserService.Object, RealWmiApi);
-
-        var info = provider.Collect();
-
-        info.FirmwareType.Should().BeOneOf("UEFI", "Legacy BIOS", "Unknown");
-    }
-
-    [Fact]
-    public void Collect_SecureBoot_IsRecognizedValue()
-    {
-        var provider = new SystemInfoProvider(_mockInteractiveUserService.Object, RealWmiApi);
-
-        var info = provider.Collect();
-
-        info.SecureBoot.Should().BeOneOf("Enabled", "Disabled", "Not Supported", "Unknown");
-    }
 }

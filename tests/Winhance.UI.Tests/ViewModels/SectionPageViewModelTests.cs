@@ -107,14 +107,6 @@ public class SectionPageViewModelTests
     }
 
     [Fact]
-    public void Constructor_WithValidDependencies_CreatesInstance()
-    {
-        var vm = CreateViewModel();
-
-        vm.Should().NotBeNull();
-    }
-
-    [Fact]
     public void Constructor_WithValidDependencies_DoesNotThrow()
     {
         var action = () => CreateViewModel();
@@ -632,16 +624,6 @@ public class SectionPageViewModelTests
         raisedProperties.Should().Contain(nameof(vm.PageDescription));
         raisedProperties.Should().Contain(nameof(vm.BreadcrumbRootText));
         raisedProperties.Should().Contain(nameof(vm.SearchPlaceholder));
-    }
-
-    [Fact]
-    public void Dispose_DoesNotThrow()
-    {
-        var vm = CreateViewModel();
-
-        var action = () => vm.Dispose();
-
-        action.Should().NotThrow();
     }
 
     [Fact]

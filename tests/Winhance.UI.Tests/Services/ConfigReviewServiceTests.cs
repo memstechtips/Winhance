@@ -271,16 +271,6 @@ public class ConfigReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public void Dispose_CalledTwice_DoesNotThrow()
-    {
-        var service = CreateService();
-        service.Dispose();
-
-        var act = () => service.Dispose();
-        act.Should().NotThrow();
-    }
-
-    [Fact]
     public void Dispose_UnsubscribesFromLanguageChanged()
     {
         var service = CreateService();

@@ -109,16 +109,6 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     }
 
     [Fact]
-    public void Dispose_CalledTwice_DoesNotThrow()
-    {
-        var service = CreateService();
-        service.Dispose();
-
-        var act = () => service.Dispose();
-        act.Should().NotThrow();
-    }
-
-    [Fact]
     public void OnReviewModeChanged_WhenEnteringReviewMode_ReappliesDiffs()
     {
         var service = CreateService();

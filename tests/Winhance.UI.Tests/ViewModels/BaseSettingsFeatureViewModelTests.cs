@@ -202,14 +202,6 @@ public class BaseSettingsFeatureViewModelTests
     }
 
     [Fact]
-    public void Constructor_WithValidDependencies_CreatesInstance()
-    {
-        var vm = CreateViewModel();
-
-        vm.Should().NotBeNull();
-    }
-
-    [Fact]
     public void Constructor_WithValidDependencies_DoesNotThrow()
     {
         var action = () => CreateViewModel();
@@ -922,16 +914,6 @@ public class BaseSettingsFeatureViewModelTests
 
         vm.GroupedSettings.Should().HaveCount(1);
         vm.GroupedSettings[0].Key.Should().Be("[Allgemein]");
-    }
-
-    [Fact]
-    public void Dispose_DoesNotThrow()
-    {
-        var vm = CreateViewModel();
-
-        var action = () => vm.Dispose();
-
-        action.Should().NotThrow();
     }
 
     [Fact]

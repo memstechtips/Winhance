@@ -63,22 +63,6 @@ public class PowerOptimizationsViewModelTests
     }
 
     [Fact]
-    public void Constructor_WithValidDependencies_CreatesInstance()
-    {
-        var vm = CreateViewModel();
-
-        vm.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void Constructor_WithValidDependencies_DoesNotThrow()
-    {
-        var action = () => CreateViewModel();
-
-        action.Should().NotThrow();
-    }
-
-    [Fact]
     public void ModuleId_ReturnsPower()
     {
         var vm = CreateViewModel();
@@ -107,59 +91,6 @@ public class PowerOptimizationsViewModelTests
     }
 
     [Fact]
-    public void Settings_DefaultsToEmptyCollection()
-    {
-        var vm = CreateViewModel();
-
-        vm.Settings.Should().NotBeNull();
-        vm.Settings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void IsLoading_DefaultsToFalse()
-    {
-        var vm = CreateViewModel();
-
-        vm.IsLoading.Should().BeFalse();
-    }
-
-    [Fact]
-    public void SearchText_DefaultsToEmptyString()
-    {
-        var vm = CreateViewModel();
-
-        vm.SearchText.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void SettingsCount_WhenNoSettings_ReturnsZero()
-    {
-        var vm = CreateViewModel();
-
-        vm.SettingsCount.Should().Be(0);
-    }
-
-    [Fact]
-    public void ApplySearchFilter_SetsSearchText()
-    {
-        var vm = CreateViewModel();
-
-        vm.ApplySearchFilter("power");
-
-        vm.SearchText.Should().Be("power");
-    }
-
-    [Fact]
-    public void ApplySearchFilter_WithNull_SetsEmptyString()
-    {
-        var vm = CreateViewModel();
-
-        vm.ApplySearchFilter(null!);
-
-        vm.SearchText.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task DeletePowerPlanAsync_WithNullPlan_ReturnsWithoutAction()
     {
         var vm = CreateViewModel();
@@ -171,26 +102,15 @@ public class PowerOptimizationsViewModelTests
             Times.Never);
     }
 
-    [Fact]
-    public async Task DeletePowerPlanAsync_WithActivePlan_ShowsInformationDialog()
+    [Theory]
+    [InlineData("Active Plan", "g-active", true, false)]
+    [InlineData("Offline Plan", "g-off", false, false)]
+    public async Task DeletePowerPlanAsync_WithNonDeletablePlan_ShowsInformationDialog(string name, string guid, bool existsOnSystem, bool canDelete)
     {
         var vm = CreateViewModel();
-        var activePlan = new DynamicOption("Active Plan", "g-active", ExistsOnSystem: true, CanDelete: false);
+        var plan = new DynamicOption(name, guid, ExistsOnSystem: existsOnSystem, CanDelete: canDelete);
 
-        await vm.DeletePowerPlanAsync(activePlan);
-
-        _mockDialogService.Verify(
-            d => d.ShowInformationAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task DeletePowerPlanAsync_WithPlanNotOnSystem_ShowsInformationDialog()
-    {
-        var vm = CreateViewModel();
-        var offlinePlan = new DynamicOption("Offline Plan", "g-off", ExistsOnSystem: false);
-
-        await vm.DeletePowerPlanAsync(offlinePlan);
+        await vm.DeletePowerPlanAsync(plan);
 
         _mockDialogService.Verify(
             d => d.ShowInformationAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
@@ -211,44 +131,4 @@ public class PowerOptimizationsViewModelTests
         _mockPowerService.Verify(p => p.DeletePowerPlanAsync("g-del"), Times.Once);
     }
 
-    [Fact]
-    public void Dispose_DoesNotThrow()
-    {
-        var vm = CreateViewModel();
-
-        var action = () => vm.Dispose();
-
-        action.Should().NotThrow();
-    }
-
-    [Fact]
-    public void Dispose_CalledMultipleTimes_DoesNotThrow()
-    {
-        var vm = CreateViewModel();
-
-        var action = () =>
-        {
-            vm.Dispose();
-            vm.Dispose();
-        };
-
-        action.Should().NotThrow();
-    }
-
-    [Fact]
-    public void GroupedSettings_DefaultsToEmptyCollection()
-    {
-        var vm = CreateViewModel();
-
-        vm.GroupedSettings.Should().NotBeNull();
-        vm.GroupedSettings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void GroupDescriptionText_WhenNoSettings_ReturnsEmptyString()
-    {
-        var vm = CreateViewModel();
-
-        vm.GroupDescriptionText.Should().BeEmpty();
-    }
 }

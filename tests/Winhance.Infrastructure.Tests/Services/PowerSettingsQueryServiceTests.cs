@@ -18,23 +18,7 @@ public class PowerSettingsQueryServiceTests
     }
 
     [Fact]
-    public void InvalidateCache_DoesNotThrow()
-    {
-        var act = () => _service.InvalidateCache();
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void InvalidateCache_CalledMultipleTimes_DoesNotThrow()
-    {
-        _service.InvalidateCache();
-        _service.InvalidateCache();
-        _service.InvalidateCache();
-    }
-
-    [Fact]
-    public async Task GetAvailablePowerPlansAsync_ReturnsNonNullList()
+    public async Task GetAvailablePowerPlansAsync_ReturnsValidOrderedPlans()
     {
         // This calls native PowerEnumerate APIs which may or may not work
         // in the test environment. The service handles exceptions gracefully.
@@ -42,6 +26,16 @@ public class PowerSettingsQueryServiceTests
 
         result.Should().NotBeNull();
         result.Should().BeOfType<List<PowerPlan>>();
+        foreach (var plan in result)
+        {
+            plan.Guid.Should().NotBeNullOrEmpty();
+            plan.Name.Should().NotBeNullOrEmpty();
+        }
+        result.Count(p => p.IsActive).Should().BeLessOrEqualTo(1);
+        if (result.Any(p => p.IsActive))
+        {
+            result.First().IsActive.Should().BeTrue();
+        }
     }
 
     [Fact]
@@ -66,37 +60,6 @@ public class PowerSettingsQueryServiceTests
     }
 
     [Fact]
-    public async Task GetAvailablePowerPlansAsync_PlansHaveRequiredProperties()
-    {
-        var result = await _service.GetAvailablePowerPlansAsync();
-
-        foreach (var plan in result)
-        {
-            plan.Guid.Should().NotBeNullOrEmpty();
-            plan.Name.Should().NotBeNullOrEmpty();
-        }
-    }
-
-    [Fact]
-    public async Task GetAvailablePowerPlansAsync_AtMostOneActivePlan()
-    {
-        var result = await _service.GetAvailablePowerPlansAsync();
-
-        result.Count(p => p.IsActive).Should().BeLessOrEqualTo(1);
-    }
-
-    [Fact]
-    public async Task GetAvailablePowerPlansAsync_ActivePlanIsFirstWhenPresent()
-    {
-        var result = await _service.GetAvailablePowerPlansAsync();
-
-        if (result.Any(p => p.IsActive))
-        {
-            result.First().IsActive.Should().BeTrue();
-        }
-    }
-
-    [Fact]
     public async Task GetActivePowerPlanAsync_ReturnsNonNullPlan()
     {
         var result = await _service.GetActivePowerPlanAsync();
@@ -104,14 +67,6 @@ public class PowerSettingsQueryServiceTests
         result.Should().NotBeNull();
         result.IsActive.Should().BeTrue();
         result.Name.Should().NotBeNullOrEmpty();
-    }
-
-    [Fact]
-    public async Task GetActivePowerPlanAsync_AlwaysMarkedAsActive()
-    {
-        var result = await _service.GetActivePowerPlanAsync();
-
-        result.IsActive.Should().BeTrue();
     }
 
     [Fact]

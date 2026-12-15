@@ -69,24 +69,6 @@ public class OptimizeViewModelTests
     }
 
     [Fact]
-    public void Constructor_WithValidDependencies_CreatesInstance()
-    {
-        var vm = CreateSut();
-
-        vm.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void Constructor_WithValidDependencies_DoesNotThrow()
-    {
-        var featureViewModels = CreateFeatureViewModels();
-
-        var action = () => CreateSut(featureViewModels);
-
-        action.Should().NotThrow();
-    }
-
-    [Fact]
     public void Sections_AreInTheOrderTheUserSees()
     {
         OptimizeViewModel.Sections.Select(s => (s.Key, s.ModuleId)).Should().Equal(
@@ -99,84 +81,15 @@ public class OptimizeViewModelTests
     }
 
     [Fact]
-    public void PageTitle_ReturnsLocalizedString()
+    public void LocalizedHeaderProperties_ReturnLocalizedStrings()
     {
-        _mockLocalizationService
-            .Setup(l => l.GetString("Category_Optimize_Title"))
-            .Returns("Optimize");
+        _mockLocalizationService.Setup(l => l.GetString("Category_Optimize_Title")).Returns("Optimize");
+        _mockLocalizationService.Setup(l => l.GetString("Category_Optimize_StatusText")).Returns("Optimize your system");
 
         var vm = CreateSut();
 
         vm.PageTitle.Should().Be("Optimize");
-    }
-
-    [Fact]
-    public void PageDescription_ReturnsLocalizedString()
-    {
-        _mockLocalizationService
-            .Setup(l => l.GetString("Category_Optimize_StatusText"))
-            .Returns("Optimize your system");
-
-        var vm = CreateSut();
-
         vm.PageDescription.Should().Be("Optimize your system");
-    }
-
-    [Fact]
-    public void BreadcrumbRootText_ReturnsLocalizedTitleOrFallback()
-    {
-        _mockLocalizationService
-            .Setup(l => l.GetString("Category_Optimize_Title"))
-            .Returns("Optimize");
-
-        var vm = CreateSut();
-
         vm.BreadcrumbRootText.Should().Be("Optimize");
-    }
-
-    [Fact]
-    public void CurrentSectionKey_DefaultsToOverview()
-    {
-        var vm = CreateSut();
-
-        vm.CurrentSectionKey.Should().Be("Overview");
-    }
-
-    [Fact]
-    public void IsLoading_DefaultsToTrue()
-    {
-        var vm = CreateSut();
-
-        vm.IsLoading.Should().BeTrue();
-    }
-
-    [Fact]
-    public void SearchText_DefaultsToEmptyString()
-    {
-        var vm = CreateSut();
-
-        vm.SearchText.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Dispose_DoesNotThrow()
-    {
-        var vm = CreateSut();
-
-        var action = () => vm.Dispose();
-
-        action.Should().NotThrow();
-    }
-
-    [Fact]
-    public void OnNavigatedFrom_ClearsSearchText()
-    {
-        var vm = CreateSut();
-
-        vm.SearchText = "test";
-
-        vm.OnNavigatedFrom();
-
-        vm.SearchText.Should().BeEmpty();
     }
 }

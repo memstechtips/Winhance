@@ -82,27 +82,6 @@ public class SystemBackupServiceTests
     }
 
     [Fact]
-    public async Task CreateRestorePointAsync_ReportsProgressViaCallback()
-    {
-        var progressReports = new List<TaskProgressDetail>();
-        var progress = new Progress<TaskProgressDetail>(detail => progressReports.Add(detail));
-
-        await _sut.CreateRestorePointAsync(progress: progress);
-
-        // Progress<T> may not have delivered synchronously, so this only validates no throw.
-    }
-
-    [Fact]
-    public async Task CreateRestorePointAsync_WithCancellationToken_AcceptsToken()
-    {
-        using var cts = new CancellationTokenSource();
-
-        var result = await _sut.CreateRestorePointAsync(cancellationToken: cts.Token);
-
-        result.Should().NotBeNull();
-    }
-
-    [Fact]
     public async Task CreateRestorePointAsync_CancelledBeforeTheWrite_ThrowsAndWritesNothing()
     {
         _mockSystemRestore.Setup(s => s.IsEnabledForC()).Returns(true);

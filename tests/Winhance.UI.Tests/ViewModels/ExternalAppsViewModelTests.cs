@@ -92,7 +92,7 @@ public class ExternalAppsViewModelTests
             .ReturnsAsync(succeeds ? OperationResult<bool>.Succeeded(true) : OperationResult<bool>.Failed("install failed"));
 
     [Fact]
-    public void Constructor_SetsDefaultValues()
+    public void Constructor_InitializesDefaultsCollectionsAndLabels()
     {
         var sut = CreateSut();
 
@@ -101,57 +101,13 @@ public class ExternalAppsViewModelTests
         sut.IsLoading.Should().BeFalse();
         sut.IsInitialized.Should().BeFalse();
         sut.IsTaskRunning.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_InitializesCollections()
-    {
-        var sut = CreateSut();
-
-        sut.Items.Should().NotBeNull();
-        sut.Items.Should().BeEmpty();
+        sut.Items.Should().NotBeNull().And.BeEmpty();
         sut.ItemsView.Should().NotBeNull();
-        sut.Groups.Should().NotBeNull();
-        sut.Groups.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void HasSelectedItems_WhenNoItems_ReturnsFalse()
-    {
-        var sut = CreateSut();
-
+        sut.Groups.Should().NotBeNull().And.BeEmpty();
         sut.HasSelectedItems.Should().BeFalse();
-    }
-
-    [Fact]
-    public void IsAllSelected_WhenNoItems_ReturnsFalse()
-    {
-        var sut = CreateSut();
-
         sut.IsAllSelected.Should().BeFalse();
-    }
-
-    [Fact]
-    public void SelectAllLabel_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SelectAllLabel.Should().Be("Common_SelectAll");
-    }
-
-    [Fact]
-    public void SelectAllInstalledLabel_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SelectAllInstalledLabel.Should().Be("Common_SelectAll_Installed");
-    }
-
-    [Fact]
-    public void SelectAllNotInstalledLabel_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SelectAllNotInstalledLabel.Should().Be("Common_SelectAll_NotInstalled");
     }
 

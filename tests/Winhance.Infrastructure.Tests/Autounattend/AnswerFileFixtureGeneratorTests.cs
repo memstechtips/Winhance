@@ -30,7 +30,7 @@ public class AnswerFileFixtureGeneratorTests
             return;
         }
 
-        foreach (var scenario in AnswerFileScenarios.All)
+        foreach (var scenario in AnswerFileScenarios.All.Where(s => s.Fixture is null))
         {
             var rendered = AutounattendDocumentBuilder.Serialize(
                 AutounattendDocumentBuilder.Build(new AutounattendRenderContext(Script, "0.0.0", scenario.Selections)));

@@ -690,20 +690,6 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void Dispose_CalledTwice_DoesNotThrow()
-    {
-        var vm = CreateViewModel();
-
-        var act = () =>
-        {
-            vm.Dispose();
-            vm.Dispose();
-        };
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
     public async Task KeepRemovedEnabled_WhenServiceReportsOn_IsOn()
     {
         _mockBackgroundTasks.Setup(b => b.IsKeepRemovedOnAsync()).ReturnsAsync(true);

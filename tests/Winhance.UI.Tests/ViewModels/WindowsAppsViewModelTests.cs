@@ -71,7 +71,7 @@ public class WindowsAppsViewModelTests
         sut.Groups.SingleOrDefault(s => s.GroupName == "Apps")?.Apps.Select(a => a.Id) ?? [];
 
     [Fact]
-    public void Constructor_SetsDefaultValues()
+    public void Constructor_InitializesDefaultsCollectionsAndHeaders()
     {
         var sut = CreateSut();
 
@@ -80,63 +80,13 @@ public class WindowsAppsViewModelTests
         sut.IsLoading.Should().BeFalse();
         sut.IsInitialized.Should().BeFalse();
         sut.IsTaskRunning.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_InitializesCollections()
-    {
-        var sut = CreateSut();
-
-        sut.Items.Should().NotBeNull();
-        sut.Items.Should().BeEmpty();
+        sut.Items.Should().NotBeNull().And.BeEmpty();
         sut.ItemsView.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void HasSelectedItems_WhenNoItems_ReturnsFalse()
-    {
-        var sut = CreateSut();
-
         sut.HasSelectedItems.Should().BeFalse();
-    }
-
-    [Fact]
-    public void IsAllSelected_WhenNoItems_ReturnsFalse()
-    {
-        var sut = CreateSut();
-
         sut.IsAllSelected.Should().BeFalse();
-    }
-
-    [Fact]
-    public void SectionAppsHeader_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SectionAppsHeader.Should().Be("WindowsApps_Section_Apps");
-    }
-
-    [Fact]
-    public void SectionCapabilitiesHeader_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SectionCapabilitiesHeader.Should().Be("WindowsApps_Section_Capabilities");
-    }
-
-    [Fact]
-    public void SectionOptionalFeaturesHeader_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SectionOptionalFeaturesHeader.Should().Be("WindowsApps_Section_OptionalFeatures");
-    }
-
-    [Fact]
-    public void SelectAllLabel_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SelectAllLabel.Should().Be("Common_SelectAll");
     }
 
