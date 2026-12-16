@@ -60,8 +60,16 @@ public sealed partial class IncludedFromFeaturesView : UserControl
         await ViewModel.RefreshSettingsAsync();
     }
 
-    private void OnStartSeedChanged(object sender, SelectionChangedEventArgs e) =>
-        ViewModel.ChangeSeedAsync(((ComboBox)sender).SelectedIndex).FireAndForget(_logService);
+    private void OnStartSeedChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Binding the items can briefly select the first seed before the session selection arrives.
+        // A keyboard choice can happen with the list closed, and an open popup can own focus.
+        if (sender is not ComboBox box || !box.IsLoaded
+            || (!box.IsDropDownOpen && box.FocusState == FocusState.Unfocused))
+            return;
+
+        ViewModel.ChangeSeedAsync(box.SelectedIndex).FireAndForget(_logService);
+    }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
