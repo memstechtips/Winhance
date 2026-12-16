@@ -31,6 +31,11 @@ public class InstalledAppsBuilderTests
     [Theory]
     [InlineData("Editor Pro 2026", "Editor Free", false)]
     [InlineData("Editor Professional", "Editor Free Edition", false)]
+    [InlineData("Editor [Pro]", "Editor: Free", false)]
+    [InlineData("Editor Enterprise", "Editor Trial", false)]
+    [InlineData("Editor Premium", "Editor Freeware", false)]
+    [InlineData("Editor Pro", "Editor Freehand", true)]
+    [InlineData("Editor Professional", "Editor Professional", true)]
     [InlineData("Editor Premium", "Editor Free", false)]
     [InlineData("Editor Pro 2026", "Editor Pro", true)]
     [InlineData("Editor Free", "Editor Free", true)]
@@ -46,13 +51,31 @@ public class InstalledAppsBuilderTests
         if (!expected) app.WinGetId.Should().BeNull();
     }
 
-    [Fact]
-    public void Build_FreeCatalogEntryWithSharedKey_DoesNotOfferChocolateyUpdateForPro()
+    [Theory]
+    [InlineData("Vendor.Editor.Free", false)]
+    [InlineData("Vendor.Editor-Trial", false)]
+    [InlineData("Vendor.FreeCAD", true)]
+    [InlineData("Free.Editor", true)]
+    public void Build_GenericOfferChecksTheWinGetProductId(string id, bool expected)
+    {
+        var app = Build(
+            programs: [Program("Editor", "Editor Pro")],
+            winGet: [new WinGetInstalledPackage(id, "Editor", "1", "winget", "2") { ProductCodes = ["Editor"] }])
+            .Single();
+
+        app.HasUpdate.Should().Be(expected);
+        if (!expected) app.WinGetId.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("Editor Free")]
+    [InlineData("Editor")]
+    public void Build_FreeCatalogEntryWithSharedKey_DoesNotOfferChocolateyUpdateForPro(string name)
     {
         var free = new ItemDefinition
         {
             Id = "editor-free",
-            Name = "Editor Free",
+            Name = name,
             Description = "",
             RegistrySubKeyName = "Editor",
             ChocoPackageId = "editor-free",

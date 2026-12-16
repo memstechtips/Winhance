@@ -39,10 +39,10 @@ internal static class InstalledAppsBuilder
         foreach (var entry in programs)
         {
             var winGet = byProductCode.GetValueOrDefault(entry.KeyName);
-            if (winGet?.SourceName is not null && IsFreeOfferForPaidEdition(entry.DisplayName, winGet.Name))
+            if (winGet?.SourceName is not null && IsFreeOfferForPaidEdition(entry.DisplayName, winGet.Name, winGet.Id))
                 winGet = null;
             var definition = catalog.FirstOrDefault(d => MatchesProgram(d, entry, winGet)
-                && !IsFreeOfferForPaidEdition(entry.DisplayName, d.Name));
+                && !IsFreeOfferForPaidEdition(entry.DisplayName, d.Name, d.WinGetPackageId?.FirstOrDefault(), d.ChocoPackageId));
             apps.Add(WithSources(new InstalledApp($"{ProgramKeyPrefix}{(entry.PerUser ? "user" : "machine")}:{entry.KeyName}", entry.DisplayName, InstalledAppKind.Program)
             {
                 Publisher = entry.Publisher,
@@ -113,18 +113,27 @@ internal static class InstalledAppsBuilder
                 && string.Equals(d.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase)));
 
     // Only reject an explicit edition conflict. A product name alone cannot establish a licence.
-    private static bool IsFreeOfferForPaidEdition(string installed, string offered)
+    private static bool IsFreeOfferForPaidEdition(string installed, string offered, string? winGetId, string? chocoId = null)
     {
-        static bool HasWord(string name, string word) =>
-            name.Split([' ', '-', '(', ')', '.', '_'], StringSplitOptions.RemoveEmptyEntries)
-                .Contains(word, StringComparer.OrdinalIgnoreCase);
+        static string[] Words(string value) =>
+            value.Split([' ', '-', '(', ')', '.', '_', '[', ']', ':', '/', '+', ','], StringSplitOptions.RemoveEmptyEntries);
 
-        if (!offered.Contains("Free", StringComparison.OrdinalIgnoreCase) || !HasWord(offered, "Free")
-            || HasWord(installed, "Free"))
+        static bool IsFree(string word) =>
+            word.Equals("Free", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("Freeware", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("Trial", StringComparison.OrdinalIgnoreCase);
+
+        var words = Words(installed);
+        if (words.Any(IsFree) || !words.Any(w => w.Equals("Pro", StringComparison.OrdinalIgnoreCase)
+            || w.Equals("Professional", StringComparison.OrdinalIgnoreCase)
+            || w.Equals("Premium", StringComparison.OrdinalIgnoreCase)
+            || w.Equals("Enterprise", StringComparison.OrdinalIgnoreCase)))
             return false;
 
-        return HasWord(installed, "Pro") || HasWord(installed, "Professional")
-            || HasWord(installed, "Premium") || HasWord(installed, "Enterprise");
+        // Some manifests use a generic display name. Ignore the publisher segment in a WinGet ID.
+        var product = winGetId is null ? "" : winGetId[(winGetId.IndexOf('.') + 1)..];
+        return Words(offered).Any(IsFree) || Words(product).Any(IsFree)
+            || (chocoId is not null && Words(chocoId).Any(IsFree));
     }
 
     private static bool MatchesProgram(ItemDefinition definition, UninstallEntry entry, WinGetInstalledPackage? winGet)
