@@ -683,7 +683,7 @@
         </Style>
 
         <DataTemplate x:Key="AppGroupHeaderTemplate" x:DataType="vm:AppCategory">
-            <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" Margin="8,0,8,0"/>
+            <TextBlock Text="{x:Bind Header.Text, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" Margin="8,0,8,0"/>
         </DataTemplate>
         <!-- A compact section is one card: its header and its rows share the card fill, like an expanded Expander with
              no fold. The list holds the section's lines (AppSectionLine), so it builds only the lines in view. -->
@@ -715,7 +715,7 @@
         <DataTemplate x:Key="AppSectionHeaderTemplate" x:DataType="vm:AppCategory">
             <StackPanel Orientation="Horizontal" Spacing="10" Padding="16,10">
                 <fluentIcons:FluentIcon Icon="{x:Bind SectionIcon, Mode=OneTime}" IconVariant="Regular" FontSize="{StaticResource CardIconFontSize}"/>
-                <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}" FontWeight="SemiBold" FontSize="{StaticResource BodyTextBlockFontSize}" VerticalAlignment="Center"/>
+                <TextBlock Text="{x:Bind Header.Text, Mode=OneWay}" FontWeight="SemiBold" FontSize="{StaticResource BodyTextBlockFontSize}" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
         <!-- ItemsRepeater draws neither a Padding nor a border, so the rows' inset and divider live on the Border
@@ -726,7 +726,7 @@
                     <ContentPresenter x:Name="Header" x:Load="{x:Bind IsFirst, Mode=OneTime}" Content="{x:Bind Section, Mode=OneTime}" ContentTemplate="{StaticResource AppSectionHeaderTemplate}"/>
                     <Border Padding="{x:Bind BodyPadding, Mode=OneTime}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="{x:Bind Divider, Mode=OneTime}">
                         <ItemsRepeater ItemsSource="{x:Bind Apps, Mode=OneTime}"
-                                       AutomationProperties.Name="{x:Bind Section.DisplayName, Mode=OneTime}">
+                                       AutomationProperties.Name="{x:Bind Section.Header.Text, Mode=OneWay}">
                             <!-- Written inside the repeater, not shared from the resources: the recycle pool lives on
                                  the template, and in WinAppSDK 1.8.7 a repeater given a new ItemsSource leaves its rows
                                  in the pool still marked as its own, so another repeater sharing the pool throws when
@@ -735,8 +735,15 @@
                                 <!-- One row for both tabs: Windows apps carry the instability warning and external apps the website link, never
                                      both, so they share the trailing column. -->
                                 <DataTemplate x:DataType="vm:AppItemViewModel">
-                                    <Border Background="Transparent" Tag="{x:Bind}" ToolTipService.ToolTip="{x:Bind NoPackageTooltip, Mode=OneWay}">
-                                        <CheckBox IsChecked="{x:Bind IsSelected, Mode=TwoWay}" MinWidth="0" Padding="4,3" FontSize="16"
+                                    <Grid Background="Transparent" Tag="{x:Bind}" ToolTipService.ToolTip="{x:Bind NoPackageTooltip, Mode=OneWay}">
+                                        <Border x:Name="CompactSelection" x:Load="{x:Bind IsSelected, Mode=OneWay}"
+                                                IsHitTestVisible="False" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                                                BorderThickness="2" CornerRadius="{StaticResource SelectionCornerRadius}">
+                                            <Border Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.12"
+                                                    CornerRadius="{StaticResource SelectionCornerRadius}"/>
+                                        </Border>
+                                        <CheckBox IsChecked="{x:Bind IsSelected, Mode=TwoWay}" MinWidth="0" Margin="6,0" Padding="4,3" FontSize="16"
+                                                  HorizontalAlignment="Stretch"
                                                   IsEnabled="{x:Bind IsSelectable, Mode=OneWay}"
                                                   AutomationProperties.Name="{x:Bind Name}">
                                             <!-- Left-aligned Grid with a star name column: the row sits at its natural width, so the warning
@@ -780,7 +787,7 @@
                                                 </HyperlinkButton>
                                             </Grid>
                                         </CheckBox>
-                                    </Border>
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsRepeater.ItemTemplate>
                             <ItemsRepeater.Layout>
@@ -893,9 +900,16 @@
                         <controls:DataGridTemplateColumn Header="Type" Width="*" Tag="ItemTypeDescription">
                             <controls:DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate x:DataType="vm:AppItemViewModel">
-                                    <TextBlock Text="{x:Bind ItemTypeDescription, Mode=OneWay}" VerticalAlignment="Center" Margin="{StaticResource ColumnGapMargin}"
-                                               TextTrimming="CharacterEllipsis"
-                                               Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                    <Grid VerticalAlignment="Center" HorizontalAlignment="Left" Margin="{StaticResource ColumnGapMargin}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind ItemTypeDescription, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{x:Bind TableSelection.Text, Mode=OneWay}"
+                                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                    </Grid>
                                 </DataTemplate>
                             </controls:DataGridTemplateColumn.CellTemplate>
                         </controls:DataGridTemplateColumn>
@@ -904,9 +918,16 @@
                         <controls:DataGridTemplateColumn Header="Group" Width="1.2*" Tag="CategoryDisplayName">
                             <controls:DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate x:DataType="vm:AppItemViewModel">
-                                    <TextBlock Text="{x:Bind CategoryDisplayName, Mode=OneWay}" VerticalAlignment="Center" Margin="{StaticResource ColumnGapMargin}"
-                                               TextTrimming="CharacterEllipsis"
-                                               Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                    <Grid VerticalAlignment="Center" HorizontalAlignment="Left" Margin="{StaticResource ColumnGapMargin}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind CategoryDisplayName, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{x:Bind TableSelection.Text, Mode=OneWay}"
+                                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                    </Grid>
                                 </DataTemplate>
                             </controls:DataGridTemplateColumn.CellTemplate>
                         </controls:DataGridTemplateColumn>

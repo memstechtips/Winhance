@@ -215,6 +215,42 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
+    public async Task SelectionCounts_FollowVisibleRowsWithoutRebuildingGroupsOrChangingSortKeys()
+    {
+        GivenCatalogForInstall(CreateTestItem("a", "Firefox"), CreateTestItem("b", "Chrome"),
+            CreateTestItem("c", "7-Zip", "Compression"));
+        using var sut = CreateSut();
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+        var groups = sut.Groups;
+        var browsers = groups.Single(g => g.GroupName == "Browsers");
+        var firefox = browsers.Apps.Single(a => a.Id == "a");
+        var name = firefox.CategoryDisplayName;
+
+        firefox.IsSelected = true;
+
+        sut.Groups.Should().BeSameAs(groups);
+        browsers.Header.Text.Should().Be($"{name} (1)");
+        browsers.Apps.Should().OnlyContain(a => a.TableSelection.Text == " (1)");
+        firefox.CategoryDisplayName.Should().Be(name);
+        groups.Single(g => g.GroupName == "Compression").Apps.Single().TableSelection.Text.Should().BeEmpty();
+
+        browsers.Apps.Should().OnlyContain(a => a.TableSelection == firefox.TableSelection);
+        int notifications = 0;
+        firefox.TableSelection.PropertyChanged += (_, _) => notifications++;
+        sut.ToggleSelectAllCommand.Execute(null);
+        notifications.Should().Be(1);
+        browsers.Header.Text.Should().Be($"{name} (2)");
+        sut.SearchText = "Firefox";
+        sut.Groups.Single().Header.Text.Should().Be($"{name} (1)");
+        firefox.TableSelection.Text.Should().Be(" (1)");
+        sut.SearchText = string.Empty;
+        sut.Groups[0].Header.Text.Should().Be($"{name} (2)");
+        sut.ClearSelections();
+        sut.Groups[0].Header.Text.Should().Be(name);
+        sut.Items.Should().OnlyContain(a => a.TableSelection.Text == string.Empty);
+    }
+
+    [Fact]
     public async Task Filter_Installed_HidesAppsThatAreNotInstalled()
     {
         _externalAppsService.Setup(s => s.GetAppsAsync())

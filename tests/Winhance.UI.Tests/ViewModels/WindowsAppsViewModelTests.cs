@@ -2,6 +2,7 @@ using FluentAssertions;
 using Moq;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
+using Winhance.Core.Features.SoftwareApps.Enums;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.UI.Features.Common.Interfaces;
@@ -795,6 +796,31 @@ public class WindowsAppsViewModelTests
         sut.Groups.Select(s => s.DisplayName).Should().Equal(
             "WindowsApps_Section_Apps", "WindowsApps_Section_Capabilities", "WindowsApps_Section_OptionalFeatures");
         sut.Groups.Select(s => s.Apps.Single().Id).Should().Equal("app", "cap", "feature");
+    }
+
+    [Fact]
+    public async Task SelectionCounts_KeepWindowsSectionsAndTableTypesSeparate()
+    {
+        _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync(new List<ItemDefinition>
+        {
+            CreateTestItem("app", "App") with { Kind = WindowsAppKind.AppxPackage },
+            CreateTestItem("cap", "Capability", appxPackageName: []) with
+            {
+                Kind = WindowsAppKind.Capability, CapabilityName = "Cap~~~~",
+            },
+        });
+        using var sut = CreateSut();
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+
+        sut.Groups[0].Apps.Single().IsSelected = true;
+
+        sut.Groups[0].Header.Text.Should().Be($"{sut.SectionAppsHeader} (1)");
+        sut.Groups[1].Header.Text.Should().Be(sut.SectionCapabilitiesHeader);
+        sut.Groups[0].Apps.Single().TableSelection.Text.Should().Be(" (1)");
+        sut.Groups[1].Apps.Single().TableSelection.Text.Should().BeEmpty();
+        _localizationService.Setup(l => l.GetString("WindowsApps_Section_Apps")).Returns("Apps (de)");
+        _localizationService.Raise(l => l.LanguageChanged += null, EventArgs.Empty);
+        sut.Groups[0].Header.Text.Should().Be("Apps (de) (1)");
     }
 
     [Fact]

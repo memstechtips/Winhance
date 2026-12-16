@@ -73,6 +73,8 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
 
     protected override IEnumerable<string> AdditionalLocalizedProperties => WindowsLocalizedProperties;
 
+    protected override string TableGroupKey(AppItemViewModel app) => app.Definition.Kind?.ToString() ?? string.Empty;
+
     protected override IReadOnlyList<AppCategory> BuildGroups() =>
         new[]
         {

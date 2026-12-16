@@ -16,10 +16,18 @@ using Winhance.UI.Features.SoftwareApps.Models;
 
 namespace Winhance.UI.Features.SoftwareApps.ViewModels;
 
+public sealed partial class AppGroupLabel : ObservableObject
+{
+    [ObservableProperty]
+    public partial string Text { get; internal set; } = string.Empty;
+}
+
 public record AppCategory(string GroupName, string DisplayName, Icon SectionIcon, IReadOnlyList<AppItemViewModel> Apps)
 {
+    public AppGroupLabel Header { get; internal set; } = new() { Text = DisplayName };
+
     // A group's accessible name is its ToString.
-    public override string ToString() => DisplayName;
+    public override string ToString() => Header.Text;
 
     // A new list makes a view rebuild every row it shows and jump back to the top. Rows update in place, so a view
     // swaps its list only when a row came, went or moved.
@@ -224,6 +232,7 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
 
     protected void NotifySelectionStateChanged()
     {
+        RefreshSelectionCounts();
         OnPropertyChanged(nameof(HasSelectedItems));
         NotifyVisibleRowsChanged();
         SelectedItemsChanged?.Invoke(this, EventArgs.Empty);
@@ -252,8 +261,46 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
         IReadOnlyList<AppCategory> rebuilt = !IsInitialized
             ? []
             : Filter == AppFilter.IgnoredUpdates ? BuildIgnoredUpdatesGroups() : BuildGroups();
-        if (!AppCategory.SameLayout(Groups, rebuilt))
-            Groups = rebuilt;
+        if (AppCategory.SameLayout(Groups, rebuilt))
+            return;
+
+        // Compact lines can survive a change lower down in their section. Keep their header binding alive.
+        var headers = Groups.ToDictionary(group => group.GroupName, group => group.Header);
+        foreach (var group in rebuilt)
+        {
+            if (headers.TryGetValue(group.GroupName, out var header))
+                group.Header = header;
+        }
+
+        // The table still lists individual groups and types when the other views combine ignored updates.
+        _tableGroups = rebuilt.SelectMany(group => group.Apps).GroupBy(TableGroupKey).ToList();
+        foreach (var rows in _tableGroups)
+        {
+            // A row's group key never changes. Reuse one label so a click updates even a large group just once.
+            var label = rows.First().TableSelection;
+            foreach (var app in rows)
+                app.TableSelection = label;
+        }
+        Groups = rebuilt;
+        RefreshSelectionCounts();
+    }
+
+    private IReadOnlyList<IGrouping<string, AppItemViewModel>> _tableGroups = [];
+
+    protected virtual string TableGroupKey(AppItemViewModel app) => app.GroupName;
+
+    private void RefreshSelectionCounts()
+    {
+        foreach (var group in Groups)
+            group.Header.Text = group.DisplayName + SelectionSuffix(group.Apps);
+        foreach (var rows in _tableGroups)
+            rows.First().TableSelection.Text = SelectionSuffix(rows);
+    }
+
+    private static string SelectionSuffix(IEnumerable<AppItemViewModel> apps)
+    {
+        int count = apps.Count(app => app.IsSelected);
+        return count == 0 ? string.Empty : $" ({count})";
     }
 
     private IReadOnlyList<AppCategory> BuildIgnoredUpdatesGroups()

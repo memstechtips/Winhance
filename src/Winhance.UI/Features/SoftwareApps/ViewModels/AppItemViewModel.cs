@@ -81,6 +81,9 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
             IsSelected = false;
     }
 
+    [ObservableProperty]
+    public partial AppGroupLabel TableSelection { get; internal set; } = new();
+
     public string Name => Definition.Name;
 
     public string Description => Definition.Description;
