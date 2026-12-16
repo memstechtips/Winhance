@@ -49,7 +49,7 @@ internal sealed class AppStagingService(
         }
 
         // The answer file says amd64 where winget and the catalog's download URLs say x64. Never x86: the Winhance
-        // installer allows x64-compatible Windows only (Winhance.Installer.iss), and only Winhance runs what is staged.
+        // installers are for x64 and ARM64 Windows only (Winhance.Installer.iss), and only Winhance runs what is staged.
         var architectures = ArchitectureWriter.SelectedArchitectures(set)
             .Where(name => name != "x86")
             .Select(name => name == "amd64" ? "x64" : name)
@@ -104,10 +104,16 @@ internal sealed class AppStagingService(
             outcomes.Add(new StagedApp(files.GetFileName(installer.FilePath), outcome));
         }
 
-        var winhanceInstaller = OnMedia(mediaFolder, ScriptPaths.UnattendWinhanceInstallerPath);
-        var winhanceStaged = await IsUpToDateAsync(winhanceInstaller, cancellationToken).ConfigureAwait(false)
-            || await StageWinhanceInstallerAsync(winhanceInstaller, progress, cancellationToken).ConfigureAwait(false)
-            || files.FileExists(winhanceInstaller);
+        // One Winhance installer per architecture on the media; media for x86 alone keeps the x64 one.
+        var winhanceStaged = true;
+        foreach (var architecture in architectures.DefaultIfEmpty("x64"))
+        {
+            var arm64 = architecture == "arm64";
+            var winhanceInstaller = OnMedia(mediaFolder, arm64 ? ScriptPaths.UnattendWinhanceArm64InstallerPath : ScriptPaths.UnattendWinhanceInstallerPath);
+            winhanceStaged &= await IsUpToDateAsync(winhanceInstaller, cancellationToken).ConfigureAwait(false)
+                || await StageWinhanceInstallerAsync(winhanceInstaller, arm64 ? VersionService.LatestArm64InstallerUrl : VersionService.LatestInstallerUrl, progress, cancellationToken).ConfigureAwait(false)
+                || files.FileExists(winhanceInstaller);
+        }
         outcomes.Add(new StagedApp("Winhance", winhanceStaged ? StagingOutcome.OnMedia : StagingOutcome.DownloadFailed));
 
         return outcomes;
@@ -304,12 +310,12 @@ internal sealed class AppStagingService(
             || !latest.IsNewerThan(VersionInfo.FromProductVersion(FileVersionInfo.GetVersionInfo(installer).ProductVersion ?? string.Empty));
     }
 
-    private async Task<bool> StageWinhanceInstallerAsync(string destination, IProgress<TaskProgressDetail>? progress, CancellationToken cancellationToken)
+    private async Task<bool> StageWinhanceInstallerAsync(string destination, string url, IProgress<TaskProgressDetail>? progress, CancellationToken cancellationToken)
     {
         var tempFolder = files.CombinePath(files.GetTempPath(), $"Winhance_Installer_{Guid.NewGuid():N}");
         try
         {
-            var downloaded = await downloads.DownloadFileAsync(VersionService.LatestInstallerUrl, tempFolder, "Winhance", progress, cancellationToken).ConfigureAwait(false);
+            var downloaded = await downloads.DownloadFileAsync(url, tempFolder, "Winhance", progress, cancellationToken).ConfigureAwait(false);
             if (downloaded is null)
             {
                 log.LogWarning("Could not download the Winhance installer; the new PC downloads it after setup");

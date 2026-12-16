@@ -509,9 +509,21 @@ public class AppStagingServiceTests : IDisposable
 
     private string MediaInstaller => Path.Combine(_media, @"sources\$OEM$\$1\ProgramData\Winhance\Unattend\Winhance.Installer.exe");
 
-    private void WinhanceDownloads(string content) =>
+    [Fact]
+    public async Task StageAsync_Arm64Media_StagesTheArm64WinhanceInstaller()
+    {
+        WinhanceDownloads("arm64 installer", VersionService.LatestArm64InstallerUrl);
+
+        var outcomes = await _sut.StageAsync(_media, Set(OnlyArm64));
+
+        File.ReadAllText(Path.Combine(_media, @"sources\$OEM$\$1\ProgramData\Winhance\Unattend\Winhance.Installer.arm64.exe")).Should().Be("arm64 installer");
+        File.Exists(MediaInstaller).Should().BeFalse();
+        outcomes.Should().ContainSingle(o => o.Name == "Winhance").Which.Staged.Should().BeTrue();
+    }
+
+    private void WinhanceDownloads(string content, string url = VersionService.LatestInstallerUrl) =>
         _downloads
-            .Setup(d => d.DownloadFileAsync(VersionService.LatestInstallerUrl, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .Setup(d => d.DownloadFileAsync(url, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
             .Returns((string _, string folder, string _, IProgress<TaskProgressDetail>? _, CancellationToken _) =>
             {
                 Directory.CreateDirectory(folder);

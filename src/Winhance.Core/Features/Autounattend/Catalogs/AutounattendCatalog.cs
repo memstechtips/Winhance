@@ -245,13 +245,14 @@ $ErrorActionPreference = 'Stop'
 $apps = '{{external-app-ids}}'
 $options = '{{install-options}}'
 $installer = 'C:\ProgramData\Winhance\Unattend\Winhance.Installer.exe'
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $installer = 'C:\ProgramData\Winhance\Unattend\Winhance.Installer.arm64.exe' }
 $winhance = ""$env:ProgramFiles\Winhance\Winhance.exe""
 $ownInstallers = 'C:\ProgramData\Winhance\Unattend\Apps\Custom'
 try {
     if (-not (Test-Path $winhance)) {
         if (-not (Test-Path $installer)) {
             $ProgressPreference = 'SilentlyContinue'
-            Invoke-WebRequest 'https://github.com/memstechtips/Winhance/releases/latest/download/Winhance.Installer.exe' -OutFile ""$installer.part"" -UseBasicParsing
+            Invoke-WebRequest ""https://github.com/memstechtips/Winhance/releases/latest/download/$(Split-Path $installer -Leaf)"" -OutFile ""$installer.part"" -UseBasicParsing
             Move-Item ""$installer.part"" $installer -Force
         }
         Start-Process $installer '/SILENT /SUPPRESSMSGBOXES /MERGETASKS=""regularinstall\desktopicon,regularinstall\startmenuicon""' -Wait
@@ -296,13 +297,14 @@ $ErrorActionPreference = 'Stop'
 $apps = '{{external-app-ids}}'
 $options = '{{install-options}}'
 $installer = 'C:\ProgramData\Winhance\Unattend\Winhance.Installer.exe'
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $installer = 'C:\ProgramData\Winhance\Unattend\Winhance.Installer.arm64.exe' }
 $winhance = ""$env:ProgramFiles\Winhance\Winhance.exe""
 $ownInstallers = 'C:\ProgramData\Winhance\Unattend\Apps\Custom'
 try {
     if (-not (Test-Path $winhance)) {
         if (-not (Test-Path $installer)) {
             $ProgressPreference = 'SilentlyContinue'
-            Invoke-WebRequest 'https://github.com/memstechtips/Winhance/releases/latest/download/Winhance.Installer.exe' -OutFile ""$installer.part"" -UseBasicParsing
+            Invoke-WebRequest ""https://github.com/memstechtips/Winhance/releases/latest/download/$(Split-Path $installer -Leaf)"" -OutFile ""$installer.part"" -UseBasicParsing
             Move-Item ""$installer.part"" $installer -Force
         }
         Start-Process $installer '/SILENT /SUPPRESSMSGBOXES /MERGETASKS=""regularinstall\desktopicon,regularinstall\startmenuicon""' -Wait

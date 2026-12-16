@@ -44,4 +44,6 @@ public static class ScriptPaths
     public const string UnattendSettingsKey = @"HKEY_LOCAL_MACHINE\SOFTWARE\Winhance";
 
     public const string UnattendWinhanceInstallerPath = @"C:\ProgramData\Winhance\Unattend\Winhance.Installer.exe";
+
+    public const string UnattendWinhanceArm64InstallerPath = @"C:\ProgramData\Winhance\Unattend\Winhance.Installer.arm64.exe";
 }
