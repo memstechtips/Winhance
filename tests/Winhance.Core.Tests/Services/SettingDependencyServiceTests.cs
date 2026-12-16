@@ -64,6 +64,103 @@ public class SettingDependencyServiceTests
         draft[dependent].Value.Should().Be(new ChoiceValue.Toggle(false));
     }
 
+    private static SettingChoice Choice(Setting setting, LocKey label) =>
+        new(setting.Id, SettingDependencyService.ChoiceFor(setting, label)
+            ?? throw new InvalidOperationException($"No authored value for {setting.Id} / {label}"));
+
+    [Fact]
+    public async Task Catalog_EveryForwardLinkAndControlledChoice_SurvivesBuilderAndFileMapping()
+    {
+        var draft = Draft();
+        var sut = CreateSut();
+        var build = new WinBuild(26300);
+        foreach (var setting in SettingCatalog.All)
+        foreach (var state in setting.States.Where(s => s.Links.Count > 0 || s.Controls?.Count > 0))
+        {
+            draft.Clear();
+            var edit = Choice(setting, state.Label);
+            draft[setting.Id] = edit;
+            await sut.RecordRelatedEditsAsync(edit, default, build);
+
+            var expected = state.Links.Select(l => (Id: l.OtherId, Label: l.RequiredState))
+                .Concat(state.Controls?.Select(kv => (Id: kv.Key, Label: kv.Value)) ?? []);
+            var plan = RelationshipPlan.For(setting, state.Label, _ => true);
+            var actions = plan.Resolve(_ => null, build).ToDictionary(a => a.SettingId);
+            foreach (var (id, label) in expected)
+            {
+                var target = SettingCatalog.ById[id];
+                Assert.Equal(label, actions[id].StateLabel);
+                var item = new ConfigurationItem { Id = id };
+                ConfigFileMapper.WriteValue(item, target, draft[id].Value);
+                Assert.Equal(label, ConfigRequirements.LabelOf(target, item));
+            }
+            foreach (var link in state.Links.Where(l => l.Kind == LinkKind.Enables))
+                Assert.True(actions[link.OtherId].Force);
+
+            // A controlled child can itself need a setting on a different page.
+            foreach (var (id, label) in expected)
+            foreach (var link in SettingCatalog.ById[id].States.Single(s => s.Label == label).Links
+                         .Where(l => l.Kind == LinkKind.Requires))
+                Assert.Equal(Choice(SettingCatalog.ById[link.OtherId], link.RequiredState), draft[link.OtherId]);
+        }
+    }
+
+    [Fact]
+    public async Task Catalog_EveryRequirement_IsResolvedInReviewAndHonorsItsReversePolicyInBuilder()
+    {
+        var draft = Draft();
+        var sut = CreateSut();
+        var build = new WinBuild(26300);
+        _catalogRegistry.Setup(r => r.GetFeatureIdForSetting(It.IsAny<string>()))
+            .Returns((string id) => SettingCatalog.FeatureById[id]);
+
+        foreach (var setting in SettingCatalog.All)
+        foreach (var state in setting.States)
+        foreach (var link in state.Links.Where(l => l.Kind == LinkKind.Requires))
+        {
+            var edit = Choice(setting, state.Label);
+            var prerequisite = SettingCatalog.ById[link.OtherId];
+            var file = ConfigFileMapper.ToFile(new SelectionSet([edit], [], []), SettingCatalog.ByFeature);
+            Assert.True(ConfigRequirements.Reconcile(file, _catalogRegistry.Object, build), setting.Id);
+            var added = file.SettingSections().SelectMany(s => s.Items).Single(i => i.Id == prerequisite.Id);
+            Assert.Equal(link.RequiredState, ConfigRequirements.LabelOf(prerequisite, added));
+            Assert.False(ConfigRequirements.Reconcile(file, _catalogRegistry.Object, build), setting.Id);
+
+            foreach (var other in prerequisite.States.Where(s => !s.IsDetectOnly && s.Label != link.RequiredState))
+            {
+                draft.Clear();
+                draft[setting.Id] = edit;
+                var change = Choice(prerequisite, other.Label);
+                draft[prerequisite.Id] = change;
+                await sut.RecordRelatedEditsAsync(change, default, build);
+
+                var actual = SettingDependencyService.ResolveChoiceLabel(setting, draft[setting.Id].Value);
+                if (!link.ReverseCascade)
+                    Assert.Equal(state.Label, actual);
+                else
+                {
+                    var fallback = setting.States.Single(s => s.Label == actual);
+                    Assert.False(fallback.IsDetectOnly, setting.Id);
+                    Assert.DoesNotContain(fallback.Links, l => l.Kind == LinkKind.Requires
+                        && l.OtherId == prerequisite.Id && l.RequiredState != other.Label);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Builder_ExcludedPromotionalChildren_DoNotChangeStartRecommendations()
+    {
+        var edit = new SettingChoice("privacy-ads-promotional-master", new ChoiceValue.Option(0));
+        var draft = Draft(edit);
+        _modeService.Setup(m => m.IsIncluded("privacy-rotating-lock-screen")).Returns(false);
+        _modeService.Setup(m => m.IsIncluded("privacy-settings-content")).Returns(false);
+
+        await CreateSut().RecordRelatedEditsAsync(edit, default, new WinBuild(26300));
+
+        Assert.DoesNotContain("start-recommended-section", draft.Keys);
+    }
+
     [Fact]
     public async Task Builder_IncludesAnExcludedPrerequisiteEvenWhenItsValueWasAlreadyCorrect()
     {

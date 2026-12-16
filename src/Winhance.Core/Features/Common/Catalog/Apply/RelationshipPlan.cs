@@ -2,7 +2,7 @@ using Winhance.Core.Features.Common.Localization;
 
 namespace Winhance.Core.Features.Common.Catalog;
 
-// Live writes and authored edits use the same one-hop plan. Only the source of the current states
+// Live writes and authored edits use the same plan. Only the source of the current states
 // and the destination of the resulting actions differ.
 public sealed class RelationshipPlan
 {
@@ -11,19 +11,25 @@ public sealed class RelationshipPlan
     private readonly IReadOnlyList<Setting> _parents;
     private readonly IReadOnlyList<Setting> _dependents;
 
+    private readonly IReadOnlyList<SettingState> _controlled;
     public IReadOnlyList<Setting> Reads { get; }
+    public IReadOnlySet<string> RequiredIds { get; }
 
     private RelationshipPlan(Setting setting, LocKey target, IReadOnlyList<Setting> parents,
-        IReadOnlyList<Setting> dependents, IReadOnlyList<Setting> reads)
+        IReadOnlyList<Setting> dependents, IReadOnlyList<Setting> reads,
+        IReadOnlyList<SettingState> controlled, IReadOnlySet<string> requiredIds)
     {
         _setting = setting;
         _target = target;
         _parents = parents;
         _dependents = dependents;
         Reads = reads;
+        _controlled = controlled;
+        RequiredIds = requiredIds;
     }
 
-    public static RelationshipPlan For(Setting setting, LocKey target, Func<string, bool> inScope)
+    public static RelationshipPlan For(Setting setting, LocKey target, Func<string, bool> inScope,
+        Func<string, bool>? included = null)
     {
         var state = setting.States.FirstOrDefault(st => st.Label == target);
         var parents = SettingCatalog.All
@@ -34,15 +40,25 @@ public sealed class RelationshipPlan
                 l.Kind == LinkKind.Requires && l.OtherId == setting.Id && l.ReverseCascade)) && inScope(d.Id))
             .ToList();
 
-        if (parents.Count == 0 && dependents.Count == 0
-            && state?.Links.Any(l => inScope(l.OtherId)) != true && state?.Controls?.Keys.Any(inScope) != true)
-            return new(setting, target, parents, dependents, []);
+        // A master writes its children as leaves. Collect their prerequisites here so a
+        // cross-feature dependency (e.g. Spotlight -> Start recommendations) is not lost.
+        var controlled = new List<SettingState>();
+        if (state?.Controls is { } children)
+            foreach (var (id, label) in children)
+                if (inScope(id) && included?.Invoke(id) != false
+                    && SettingCatalog.Find(id)?.States.FirstOrDefault(s => s.Label == label) is { } child)
+                    controlled.Add(child);
 
-        var ids = new HashSet<string>(StringComparer.Ordinal) { setting.Id };
+        var required = new HashSet<string>(StringComparer.Ordinal);
+        if (parents.Count == 0 && dependents.Count == 0
+            && state?.Links.Any(l => inScope(l.OtherId)) != true && controlled.Count == 0)
+            return new(setting, target, parents, dependents, [], controlled, required);
+
         if (state is not null)
-            foreach (var link in state.Links)
+            foreach (var link in controlled.Append(state).SelectMany(s => s.Links))
                 if (link.Kind == LinkKind.Requires && inScope(link.OtherId))
-                    ids.Add(link.OtherId);
+                    required.Add(link.OtherId);
+        var ids = new HashSet<string>(required, StringComparer.Ordinal) { setting.Id };
         foreach (var parent in parents)
         {
             ids.Add(parent.Id);
@@ -53,7 +69,8 @@ public sealed class RelationshipPlan
         foreach (var dependent in dependents)
             ids.Add(dependent.Id);
 
-        return new(setting, target, parents, dependents, SettingCatalog.All.Where(s => ids.Contains(s.Id)).ToList());
+        return new(setting, target, parents, dependents, SettingCatalog.All.Where(s => ids.Contains(s.Id)).ToList(),
+            controlled, required);
     }
 
     public IEnumerable<ApplyAction> Resolve(Func<string, LocKey?> current, WinBuild build)
@@ -62,7 +79,9 @@ public sealed class RelationshipPlan
             return [];
 
         LocKey? StateOf(string id) => id == _setting.Id ? _target : current(id);
-        return RelationshipResolver.ResolveForward(_setting, _target, StateOf)
+        return _controlled.SelectMany(s => RelationshipResolver.ResolveRequirements(s, StateOf))
+            .Where(action => RequiredIds.Contains(action.SettingId))
+            .Concat(RelationshipResolver.ResolveForward(_setting, _target, StateOf))
             .Concat(RelationshipResolver.ResolveReverseSync(_setting.Id, _parents, StateOf))
             .Concat(RelationshipResolver.ResolveReverseCascade(_setting.Id, _target, _dependents, StateOf, build))
             .Where(action => action.SettingId != _setting.Id)

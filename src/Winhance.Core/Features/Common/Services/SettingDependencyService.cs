@@ -173,14 +173,14 @@ public sealed class SettingDependencyService(
             || ResolveChoiceLabel(setting, edit.Value) is not { } label)
             return;
 
-        var plan = RelationshipPlan.For(setting, label, id => catalogSettingsRegistry.GetById(id, scope) is not null);
+        var plan = RelationshipPlan.For(setting, label, id => catalogSettingsRegistry.GetById(id, scope) is not null,
+            applicationModeService.IsIncluded);
         if (plan.Reads.Count == 0)
             return;
 
         // A file needs its prerequisites even when this PC already satisfies them. Only reverse
         // sync and cascade need live readings, and an authored value always wins over a reading.
-        var required = setting.States.First(st => st.Label == label).Links
-            .Where(l => l.Kind == LinkKind.Requires).Select(l => l.OtherId).ToHashSet(StringComparer.Ordinal);
+        var required = plan.RequiredIds;
         var missing = plan.Reads.Where(s => s.Id != setting.Id && !required.Contains(s.Id)
             && applicationModeService.IsIncluded(s.Id) && applicationModeService.GetBuilderEdit(s.Id) is null).ToList();
         var states = missing.Count > 0 ? await settingStateProvider.GetStatesAsync(missing) : [];
