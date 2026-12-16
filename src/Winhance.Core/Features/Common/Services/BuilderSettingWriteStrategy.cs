@@ -10,16 +10,19 @@ public sealed class BuilderSettingWriteStrategy : ISettingWriteStrategy
 {
     private readonly IApplicationModeService _applicationModeService;
     private readonly ILogService _logService;
+    private readonly ISettingDependencyService _dependencies;
 
     public BuilderSettingWriteStrategy(
         IApplicationModeService applicationModeService,
-        ILogService logService)
+        ILogService logService,
+        ISettingDependencyService dependencies)
     {
         _applicationModeService = applicationModeService;
         _logService = logService;
+        _dependencies = dependencies;
     }
 
-    public Task<SettingWriteResult> WriteAsync(
+    public async Task<SettingWriteResult> WriteAsync(
         SettingWriteRequest request,
         ISettingWriteProgress progress)
     {
@@ -34,11 +37,19 @@ public sealed class BuilderSettingWriteStrategy : ISettingWriteStrategy
             _logService.Log(
                 LogLevel.Warning,
                 $"Builder cannot record an edit to '{settingId}' ({request.Description}): the input shape has no serializable form. It will not be saved.");
-            return Task.FromResult(SettingWriteResult.Recorded);
+            return SettingWriteResult.Recorded;
         }
 
         _applicationModeService.RecordBuilderEdit(request.AuthoredEdit);
+        try
+        {
+            await _dependencies.RecordRelatedEditsAsync(request.AuthoredEdit, request.Scope, request.Build);
+        }
+        catch (Exception ex)
+        {
+            _logService.Log(LogLevel.Warning, $"Could not resolve related edits for '{settingId}': {ex.Message}");
+        }
         _logService.LogDebug($"Recorded {settingId}: {request.Description}");
-        return Task.FromResult(SettingWriteResult.Recorded);
+        return SettingWriteResult.Recorded;
     }
 }

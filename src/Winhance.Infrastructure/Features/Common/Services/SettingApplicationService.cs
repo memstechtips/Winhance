@@ -8,6 +8,7 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.Common.Services;
 using Winhance.Core.Features.Common.TechnicalDetails;
 using Winhance.Infrastructure.Features.Common.Helpers;
 
@@ -241,6 +242,10 @@ internal class SettingApplicationService(
         if (TwoState.Is(setting.Control))
             return TwoState.Label(setting.Control, enable);
 
+        if (setting.Control == ControlKind.Selection && setting.Contexts.Contains(PowerContext.DC)
+            && ApplyRequestResolver.TryReadAcDcIndices(value) is { } pair)
+            return SettingDependencyService.ResolveAcDcLabel(setting, pair.Ac, pair.Dc, includeNested: true);
+
         // Option index maps directly to States order; non-index selection values return null.
         if (value is int idx && idx >= 0 && idx < setting.States.Count)
             return setting.States[idx].Label;
@@ -254,50 +259,14 @@ internal class SettingApplicationService(
     {
         if (targetLabel is not { } target) return;
 
-        var targetState = setting.States.FirstOrDefault(st => st.Label == target);
-
-        // Scope detection strictly to the in-scope catalog superset reachable by Forward, ReverseSync, or ReverseCascade.
-        var syncParents = SettingCatalog.All
-            .Where(p => p.States.Any(st => st.Controls?.ContainsKey(setting.Id) == true)
-                && settingsRegistry.GetById(p.Id) is not null)
-            .ToList();
-
-        var cascadeDependents = SettingCatalog.All
-            .Where(d => d.States.Any(st => st.Links.Any(l =>
-                l.Kind == LinkKind.Requires && l.OtherId == setting.Id && l.ReverseCascade))
-                && settingsRegistry.GetById(d.Id) is not null)
-            .ToList();
-
-        bool forwardPossible = targetState is not null
-            && (targetState.Links.Any(l => settingsRegistry.GetById(l.OtherId) is not null)
-                || (targetState.Controls is { Count: > 0 } && targetState.Controls.Keys.Any(k => settingsRegistry.GetById(k) is not null)));
-
-        if (!forwardPossible && syncParents.Count == 0 && cascadeDependents.Count == 0)
+        var plan = RelationshipPlan.For(setting, target, id => settingsRegistry.GetById(id) is not null);
+        var scope = plan.Reads;
+        if (scope.Count == 0)
         {
             logService.Log(LogLevel.Debug,
                 $"Relationship scope for '{setting.Id}': 0 related settings - detection skipped");
             return;
         }
-
-        var scopeIds = new HashSet<string>(StringComparer.Ordinal) { setting.Id };
-        if (targetState is not null)
-        {
-            foreach (var link in targetState.Links)
-                if (link.Kind == LinkKind.Requires && settingsRegistry.GetById(link.OtherId) is not null)
-                    scopeIds.Add(link.OtherId);
-        }
-        foreach (var parent in syncParents)
-        {
-            scopeIds.Add(parent.Id);
-            foreach (var state in parent.States)
-                if (state.Controls is { } controls)
-                    foreach (var childId in controls.Keys)
-                        scopeIds.Add(childId);
-        }
-        foreach (var dependent in cascadeDependents)
-            scopeIds.Add(dependent.Id);
-
-        var scope = SettingCatalog.All.Where(st => scopeIds.Contains(st.Id)).ToList();
 
         Dictionary<string, CatalogDetectionResult> detected;
         var detectStopwatch = Stopwatch.StartNew();
@@ -318,19 +287,8 @@ internal class SettingApplicationService(
             detected != null && detected.TryGetValue(id, out var r) && r.StateLabel is { } label
                 ? SettingCatalog.Find(id)?.States.FirstOrDefault(st => st.Label.Value == label)?.Label
                 : null;
-        var fwd = RelationshipResolver.ResolveForward(setting, target, currentStateOf);
-        var sync = RelationshipResolver.ResolveReverseSync(setting.Id, syncParents, currentStateOf);
-        var cascade = RelationshipResolver.ResolveReverseCascade(setting.Id, target, cascadeDependents, currentStateOf, CurrentBuild());
-
-        // Self-skip + visited loop guard. Seed with the setting being applied so a relationship pointing back at
-        // it is never re-applied.
-        var visited = new HashSet<string> { setting.Id };
-
-        foreach (var action in fwd.Concat(sync).Concat(cascade))
+        foreach (var action in plan.Resolve(currentStateOf, CurrentBuild()))
         {
-            if (!visited.Add(action.SettingId))
-                continue;
-
             var request = ToRequest(action.SettingId, action.StateLabel, action.IsReset);
             if (request is null)
                 continue; // label not representable on the target setting - logged inside ToRequest

@@ -7,6 +7,15 @@ namespace Winhance.Core.Tests.Catalog;
 
 public class CatalogRelationshipValidatorTests
 {
+    [Fact]
+    public void SignInBlurRequiresTransparencyOnlyWhenEnabled()
+    {
+        var blur = SettingCatalog.ById["theme-signin-acrylic-blur"];
+        var on = blur.States.Single(s => s.Label == LocKey.Common.Enabled);
+        Assert.Contains(new Link("theme-transparency", LinkKind.Requires, LocKey.Common.Enabled), on.Links);
+        Assert.Empty(blur.States.Single(s => s.Label == LocKey.Common.Disabled).Links);
+    }
+
     private static readonly LocKey[] OnState = [TestKeys.Of("on")];
     private static readonly LocKey[] OnOffStates = [TestKeys.Of("on"), TestKeys.Of("off")];
     private static readonly LocKey[] OnAndGhostStates = [TestKeys.Of("on"), TestKeys.Of("ghost")];

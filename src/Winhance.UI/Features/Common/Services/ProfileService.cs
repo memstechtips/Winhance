@@ -322,6 +322,13 @@ public sealed class ProfileService(
             .ToList();
         logService.Log(LogLevel.Info, $"Profile '{profile.Name}': {changing.Count} of {plan.Count} settings to apply");
 
+        if (profile.Kind == ProfileKind.User && changing.Count > 0 && await configuration.PrepareRequirementsAsync(config))
+        {
+            logService.Log(LogLevel.Error, $"Profile '{profile.Name}' not applied. Review its dependencies in Builder.");
+            var blocked = changing.Select(p => p.Setting is { } setting ? NameOf(setting) : p.Item.Id!).ToList();
+            return (new ProfileSwitchResult(false, blocked, []), false);
+        }
+
         if (!reapply && profile.Id != ActiveProfileId)
             await configuration.CreateUserBackupConfigAsync();
 

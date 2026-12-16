@@ -95,8 +95,12 @@ public sealed class SettingDependencyService(
         }
 
         var states = new Dictionary<string, LocKey?>(StringComparer.Ordinal);
+        ConfigurationItem? ReviewItem(string key) => applicationModeService.CurrentMode == WinhanceMode.ConfigReview
+            ? applicationModeService.PendingReviewItem(key) : null;
         if (isBuilder && applicationModeService.GetBuilderEdit(id) is { } selfEdit)
             states[id] = ResolveChoiceLabel(setting, selfEdit.Value);
+        else if (ReviewItem(id) is { } own)
+            states[id] = ConfigRequirements.LabelOf(setting, own);
         else if (knownState is { } ks)
             states[id] = ks;
         else
@@ -113,6 +117,8 @@ public sealed class SettingDependencyService(
 
             if (isBuilder && applicationModeService.GetBuilderEdit(candidateId) is { } edit)
                 states[candidateId] = ResolveChoiceLabel(candidate, edit.Value);
+            else if (ReviewItem(candidateId) is { } other)
+                states[candidateId] = ConfigRequirements.LabelOf(candidate, other);
             else
                 toDetect.Add(candidate);
         }
@@ -160,29 +166,96 @@ public sealed class SettingDependencyService(
         return null;
     }
 
-    private static LocKey? ResolveChoiceLabel(Setting setting, ChoiceValue value) => value switch
+    public async Task RecordRelatedEditsAsync(SettingChoice edit, CatalogScope scope, WinBuild build)
+    {
+        if (!applicationModeService.Capabilities().AuthorsIntent
+            || catalogSettingsRegistry.GetById(edit.SettingId, scope) is not { } setting
+            || ResolveChoiceLabel(setting, edit.Value) is not { } label)
+            return;
+
+        var plan = RelationshipPlan.For(setting, label, id => catalogSettingsRegistry.GetById(id, scope) is not null);
+        if (plan.Reads.Count == 0)
+            return;
+
+        // A file needs its prerequisites even when this PC already satisfies them. Only reverse
+        // sync and cascade need live readings, and an authored value always wins over a reading.
+        var required = setting.States.First(st => st.Label == label).Links
+            .Where(l => l.Kind == LinkKind.Requires).Select(l => l.OtherId).ToHashSet(StringComparer.Ordinal);
+        var missing = plan.Reads.Where(s => s.Id != setting.Id && !required.Contains(s.Id)
+            && applicationModeService.IsIncluded(s.Id) && applicationModeService.GetBuilderEdit(s.Id) is null).ToList();
+        var states = missing.Count > 0 ? await settingStateProvider.GetStatesAsync(missing) : [];
+
+        // A delayed read must not write into a new session or over a more recent click.
+        if (!applicationModeService.Capabilities().AuthorsIntent
+            || !ReferenceEquals(applicationModeService.GetBuilderEdit(setting.Id), edit)
+            || !applicationModeService.IsIncluded(setting.Id))
+            return;
+
+        LocKey? Current(string id)
+        {
+            if (!applicationModeService.IsIncluded(id) || catalogSettingsRegistry.GetById(id, scope) is not { } other)
+                return null;
+            if (applicationModeService.GetBuilderEdit(id) is { } authored)
+                return ResolveChoiceLabel(other, authored.Value);
+            return states.TryGetValue(id, out var result) ? ResolveDetectedLabel(other, result) : null;
+        }
+
+        foreach (var action in plan.Resolve(Current, scope.TargetBuild ?? build))
+        {
+            if (catalogSettingsRegistry.GetById(action.SettingId, scope) is not { } target
+                || ChoiceFor(target, action.StateLabel) is not { } choice)
+                continue;
+
+            if (required.Contains(target.Id))
+                applicationModeService.SetIncluded(target.Id, true);
+            if (applicationModeService.IsIncluded(target.Id))
+                applicationModeService.RecordBuilderEdit(new SettingChoice(target.Id, choice));
+        }
+    }
+
+    internal static ChoiceValue? ChoiceFor(Setting setting, LocKey label)
+    {
+        for (int i = 0; i < setting.States.Count; i++)
+        {
+            // A master with mixed children needs its neutral detect-only choice. Applying that
+            // index writes nothing, whereas leaving its previous preset would overwrite the children.
+            if (setting.States[i].Label != label)
+                continue;
+            if (TwoState.Is(setting.Control))
+                return ChoiceValue.TwoState(setting.Control, label == TwoState.OnLabel(setting.Control));
+            if (setting.Control == ControlKind.Selection)
+                return setting.Contexts.Contains(PowerContext.DC) ? new ChoiceValue.AcDcOption(i, i) : new ChoiceValue.Option(i);
+        }
+        return null;
+    }
+
+    internal static LocKey? ResolveChoiceLabel(Setting setting, ChoiceValue value) => value switch
     {
         ChoiceValue.Toggle toggle => TwoState.Label(ControlKind.Toggle, toggle.On),
         ChoiceValue.CheckBox box => TwoState.Label(ControlKind.CheckBox, box.Checked),
         ChoiceValue.Option option when option.Index >= 0 && option.Index < setting.States.Count
             => setting.States[option.Index].Label,
-        ChoiceValue.AcDcOption acDc => ResolveAcDcLabel(setting, acDc.AcIndex, acDc.DcIndex),
+        ChoiceValue.AcDcOption acDc => ResolveAcDcLabel(setting, acDc.AcIndex, acDc.DcIndex, includeNested: true),
         _ => null,
     };
 
-    public static LocKey? ResolveAcDcLabel(Setting setting, int acIndex, int dcIndex)
+    public static LocKey? ResolveAcDcLabel(Setting setting, int acIndex, int dcIndex, bool includeNested = false)
     {
-        if (acIndex >= 0 && acIndex < setting.States.Count && setting.States[acIndex].Links.Any(link => ShouldShowWarning(setting, link)))
+        if (acIndex >= 0 && acIndex < setting.States.Count && setting.States[acIndex].Links.Any(link => includeNested || ShouldShowWarning(setting, link)))
             return setting.States[acIndex].Label;
-        if (dcIndex >= 0 && dcIndex < setting.States.Count && setting.States[dcIndex].Links.Any(link => ShouldShowWarning(setting, link)))
+        if (dcIndex >= 0 && dcIndex < setting.States.Count && setting.States[dcIndex].Links.Any(link => includeNested || ShouldShowWarning(setting, link)))
             return setting.States[dcIndex].Label;
         return acIndex >= 0 && acIndex < setting.States.Count ? setting.States[acIndex].Label : null;
     }
 
-    private static LocKey? ResolveDetectedLabel(Setting setting, SettingStateResult result)
+    public static LocKey? ResolveDetectedLabel(Setting setting, SettingStateResult result)
     {
         if (!result.Success || result.Outcome != SettingDetectionOutcome.Resolved)
             return null;
+
+        if (setting.Control == ControlKind.Selection && result.AcValue is not null && setting.Contexts.Contains(PowerContext.DC))
+            return ResolveAcDcLabel(setting, PowerCfgValues.OptionIndex(setting, result.AcValue) ?? -1,
+                PowerCfgValues.OptionIndex(setting, result.DcValue) ?? -1, includeNested: true);
 
         return setting.Control switch
         {

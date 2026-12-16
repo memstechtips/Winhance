@@ -32,6 +32,132 @@ public class SettingDependencyServiceTests
             .Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
     }
 
+    private Dictionary<string, SettingChoice> Draft(params SettingChoice[] edits)
+    {
+        var draft = edits.ToDictionary(e => e.SettingId);
+        _modeService.Setup(m => m.GetBuilderEdit(It.IsAny<string>()))
+            .Returns((string id) => draft.GetValueOrDefault(id));
+        _modeService.Setup(m => m.RecordBuilderEdit(It.IsAny<SettingChoice>()))
+            .Callback((SettingChoice edit) => draft[edit.SettingId] = edit);
+        return draft;
+    }
+
+    [Theory]
+    [InlineData("privacy-improve-inking-typing", "privacy-diagnostics")]
+    [InlineData("theme-signin-acrylic-blur", "theme-transparency")]
+    [InlineData(DependentId, PrerequisiteId)]
+    public async Task Builder_RecordsPrerequisiteAndReversesItsDependent(string dependent, string prerequisite)
+    {
+        var draft = Draft(new SettingChoice(prerequisite, new ChoiceValue.Toggle(false)));
+        var strategy = new BuilderSettingWriteStrategy(_modeService.Object, Mock.Of<ILogService>(), CreateSut());
+        Task Write(string id, bool on) => strategy.WriteAsync(new SettingWriteRequest
+        {
+            SystemRequest = new ApplySettingRequest { SettingId = id, Enable = on },
+            AuthoredEdit = new SettingChoice(id, new ChoiceValue.Toggle(on)),
+            Description = id,
+            Build = new WinBuild(26200)
+        }, Mock.Of<ISettingWriteProgress>());
+
+        await Write(dependent, true);
+        draft[prerequisite].Value.Should().Be(new ChoiceValue.Toggle(true));
+        await Write(prerequisite, false);
+        draft[dependent].Value.Should().Be(new ChoiceValue.Toggle(false));
+    }
+
+    [Fact]
+    public async Task Builder_IncludesAnExcludedPrerequisiteEvenWhenItsValueWasAlreadyCorrect()
+    {
+        var edit = new SettingChoice(DependentId, new ChoiceValue.Toggle(true));
+        var draft = Draft(edit, new SettingChoice(PrerequisiteId, new ChoiceValue.Toggle(true)));
+        bool included = false;
+        _modeService.Setup(m => m.IsIncluded(PrerequisiteId)).Returns(() => included);
+        _modeService.Setup(m => m.SetIncluded(PrerequisiteId, true)).Callback(() => included = true);
+
+        await CreateSut().RecordRelatedEditsAsync(edit, default, default);
+
+        included.Should().BeTrue();
+        draft[PrerequisiteId].Value.Should().Be(new ChoiceValue.Toggle(true));
+    }
+
+    [Fact]
+    public async Task Builder_RespectsTargetScopeAndSkipsUnavailablePrerequisites()
+    {
+        var scope = new CatalogScope(false, true, TargetBuild: new WinBuild(19045));
+        var edit = new SettingChoice(DependentId, new ChoiceValue.Toggle(true));
+        var draft = Draft(edit);
+        _catalogRegistry.Setup(r => r.GetById(PrerequisiteId, scope)).Returns((Setting?)null);
+
+        await CreateSut().RecordRelatedEditsAsync(edit, scope, default);
+
+        draft.Should().NotContainKey(PrerequisiteId);
+    }
+
+    [Fact]
+    public async Task Builder_UsesLiveSeedForUneditedDependentsButIgnoresALateResultAfterExit()
+    {
+        var edit = new SettingChoice(PrerequisiteId, new ChoiceValue.Toggle(false));
+        var draft = Draft(edit);
+        var detection = new TaskCompletionSource<Dictionary<string, SettingStateResult>>();
+        _stateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>())).Returns(detection.Task);
+
+        var task = CreateSut().RecordRelatedEditsAsync(edit, default, default);
+        _modeService.SetupGet(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        detection.SetResult(new() { [DependentId] = new SettingStateResult { Success = true, IsEnabled = true } });
+        await task;
+
+        draft.Should().NotContainKey(DependentId);
+        _stateProvider.Verify(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Review_PendingChoicesTakePrecedenceOverLiveStateForBothBanners()
+    {
+        _modeService.SetupGet(m => m.CurrentMode).Returns(WinhanceMode.ConfigReview);
+        _modeService.Setup(m => m.PendingReviewItem(DependentId)).Returns(new ConfigurationItem { Id = DependentId, IsSelected = true });
+        _modeService.Setup(m => m.PendingReviewItem(PrerequisiteId)).Returns(new ConfigurationItem { Id = PrerequisiteId, IsSelected = true });
+
+        var sut = CreateSut();
+        (await sut.GetConflictAsync(DependentId, LocKey.Common.Disabled)).Should().BeNull();
+        (await sut.GetConflictAsync(PrerequisiteId, LocKey.Common.Disabled)).Should().BeNull();
+        _stateProvider.Verify(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("privacy-improve-inking-typing", "privacy-diagnostics", true)]
+    [InlineData("theme-signin-acrylic-blur", "theme-transparency", true)]
+    [InlineData("power-fast-startup", "power-hibernation-enable", false)]
+    public void Import_ExplicitOffWinsButDormantChildValuesArePreserved(string dependent, string prerequisite, bool active)
+    {
+        var requested = new ConfigurationItem { Id = dependent, IsSelected = true };
+        var off = new ConfigurationItem { Id = prerequisite, IsSelected = false };
+        var config = new WinhanceConfigFile();
+        var group = dependent.StartsWith("theme-", StringComparison.Ordinal) ? config.Customize : config.Optimize;
+        group.IsIncluded = true;
+        group.Features = new Dictionary<string, ConfigSection>
+        {
+            [SettingCatalog.FeatureById[dependent]] = new() { IsIncluded = true, Items = [requested, off] },
+        };
+
+        ConfigRequirements.Reconcile(config, _catalogRegistry.Object, new WinBuild(26200)).Should().Be(active);
+
+        off.IsSelected.Should().BeFalse();
+        requested.IsSelected.Should().Be(!active);
+        ConfigRequirements.Reconcile(config, _catalogRegistry.Object, new WinBuild(26200)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Builder_ChangingOneThemeFacetReplacesTheStaleMasterPresetWithMixedState()
+    {
+        var edit = new SettingChoice("theme-mode-apps", new ChoiceValue.Toggle(true));
+        var draft = Draft(edit, new SettingChoice("theme-mode-system", new ChoiceValue.Toggle(false)),
+            new SettingChoice("theme-mode-windows", new ChoiceValue.Option(1)));
+
+        await CreateSut().RecordRelatedEditsAsync(edit, default, new WinBuild(26200));
+
+        draft["theme-mode-windows"].Value.Should().Be(new ChoiceValue.Option(2));
+        draft["theme-mode-system"].Value.Should().Be(new ChoiceValue.Toggle(false));
+    }
+
     private SettingDependencyService CreateSut() => new(_modeService.Object, _stateProvider.Object, _catalogRegistry.Object);
 
     [Fact]
@@ -208,6 +334,9 @@ public class SettingDependencyServiceTests
         var allVersionsScope = new CatalogScope(IncludeOtherOsVersions: true, IncludeOtherHardware: false);
 
         _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        _catalogRegistry
+            .Setup(r => r.GetById("theme-signin-acrylic-blur", It.IsAny<CatalogScope>()))
+            .Returns((Setting?)null);
         _catalogRegistry
             .Setup(r => r.GetById(taskbarTransparentId, CatalogScope.CurrentMachine))
             .Returns((Setting?)null);

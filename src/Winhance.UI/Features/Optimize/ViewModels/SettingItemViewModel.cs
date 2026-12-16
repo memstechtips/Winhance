@@ -966,9 +966,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
     {
         OnPropertyChanged(nameof(HasReviewDiff));
         OnPropertyChanged(nameof(ReviewDiffMessage));
-        OnPropertyChanged(nameof(IsReviewApproved));
-        OnPropertyChanged(nameof(IsReviewRejected));
-        OnPropertyChanged(nameof(IsReviewDecisionMade));
+        NotifyReviewDecisionChanged();
         OnPropertyChanged(nameof(HasReviewAction));
         OnPropertyChanged(nameof(ReviewActionMessage));
         OnPropertyChanged(nameof(IsReviewActionApproved));
@@ -1184,7 +1182,12 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
     // Resolved per write, not held in a field: the mode changes while this ViewModel stays alive.
     private Task<SettingWriteResult> WriteAsync(SettingWriteRequest request) =>
         _writeStrategySelector.ForCurrentMode().WriteAsync(
-            request with { SystemRequest = request.SystemRequest with { BeforeState = _lastKnownState } },
+            request with
+            {
+                SystemRequest = request.SystemRequest with { BeforeState = _lastKnownState },
+                Scope = _scopeProvider?.Current ?? CatalogScope.CurrentMachine,
+                Build = _build,
+            },
             this);
 
     // What this card last showed. The apply service builds the change-history receipt's "before" half from it
@@ -1792,8 +1795,8 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         if (_applicationModeService is { } modeService)
         {
             modeService.ModeChanged += OnApplicationModeChanged;
-            if (_dependencyService?.HasRequiresInvolvement(config.SettingId) == true)
-                modeService.BuilderStateChanged += OnBuilderStateChanged;
+            modeService.BuilderStateChanged += OnBuilderStateChanged;
+            modeService.ReviewDecisionChanged += OnReviewDecisionChanged;
         }
         if (_dependencyService?.HasRequiresInvolvement(config.SettingId) == true && _eventBus is not null)
         {
@@ -3363,7 +3366,36 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
     private void OnBuilderStateChanged(object? sender, string changedSettingId)
     {
-        if (string.IsNullOrEmpty(changedSettingId) || _dependencyService?.AreRelated(SettingId, changedSettingId) == true)
+        if (changedSettingId == SettingId && AuthorsIntent && Setting?.States.Count > 0)
+            ApplyAuthoredOverlay();
+        if (_dependencyService?.HasRequiresInvolvement(SettingId) == true
+            && (string.IsNullOrEmpty(changedSettingId) || _dependencyService.AreRelated(SettingId, changedSettingId)))
+            RefreshDependencyWarningAsync().FireAndForget(_logService);
+    }
+
+    private void NotifyReviewDecisionChanged()
+    {
+        ReadOnlySpan<string> projections = [nameof(IsReviewApproved), nameof(IsReviewRejected), nameof(IsReviewDecisionMade)];
+        foreach (var property in projections)
+            OnPropertyChanged(property);
+    }
+
+    private void OnReviewDecisionChanged(object? sender, ConfigReviewDiff diff)
+    {
+        if (_reviewState is not { } review)
+            return;
+
+        if (diff.SettingId == SettingId && review.HasDiff)
+        {
+            // A linked approval is already in the store. Going through the public setters
+            // would report a second user decision and start the cascade again.
+            review.IsApproved = diff.IsApproved;
+            review.IsRejected = !diff.IsApproved;
+            NotifyReviewDecisionChanged();
+        }
+
+        if (_dependencyService?.HasRequiresInvolvement(SettingId) == true
+            && _dependencyService.AreRelated(SettingId, diff.SettingId))
             RefreshDependencyWarningAsync().FireAndForget(_logService);
     }
 
@@ -3435,6 +3467,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             {
                 modeService.ModeChanged -= OnApplicationModeChanged;
                 modeService.BuilderStateChanged -= OnBuilderStateChanged;
+                modeService.ReviewDecisionChanged -= OnReviewDecisionChanged;
             }
 
             _settingAppliedSubscription?.Dispose();

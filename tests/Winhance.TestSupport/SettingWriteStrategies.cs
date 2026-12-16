@@ -21,7 +21,7 @@ public static class SettingWriteStrategies
         return new SettingWriteStrategySelector(
             modeService,
             new LiveSettingWriteStrategy(applicationService, dialogService, localizationService, logService),
-            new BuilderSettingWriteStrategy(modeService, logService),
+            new BuilderSettingWriteStrategy(modeService, logService, Mock.Of<ISettingDependencyService>()),
             new ReadOnlySettingWriteStrategy(logService));
     }
 }

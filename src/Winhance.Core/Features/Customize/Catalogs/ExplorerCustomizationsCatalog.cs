@@ -977,7 +977,7 @@ public static class ExplorerCustomizationsCatalog
                     Links = [new Link("explorer-customization-show-file-ext", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["NeverShowExt"] = Absent },
                 },
-                new() { Label = LocKey.Common.Disabled, Roles = [StateRole.WindowsDefault], IsFallback = true, Set = new Dictionary<string, StateValue> { ["NeverShowExt"] = Of("") } },
+                new() { Label = LocKey.Common.Disabled, Roles = [StateRole.WindowsDefault, StateRole.Recommended], IsFallback = true, Set = new Dictionary<string, StateValue> { ["NeverShowExt"] = Of("") } },
             ],
         },
         new()

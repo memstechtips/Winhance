@@ -1,5 +1,7 @@
 using FluentAssertions;
 using Moq;
+using Winhance.Core.Features.Common.Catalog;
+using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
@@ -34,8 +36,12 @@ public class ConfigurationServiceTests
     private readonly Mock<IApplicationModeService> _mockMode = new();
     private readonly Mock<IUserPreferencesService> _mockPreferences = new();
 
+    private readonly Mock<ICatalogSettingStateProvider> _stateProvider = new();
+
     public ConfigurationServiceTests()
     {
+        _stateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>());
         _mockPreferences.Setup(p => p.GetPreference("ConfigReviewModeIntroDontShow", false)).Returns(true);
 
         _mockLocalizationService
@@ -66,7 +72,9 @@ public class ConfigurationServiceTests
             _mockConfigReviewOrchestrationService.Object,
             _mockDialogService.Object,
             _mockMode.Object,
-            _mockPreferences.Object);
+            _mockPreferences.Object,
+            Mock.Of<IWindowsVersionService>(),
+            _stateProvider.Object);
     }
 
     private void ArrangeImportOwn(bool review, WinhanceConfigFile? config = null)
@@ -88,6 +96,34 @@ public class ConfigurationServiceTests
         var set = SetWith(windowsApps);
         _mockSelections.Setup(s => s.FromMachineAsync()).ReturnsAsync(set);
         return set;
+    }
+
+    [Fact]
+    public async Task ImportOwn_MissingLocationPrerequisiteRequiresReviewEvenWhenSkipWasRequested()
+    {
+        _mockCatalogSettingsRegistry.Setup(r => r.GetById(It.IsAny<string>(), It.IsAny<CatalogScope>()))
+            .Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
+        _mockCatalogSettingsRegistry.Setup(r => r.GetFeatureIdForSetting("privacy-location-services")).Returns(FeatureIds.Privacy);
+        var config = new WinhanceConfigFile();
+        config.Customize.IsIncluded = true;
+        config.Customize.Features = new Dictionary<string, ConfigSection>
+        {
+            [FeatureIds.TimeRegionLanguage] = new ConfigSection
+            {
+                IsIncluded = true,
+                Items = [new ConfigurationItem { Id = "region-set-time-zone-automatically", IsSelected = true }],
+            },
+        };
+        ArrangeImportOwn(review: false, config);
+
+        await CreateService().ImportConfigurationAsync();
+
+        var location = config.Optimize.Features[FeatureIds.Privacy].Items.Single();
+        location.Id.Should().Be("privacy-location-services");
+        location.IsSelected.Should().BeTrue();
+        _mockConfigReviewOrchestrationService.Verify(s => s.EnterReviewModeAsync(config, false, PickedPath), Times.Once);
+        _mockConfigExecutionService.Verify(s => s.ExecuteConfigImportAsync(
+            It.IsAny<WinhanceConfigFile>(), It.IsAny<ImportOptions>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -452,6 +488,39 @@ public class ConfigurationServiceTests
             Times.Once);
         _mockConfigReviewOrchestrationService.Verify(
             r => r.EnterReviewModeAsync(It.IsAny<WinhanceConfigFile>(), It.IsAny<bool>(), It.IsAny<string?>()),
+            Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ImportFromFile_MissingDiagnostics_OnlyAppliesWhenAlreadyEnabled(bool enabled)
+    {
+        _stateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>
+            {
+                ["privacy-diagnostics"] = new() { Success = true, IsEnabled = enabled },
+            });
+        _mockCatalogSettingsRegistry.Setup(r => r.GetById(It.IsAny<string>(), It.IsAny<CatalogScope>()))
+            .Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
+        _mockCatalogSettingsRegistry.Setup(r => r.GetFeatureIdForSetting("privacy-diagnostics")).Returns(FeatureIds.Privacy);
+        var config = Winhance.TestSupport.ConfigFile.Optimize(FeatureIds.Privacy,
+            new ConfigurationItem { Id = "privacy-improve-inking-typing", IsSelected = true });
+        _mockConfigLoadService.Setup(l => l.LoadAndValidateConfigurationAsync(PickedPath)).ReturnsAsync(config);
+
+        await CreateService().ImportConfigurationFromFileAsync(PickedPath);
+
+        if (enabled)
+        {
+            config.Optimize.Features[FeatureIds.Privacy].Items.Should().ContainSingle();
+            _mockConfigExecutionService.Verify(e => e.ExecuteConfigImportAsync(config, It.IsAny<ImportOptions>(), PickedPath), Times.Once);
+            return;
+        }
+
+        _mockLogService.Verify(l => l.Log(LogLevel.Error, It.Is<string>(m => m.Contains("review the dependencies")),
+            null, It.IsAny<string>()), Times.Once);
+        _mockConfigExecutionService.Verify(
+            e => e.ExecuteConfigImportAsync(It.IsAny<WinhanceConfigFile>(), It.IsAny<ImportOptions>(), It.IsAny<string?>()),
             Times.Never);
     }
 

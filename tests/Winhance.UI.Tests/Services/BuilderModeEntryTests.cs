@@ -63,7 +63,8 @@ public class BuilderModeEntryTests
         _picker.Object,
         _reader.Object,
         _installOptions.Object,
-        _profiles.Object);
+        _profiles.Object,
+        Mock.Of<IWindowsVersionService>());
 
     private void ArrangePicked(string? path)
     {
@@ -229,6 +230,8 @@ public class BuilderModeEntryTests
         (await Sut().EnterAsync(BuilderTarget.Config, null)).Should().BeTrue();
 
         calls.Should().Equal("enter", "record:setting-a", "record:setting-b", "publish");
+        foreach (var setting in SettingCatalog.ByFeature[FeatureIds.TimeRegionLanguage])
+            _mode.Verify(m => m.SetIncluded(setting.Id, false), Times.Once);
     }
 
     [Fact]
@@ -416,6 +419,23 @@ public class BuilderModeEntryTests
             [new AppChoice("app", "App", null, null, null, null)],
             []);
         return ConfigFileMapper.ToFile(set, byFeature);
+    }
+
+    [Fact]
+    public async Task ReopenOlderFile_ResolvesBlurAgainstTheAuthoredTarget()
+    {
+        var scope = new CatalogScope(false, true, TargetBuild: new WinBuild(26200));
+        _selections.Setup(b => b.CurrentScope).Returns(scope);
+        _registry.Setup(r => r.GetAll(scope)).Returns(SettingCatalog.ByFeature);
+        _registry.Setup(r => r.GetById(It.IsAny<string>(), scope)).Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
+        _registry.Setup(r => r.GetFeatureIdForSetting("theme-transparency")).Returns(FeatureIds.WindowsTheme);
+        var set = new SelectionSet([new SettingChoice("theme-signin-acrylic-blur", new ChoiceValue.Toggle(true))], [], []);
+        var file = ConfigFileMapper.ToFile(set, SettingCatalog.ByFeature);
+
+        (await Sut().EnterFromAsync(BuilderTarget.Config, file)).Should().BeTrue();
+
+        _mode.Verify(m => m.RecordBuilderEdit(new SettingChoice("theme-transparency", new ChoiceValue.Toggle(true))), Times.Once);
+        _mode.Verify(m => m.SetIncluded("theme-transparency", false), Times.Never);
     }
 
     [Fact]

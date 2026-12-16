@@ -51,7 +51,7 @@ public class SettingWriteStrategyTests
     private LiveSettingWriteStrategy Live() => new(
         _applyService.Object, _dialogService.Object, _localizationService.Object, _logService.Object);
 
-    private BuilderSettingWriteStrategy Builder() => new(_modeService.Object, _logService.Object);
+    private BuilderSettingWriteStrategy Builder() => new(_modeService.Object, _logService.Object, Mock.Of<ISettingDependencyService>());
 
     private ReadOnlySettingWriteStrategy ReadOnly() => new(_logService.Object);
 

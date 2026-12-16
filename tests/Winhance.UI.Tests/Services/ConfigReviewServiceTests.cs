@@ -22,6 +22,7 @@ public class ConfigReviewServiceTests : IDisposable
     private readonly Mock<ICatalogSettingStateProvider> _mockSettingStateProvider = new();
     private readonly Mock<ILocalizationService> _mockLocalizationService = new();
     private readonly Mock<IWindowsVersionService> _mockWindowsVersionService = new();
+    private readonly Mock<IHardwareDetectionService> _hardware = new();
 
     private ConfigReviewService? _service;
 
@@ -50,7 +51,8 @@ public class ConfigReviewServiceTests : IDisposable
             _mockWindowsVersionService.Object,
             new FakeOptionProviderRegistry(new PowerService(
                 Mock.Of<ILogService>(), Mock.Of<IPowerSettingsQueryService>(), Mock.Of<IPowerSchemeOperations>())),
-            Mock.Of<IFileStore>());
+            Mock.Of<IFileStore>(),
+            _hardware.Object);
         return _service;
     }
 
@@ -625,6 +627,98 @@ public class ConfigReviewServiceTests : IDisposable
         service.GetFeaturePendingDiffCount("Privacy").Should().Be(0);
         service.IsFeatureInConfig(FeatureIds.WindowsApps).Should().BeFalse();
         service.IsFeatureFullyReviewed("Privacy").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Review_HybridSleepApprovesHibernationForABatteryOnlyDifferenceOnLaptops(bool battery)
+    {
+        var child = SettingCatalog.Find("power-hybrid-sleep")!;
+        var parent = SettingCatalog.Find("power-hibernation-enable")!;
+        _hardware.Setup(h => h.HasBattery()).Returns(battery);
+        _mockCatalogSettingsRegistry.Setup(r => r.GetByFeature(FeatureIds.Power, It.IsAny<CatalogScope>()))
+            .Returns(new[] { child, parent });
+        _mockSettingStateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>
+            {
+                [child.Id] = new() { Success = true, AcValue = 0, DcValue = 0 },
+                [parent.Id] = new() { Success = true, IsEnabled = false },
+            });
+        var item = new ConfigurationItem { Id = child.Id };
+        ConfigFileMapper.WriteValue(item, child, new ChoiceValue.AcDcOption(
+            PowerCfgValues.OptionIndex(child, 0)!.Value, PowerCfgValues.OptionIndex(child, 1)!.Value));
+        var config = ConfigFile.Optimize(FeatureIds.Power, item,
+            new ConfigurationItem { Id = parent.Id, IsSelected = true });
+        var service = CreateService();
+
+        await service.EnterReviewModeAsync(config);
+
+        (service.GetDiffForSetting(child.Id) is not null).Should().Be(battery);
+        service.SetSettingApproval(child.Id, true);
+        service.GetDiffForSetting(parent.Id)!.IsApproved.Should().Be(battery);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Review_DisablingDiagnosticsDependsOnDisablingLiveInking(bool included)
+    {
+        const string diagnostics = "privacy-diagnostics";
+        const string inking = "privacy-improve-inking-typing";
+        _mockCatalogSettingsRegistry.Setup(r => r.GetByFeature(FeatureIds.Privacy, It.IsAny<CatalogScope>()))
+            .Returns(new[] { SettingCatalog.Find(diagnostics)!, SettingCatalog.Find(inking)! });
+        _mockSettingStateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>
+            {
+                [diagnostics] = new() { Success = true, IsEnabled = true },
+                [inking] = new() { Success = true, IsEnabled = true },
+            });
+        var items = new List<ConfigurationItem> { new() { Id = diagnostics, IsSelected = false } };
+        if (included)
+            items.Add(new ConfigurationItem { Id = inking, IsSelected = false });
+        var config = ConfigFile.Optimize(FeatureIds.Privacy, items.ToArray());
+        var changed = await Winhance.Core.Features.Common.Services.ConfigRequirements.PrepareImportAsync(
+            config, _mockCatalogSettingsRegistry.Object, new WinBuild(26200), _mockSettingStateProvider.Object);
+        changed.Should().Be(!included);
+        var service = CreateService();
+        await service.EnterReviewModeAsync(config);
+
+        service.SetSettingApproval(diagnostics, true);
+        service.GetApprovedDiffs().Select(d => d.SettingId).Should().BeEquivalentTo(diagnostics, inking);
+        service.SetSettingApproval(inking, false);
+        service.SetSettingApproval(diagnostics, true);
+        service.GetApprovedDiffs().Should().BeEmpty();
+
+        // Both were rejected. Explicitly accepting this page must work in either row order.
+        service.SetSettingApprovals([diagnostics, inking], true);
+        service.GetApprovedDiffs().Select(d => d.SettingId).Should().BeEquivalentTo(diagnostics, inking);
+    }
+
+    [Fact]
+    public async Task Review_CrossFeatureApprovalIncludesThePrerequisiteAndItsRejectionStands()
+    {
+        var service = CreateService();
+        await service.EnterReviewModeAsync(new WinhanceConfigFile());
+        const string dependent = "region-set-time-zone-automatically";
+        const string prerequisite = "privacy-location-services";
+        foreach (var id in new[] { dependent, prerequisite, "unrelated" })
+            service.RegisterDiff(new ConfigReviewDiff
+            {
+                SettingId = id,
+                ConfigItem = new ConfigurationItem { Id = id, IsSelected = true },
+            });
+
+        service.SetSettingApproval(dependent, true);
+        service.GetApprovedDiffs().Select(d => d.SettingId).Should().BeEquivalentTo(dependent, prerequisite);
+        service.GetDiffForSetting("unrelated")!.IsReviewed.Should().BeFalse();
+
+        service.SetSettingApproval(prerequisite, false);
+        service.PendingReviewItem(prerequisite).Should().BeNull();
+        service.GetApprovedDiffs().Should().BeEmpty();
+        service.SetSettingApproval(dependent, true);
+        service.ApproveAllPending();
+        service.GetApprovedDiffs().Select(d => d.SettingId).Should().Equal("unrelated");
     }
 
     [Fact]

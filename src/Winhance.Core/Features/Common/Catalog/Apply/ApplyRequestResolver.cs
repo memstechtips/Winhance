@@ -155,7 +155,7 @@ public static class ApplyRequestResolver
     }
 
     // Config import sends an (int,int) tuple; the UI AC/DC quick-set sends an {ACValue, DCValue} dictionary.
-    private static (int Ac, int Dc)? TryReadAcDcIndices(object? value)
+    public static (int Ac, int Dc)? TryReadAcDcIndices(object? value)
     {
         switch (value)
         {

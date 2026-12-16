@@ -168,10 +168,11 @@ public static class WindowsThemeCustomizationsCatalog
                 {
                     Label = LocKey.Common.Enabled,
                     Roles = [StateRole.WindowsDefault],
+                    Links = [new Link("theme-transparency", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Of(0).OrAbsent() },
                     ResetSet = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Absent },
                 },
-                new() { Label = LocKey.Common.Disabled, IsFallback = true, Set = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Of(1) } },
+                new() { Label = LocKey.Common.Disabled, Roles = [StateRole.Recommended], IsFallback = true, Set = new Dictionary<string, StateValue> { ["DisableAcrylicBackgroundOnLogon"] = Of(1) } },
             ],
         },
         new()

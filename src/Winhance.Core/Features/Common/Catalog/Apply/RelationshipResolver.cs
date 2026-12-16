@@ -13,9 +13,7 @@ public static class RelationshipResolver
             return actions;
 
         // Fires all Requires/Enables/Controls declared by the target state (even if it is WindowsDefault).
-        foreach (var link in targetState.Links.Where(l => l.Kind == LinkKind.Requires))
-            if (currentStateOf(link.OtherId) != link.RequiredState)
-                actions.Add(new ApplyAction(link.OtherId, link.RequiredState, link.Force));
+        actions.AddRange(ResolveRequirements(targetState, currentStateOf));
 
         foreach (var link in targetState.Links.Where(l => l.Kind == LinkKind.Enables))
             actions.Add(new ApplyAction(link.OtherId, link.RequiredState, Force: true));
@@ -26,6 +24,12 @@ public static class RelationshipResolver
 
         return actions;
     }
+
+    // A file describes a final state. Resolve its requirements without replaying one-time
+    // side effects (Enables/Controls) over more specific choices in the file.
+    public static IEnumerable<ApplyAction> ResolveRequirements(SettingState state, Func<string, LocKey?> currentStateOf) =>
+        state.Links.Where(l => l.Kind == LinkKind.Requires && currentStateOf(l.OtherId) != l.RequiredState)
+            .Select(l => new ApplyAction(l.OtherId, l.RequiredState, l.Force));
 
     // Moves any dependent whose current state's Requires link just broke onto a safe state (its WindowsDefault
     // when that default does not itself carry the broken requirement, otherwise its off/fallback state).

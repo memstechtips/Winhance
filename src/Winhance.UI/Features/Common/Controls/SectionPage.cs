@@ -557,22 +557,31 @@ public abstract class SectionPage : Page, IPageReadiness
             ? "This will accept {0} changes on this page. Continue?"
             : "This will reject {0} changes on this page. Continue?";
 
-        if (!await ConfirmAsync(string.Format(_localizationService.GetStringOrDefault(messageKey, fallback), targets.Count)))
+        var ids = targets.Select(s => s.SettingId).ToHashSet(StringComparer.Ordinal);
+        var plan = _configReviewService.PlanSettingApprovals(ids, approved);
+        var message = string.Format(_localizationService.GetStringOrDefault(messageKey, fallback),
+            ids.Count(id => plan.TryGetValue(id, out var accept) && accept == approved));
+        foreach (var (id, accept) in plan)
+        {
+            if (ids.Contains(id) && accept == approved)
+                continue;
+            var action = accept ? _localizationService.GetStringOrDefault("Button_Apply", "Apply")
+                : _localizationService.GetStringOrDefault("Review_Mode_DontApply", "Don't apply");
+            message += $"\n{action}: {_configReviewService.GetDiffForSetting(id)?.SettingName}";
+        }
+        if (!await ConfirmAsync(message))
             return;
 
+        _configReviewService.SetSettingApprovals(ids, approved);
         foreach (var setting in targets)
         {
             var id = setting.SettingId;
             var diff = _configReviewService.GetDiffForSetting(id)!;
-            _configReviewService.SetSettingApproval(id, approved);
             if (diff.IsActionSetting)
                 _configReviewService.SetActionApproval(id, approved);
 
-            if (setting.HasReviewDiff)
-            {
-                setting.IsReviewApproved = approved;
-                setting.IsReviewRejected = !approved;
-            }
+            // ReviewDecisionChanged updates the value radios, including votes blocked by a
+            // rejected prerequisite on another page. Actions have a separate decision.
             if (setting.HasReviewAction)
             {
                 setting.IsReviewActionApproved = approved;

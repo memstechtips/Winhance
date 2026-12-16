@@ -8,6 +8,7 @@ using Winhance.Core.Features.Common.Events.Settings;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
+using Winhance.Core.Features.Common.Selections;
 using Winhance.TestSupport;
 using Winhance.UI.Features.Common.Helpers;
 using Winhance.UI.Features.Common.Interfaces;
@@ -170,6 +171,54 @@ public class SettingItemViewModelDependencyTests
         await Task.Delay(50);
 
         vm.HasDependencyWarning.Should().BeTrue();
+    }
+
+    [Fact]
+    public void BuilderStateChanged_RepaintsTheLinkedCardFromTheSameEditThatSaveUses()
+    {
+        using var card = CreateCard(PrerequisiteId, isSelected: false);
+        _mode.Setup(m => m.GetBuilderEdit(PrerequisiteId))
+            .Returns(new SettingChoice(PrerequisiteId, new ChoiceValue.Toggle(true)));
+
+        _mode.Raise(m => m.BuilderStateChanged += null, _mode.Object, PrerequisiteId);
+
+        card.IsSelected.Should().BeTrue();
+        _mode.Verify(m => m.RecordBuilderEdit(It.IsAny<SettingChoice>()), Times.Never);
+    }
+
+    [Fact]
+    public void DisposedCard_NoLongerReceivesBuilderOrReviewEvents()
+    {
+        var card = CreateCard(PrerequisiteId, isSelected: false);
+        card.IsInReviewMode = true;
+        card.HasReviewDiff = true;
+        card.Dispose();
+        _mode.Setup(m => m.GetBuilderEdit(PrerequisiteId))
+            .Returns(new SettingChoice(PrerequisiteId, new ChoiceValue.Toggle(true)));
+
+        _mode.Raise(m => m.BuilderStateChanged += null, _mode.Object, PrerequisiteId);
+        _mode.Raise(m => m.ReviewDecisionChanged += null, _mode.Object,
+            new ConfigReviewDiff { SettingId = PrerequisiteId, IsReviewed = true, IsApproved = true });
+
+        card.IsSelected.Should().BeFalse();
+        card.IsReviewApproved.Should().BeFalse();
+    }
+
+    [Fact]
+    public void LinkedReviewDecision_RepaintsWithoutSubmittingAnotherVote()
+    {
+        using var card = CreateCard(PrerequisiteId, isSelected: false);
+        card.IsInReviewMode = true;
+        card.HasReviewDiff = true;
+        var votes = 0;
+        card.ReviewApprovalChanged += (_, _) => votes++;
+
+        _mode.Raise(m => m.ReviewDecisionChanged += null, _mode.Object,
+            new ConfigReviewDiff { SettingId = PrerequisiteId, IsReviewed = true, IsApproved = true });
+
+        card.IsReviewApproved.Should().BeTrue();
+        card.IsReviewRejected.Should().BeFalse();
+        votes.Should().Be(0);
     }
 
     [Fact]

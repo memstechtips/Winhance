@@ -8,6 +8,7 @@ using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.Common.Services;
 using Winhance.Core.Features.Common.TechnicalDetails;
 
 namespace Winhance.UI.Features.Common.Services;
@@ -22,6 +23,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     private readonly ICatalogSettingStateProvider _settingStateProvider;
     private readonly ILocalizationService _localizationService;
     private readonly IWindowsVersionService _windowsVersionService;
+    private readonly IHardwareDetectionService _hardware;
     private readonly IOptionProviderRegistry _optionProviders;
     private readonly IFileStore _fileStore;
     private readonly ConcurrentDictionary<string, ConfigReviewDiff> _diffs = new();
@@ -34,6 +36,11 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     private bool _builderDirty;
 
     public event EventHandler<string>? BuilderStateChanged;
+    public event EventHandler<ConfigReviewDiff>? ReviewDecisionChanged;
+
+    public ConfigurationItem? PendingReviewItem(string settingId) =>
+        IsInReviewMode && _diffs.TryGetValue(settingId, out var diff) && (!diff.IsReviewed || diff.IsApproved)
+            ? diff.ConfigItem : null;
 
     // Action settings that always need confirmation, even when current matches config
     private static readonly HashSet<string> ActionSettingIds = new()
@@ -50,7 +57,8 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         ILocalizationService localizationService,
         IWindowsVersionService windowsVersionService,
         IOptionProviderRegistry optionProviders,
-        IFileStore fileStore)
+        IFileStore fileStore,
+        IHardwareDetectionService hardware)
     {
         _logService = logService;
         _catalogSettingsRegistry = catalogSettingsRegistry;
@@ -59,6 +67,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         _windowsVersionService = windowsVersionService;
         _optionProviders = optionProviders;
         _fileStore = fileStore;
+        _hardware = hardware;
 
         _localizationService.LanguageChanged += OnLanguageChanged;
     }
@@ -274,13 +283,81 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         return _diffs.TryGetValue(settingId, out var diff) ? diff : null;
     }
 
-    public void SetSettingApproval(string settingId, bool approved)
+    public void SetSettingApproval(string settingId, bool approved) => SetSettingApprovals([settingId], approved);
+
+    public IReadOnlyDictionary<string, bool> PlanSettingApprovals(IReadOnlyCollection<string> settingIds, bool approved)
     {
-        if (_diffs.TryGetValue(settingId, out var diff))
+        // A page decision counts as one vote. An earlier rejection blocks a dependent unless
+        // its prerequisite is explicitly being approved in this same batch.
+        var roots = settingIds.Where(_diffs.ContainsKey).ToHashSet(StringComparer.Ordinal);
+        var decisions = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var edges = ReviewRequirements().ToLookup(pair => approved ? pair.Dependent : pair.Prerequisite,
+            pair => approved ? pair.Prerequisite : pair.Dependent);
+        foreach (var root in roots)
         {
-            _diffs[settingId] = diff with { IsReviewed = true, IsApproved = approved };
-            ApprovalCountChanged?.Invoke(this, EventArgs.Empty);
-            BadgeStateChanged?.Invoke(this, EventArgs.Empty);
+            var related = new HashSet<string>(StringComparer.Ordinal) { root };
+            var pending = new Queue<string>();
+            pending.Enqueue(root);
+            while (pending.TryDequeue(out var id))
+                foreach (var other in edges[id])
+                    if (related.Add(other))
+                        pending.Enqueue(other);
+
+            if (approved && related.Any(id => !roots.Contains(id) && _diffs[id] is { IsReviewed: true, IsApproved: false }))
+            {
+                decisions[root] = false;
+                continue;
+            }
+            foreach (var id in related)
+                decisions[id] = approved;
+        }
+        return decisions;
+    }
+
+    public void SetSettingApprovals(IReadOnlyCollection<string> settingIds, bool approved)
+    {
+        var decisions = PlanSettingApprovals(settingIds, approved);
+        if (decisions.Count == 0)
+            return;
+        foreach (var (id, accept) in decisions)
+            _diffs[id] = _diffs[id] with { IsReviewed = true, IsApproved = accept };
+        foreach (var id in decisions.Keys)
+            ReviewDecisionChanged?.Invoke(this, _diffs[id]);
+
+        ApprovalCountChanged?.Invoke(this, EventArgs.Empty);
+        BadgeStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private IEnumerable<(string Dependent, string Prerequisite)> ReviewRequirements()
+    {
+        foreach (var (id, diff) in _diffs)
+        {
+            if (diff.ConfigItem is not { } item || SettingCatalog.Find(id) is not { } setting
+                || !setting.States.Any(st => st.Links.Count > 0)
+                || ConfigRequirements.LabelOf(setting, item) is not { } label
+                || setting.States.FirstOrDefault(st => st.Label == label) is not { } state)
+                continue;
+
+            foreach (var action in RelationshipResolver.ResolveRequirements(state, _ => null))
+            {
+                if (_diffs.TryGetValue(action.SettingId, out var other) && other.ConfigItem is { } requested
+                    && SettingCatalog.Find(action.SettingId) is { } prerequisite
+                    && ConfigRequirements.LabelOf(prerequisite, requested) == action.StateLabel)
+                    yield return (id, action.SettingId);
+            }
+
+            // The opposite direction matters too. If diagnostics and inking are both on,
+            // approving diagnostics off requires permission to turn inking off first.
+            if (diff.CurrentStateLabel is not { } live || live == label
+                || setting.States.FirstOrDefault(st => st.Label == live) is not { } previous)
+                continue;
+            foreach (var link in previous.Links.Where(l => l.Kind == LinkKind.Requires && l.ReverseCascade))
+            {
+                if (_diffs.TryGetValue(link.OtherId, out var other) && other.ConfigItem is { } requested
+                    && SettingCatalog.Find(link.OtherId) is { } prerequisite
+                    && ConfigRequirements.LabelOf(prerequisite, requested) is { } target && target != link.RequiredState)
+                    yield return (link.OtherId, id);
+            }
         }
     }
 
@@ -542,6 +619,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                         SettingId = setting.Id,
                         SettingName = _localizationService.GetString(setting.Display.Name),
                         FeatureModuleId = featureId,
+                        CurrentStateLabel = SettingDependencyService.ResolveDetectedLabel(setting, currentState),
                         CurrentValueDisplay = currentDisplay,
                         ConfigValueDisplay = configDisplay,
                         CurrentDisplayKey = currentKey,
@@ -659,6 +737,30 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                         ? LocalizeComboBoxDisplayText(rawKey)
                         : (negativeFallback is not null && index < 0 ? negativeFallback : index.ToString());
                     return (display, rawKey);
+                }
+
+                // A power selection stores indices per power source. The machine reports raw
+                // powercfg codes, which are not necessarily the corresponding option indices.
+                if (setting.Contexts.Contains(PowerContext.DC)
+                    && ConfigFileMapper.DecodeValue(setting, configItem) is ChoiceValue.AcDcOption pair)
+                {
+                    var acIndex = PowerCfgValues.OptionIndex(setting, currentState.AcValue) ?? -1;
+                    var dcIndex = PowerCfgValues.OptionIndex(setting, currentState.DcValue) ?? -1;
+                    bool battery = _hardware.HasBattery() == true;
+                    if (acIndex == pair.AcIndex && (!battery || dcIndex == pair.DcIndex))
+                        return NoDiff;
+
+                    string Format(int ac, int dc)
+                    {
+                        var plugged = StateDisplay(ac, UnknownValueText).Display;
+                        if (!battery)
+                            return plugged;
+                        var pluggedLabel = _localizationService.GetStringOrDefault("PowerStatus_PluggedIn", "Plugged In");
+                        var batteryLabel = _localizationService.GetStringOrDefault("PowerStatus_OnBattery", "On Battery");
+                        return $"{pluggedLabel}: {plugged}, {batteryLabel}: {StateDisplay(dc, UnknownValueText).Display}";
+                    }
+
+                    return (true, Format(acIndex, dcIndex), Format(pair.AcIndex, pair.DcIndex), null, null);
                 }
 
                 var currentIndex = currentState.CurrentValue is int idx

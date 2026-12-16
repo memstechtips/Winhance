@@ -5,6 +5,7 @@ using Winhance.Core.Features.Common.Events;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.Common.Services;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.UI.Features.Common.Interfaces;
@@ -34,6 +35,7 @@ public sealed class BuilderModeEntry : IBuilderModeEntry
     private readonly IAutounattendReader _autounattendReader;
     private readonly IInstallOptionsService _installOptions;
     private readonly IProfileService _profiles;
+    private readonly IWindowsVersionService _windows;
     private bool _installOptionsOpen;
 
     public BuilderModeEntry(
@@ -54,7 +56,8 @@ public sealed class BuilderModeEntry : IBuilderModeEntry
         IFilePickerService filePicker,
         IAutounattendReader autounattendReader,
         IInstallOptionsService installOptions,
-        IProfileService profiles)
+        IProfileService profiles,
+        IWindowsVersionService windows)
     {
         _mode = mode;
         _configurationService = configurationService;
@@ -74,6 +77,7 @@ public sealed class BuilderModeEntry : IBuilderModeEntry
         _autounattendReader = autounattendReader;
         _installOptions = installOptions;
         _profiles = profiles;
+        _windows = windows;
         _mode.ModeChanged += OnModeChanged;
     }
 
@@ -166,6 +170,13 @@ public sealed class BuilderModeEntry : IBuilderModeEntry
             {
                 foreach (var choice in await _builderSeedSource.ChoicesForAsync(seed, _selectionSetBuilder.CurrentScope))
                     _mode.RecordBuilderEdit(choice);
+                // Builder fills unedited settings from this PC. A portable preset must not
+                // inherit its language, time zone or regional formatting.
+                if (seed == BuilderSeed.Recommended)
+                {
+                    foreach (var setting in SettingCatalog.ByFeature[FeatureIds.TimeRegionLanguage])
+                        _mode.SetIncluded(setting.Id, false);
+                }
                 _eventBus.Publish(new BuilderSeededEvent());
             }
 
@@ -244,7 +255,12 @@ public sealed class BuilderModeEntry : IBuilderModeEntry
 
             // Before the scope is read, or a choice for a Windows version this PC is not on falls out of the file.
             _targetWindows.Set(config.TargetBuild);
-            var byFeature = _registry.GetAll(_selectionSetBuilder.CurrentScope);
+            var scope = _selectionSetBuilder.CurrentScope;
+            var byFeature = _registry.GetAll(scope);
+            // Files from earlier releases can predate a requirement. Resolve the draft against
+            // the Windows version being authored, without applying it to the current PC.
+            ConfigRequirements.Reconcile(config, _registry,
+                scope.TargetBuild ?? new WinBuild(_windows.GetWindowsBuildNumber(), _windows.GetWindowsBuildRevision()), scope);
             var settings = byFeature.Values.SelectMany(s => s).ToList();
             // A carried picture lands on this PC, so the next save can carry it again.
             var choices = (await _fileStore.MaterializeAsync(ConfigFileMapper.FromFile(config, byFeature))).Settings;
