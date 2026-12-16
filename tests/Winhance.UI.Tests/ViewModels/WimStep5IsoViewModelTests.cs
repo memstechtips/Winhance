@@ -1850,6 +1850,40 @@ public class WimStep5IsoViewModelTests
             It.Is<object[]>(args => args.Length == 1 && (string)args[0] == "Windows 11 Pro")), Times.Once);
     }
 
+    [Theory]
+    [InlineData(1, 1, 2)]
+    [InlineData(6, 6, 0)]
+    [InlineData(1, 6, 1)]
+    public async Task CreateMediaCommand_RepeatingTheProCheckUsesTheSelectedImageEachTime(int first, int second, int warnings)
+    {
+        ArrangeDuringSetupEditions(KeepOption(LocKey.Setting.AutounattendMediaEditions.Option0), null, 4);
+        ArrangeImageMode();
+        _session.Editions =
+        [
+            new(1, "Windows 11 Home", "Core"),
+            new(2, "Windows 11 Home N", "CoreN"),
+            new(3, "Windows 11 Home Single Language", "CoreSingleLanguage"),
+            new(4, "Windows 11 Education", "Education"),
+            new(5, "Windows 11 Education N", "EducationN"),
+            new(6, "Windows 11 Pro", "Professional"),
+        ];
+        _mockDialogService.SetupSequence(d => d.ShowSummaryAsync(It.IsAny<SummaryRequest>()))
+            .ReturnsAsync(true).ReturnsAsync(false);
+
+        foreach (var index in new[] { first, second })
+        {
+            _sut.EditionIndex = index;
+            await _sut.CreateMediaCommand.ExecuteAsync(null);
+        }
+
+        // A matching image with no other warnings skips the review dialog entirely.
+        _mockLogService.Verify(l => l.LogInformation(It.Is<string>(s => s.StartsWith("Edition check:")),
+            It.IsAny<string>()), Times.Exactly(2));
+        _mockDialogService.Verify(d => d.ShowSummaryAsync(It.Is<SummaryRequest>(r =>
+            r.Sections.SelectMany(section => section.Rows).Any(row => row.Title == "WIMUtil_Generate_Plan_ChosenNotOnMedia"))),
+            Times.Exactly(warnings));
+    }
+
     [Fact]
     public async Task CreateMediaCommand_ImageModeWithSeveralEditions_StaysQuietWhenTheChosenOneIsTheEditionKept()
     {

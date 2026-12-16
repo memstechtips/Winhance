@@ -815,6 +815,10 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
             : null;
         var chosenNotOnMedia = held is not null && MediaEditions.PicksAnother(chosen, held.EditionId) ? held : null;
 
+        if (IsBuiltIntoImage)
+            _logService.LogInformation($"Edition check: answer file option {chosen}, selected index {EditionIndex}, "
+                + $"output {held?.EditionId}, source indexes [{string.Join(", ", editions.Select(e => $"{e.Index}={e.EditionId}"))}]");
+
         var keep = set.StateOf(MediaEditionsId)?.Label;
         var kept =
             keep == LocKey.Setting.AutounattendMediaEditions.Option1
