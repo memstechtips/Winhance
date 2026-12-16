@@ -2653,12 +2653,6 @@
             "InputType": 0
           },
           {
-            "Id": "security-smart-app-control",
-            "Name": "Smart App Control",
-            "InputType": 1,
-            "SelectedIndex": 0
-          },
-          {
             "Id": "security-developer-mode",
             "Name": "Developer Mode",
             "IsSelected": false,

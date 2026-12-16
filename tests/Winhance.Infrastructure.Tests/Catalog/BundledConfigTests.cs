@@ -5,7 +5,6 @@ using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Services;
-using Winhance.TestSupport;
 using Xunit;
 
 namespace Winhance.Infrastructure.Tests.Catalog;
@@ -35,6 +34,24 @@ public class BundledConfigTests
                 Assert.Equal(feature, section.Feature);
             }
         }
+    }
+
+    [Fact]
+    public void PersonalPreset_OmitsArm64RuntimeAndKeepsDesktopRuntimes()
+    {
+        var packages = Read(Personal).ExternalApps.Items.Select(i => i.WinGetPackageId);
+        Assert.DoesNotContain("Microsoft.VCRedist.2015+.arm64", packages);
+        Assert.Contains("Microsoft.VCRedist.2015+.x64", packages);
+        Assert.Contains("Microsoft.VCRedist.2015+.x86", packages);
+    }
+
+    [Fact]
+    public void SmartAppControl_IsOnlyTurnedOffByPersonalChoice()
+    {
+        const string id = "security-smart-app-control";
+        Assert.DoesNotContain(SettingCatalog.ById[id].States, state => state.HasRole(RoleKind.Recommended));
+        Assert.DoesNotContain(Read(Recommended).SettingSections().SelectMany(s => s.Items), item => item.Id == id);
+        Assert.Equal(0, Read(Personal).SettingSections().SelectMany(s => s.Items).Single(item => item.Id == id).SelectedIndex);
     }
 
     [Fact]

@@ -196,7 +196,6 @@ public static class PrivacyOptimizationsCatalog
                 new()
                 {
                     Label = LocKey.Setting.SecuritySmartAppControl.Option0,
-                    Roles = [StateRole.Recommended],
                     Set = new Dictionary<string, StateValue> { ["VerifiedAndReputablePolicyState"] = Of(0) },
                 },
                 new() { Label = LocKey.Setting.SecuritySmartAppControl.Option1, Set = new Dictionary<string, StateValue> { ["VerifiedAndReputablePolicyState"] = Of(1) } },

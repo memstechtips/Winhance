@@ -171,11 +171,12 @@ public sealed class BuilderModeEntry : IBuilderModeEntry
                 foreach (var choice in await _builderSeedSource.ChoicesForAsync(seed, _selectionSetBuilder.CurrentScope))
                     _mode.RecordBuilderEdit(choice);
                 // Builder fills unedited settings from this PC. A portable preset must not
-                // inherit its language, time zone or regional formatting.
+                // inherit its region or the local Smart App Control decision (including automatic opt-out).
                 if (seed == BuilderSeed.Recommended)
                 {
                     foreach (var setting in SettingCatalog.ByFeature[FeatureIds.TimeRegionLanguage])
                         _mode.SetIncluded(setting.Id, false);
+                    _mode.SetIncluded("security-smart-app-control", false);
                 }
                 _eventBus.Publish(new BuilderSeededEvent());
             }

@@ -744,13 +744,6 @@
         "WinGetPackageId": "Microsoft.VCRedist.2015+.x64"
       },
       {
-        "Id": "external-app-vcredist-2022-arm64",
-        "Name": "Visual C++ 2022 (ARM64)",
-        "IsSelected": true,
-        "InputType": 0,
-        "WinGetPackageId": "Microsoft.VCRedist.2015+.arm64"
-      },
-      {
         "Id": "winget-Bitwarden.Bitwarden",
         "Name": "Bitwarden",
         "IsSelected": true,

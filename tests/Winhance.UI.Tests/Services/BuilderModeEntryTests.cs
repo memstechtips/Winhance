@@ -232,6 +232,7 @@ public class BuilderModeEntryTests
         calls.Should().Equal("enter", "record:setting-a", "record:setting-b", "publish");
         foreach (var setting in SettingCatalog.ByFeature[FeatureIds.TimeRegionLanguage])
             _mode.Verify(m => m.SetIncluded(setting.Id, false), Times.Once);
+        _mode.Verify(m => m.SetIncluded("security-smart-app-control", false), Times.Once);
     }
 
     [Fact]
