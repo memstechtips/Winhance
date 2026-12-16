@@ -372,6 +372,14 @@ public class ConfigLoadServiceTests
 
         static int? UacLevel(WinhanceConfigFile config) => config.SettingSections()
             .SelectMany(section => section.Items).Single(item => item.Id == "security-uac-level").SelectedIndex;
+        personal!.ComputerName.Should().BeNull();
+        personal.AutounattendSections().Should().BeEmpty();
+        personal.ExternalApps.Items.Select(i => i.Id).Should().OnlyHaveUniqueItems();
+        personal.ExternalApps.Items.Should().ContainSingle(i => i.Id == "winget-Gyan.FFmpeg");
+        var items = personal.SettingSections().SelectMany(section => section.Items).ToList();
+        items.Single(i => i.Id == "theme-wallpaper-picture").File.Should().NotBeNull();
+        items.Where(i => i.Id.StartsWith("region-", StringComparison.Ordinal)).Select(i => i.Id)
+            .Should().Equal("region-set-time-automatically");
         UacLevel(personal!).Should().Be(4);
         UacLevel(recommended!).Should().Be(2);
         _mockConfigMigrationService.Verify(m => m.MigrateConfig(personal!), Times.Once);

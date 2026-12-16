@@ -22,6 +22,7 @@ public class DefaultConfigGeneratorTests
     [Fact]
     public void Generate_Always_WritesDefaultConfigsFromCatalog()
     {
+        var changed = new List<string>();
         foreach (var (fileName, build) in DefaultConfigProjection.Targets)
         {
             string path = DefaultConfigProjection.ConfigPath(fileName);
@@ -60,8 +61,14 @@ public class DefaultConfigGeneratorTests
             string json = JsonSerializer.Serialize(generated, ConfigFileConstants.JsonOptions);
             json = json.Replace("\r\n", "\n").Replace("\n", "\r\n") + "\r\n";
             bool rewritten = GeneratedFile.WriteIfChanged(path, json);
+            if (rewritten) changed.Add(fileName);
             _output.WriteLine($"{(rewritten ? "wrote" : "unchanged")} {fileName}: {items} setting items for build {build.Build}.");
         }
+
+        // Release publishing precedes the tests. An installer built in this run would still
+        // contain the old resources even if conformance later reads the regenerated files.
+        Assert.True(changed.Count == 0,
+            $"Regenerated {string.Join(", ", changed)}. Review the changes and rebuild to embed them.");
     }
 
     private static FeatureGroupSection BuildSection(IReadOnlyList<string> featureIds, WinBuild build)
