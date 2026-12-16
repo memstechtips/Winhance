@@ -40,6 +40,9 @@
 #
 # # Skip running tests
 # .\build-and-package.ps1 -SkipTests
+#
+# # Create the ARM64 installer (Winhance.Installer.arm64.exe)
+# .\build-and-package.ps1 -Architecture arm64
 param (
     [string]$Version = (Get-Date -Format "yy.MM.dd"),
     [string]$OutputDir = "$PSScriptRoot\..\installer-output",
@@ -47,7 +50,9 @@ param (
     [string]$CertificateThumbprint = "",
     [switch]$SignApplication = $false,
     [switch]$Beta = $false,
-    [switch]$SkipTests = $false
+    [switch]$SkipTests = $false,
+    [ValidateSet('x64', 'arm64')]
+    [string]$Architecture = 'x64'
 )
 
 $ErrorActionPreference = "Stop"
@@ -55,6 +60,8 @@ $scriptRoot = $PSScriptRoot
 $solutionDir = Resolve-Path "$scriptRoot\.."
 $projectPath = "$solutionDir\src\Winhance.UI\Winhance.UI.csproj"
 $tfm = "net10.0-windows10.0.19041.0"
+$platform = if ($Architecture -eq 'arm64') { 'ARM64' } else { 'x64' }
+$rid = "win-$Architecture"
 
 # --- Network-share (SMB) repo handling -----------------------------------
 # When the repo lives on an SMB-mapped drive, MSBuild cannot reliably build
@@ -234,10 +241,10 @@ function Set-FileSignature {
 # so Winhance.UI's publish output lands under <root>\Winhance.UI\bin\...
 # instead of in-tree. Match whichever location the build actually used.
 if ($repoIsRemote) {
-    $publishOutputPath = "$localBuildRoot\Winhance.UI\bin\x64\Release\$tfm\win-x64\publish"
+    $publishOutputPath = "$localBuildRoot\Winhance.UI\bin\$platform\Release\$tfm\$rid\publish"
 }
 else {
-    $publishOutputPath = "$solutionDir\src\Winhance.UI\bin\x64\Release\$tfm\win-x64\publish"
+    $publishOutputPath = "$solutionDir\src\Winhance.UI\bin\$platform\Release\$tfm\$rid\publish"
 }
 $innoSetupScript = "$scriptRoot\Winhance.Installer.iss"
 $tempInnoScript = "$env:TEMP\Winhance.Installer.temp.iss"
@@ -382,11 +389,16 @@ if (-not $msbuildPath -or -not (Test-Path $msbuildPath)) {
     exit 1
 }
 
+# On an ARM64 PC, Bin\MSBuild.exe runs as x64 and cannot load the ARM64 .NET SDK; use the native Bin\arm64\MSBuild.exe.
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -and (Test-Path "$(Split-Path $msbuildPath)\arm64\MSBuild.exe")) {
+    $msbuildPath = "$(Split-Path $msbuildPath)\arm64\MSBuild.exe"
+}
+
 Write-Host "Using MSBuild: $msbuildPath" -ForegroundColor Green
 
 # Step 0: Update bundled WinGet CLI and VC++ Runtime DLLs
 Write-Host "Updating bundled WinGet and VC++ Runtime DLLs..." -ForegroundColor Green
-& "$scriptRoot\Update-BundledWinGet.ps1"
+& "$scriptRoot\Update-BundledWinGet.ps1" -Architecture $Architecture
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Failed to update bundled WinGet" -ForegroundColor Red
     exit 1
@@ -394,7 +406,7 @@ if ($LASTEXITCODE -ne 0) {
 
 # Step 1: Clean the solution
 Write-Host "Cleaning solution..." -ForegroundColor Green
-& $msbuildPath "$projectPath" /t:Clean /p:Configuration=Release /p:Platform=x64
+& $msbuildPath "$projectPath" /t:Clean /p:Configuration=Release /p:Platform=$platform
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Failed to clean solution" -ForegroundColor Red
     exit 1
@@ -404,7 +416,7 @@ if ($LASTEXITCODE -ne 0) {
 # Clean does not empty publish\, and the installer packages that folder alone, so a file left by an older publish would ship.
 if (Test-Path $publishOutputPath) { Remove-Item -Path $publishOutputPath -Recurse -Force }
 Write-Host "Building solution..." -ForegroundColor Green
-& $msbuildPath "$projectPath" /t:Publish /p:Configuration=Release /p:Platform=x64 -restore
+& $msbuildPath "$projectPath" /t:Publish /p:Configuration=Release /p:Platform=$platform -restore
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Failed to build solution" -ForegroundColor Red
     exit 1
@@ -477,6 +489,12 @@ if ($Beta) {
     $innoContent = $innoContent -replace 'OutputBaseFilename=Winhance\.Installer', 'OutputBaseFilename=Winhance.Installer.Beta'
 }
 
+# The ARM64 installer installs on ARM64 Windows only and is named Winhance.Installer[.Beta].arm64.exe
+if ($Architecture -eq 'arm64') {
+    $innoContent = $innoContent -replace '(ArchitecturesAllowed|ArchitecturesInstallIn64BitMode)=x64compatible', '$1=arm64'
+    $innoContent = $innoContent -replace '(OutputBaseFilename=Winhance\.Installer[^\r\n]*)', '$1.arm64'
+}
+
 # Update paths
 $publishPath = $publishOutputPath.Replace("\", "\\")
 $outputPath = $OutputDir.Replace("\", "\\")
@@ -540,6 +558,7 @@ if ($signBatPath -and (Test-Path $signBatPath)) {
 
 # Sign the installer if the executable was signed
 $installerFilename = if ($Beta) { "Winhance.Installer.Beta.exe" } else { "Winhance.Installer.exe" }
+if ($Architecture -eq 'arm64') { $installerFilename = $installerFilename -replace '\.exe$', '.arm64.exe' }
 $installerPath = "$OutputDir\$installerFilename"
 if ($shouldSign -and $certificate -and (Test-Path $installerPath)) {
     Write-Host "Signing the installer..." -ForegroundColor Cyan

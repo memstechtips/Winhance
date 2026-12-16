@@ -25,7 +25,7 @@ public class ReadyToRunReleaseTests
     public void ReleaseScript_PublishesAndPackagesThePublishFolder()
     {
         Script.Should().Contain("/t:Publish /p:Configuration=Release");
-        Script.Should().MatchRegex(@"\$publishOutputPath = "".*\\win-x64\\publish""");
+        Script.Should().MatchRegex(@"\$publishOutputPath = "".*\\\$rid\\publish""");
     }
 
     // An unpackaged app's .pri and .xbf files reach publish only from this package version on; without them the
