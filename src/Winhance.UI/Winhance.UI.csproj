@@ -8,9 +8,12 @@
     <RootNamespace>Winhance.UI</RootNamespace>
     <AssemblyName>Winhance</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- x64 only - ARM64 Windows can run x64 apps via emulation -->
-    <Platforms>x64</Platforms>
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Native x64 and ARM64 builds -->
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <!-- The RID follows the platform; left unset, the SDK picks the build machine's (NETSDK1032). -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <!-- CsWin32's tray bindings: NOTIFYICONDATAW's fixed text buffers and ExtractIconEx's HICON* out-parameters. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <UseWinUI>true</UseWinUI>
