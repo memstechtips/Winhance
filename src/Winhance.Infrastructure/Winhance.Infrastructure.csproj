@@ -39,7 +39,12 @@
         <PackageReference Include="System.IO.Packaging" Version="8.0.1" />
         <PackageReference Include="Microsoft.Windows.Compatibility" Version="8.0.10" />
         <!-- Reads the manifest winget download writes beside a staged installer -->
-        <PackageReference Include="YamlDotNet" Version="16.3.0" />
+        <PackageReference Include="YamlDotNet" Version="16.3.0" Condition="'$(WINHANCE_YAMLDOTNET_ASSEMBLY)' == ''" />
+        <!-- Packaging compiles and tests the pinned source before signing its output. -->
+        <Reference Include="YamlDotNet" Condition="'$(WINHANCE_YAMLDOTNET_ASSEMBLY)' != ''">
+            <HintPath>$(WINHANCE_YAMLDOTNET_ASSEMBLY)</HintPath>
+            <Private>true</Private>
+        </Reference>
         <!-- Pin patched System.Security.Cryptography.Xml. It also floors its Pkcs dependency;
              both transitives are vulnerable (NU1903) below 10.0.13. -->
         <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.13" />

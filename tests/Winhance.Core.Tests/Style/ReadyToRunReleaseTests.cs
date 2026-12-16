@@ -74,6 +74,32 @@ public class ReadyToRunReleaseTests
     }
 
     [Fact]
+    public void ReleaseScript_YamlDotNet_BuildsPinnedSourceAndVerifiesBeforeSigning()
+    {
+        var root = RepoPaths.SolutionDir();
+        var builder = File.ReadAllText(Path.Combine(root, "extras", "Build-YamlDotNet.ps1"));
+        var infrastructure = File.ReadAllText(Path.Combine(root, "src", "Winhance.Infrastructure", "Winhance.Infrastructure.csproj"));
+        var version = Regex.Match(builder, @"\$version = '([\d.]+)'");
+        version.Success.Should().BeTrue();
+        infrastructure.Should().Contain($"<PackageReference Include=\"YamlDotNet\" Version=\"{version.Groups[1].Value}\" Condition=\"'$(WINHANCE_YAMLDOTNET_ASSEMBLY)' == ''\"");
+        infrastructure.Should().Contain("<HintPath>$(WINHANCE_YAMLDOTNET_ASSEMBLY)</HintPath>");
+        builder.Should().MatchRegex(@"\$commit = '[a-f0-9]{40}'").And.MatchRegex(@"\$sha256 = '[a-f0-9]{64}'");
+        var verify = builder.IndexOf("Get-FileHash -LiteralPath $archive -Algorithm SHA256", StringComparison.Ordinal);
+        verify.Should().BePositive();
+        builder.IndexOf("OpenRead($archive)", StringComparison.Ordinal).Should().BeGreaterThan(verify);
+        builder.Should().Contain("YamlDotNet.csproj.in").And.Contain("& dotnet build $project");
+        var build = Script.IndexOf("$env:WINHANCE_YAMLDOTNET_ASSEMBLY = &", StringComparison.Ordinal);
+        build.Should().BePositive();
+        var publish = Script.IndexOf("/t:Publish", StringComparison.Ordinal);
+        publish.Should().BeGreaterThan(build);
+        var check = Script.IndexOf("Get-FileHash -LiteralPath $publishedYaml", StringComparison.Ordinal);
+        check.Should().BeGreaterThan(publish);
+        var sign = Script.IndexOf("foreach ($binary in $applicationBinaries)", StringComparison.Ordinal);
+        sign.Should().BeGreaterThan(check);
+        Script[check..sign].Should().Contain("-ne $yamlHash").And.Contain("throw").And.Contain("'YamlDotNet.dll'");
+    }
+
+    [Fact]
     public void Installer_UpgradePreservesPortableData()
     {
         var installer = File.ReadAllText(Path.Combine(RepoPaths.SolutionDir(), "extras", "Winhance.Installer.iss"));

@@ -15,11 +15,13 @@
 # 2. .NET 10 SDK (net10.0-windows10.0.19041.0 target)
 #    Download: https://dotnet.microsoft.com/download/dotnet/10.0
 #
-# 3. Inno Setup 6
+# 3. Network access to GitHub for the checksum-pinned YamlDotNet source archive.
+#
+# 4. Inno Setup 6
 #    Download: https://jrsoftware.org/isdl.php
 #    Expected at: "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 #
-# 4. Windows SDK (only required for code signing)
+# 5. Windows SDK (only required for code signing)
 #    Provides signtool.exe. Install via VS Installer or standalone SDK installer.
 #
 # EXAMPLES:
@@ -313,39 +315,50 @@ if ($LASTEXITCODE -ne 0) {
 # Step 2: Build and publish (self-contained, ReadyToRun: precompiled code ships in publish\)
 # Clean does not empty publish\, and the installer packages that folder alone, so a file left by an older publish would ship.
 if (Test-Path $publishOutputPath) { Remove-Item -Path $publishOutputPath -Recurse -Force }
-Write-Host "Building solution..." -ForegroundColor Green
-& $msbuildPath "$projectPath" /t:Publish /p:Configuration=Release /p:Platform=x64 -restore
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Failed to build solution" -ForegroundColor Red
-    exit 1
-}
-
-# Publish copies only what MSBuild marks for publish; a file missing there (the .pri, a page's .xbf, an image) installs
-# an app that dies on its first window. The build folder beside it is the full set, so every file in it must be in publish\.
-$buildOutputPath = Split-Path -Parent $publishOutputPath
-$publishedFiles = @{}
-Get-ChildItem -Path $publishOutputPath -Recurse -File | ForEach-Object { $publishedFiles[$_.FullName.Substring($publishOutputPath.Length)] = $true }
-$notPublished = @(Get-ChildItem -Path $buildOutputPath -Recurse -File |
-    Where-Object { -not $_.FullName.StartsWith($publishOutputPath + "\") } |
-    ForEach-Object { $_.FullName.Substring($buildOutputPath.Length) } |
-    Where-Object { -not $publishedFiles.ContainsKey($_) })
-if ($notPublished.Count -gt 0) {
-    Write-Host "These build files are missing from the publish folder:" -ForegroundColor Red
-    $notPublished | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
-    exit 1
-}
-
-# Step 3: Run tests
-if (-not $SkipTests) {
-    Write-Host "Running tests..." -ForegroundColor Green
-    & "$scriptRoot\run-winhance-tests.ps1"
+# Use the same source build for publishing and tests. Restore the caller's development
+# environment even if a test, restore or publish fails.
+$previousYaml = $env:WINHANCE_YAMLDOTNET_ASSEMBLY
+$yamlOutput = Join-Path ([IO.Path]::GetTempPath()) ("wh-yaml-output-" + [guid]::NewGuid().ToString('N'))
+try {
+    $env:WINHANCE_YAMLDOTNET_ASSEMBLY = & "$scriptRoot\Build-YamlDotNet.ps1" -OutputDirectory $yamlOutput
+    $yamlHash = (Get-FileHash -LiteralPath $env:WINHANCE_YAMLDOTNET_ASSEMBLY -Algorithm SHA256).Hash
+    Write-Host "Building solution..." -ForegroundColor Green
+    & $msbuildPath "$projectPath" /t:Publish /p:Configuration=Release /p:Platform=x64 -restore
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "Tests failed. Fix the failing tests before building the installer." -ForegroundColor Red
+        Write-Host "Failed to build solution" -ForegroundColor Red
         exit 1
     }
-}
-else {
-    Write-Host "Skipping tests (-SkipTests)..." -ForegroundColor Yellow
+
+    # Publish copies only what MSBuild marks for publish; a file missing there (the .pri, a page's .xbf, an image) installs
+    # an app that dies on its first window. The build folder beside it is the full set, so every file in it must be in publish\.
+    $buildOutputPath = Split-Path -Parent $publishOutputPath
+    $publishedFiles = @{}
+    Get-ChildItem -Path $publishOutputPath -Recurse -File | ForEach-Object { $publishedFiles[$_.FullName.Substring($publishOutputPath.Length)] = $true }
+    $notPublished = @(Get-ChildItem -Path $buildOutputPath -Recurse -File |
+        Where-Object { -not $_.FullName.StartsWith($publishOutputPath + "\") } |
+        ForEach-Object { $_.FullName.Substring($buildOutputPath.Length) } |
+        Where-Object { -not $publishedFiles.ContainsKey($_) })
+    if ($notPublished.Count -gt 0) {
+        Write-Host "These build files are missing from the publish folder:" -ForegroundColor Red
+        $notPublished | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        exit 1
+    }
+
+    # Step 3: Run tests
+    if (-not $SkipTests) {
+        Write-Host "Running tests..." -ForegroundColor Green
+        & "$scriptRoot\run-winhance-tests.ps1"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "Tests failed. Fix the failing tests before building the installer." -ForegroundColor Red
+            exit 1
+        }
+    }
+    else {
+        Write-Host "Skipping tests (-SkipTests)..." -ForegroundColor Yellow
+    }
+} finally {
+    $env:WINHANCE_YAMLDOTNET_ASSEMBLY = $previousYaml
+    if (Test-Path -LiteralPath $yamlOutput) { Remove-Item -LiteralPath $yamlOutput -Recurse -Force }
 }
 
 # Step 3b: Check the External Apps' winget ids. A warning only: winget being down must not block a release.
@@ -355,9 +368,17 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "Some apps have no live winget id. Winhance hides them until their ids are fixed." -ForegroundColor Yellow
 }
 
-# Step 4: Sign only our own published binaries. Preserve signatures on vendor dependencies.
+# Step 4: Refuse a stale or NuGet-supplied DLL even on unsigned packages.
+$publishedYaml = Join-Path $publishOutputPath 'YamlDotNet.dll'
+if ((Get-FileHash -LiteralPath $publishedYaml -Algorithm SHA256).Hash -ne $yamlHash) {
+    throw "Published YamlDotNet.dll differs from the verified source build. Packaging stopped."
+}
+if (-not (Test-Path -LiteralPath (Join-Path $publishOutputPath 'THIRD-PARTY-NOTICES.txt'))) {
+    throw "Third-party licence notices missing from publish."
+}
+# Only assemblies built here are signed. Preserve original signatures on vendor dependencies.
 if ($shouldSign) {
-    $applicationBinaries = @('Winhance.exe', 'Winhance.dll', 'Winhance.Core.dll', 'Winhance.Infrastructure.dll', 'WindowsPackageManager.Interop.dll')
+    $applicationBinaries = @('Winhance.exe', 'Winhance.dll', 'Winhance.Core.dll', 'Winhance.Infrastructure.dll', 'WindowsPackageManager.Interop.dll', 'YamlDotNet.dll')
     # A signed installer cannot restore a dependency signature lost during publishing.
     $winUI = Get-AuthenticodeSignature -LiteralPath (Join-Path $publishOutputPath 'Microsoft.WinUI.dll') -ErrorAction Stop
     if ($winUI.Status -ne 'Valid' -or $winUI.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') {
@@ -454,7 +475,7 @@ Write-Host "Installer created at: $installerPath" -ForegroundColor Green
 if ($shouldSign) {
     Write-Host "`nSigning Summary:" -ForegroundColor Cyan
     Write-Host "  Certificate: $($certificate.Subject)" -ForegroundColor Green
-    Write-Host "  Executable and Winhance DLLs: Signed and verified" -ForegroundColor Green
+    Write-Host "  Executable, Winhance DLLs and source-built YamlDotNet: Signed and verified" -ForegroundColor Green
     Write-Host "  Uninstaller: Signed (embedded in installer)" -ForegroundColor Green
     Write-Host "  Installer: Signed and verified" -ForegroundColor Green
 }
