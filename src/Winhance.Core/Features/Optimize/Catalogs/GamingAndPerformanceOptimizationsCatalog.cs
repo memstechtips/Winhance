@@ -126,6 +126,7 @@ public static class GamingAndPerformanceOptimizationsCatalog
             Id = "gaming-storage-sense-temporary-files",
             Display = Display.Of(LocKey.Setting.GamingStorageSenseTemporaryFiles.Text, icon: FluentIcons.Delete, addedIn: "26.11.24", preference: true),
             UiParentId = "gaming-storage-sense",
+            EnabledWhen = new("gaming-storage-sense", [LocKey.Common.Enabled]),
             Availability = new() { Builds = [BuildRange.Between(26300, int.MaxValue)] },
             Targets = [new RegTarget("TemporaryFiles", [@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy"], "04")],
             States =
