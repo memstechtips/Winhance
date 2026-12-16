@@ -51,7 +51,8 @@ try {
     }
 
     # Find the beta installer asset
-    $asset = $betaRelease.assets | Where-Object { $_.name -eq "Winhance.Installer.Beta.exe" } | Select-Object -First 1
+    $assetName = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { "Winhance.Installer.Beta.arm64.exe" } else { "Winhance.Installer.Beta.exe" }
+    $asset = $betaRelease.assets | Where-Object { $_.name -eq $assetName } | Select-Object -First 1
 
     if (-not $asset) {
         Write-Host "Beta installer not found in release $($betaRelease.tag_name)." -ForegroundColor Red
