@@ -30,7 +30,7 @@ public sealed class SettingDependencyService(
             {
                 foreach (var link in state.Links)
                 {
-                    if (link.Kind != LinkKind.Requires)
+                    if (!ShouldShowWarning(setting, link))
                         continue;
 
                     var otherId = SettingIdAliases.Normalize(link.OtherId);
@@ -49,6 +49,12 @@ public sealed class SettingDependencyService(
             }
         }
     }
+
+    // Nesting already shows the dependency. Keep the catalog link for apply and technical details.
+    private static bool ShouldShowWarning(Setting setting, Link link) =>
+        link.Kind == LinkKind.Requires
+        && setting.UiParentId != SettingIdAliases.Normalize(link.OtherId)
+        && SettingCatalog.Find(link.OtherId)?.UiParentId != setting.Id;
 
     public bool HasRequiresInvolvement(string settingId) =>
         !string.IsNullOrEmpty(settingId) && InvolvedIds.Contains(SettingIdAliases.Normalize(settingId));
@@ -78,7 +84,7 @@ public sealed class SettingDependencyService(
 
         var candidateIds = setting.States
             .SelectMany(s => s.Links)
-            .Where(l => l.Kind == LinkKind.Requires)
+            .Where(link => ShouldShowWarning(setting, link))
             .Select(l => SettingIdAliases.Normalize(l.OtherId))
             .ToHashSet(StringComparer.Ordinal);
 
@@ -129,7 +135,7 @@ public sealed class SettingDependencyService(
         {
             foreach (var link in selfState.Links)
             {
-                if (link.Kind != LinkKind.Requires)
+                if (!ShouldShowWarning(setting, link))
                     continue;
 
                 var otherId = SettingIdAliases.Normalize(link.OtherId);
@@ -166,9 +172,9 @@ public sealed class SettingDependencyService(
 
     public static LocKey? ResolveAcDcLabel(Setting setting, int acIndex, int dcIndex)
     {
-        if (acIndex >= 0 && acIndex < setting.States.Count && setting.States[acIndex].Links.Any(l => l.Kind == LinkKind.Requires))
+        if (acIndex >= 0 && acIndex < setting.States.Count && setting.States[acIndex].Links.Any(link => ShouldShowWarning(setting, link)))
             return setting.States[acIndex].Label;
-        if (dcIndex >= 0 && dcIndex < setting.States.Count && setting.States[dcIndex].Links.Any(l => l.Kind == LinkKind.Requires))
+        if (dcIndex >= 0 && dcIndex < setting.States.Count && setting.States[dcIndex].Links.Any(link => ShouldShowWarning(setting, link)))
             return setting.States[dcIndex].Label;
         return acIndex >= 0 && acIndex < setting.States.Count ? setting.States[acIndex].Label : null;
     }

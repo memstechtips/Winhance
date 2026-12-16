@@ -236,7 +236,7 @@ public class SettingDependencyServiceTests
     }
 
     [Fact]
-    public async Task GetConflictAsync_WhenPrerequisiteWithIncomingDependentsIsOutsideScope_OmitsPrerequisiteAndReturnsNull()
+    public async Task GetConflictAsync_WhenOnlyNestedChildrenRemain_SkipsDetection()
     {
         const string repairMenuId = "context-menu-repair-menu";
         const string classicMenuId = "context-menu-classic";
@@ -250,9 +250,7 @@ public class SettingDependencyServiceTests
 
         (await sut.GetConflictAsync(repairMenuId, LocKey.Common.Enabled, CatalogScope.CurrentMachine))
             .Should().BeNull();
-        _stateProvider.Verify(
-            p => p.GetStatesAsync(It.Is<IReadOnlyList<Setting>>(batch => batch.All(s => s.Id != classicMenuId))),
-            Times.Once);
+        _stateProvider.Verify(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()), Times.Never);
     }
 
     [Fact]
@@ -273,43 +271,60 @@ public class SettingDependencyServiceTests
         _stateProvider.Verify(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()), Times.Never);
     }
 
-    [Fact]
-    public async Task GetConflictAsync_WhenOnePrerequisiteIsOutOfScopeAndAnotherConflicts_ReturnsInScopeConflict()
+    [Theory]
+    [InlineData(WinhanceMode.Normal)]
+    [InlineData(WinhanceMode.Builder)]
+    public async Task GetConflictAsync_WhenHybridSleepIsOnAndHibernationIsOff_SuppressesBothBanners(WinhanceMode mode)
     {
-        const string sfcId = "context-menu-sfc";
-        const string classicMenuId = "context-menu-classic";
-        const string repairMenuId = "context-menu-repair-menu";
-
-        _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
-        _catalogRegistry
-            .Setup(r => r.GetById(classicMenuId, CatalogScope.CurrentMachine))
-            .Returns((Setting?)null);
-        _stateProvider
-            .Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+        const string child = "power-hybrid-sleep";
+        const string parent = "power-hibernation-enable";
+        _modeService.Setup(m => m.CurrentMode).Returns(mode);
+        _stateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
             .ReturnsAsync(new Dictionary<string, SettingStateResult>
             {
-                [repairMenuId] = new() { Success = true, Outcome = SettingDetectionOutcome.Resolved, IsEnabled = false },
+                [child] = new() { Success = true, Outcome = SettingDetectionOutcome.Resolved, CurrentValue = 1 },
+                [parent] = new() { Success = true, Outcome = SettingDetectionOutcome.Resolved, IsEnabled = false },
             });
 
         var sut = CreateSut();
 
-        (await sut.GetConflictAsync(sfcId, LocKey.Common.Enabled, CatalogScope.CurrentMachine))
-            .Should().Be(new SettingDependencyConflict(repairMenuId, LocKey.Common.Enabled, IsDependentSide: true));
+        (await sut.GetConflictAsync(child, LocKey.Template.OnOffOption1)).Should().BeNull();
+        (await sut.GetConflictAsync(parent, LocKey.Common.Disabled)).Should().BeNull();
+        sut.AreRelated(child, parent).Should().BeFalse();
+        _stateProvider.Verify(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetConflictAsync_WhenChildAlsoRequiresAnotherCard_OnlyWarnsForThatCard(bool classicEnabled)
+    {
+        const string child = "context-menu-sfc";
+        const string parent = "context-menu-repair-menu";
+        const string other = "context-menu-classic";
+        _modeService.Setup(m => m.GetBuilderEdit(child)).Returns(new SettingChoice(child, new ChoiceValue.Toggle(true)));
+        _modeService.Setup(m => m.GetBuilderEdit(parent)).Returns(new SettingChoice(parent, new ChoiceValue.Toggle(false)));
+        _modeService.Setup(m => m.GetBuilderEdit(other)).Returns(new SettingChoice(other, new ChoiceValue.Toggle(classicEnabled)));
+
+        var sut = CreateSut();
+
+        (await sut.GetConflictAsync(parent)).Should().BeNull();
+        var conflict = await sut.GetConflictAsync(child);
+        if (classicEnabled)
+            conflict.Should().BeNull();
+        else
+            conflict.Should().Be(new SettingDependencyConflict(other, LocKey.Common.Enabled, IsDependentSide: true));
     }
 
     [Fact]
     public async Task GetConflictAsync_WhenHardwareDependentIsOutsideScope_ReturnsNull()
     {
-        const string troubleshootingMenuId = "context-menu-troubleshooting-menu";
         const string batteryReportId = "context-menu-battery-report";
         const string classicMenuId = "context-menu-classic";
 
         _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
         _catalogRegistry
             .Setup(r => r.GetById(batteryReportId, CatalogScope.CurrentMachine))
-            .Returns((Setting?)null);
-        _catalogRegistry
-            .Setup(r => r.GetById(classicMenuId, CatalogScope.CurrentMachine))
             .Returns((Setting?)null);
         _stateProvider
             .Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
@@ -324,7 +339,7 @@ public class SettingDependencyServiceTests
 
         var sut = CreateSut();
 
-        (await sut.GetConflictAsync(troubleshootingMenuId, LocKey.Common.Disabled, CatalogScope.CurrentMachine))
+        (await sut.GetConflictAsync(classicMenuId, LocKey.Common.Disabled, CatalogScope.CurrentMachine))
             .Should().BeNull();
         _stateProvider.Verify(
             p => p.GetStatesAsync(It.Is<IReadOnlyList<Setting>>(batch => batch.All(s => s.Id != batteryReportId))),
