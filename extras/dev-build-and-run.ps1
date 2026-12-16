@@ -1,7 +1,7 @@
 ﻿# dev-build-and-run.ps1
 #
 # Bumps the Winhance.UI csproj Version / FileVersion / AssemblyVersion to
-# today's date (if the current value is older), builds in Debug/x64, and
+# today's date (if the current value is older), builds in Debug/x64 (ARM64 on an ARM64 PC), and
 # launches the fresh binary.
 #
 # Run from any working directory:
@@ -77,6 +77,13 @@ if (-not $msbuild -or -not (Test-Path $msbuild)) {
         }
     }) | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
+# On ARM64, build the native ARM64 app with VS's native Bin\arm64\MSBuild.exe: Bin\MSBuild.exe runs as x64 and cannot
+# load the ARM64 .NET SDK.
+$platform     = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'x64' }
+$rid          = "win-$($platform.ToLower())"
+if ($platform -eq 'ARM64' -and $msbuild -and (Test-Path "$(Split-Path $msbuild)\arm64\MSBuild.exe")) {
+    $msbuild = "$(Split-Path $msbuild)\arm64\MSBuild.exe"
+}
 $buildLogDir  = Join-Path $env:LOCALAPPDATA 'Winhance-dev'
 $buildLog     = Join-Path $buildLogDir 'last-build.log'
 $null = New-Item -ItemType Directory -Path $buildLogDir -Force
@@ -101,10 +108,10 @@ $tfm = 'net10.0-windows10.0.19041.0'
 if ($repoIsRemote) {
     $localBuildRoot = Join-Path $env:LOCALAPPDATA 'Winhance-dev\build'
     $null = New-Item -ItemType Directory -Path $localBuildRoot -Force
-    $exePath = Join-Path $localBuildRoot "Winhance.UI\bin\x64\Debug\$tfm\win-x64\Winhance.exe"
+    $exePath = Join-Path $localBuildRoot "Winhance.UI\bin\$platform\Debug\$tfm\$rid\Winhance.exe"
 }
 else {
-    $exePath = Join-Path $repoRoot "src\Winhance.UI\bin\x64\Debug\$tfm\win-x64\Winhance.exe"
+    $exePath = Join-Path $repoRoot "src\Winhance.UI\bin\$platform\Debug\$tfm\$rid\Winhance.exe"
 }
 
 if (-not (Test-Path $csprojPath)) { throw "csproj not found: $csprojPath" }
@@ -257,7 +264,7 @@ if ($repoIsRemote) {
 # NuGet restore in the same invocation.
 & $msbuild `
     'src\Winhance.UI\Winhance.UI.csproj' `
-    -p:Configuration=Debug -p:Platform=x64 -restore -v:m -nologo 2>&1 |
+    -p:Configuration=Debug "-p:Platform=$platform" -restore -v:m -nologo 2>&1 |
     Tee-Object -FilePath $buildLog
 
 if ($LASTEXITCODE -ne 0) {

@@ -27,7 +27,7 @@ irm "https://get.winhance.net" | iex
 [![Download from Winhance.net](https://img.shields.io/badge/Download-Winhance.net-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://winhance.net)
 [![Download from GitHub Releases](https://img.shields.io/badge/Download-GitHub%20Releases-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/memstechtips/Winhance/releases)
 
-The `Winhance.Installer.exe` includes both Installable and Portable versions during setup.
+The `Winhance.Installer.exe` includes both Installable and Portable versions during setup. On Windows on ARM, use `Winhance.Installer.arm64.exe` for the native ARM64 build.
 
 > [!NOTE]
 > This tool is currently in development. Any issues can be reported using the Issues tab.<br>

@@ -733,6 +733,7 @@ $bytes[21] = 34
         foreach (var script in new[] { shortcut, automatic })
         {
             script.Should().Contain(ScriptPaths.UnattendWinhanceInstallerPath)
+                .And.Contain(ScriptPaths.UnattendWinhanceArm64InstallerPath)
                 .And.Contain(ScriptPaths.UnattendOwnInstallersDirectory)
                 .And.Contain(InstallWinhanceScript);
         }

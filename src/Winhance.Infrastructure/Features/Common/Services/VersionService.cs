@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Winhance.Core.Features.Common.Constants;
@@ -13,8 +14,12 @@ namespace Winhance.Infrastructure.Features.Common.Services;
 internal class VersionService : IVersionService
 {
     internal const string LatestInstallerUrl = "https://github.com/memstechtips/Winhance/releases/latest/download/Winhance.Installer.exe";
+    internal const string LatestArm64InstallerUrl = "https://github.com/memstechtips/Winhance/releases/latest/download/Winhance.Installer.arm64.exe";
 
-    private const string InstallerAssetName = "Winhance.Installer.exe";
+    // An update keeps the build's own architecture: the ARM64 build installs the ARM64 installer.
+    internal static readonly string InstallerAssetName = RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+        ? "Winhance.Installer.arm64.exe"
+        : "Winhance.Installer.exe";
     private const string Sha256DigestPrefix = "sha256:";
 
 #if DEBUG

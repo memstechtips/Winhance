@@ -36,6 +36,7 @@ function Get-FileFromWeb {
 
 $installerPath = "C:\ProgramData\Winhance\Unattend\WinhanceInstaller.exe"
 $downloadUrl = "https://github.com/memstechtips/Winhance/releases/latest/download/Winhance.Installer.exe"
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $downloadUrl = $downloadUrl -replace '\.exe$', '.arm64.exe' }
 
 
 try {

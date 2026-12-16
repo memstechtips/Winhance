@@ -44,6 +44,9 @@ x86/
 bld/
 [Bb]in/
 [Oo]bj/
+# The bundled WinGet CLI's per-architecture folders are source, not build output.
+!src/Winhance.Infrastructure/Features/SoftwareApps/Services/WinGet/winget-cli/x64/
+!src/Winhance.Infrastructure/Features/SoftwareApps/Services/WinGet/winget-cli/arm64/
 # Explicitly ignore obj/Debug/net9.0-windows in all projects
 **/obj/Debug/net9.0-windows/
 [Ll]og/

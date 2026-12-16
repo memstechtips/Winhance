@@ -303,7 +303,7 @@ public class VersionServiceTests
 
     private static string Sha256Of(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
-    private static string InstallerPath(TempDirectory temp) => System.IO.Path.Combine(temp.Path, "Winhance.Installer.exe");
+    private static string InstallerPath(TempDirectory temp) => System.IO.Path.Combine(temp.Path, VersionService.InstallerAssetName);
 
     private static string ReleaseJson(string? digest) => JsonSerializer.Serialize(new
     {
@@ -311,7 +311,7 @@ public class VersionServiceTests
         assets = new object[]
         {
             new { name = "Other.zip", digest = "sha256:00", browser_download_url = "https://example.invalid/Other.zip" },
-            new { name = "Winhance.Installer.exe", digest, browser_download_url = DownloadUrl },
+            new { name = VersionService.InstallerAssetName, digest, browser_download_url = DownloadUrl },
         },
     });
 
