@@ -292,6 +292,8 @@ internal sealed class StartupUiCoordinator
             try
             {
                 await page.ViewModel.InstallOnNewPcAsync(launch.InstallApps, launch.InstallFolder);
+                if (launch.RefreshTrayIcons && App.Services.GetRequiredService<IWindowsVersionService>().IsWindows11())
+                    NewPcTrayIcons.Refresh(App.Services.GetRequiredService<IWindowsRegistryService>(), _logService);
             }
             catch (Exception ex)
             {

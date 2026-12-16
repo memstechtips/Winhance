@@ -1009,6 +1009,7 @@ try {
     if ($apps) { $arguments += ""--install-apps $apps"" }
     if ($options) { $arguments += ""--install-options $options"" }
     if (Test-Path $ownInstallers) { $arguments += ""--install-folder `""$ownInstallers`"""" }
+    {{tray-after-install}}
     if ($arguments) { Start-Process $winhance ($arguments -join ' ') }
     Remove-Item 'C:\Users\Default\Desktop\Install Winhance.lnk', ""$env:USERPROFILE\Desktop\Install Winhance.lnk"", $PSCommandPath -ErrorAction SilentlyContinue
     exit 0

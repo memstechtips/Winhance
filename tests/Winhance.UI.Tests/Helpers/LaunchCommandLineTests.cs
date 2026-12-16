@@ -60,6 +60,14 @@ public class LaunchCommandLineTests
     }
 
     [Fact]
+    public void TrayRefresh_IsOptInAndDoesNotStartAQueueOnItsOwn()
+    {
+        Parse("--install-apps", "firefox").RefreshTrayIcons.Should().BeFalse();
+        Parse("--refresh-tray-icons").InstallsApps.Should().BeFalse();
+        Parse("--install-apps", "firefox", "--refresh-tray-icons").RefreshTrayIcons.Should().BeTrue();
+    }
+
+    [Fact]
     public void Parse_InstallApps_SplitsTheIds()
     {
         var options = Parse("--install-apps", "firefox,7zip");

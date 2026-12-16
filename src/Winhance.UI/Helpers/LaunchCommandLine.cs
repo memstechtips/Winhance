@@ -17,6 +17,8 @@ public sealed record LaunchOptions(IReadOnlyList<string> InstallApps, string? In
 {
     public static LaunchOptions None { get; } = new([], null, null);
 
+    public bool RefreshTrayIcons { get; init; }
+
     public bool StartInTray { get; init; }
 
     public bool Diagnostics { get; init; }
@@ -76,6 +78,11 @@ internal static class LaunchCommandLine
     private static readonly Option<string?> InstallApps = new("--install-apps")
     {
         Description = "External Apps ids to install, comma-separated.",
+    };
+
+    private static readonly Option<bool> RefreshTrayIcons = new("--refresh-tray-icons")
+    {
+        Description = "Show newly registered Windows 11 tray icons after the answer file installs apps.",
     };
 
     private static readonly Option<string?> InstallFolder = new("--install-folder")
@@ -175,7 +182,7 @@ internal static class LaunchCommandLine
     {
         Options =
         {
-            InstallApps, InstallFolder, InstallOptionsArgument, ConfigFile, Tray, Diagnostics,
+            InstallApps, InstallFolder, InstallOptionsArgument, RefreshTrayIcons, ConfigFile, Tray, Diagnostics,
             ExitFromTray, Maintain, SwitchProfile, Reapply, CheckAppUpdates,
             Headless, GenerateAutounattend, AutounattendConfig, SystemScript, UserScript, SetOverride, TargetBuild, Validate
         }
@@ -266,6 +273,7 @@ internal static class LaunchCommandLine
             ?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
         return new LaunchOptions(ids, result.GetValue(InstallFolder), result.GetValue(ConfigFile))
         {
+            RefreshTrayIcons = result.GetValue(RefreshTrayIcons),
             StartInTray = result.GetValue(Tray),
             Diagnostics = result.GetValue(Diagnostics),
             ExitFromTray = result.GetValue(ExitFromTray),

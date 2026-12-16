@@ -390,6 +390,28 @@ public class WinhancementsScriptBuilderTests
         result.Should().NotContain("InstallWinhanceAtSignIn");
     }
 
+    [Theory]
+    [InlineData(26100, 0, true)]
+    [InlineData(26100, 1, false)]
+    [InlineData(26100, 2, false)]
+    [InlineData(26100, null, false)]
+    [InlineData(19045, 0, false)]
+    public async Task BuildAsync_RefreshesTrayOnlyForExplicitWindows11ShowAll(int build, int? option, bool expected)
+    {
+        var set = SetOf(new SettingChoice("autounattend-desktop-shortcut", new ChoiceValue.Option(2)));
+        if (option.HasValue)
+            set = set with { Settings = [.. set.Settings, new SettingChoice("taskbar-system-tray-icons-11", new ChoiceValue.Option(option.Value))] };
+        var byFeature = new Dictionary<string, IReadOnlyList<Setting>>
+        {
+            [FeatureIds.Autounattend] = SettingCatalog.ByFeature[FeatureIds.Autounattend],
+            [FeatureIds.Taskbar] = SettingCatalog.ByFeature[FeatureIds.Taskbar],
+        };
+        _windowsVersionService.Setup(v => v.GetWindowsBuildNumber()).Returns(build);
+        var result = await _sut.BuildAsync(set, byFeature);
+        result.Should().NotContain("{{tray-after-install}}");
+        result.Contains("--refresh-tray-icons").Should().Be(expected);
+    }
+
     [Fact]
     public async Task BuildAsync_InstallAutomatically_RunsTheInstallScriptAtTheSignInAfterSetup()
     {

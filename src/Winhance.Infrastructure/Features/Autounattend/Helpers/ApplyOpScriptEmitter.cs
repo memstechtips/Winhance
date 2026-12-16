@@ -147,6 +147,10 @@ internal sealed class ApplyOpScriptEmitter
         var externalAppIds = string.Join(",", externalApps.Select(a => a.Id));
         var installOptions = set.InstallOptions?.For(externalApps.Select(a => a.Id))?.ToArgument() ?? string.Empty;
         var apps = externalApps.Count > 0 || OwnInstaller.From(set).Count > 0 ? AppsToInstall.Some : AppsToInstall.None;
+        // Only the explicit Windows 11 Show all choice may request a second pass after app setup.
+        var refreshTray = BuildRange.Windows11.Contains(build)
+            && set.Value("taskbar-system-tray-icons-11") is ChoiceValue.Option { Index: 0 }
+            && byId.ContainsKey("taskbar-system-tray-icons-11");
         var signIn = new StringBuilder();
         foreach (var (featureId, settings) in byFeature)
         {
@@ -159,7 +163,7 @@ internal sealed class ApplyOpScriptEmitter
                     continue;
 
                 EmitAnswerFileScripts(
-                    setting, chosenById.GetValueOrDefault(setting.Id), externalAppIds, installOptions, apps, featureId, TextFor, signIn, systemIndent, userIndent, signInIndent);
+                    setting, chosenById.GetValueOrDefault(setting.Id), externalAppIds, installOptions, refreshTray, apps, featureId, TextFor, signIn, systemIndent, userIndent, signInIndent);
             }
         }
 
@@ -343,6 +347,7 @@ internal sealed class ApplyOpScriptEmitter
         ChoiceValue? value,
         string externalAppIds,
         string installOptions,
+        bool refreshTray,
         AppsToInstall apps,
         string featureId,
         Func<string, FeatureText> textFor,
@@ -383,7 +388,12 @@ internal sealed class ApplyOpScriptEmitter
         var typedText = EscapePowerShellString(entered) ?? string.Empty;
         foreach (var script in scripts)
         {
-            var filled = script with { Script = script.Script.Replace("{{external-app-ids}}", ids).Replace("{{install-options}}", installOptions).Replace("{{value}}", typedText) };
+            var filled = script with
+            {
+                Script = script.Script
+                    .Replace("{{tray-after-install}}", refreshTray ? "if ($arguments) { $arguments += '--refresh-tray-icons' }" : "")
+                    .Replace("{{external-app-ids}}", ids).Replace("{{install-options}}", installOptions).Replace("{{value}}", typedText),
+            };
             if (filled.Run == RunContext.SignInAfterSetup)
                 AppendScript(signIn, signInIndent, setting, filled.Script, logDesc, filled.LogsOwnOutcome);
             else
