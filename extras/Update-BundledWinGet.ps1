@@ -3,7 +3,7 @@
     Downloads and extracts standalone WinGet CLI binaries and VC++ Runtime DLLs.
 
 .DESCRIPTION
-    Fetches the latest (or pinned) WinGet CLI release from GitHub, extracts the x64 MSIX
+    Fetches the latest (or pinned) WinGet CLI release from GitHub, extracts the MSIX for -Architecture
     from the MSIX bundle, and copies only the needed binaries into the project tree.
 
     Also ensures the system has the latest Visual C++ Redistributable installed, then
@@ -20,20 +20,26 @@
 .PARAMETER Force
     Bypass all version checks and re-download everything regardless of current state.
 
+.PARAMETER Architecture
+    The architecture to bundle, x64 (default) or arm64. Each has its own winget-cli\<arch> folder.
+
 .EXAMPLE
     .\Update-BundledWinGet.ps1
     .\Update-BundledWinGet.ps1 -Version "v1.10.340"
     .\Update-BundledWinGet.ps1 -Force
+    .\Update-BundledWinGet.ps1 -Architecture arm64
 #>
 [CmdletBinding()]
 param(
     [string]$Version = "latest",
-    [switch]$Force
+    [switch]$Force,
+    [ValidateSet('x64', 'arm64')]
+    [string]$Architecture = 'x64'
 )
 
 $ErrorActionPreference = 'Stop'
 
-$OutputDir = Join-Path $PSScriptRoot "..\src\Winhance.Infrastructure\Features\SoftwareApps\Services\WinGet\winget-cli"
+$OutputDir = Join-Path $PSScriptRoot "..\src\Winhance.Infrastructure\Features\SoftwareApps\Services\WinGet\winget-cli\$Architecture"
 $TempDir   = Join-Path ([System.IO.Path]::GetTempPath()) "winhance-winget-update"
 
 # Files we need from the extracted MSIX (excluding _app.dll VC++ Runtime variants,
@@ -140,17 +146,17 @@ try {
         Copy-Item -Path $bundlePath -Destination $bundleZip -Force
         Expand-Archive -Path $bundleZip -DestinationPath $bundleExtract -Force
 
-        $x64Msix = Get-ChildItem -Path $bundleExtract -Filter '*x64*.msix' | Select-Object -First 1
+        $x64Msix = Get-ChildItem -Path $bundleExtract -Filter "*$Architecture*.msix" | Select-Object -First 1
         if (-not $x64Msix) {
-            $x64Msix = Get-ChildItem -Path $bundleExtract -Filter '*x64*' | Select-Object -First 1
+            $x64Msix = Get-ChildItem -Path $bundleExtract -Filter "*$Architecture*" | Select-Object -First 1
         }
         if (-not $x64Msix) {
             Write-Host "Available files in bundle:"
             Get-ChildItem -Path $bundleExtract | ForEach-Object { Write-Host "  $_" }
-            throw "No x64 MSIX found in the bundle"
+            throw "No $Architecture MSIX found in the bundle"
         }
 
-        # 2c. Extract the x64 MSIX
+        # 2c. Extract the MSIX
         $msixExtract = Join-Path $TempDir "msix"
         $msixZip = [System.IO.Path]::ChangeExtension($x64Msix.FullName, '.zip')
         Write-Host "Extracting $($x64Msix.Name) ..."
@@ -201,25 +207,43 @@ try {
 
     $systemDir = [System.Environment]::SystemDirectory
 
+    # System32 holds the PC's own architecture only. For the other one, take the DLLs from Visual Studio's redist folder.
+    $hostArch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+    if ($Architecture -ne $hostArch) {
+        $vsPath = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+        $redist = Get-ChildItem "$vsPath\VC\Redist\MSVC" -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^\d+(\.\d+)+$' -and (Test-Path (Join-Path $_.FullName $Architecture)) } |
+            Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+        if (-not $redist) {
+            throw "No $Architecture VC++ Redistributable found in Visual Studio. Install the MSVC $Architecture build tools."
+        }
+        $systemDir = Join-Path $TempDir "vc-$Architecture"
+        New-Item -ItemType Directory -Path $systemDir -Force | Out-Null
+        Get-ChildItem (Join-Path $redist.FullName $Architecture) -Filter '*.dll' -Recurse | Copy-Item -Destination $systemDir -Force
+    }
+
     # The core DLL must exist - the others are optional (e.g. vcamp140 is C++ AMP)
     $coreVcDll = Join-Path $systemDir "vcruntime140.dll"
     if (-not (Test-Path $coreVcDll)) {
         throw "vcruntime140.dll not found in $systemDir. " +
-              "Install the Visual C++ Redistributable first: https://aka.ms/vs/17/release/vc_redist.x64.exe"
+              "Install the Visual C++ Redistributable first: https://aka.ms/vs/17/release/vc_redist.$Architecture.exe"
     }
 
     # Get the system-installed version
     $systemVcVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($coreVcDll).ProductVersion.Trim()
     Write-Host "System VC++ Runtime:   $systemVcVersion"
 
-    # Download vc_redist.x64.exe to check the latest available version
-    Write-Host "Downloading latest Visual C++ Redistributable (version check) ..."
-    $vcRedistUrl  = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
-    $vcRedistPath = Join-Path $TempDir "vc_redist.x64.exe"
-    Invoke-WebRequest -Uri $vcRedistUrl -OutFile $vcRedistPath -UseBasicParsing
+    # Download vc_redist.<arch>.exe to check the latest available version (only the PC's own runtime can be updated)
+    $latestVcVersion = $systemVcVersion
+    if ($Architecture -eq $hostArch) {
+        Write-Host "Downloading latest Visual C++ Redistributable (version check) ..."
+        $vcRedistUrl  = "https://aka.ms/vs/17/release/vc_redist.$Architecture.exe"
+        $vcRedistPath = Join-Path $TempDir "vc_redist.$Architecture.exe"
+        Invoke-WebRequest -Uri $vcRedistUrl -OutFile $vcRedistPath -UseBasicParsing
 
-    $latestVcVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($vcRedistPath).ProductVersion.Trim()
-    Write-Host "Latest VC++ Redistributable: $latestVcVersion"
+        $latestVcVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($vcRedistPath).ProductVersion.Trim()
+        Write-Host "Latest VC++ Redistributable: $latestVcVersion"
+    }
 
     # If system is behind, install the update before copying
     $vcRedistInstalled = $false

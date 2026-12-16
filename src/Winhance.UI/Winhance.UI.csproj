@@ -127,6 +127,14 @@
     <ProjectReference Include="..\Winhance.Infrastructure\Winhance.Infrastructure.csproj" />
   </ItemGroup>
 
+  <!-- The bundled WinGet CLI for this build's architecture, shipped as winget-cli\ beside Winhance.exe. -->
+  <ItemGroup>
+    <None Include="..\Winhance.Infrastructure\Features\SoftwareApps\Services\WinGet\winget-cli\$(RuntimeIdentifier.Replace('win-', ''))\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>winget-cli\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </None>
+  </ItemGroup>
+
   <!-- Localization json lives in Core, where the generator reads it; the Link keeps the shipped output layout. -->
   <ItemGroup>
     <Content Include="..\Winhance.Core\Features\Common\Localization\*.json">
