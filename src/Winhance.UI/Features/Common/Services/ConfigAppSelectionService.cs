@@ -172,8 +172,10 @@ public class ConfigAppSelectionService : IConfigAppSelectionService
             await _externalAppsVM.LoadItemsAsync();
 
         _externalAppsVM.AddSearchItems(selectedAppIds);
+        // Exiting review restores the individual uninstall registrations. Consume each approved package once.
+        var pending = selectedAppIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var vmItem in _externalAppsVM.Items)
-            vmItem.IsSelected = selectedAppIds.Contains(vmItem.Id) || (vmItem.PackageId is { } packageId && selectedAppIds.Contains(packageId));
+            vmItem.IsSelected = pending.Remove(vmItem.Id) || (vmItem.PackageId is { } packageId && pending.Remove(packageId));
 
         var selectedCount = _externalAppsVM.Items.Count(i => i.IsSelected);
         if (selectedCount == 0)
@@ -205,7 +207,8 @@ public class ConfigAppSelectionService : IConfigAppSelectionService
         return vmItems.FirstOrDefault(i =>
             (!string.IsNullOrEmpty(configItem.WinGetPackageId) &&
              i.Definition?.WinGetPackageId != null &&
-             i.Definition.WinGetPackageId.Contains(configItem.WinGetPackageId)) ||
-            i.Id == configItem.Id || i.PackageId == configItem.Id);
+             i.Definition.WinGetPackageId.Contains(configItem.WinGetPackageId, StringComparer.OrdinalIgnoreCase)) ||
+            string.Equals(i.Id, configItem.Id, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(i.PackageId, configItem.Id, StringComparison.OrdinalIgnoreCase));
     }
 }

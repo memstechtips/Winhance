@@ -1026,6 +1026,37 @@ public class SoftwareAppsViewModelTests
         sut.IsFilterUpdates.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(WinhanceMode.Builder)]
+    [InlineData(WinhanceMode.ConfigReview)]
+    public async Task ModeChanged_MultipleRegistrationsOfOnePackage_GivesOneConfigChoiceAndRestoresLiveRows(WinhanceMode mode)
+    {
+        var machine = UpToDate("FFmpeg") with { WinGetId = "Gyan.FFmpeg" };
+        var user = machine with { Key = "reg:user:ff", WinGetId = "gyan.ffmpeg" };
+        var other = machine with { Key = "reg:machine:other", WinGetId = "Gyan.FFmpeg.Shared" };
+        var sut = await CreateSutWithApps(machine, user, other);
+        var external = sut.ExternalAppsViewModel;
+        external.Items.Single(i => i.Id == user.Key).IsSelected = true;
+
+        _applicationModeService.Setup(m => m.CurrentMode).Returns(mode);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        external.Items.Where(i => i.IsOtherInstalled).Select(i => i.Id).Should().BeEquivalentTo(machine.Key, other.Key);
+        external.Items.Single(i => i.IsSelected).Id.Should().Be(machine.Key);
+        GivenScan(user, other);
+        (await external.RefreshInstalledAppsAsync()).Should().BeTrue();
+        external.Items.Single(i => i.IsSelected).Id.Should().Be(user.Key);
+        GivenScan(machine, user, other);
+        (await external.RefreshInstalledAppsAsync()).Should().BeTrue();
+        external.Items.Single(i => i.IsSelected).Id.Should().Be(machine.Key);
+
+        _applicationModeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        external.Items.Where(i => i.IsOtherInstalled).Select(i => i.Id).Should().BeEquivalentTo(machine.Key, user.Key, other.Key);
+        external.Items.Single(i => i.Id == user.Key).IsSelected.Should().BeFalse();
+    }
+
     [Fact]
     public void ModeChanged_WhenEnteringBuilder_SwapsTheUpdatesFilterForTheSavedOne()
     {

@@ -873,6 +873,19 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
+    public async Task InstallOnNewPcAsync_AlreadyInstalledPackage_IsNeitherReinstalledNorReportedUnknown()
+    {
+        var sut = await CreateScannedSut(Scanned("reg:user:ff", "FFmpeg") with { WinGetId = "Gyan.FFmpeg" });
+
+        await sut.InstallOnNewPcAsync(["winget-Gyan.FFmpeg", "winget-gyan.ffmpeg"], null);
+
+        _appInstallationService.Verify(s => s.InstallOnNewPcAsync(
+            It.IsAny<ItemDefinition>(), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Never);
+        _dialogService.Verify(d => d.ShowInformationAsync(
+            "ExternalApps_NewPc_Done", "ExternalApps_NewPc_Title", It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
     public async Task InstallOnNewPcAsync_InstallsAWinGetPickSavedByItsId()
     {
         GivenCatalogForInstall(CreateTestItem("app1", "Firefox"));
@@ -1184,9 +1197,9 @@ public class ExternalAppsViewModelTests
     {
         var sut = await CreateScannedSut(Scanned("reg:machine:git", "Git.Git"));
 
-        sut.AddSearchItems(["winget-Git.Git"]);
+        sut.AddSearchItems(["winget-Git.Git", "winget-git.git"]);
 
-        sut.Items.Should().NotContain(i => i.Id == "winget-Git.Git");
+        sut.Items.Should().NotContain(i => WinGetPackageItem.Is(i.Id));
     }
 
     [Fact]

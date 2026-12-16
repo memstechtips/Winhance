@@ -48,6 +48,8 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
     private readonly IAppInstallationService _appInstallationService;
     private readonly IStagedAppInstaller _stagedAppInstaller;
     private readonly IInstallOptionsService _installOptionsService;
+    private Dictionary<string, InstalledApp> _otherRegistrations = new();
+    private bool _selectByPackage;
     private CancellationTokenSource? _packageSearchCts;
 
     public ExternalAppsViewModel(
@@ -257,7 +259,7 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
     // A config file or answer file saves a search pick by its id alone; this rebuilds it so selection can find it. An
     // id an installed app already carries is that app.
     public void AddSearchItems(IEnumerable<string> ids) =>
-        AddItems(ids.Where(id => Items.All(item => item.PackageId != id))
+        AddItems(ids.Except(Items.Select(item => item.PackageId ?? item.Id), StringComparer.OrdinalIgnoreCase)
             .Select(PackageSearchItem.FromId).OfType<ItemDefinition>().ToList());
 
     private void AddItems(IReadOnlyList<ItemDefinition> definitions)
@@ -348,6 +350,17 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
         }
     });
 
+    internal void SetModeCapabilities(ModeCapabilities capabilities)
+    {
+        AuthorsIntent = capabilities.AuthorsIntent;
+        if (_selectByPackage == !capabilities.AppliesToSystem)
+            return;
+
+        _selectByPackage = !capabilities.AppliesToSystem;
+        if (_otherRegistrations.Count > 0)
+            SyncOtherInstalledRows();
+    }
+
     private void MergeInstalledApps(IReadOnlyList<InstalledApp> apps, bool updatesKnown)
     {
         var byCatalogId = apps.Where(app => app.CatalogId is not null).DistinctBy(app => app.CatalogId).ToDictionary(app => app.CatalogId!);
@@ -364,20 +377,50 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
             }
         }
 
+        foreach (var item in Items.Where(item => !item.IsOtherInstalled))
+        {
+            var installed = byCatalogId.GetValueOrDefault(item.Id) ?? shownElsewhere.GetValueOrDefault(item);
+            item.Installed = updatesKnown ? installed : KeepKnownUpdate(item.Installed, installed);
+            item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+        }
+
+        if (!updatesKnown)
+        {
+            foreach (var (key, app) in others)
+                others[key] = KeepKnownUpdate(_otherRegistrations.GetValueOrDefault(key), app)!;
+        }
+        _otherRegistrations = others;
+        SyncOtherInstalledRows();
+    }
+
+    // Normal mode needs each exact uninstall target. A config can only address a package, even when Windows
+    // registers it under multiple keys. Keep the selection on that package when a refresh changes its first key.
+    private void SyncOtherInstalledRows()
+    {
+        var rows = _selectByPackage
+            ? _otherRegistrations.Values.DistinctBy(app => OtherInstalledItem.PackageId(app) ?? app.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(app => app.Key)
+            : _otherRegistrations;
+        var selected = _selectByPackage
+            ? Items.Where(i => i.IsSelected).Select(i => i.PackageId).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
+
         using (ItemsView.DeferRefresh())
         {
-            foreach (var gone in Items.Where(item => item.IsOtherInstalled && !others.ContainsKey(item.Id)).ToList())
+            foreach (var gone in Items.Where(item => item.IsOtherInstalled && !rows.ContainsKey(item.Id)).ToList())
                 RemoveItem(gone);
         }
 
+        // Defer removals only. Replacing the whole view on insertion makes the toolkit restore its
+        // current item through WinUI even when no table is attached.
         var listed = Items.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
-        LoadAppsIntoItems(others.Values.Where(app => !listed.Contains(app.Key)).Select(OtherInstalledItem.Create));
-        foreach (var item in Items)
+        LoadAppsIntoItems(rows.Values.Where(app => !listed.Contains(app.Key)).Select(OtherInstalledItem.Create));
+        foreach (var item in Items.Where(item => item.IsOtherInstalled))
         {
-            var installed = item.IsOtherInstalled ? others[item.Id]
-                : byCatalogId.GetValueOrDefault(item.Id) ?? shownElsewhere.GetValueOrDefault(item);
-            item.Installed = updatesKnown ? installed : KeepKnownUpdate(item.Installed, installed);
+            item.Installed = rows[item.Id];
             item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+            if (selected is not null && item.PackageId is { } id)
+                item.IsSelected = selected.Contains(id);
         }
 
         RefreshFilter();
@@ -468,11 +511,13 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
             await LoadItemsAsync();
 
         AddSearchItems(filteredIds);
+        // An installed package already satisfied the request, so AddSearchItems did not create a search row for it.
+        var unknownIds = filteredIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        unknownIds.ExceptWith(Items.Select(item => item.PackageId).OfType<string>());
         foreach (var item in Items)
-            item.IsSelected = filteredIds.Contains(item.Id);
+            item.IsSelected = unknownIds.Remove(item.Id);
 
         var apps = Items.Where(a => a.IsSelected).ToList();
-        var unknownIds = filteredIds.Where(id => Items.All(item => item.Id != id)).ToList();
         IReadOnlyList<StagedInstaller> ownInstallers = ownInstallersFolder is null
             ? []
             : _stagedAppInstaller.FindAll(ownInstallersFolder);
