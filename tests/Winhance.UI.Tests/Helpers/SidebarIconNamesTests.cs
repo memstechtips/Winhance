@@ -21,7 +21,7 @@ public class SidebarIconNamesTests
 
         iconNames.Count.Should().BeGreaterThanOrEqualTo(7);
         foreach (var name in iconNames)
-            Enum.TryParse<FluentIcons.Common.Icon>(name, ignoreCase: true, out _).Should().BeTrue(name);
+            Enum.TryParse<Winhance.UI.Glyphs.Icon>(name, ignoreCase: true, out _).Should().BeTrue(name);
     }
 
     // SectionPageShell.PageIcon is an enum attribute, so a page header cannot read the dictionary the sidebar reads.

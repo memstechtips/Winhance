@@ -9,7 +9,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     x:DefaultBindMode="OneWay"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     xmlns:vm="using:Winhance.UI.Features.SoftwareApps.ViewModels"
     xmlns:winhanceControls="using:Winhance.UI.Features.Common.Controls"
     xmlns:helpers="using:Winhance.UI.Features.Common.Helpers"

@@ -1,5 +1,5 @@
 using FluentAssertions;
-using FluentIcons.Common;
+using Winhance.UI.Glyphs;
 using Microsoft.UI.Xaml;
 using Moq;
 using Winhance.Core.Features.Common.Interfaces;

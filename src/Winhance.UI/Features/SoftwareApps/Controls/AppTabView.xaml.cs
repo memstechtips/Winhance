@@ -488,7 +488,7 @@ public sealed partial class AppTabView : UserControl
     private static MenuFlyoutItem CreateIgnoreUpdatesMenuItem(AppItemViewModel app, System.Windows.Input.ICommand command) => new()
     {
         Text = app.IgnoreUpdatesMenuText,
-        Icon = new FluentIcons.WinUI.FluentIcon { Icon = app.IgnoreUpdatesMenuIcon },
+        Icon = new Winhance.UI.Glyphs.Controls.FluentIcon { Icon = app.IgnoreUpdatesMenuIcon },
         CommandParameter = app,
         Command = command
     };

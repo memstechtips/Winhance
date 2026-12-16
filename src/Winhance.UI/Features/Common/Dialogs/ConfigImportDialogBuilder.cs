@@ -47,7 +47,7 @@ internal class ConfigImportDialogBuilder
             MinWidth = 500
         };
 
-        var ownIcon = new FluentIcons.WinUI.FluentIcon { Icon = FluentIcons.Common.Icon.FolderOpen, IconVariant = FluentIcons.Common.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
+        var ownIcon = new Winhance.UI.Glyphs.Controls.FluentIcon { Icon = Winhance.UI.Glyphs.Icon.FolderOpen, IconVariant = Winhance.UI.Glyphs.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
         var ownCard = CreateOptionCard(ownIcon,
             "Dialog_ImportConfig_Option_Own_Title",
             "Dialog_ImportConfig_Option_Own_Description",
@@ -81,13 +81,13 @@ internal class ConfigImportDialogBuilder
             "Dialog_ImportConfig_Option_Personal_Description",
             ImportOption.ImportPersonal);
 
-        var backupIcon = new FluentIcons.WinUI.FluentIcon { Icon = FluentIcons.Common.Icon.History, IconVariant = FluentIcons.Common.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
+        var backupIcon = new Winhance.UI.Glyphs.Controls.FluentIcon { Icon = Winhance.UI.Glyphs.Icon.History, IconVariant = Winhance.UI.Glyphs.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
         var backupCard = CreateOptionCard(backupIcon,
             "Dialog_ImportConfig_Option_Backup_Title",
             "Dialog_ImportConfig_Option_Backup_Description",
             ImportOption.ImportBackup);
 
-        var defaultsIcon = new FluentIcons.WinUI.FluentIcon { Icon = FluentIcons.Common.Icon.ArrowReset, IconVariant = FluentIcons.Common.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
+        var defaultsIcon = new Winhance.UI.Glyphs.Controls.FluentIcon { Icon = Winhance.UI.Glyphs.Icon.ArrowReset, IconVariant = Winhance.UI.Glyphs.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
         var defaultsCard = CreateOptionCard(defaultsIcon,
             "Dialog_ImportConfig_Option_Defaults_Title",
             "Dialog_ImportConfig_Option_Defaults_Description",

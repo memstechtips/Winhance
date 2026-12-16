@@ -3,7 +3,7 @@
     x:Class="Winhance.UI.Features.WimUtil.Controls.WizardStepRail"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     xmlns:local="using:Winhance.UI.Features.WimUtil.Controls"
     xmlns:models="using:Winhance.UI.Features.WimUtil.Models"
     x:DefaultBindMode="OneWay"

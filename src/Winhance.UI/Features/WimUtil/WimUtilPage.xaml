@@ -3,7 +3,7 @@
     x:Class="Winhance.UI.Features.WimUtil.WimUtilPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:commonControls="using:Winhance.UI.Features.Common.Controls"
     xmlns:wizard="using:Winhance.UI.Features.WimUtil.Controls"

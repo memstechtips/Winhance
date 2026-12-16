@@ -426,7 +426,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         Step1State = new WizardStepState
         {
             StepNumber = 1,
-            Icon = FluentIcons.Common.Icon.Target,
+            Icon = Winhance.UI.Glyphs.Icon.Target,
             HasNextStep = true,
             StatusText = _localizationService.GetString("WIMUtil_Status_NoIsoSelected"),
             IsExpanded = true,
@@ -436,7 +436,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         Step2State = new WizardStepState
         {
             StepNumber = 2,
-            Icon = FluentIcons.Common.Icon.WrenchScrewdriver,
+            Icon = Winhance.UI.Glyphs.Icon.WrenchScrewdriver,
             HasNextStep = true,
             StatusText = _localizationService.GetString("WIMUtil_Status_CompleteStep1")
         };
@@ -444,7 +444,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         Step3State = new WizardStepState
         {
             StepNumber = 3,
-            Icon = FluentIcons.Common.Icon.Options,
+            Icon = Winhance.UI.Glyphs.Icon.Options,
             HasNextStep = true,
             StatusText = _localizationService.GetString("WIMUtil_Status_CompleteStep1")
         };
@@ -452,7 +452,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         Step4State = new WizardStepState
         {
             StepNumber = 4,
-            Icon = FluentIcons.Common.Icon.Rocket,
+            Icon = Winhance.UI.Glyphs.Icon.Rocket,
             StatusText = _localizationService.GetString("WIMUtil_Status_CompleteStep1")
         };
     }
@@ -469,7 +469,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         SetStepTitle(Step2State, "WIMUtil_Step2_Title");
         SetStepTitle(Step3State, "WIMUtil_Step3_Title");
         SetStepTitle(Step4State, toUsb ? "WIMUtil_ButtonWriteUsb" : "WIMUtil_Step4_Title");
-        Step4State.Icon = toUsb ? FluentIcons.Common.Icon.UsbStick : FluentIcons.Common.Icon.Rocket;
+        Step4State.Icon = toUsb ? Winhance.UI.Glyphs.Icon.UsbStick : Winhance.UI.Glyphs.Icon.Rocket;
 
         Step1State.IsAvailable = !IsImageLocked;
         Step1State.IsComplete = extractionComplete;

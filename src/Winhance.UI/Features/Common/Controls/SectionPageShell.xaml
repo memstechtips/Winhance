@@ -6,7 +6,7 @@
     xmlns:models="using:Winhance.UI.Features.Common.Models"
     xmlns:winControls="using:Winhance.UI.Features.Common.Controls"
     xmlns:vm="using:Winhance.UI.Features.Common.ViewModels"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     xmlns:helpers="using:Winhance.UI.Features.Common.Helpers"
     x:DefaultBindMode="OneWay">
 

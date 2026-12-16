@@ -3,7 +3,7 @@
     x:Class="Winhance.UI.Features.WimUtil.Controls.WizardStep"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     xmlns:commonControls="using:Winhance.UI.Features.Common.Controls"
     xmlns:local="using:Winhance.UI.Features.WimUtil.Controls"
     x:DefaultBindMode="OneWay">

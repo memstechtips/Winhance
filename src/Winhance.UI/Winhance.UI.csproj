@@ -61,8 +61,7 @@
     <!-- Windows App SDK 2.x. From 2.0 the NuGet version equals the release label.
          Keep the Microsoft.WindowsAppSDK *metapackage* - do NOT switch to the
          .WinUI component package. CommunityToolkit.WinUI / Xaml.Behaviors
-         transitively depend on the metapackage (FluentIcons.WinUI 2.2 depends
-         on the .WinUI component, at a version the metapackage pins), so
+         transitively depend on the metapackage, so
          referencing the component package as well pulls in BOTH families and
          the duplicate WinAppSDK build props break the build (MSB4011 + the MSIX
          CustomBeforeMicrosoftCommonTargets error). The metapackage bundles ~38 MB
@@ -83,8 +82,9 @@
     <!-- Command-line flags Winhance is started with -->
     <PackageReference Include="System.CommandLine" Version="2.0.12" />
 
-    <!-- Icons - Microsoft Fluent System Icons (4000+ icons) -->
-    <PackageReference Include="FluentIcons.WinUI" Version="2.2.339.1" />
+    <Content Remove="Assets\WinhanceIcons.otf" />
+    <Content Include="Assets\WinhanceIcons.otf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- WinUI Controls - 8.2.251219 is the latest stable 8.2.x; floor WinAppSDK 1.6+. -->
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />

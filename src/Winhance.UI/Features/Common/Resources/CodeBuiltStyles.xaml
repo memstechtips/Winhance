@@ -6,7 +6,7 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:fluentIcons="using:FluentIcons.WinUI">
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls">
 
     <ResourceDictionary.ThemeDictionaries>
         <!-- Tier colours. The dark values are the sponsor wall's own; on white they wash out, so the light

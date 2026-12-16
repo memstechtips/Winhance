@@ -139,8 +139,8 @@ public sealed partial class NavButton : UserControl
 
     public static bool HasIcon(string? iconSymbol) => !string.IsNullOrEmpty(iconSymbol);
 
-    public static FluentIcons.Common.Icon IconKindOf(string? iconSymbol) =>
-        Enum.TryParse<FluentIcons.Common.Icon>(iconSymbol, ignoreCase: true, out var icon) ? icon : default;
+    public static Winhance.UI.Glyphs.Icon IconKindOf(string? iconSymbol) =>
+        Enum.TryParse<Winhance.UI.Glyphs.Icon>(iconSymbol, ignoreCase: true, out var icon) ? icon : default;
 
     public static bool HasBadge(int badgeValue, string badgeStatus) =>
         !string.IsNullOrEmpty(badgeStatus) && (badgeValue >= 0 || badgeStatus == "SuccessIcon");

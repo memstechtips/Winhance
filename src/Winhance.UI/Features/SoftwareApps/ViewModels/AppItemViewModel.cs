@@ -1,6 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
-using FluentIcons.Common;
+using Winhance.UI.Glyphs;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Winhance.Core.Features.Common.Extensions;

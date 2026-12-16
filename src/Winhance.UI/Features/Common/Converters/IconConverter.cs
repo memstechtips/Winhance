@@ -27,8 +27,8 @@ public sealed partial class IconConverter : IValueConverter
 
         return icon.Pack.ToLowerInvariant() switch
         {
-            "fluent" => CreateFluentIcon(icon.Name, FluentIcons.Common.IconVariant.Regular),
-            "fluentcolor" => CreateFluentIcon(icon.Name, FluentIcons.Common.IconVariant.Color),
+            "fluent" => CreateFluentIcon(icon.Name, Winhance.UI.Glyphs.IconVariant.Regular),
+            "fluentcolor" => CreateFluentIcon(icon.Name, Winhance.UI.Glyphs.IconVariant.Color),
             "appasset" => new BitmapIcon { UriSource = AppAssetUri(icon.Name), ShowAsMonochrome = true },
             "appfile" => new BitmapIcon { UriSource = new Uri(icon.Name), ShowAsMonochrome = false },
             _ => null
@@ -44,8 +44,8 @@ public sealed partial class IconConverter : IValueConverter
 
         return icon.Pack.ToLowerInvariant() switch
         {
-            "fluent" => CreateFluentIconSource(icon.Name, FluentIcons.Common.IconVariant.Regular),
-            "fluentcolor" => CreateFluentIconSource(icon.Name, FluentIcons.Common.IconVariant.Color),
+            "fluent" => CreateFluentIconSource(icon.Name, Winhance.UI.Glyphs.IconVariant.Regular),
+            "fluentcolor" => CreateFluentIconSource(icon.Name, Winhance.UI.Glyphs.IconVariant.Color),
             "appasset" => new BitmapIconSource { UriSource = AppAssetUri(icon.Name), ShowAsMonochrome = true },
             "appfile" => new BitmapIconSource { UriSource = new Uri(icon.Name), ShowAsMonochrome = false },
             _ => null,
@@ -88,11 +88,11 @@ public sealed partial class IconConverter : IValueConverter
 
     private static Uri AppAssetUri(string fileName) => new($"ms-appx:///Assets/AppIcons/{fileName}");
 
-    private static IconElement? CreateFluentIcon(string iconName, FluentIcons.Common.IconVariant variant)
+    private static IconElement? CreateFluentIcon(string iconName, Winhance.UI.Glyphs.IconVariant variant)
     {
-        if (Enum.TryParse<FluentIcons.Common.Icon>(iconName, ignoreCase: true, out var symbol))
+        if (Enum.TryParse<Winhance.UI.Glyphs.Icon>(iconName, ignoreCase: true, out var symbol))
         {
-            return new FluentIcons.WinUI.FluentIcon
+            return new Winhance.UI.Glyphs.Controls.FluentIcon
             {
                 Icon = symbol,
                 IconVariant = variant
@@ -102,9 +102,9 @@ public sealed partial class IconConverter : IValueConverter
         return null;
     }
 
-    private static IconSource? CreateFluentIconSource(string iconName, FluentIcons.Common.IconVariant variant) =>
-        Enum.TryParse<FluentIcons.Common.Icon>(iconName, ignoreCase: true, out var symbol)
-            ? new FluentIcons.WinUI.FluentIconSource { Icon = symbol, IconVariant = variant }
+    private static IconSource? CreateFluentIconSource(string iconName, Winhance.UI.Glyphs.IconVariant variant) =>
+        Enum.TryParse<Winhance.UI.Glyphs.Icon>(iconName, ignoreCase: true, out var symbol)
+            ? Winhance.UI.Glyphs.Controls.FluentIcon.Source(symbol, variant)
             : null;
 
     public object ConvertBack(object value, Type targetType, object parameter, string language)

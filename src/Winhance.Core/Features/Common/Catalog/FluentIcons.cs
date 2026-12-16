@@ -1,7 +1,7 @@
 namespace Winhance.Core.Features.Common.Catalog;
 
 // Generated - regenerate via extras/gen-catalog-icons.py when a new glyph is introduced. The accessor is
-// compile-checked; the glyph name is a bare string (this assembly does not reference the icon package), so
+// compile-checked; the glyph name is a bare string (this assembly does not reference the UI), so
 // CatalogIconNameTests pins them.
 public static class FluentIcons
 {

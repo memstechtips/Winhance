@@ -60,9 +60,9 @@ public sealed partial class SettingOutcomeOverlay : SettingBoundControl
         => setting is not null && setting.OverlayVisibilityForMode(mode) == Visibility.Visible
             && setting.OverlayShowsIconForMode(mode);
 
-    public static FluentIcons.Common.Icon Icon(SettingItemViewModel? setting, SettingInputMode mode,
+    public static Winhance.UI.Glyphs.Icon Icon(SettingItemViewModel? setting, SettingInputMode mode,
         SettingDetectionOutcome _1, int _2, int _3, object? _4)
-        => setting?.OverlayIconForMode(mode) ?? FluentIcons.Common.Icon.QuestionCircle;
+        => setting?.OverlayIconForMode(mode) ?? Winhance.UI.Glyphs.Icon.QuestionCircle;
 
     public static string Text(SettingItemViewModel? setting, SettingInputMode mode,
         SettingDetectionOutcome _1, int _2, int _3, object? _4)

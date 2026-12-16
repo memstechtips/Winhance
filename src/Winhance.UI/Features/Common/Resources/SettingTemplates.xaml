@@ -10,7 +10,7 @@
     xmlns:converters="using:Winhance.UI.Features.Common.Converters"
     xmlns:selectors="using:Winhance.UI.Features.Common.TemplateSelectors"
     xmlns:coreModels="using:Winhance.Core.Features.Common.Models"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     xmlns:helpers="using:Winhance.UI.Features.Common.Helpers">
 
     <ResourceDictionary.MergedDictionaries>

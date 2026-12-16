@@ -35,7 +35,7 @@ public class FeatureIconsTests
 
         icons.Select(i => i.Key).Should().BeEquivalentTo("BadgeRecommendedIcon", "BadgeDefaultIcon", "BadgePreferenceIcon");
         foreach (var (key, icon) in icons)
-            Enum.TryParse<FluentIcons.Common.Icon>(icon, out _).Should().BeTrue(key);
+            Enum.TryParse<Winhance.UI.Glyphs.Icon>(icon, out _).Should().BeTrue(key);
     }
 
     // FluentIcon.Icon is an enum attribute, so the tab cannot read the dictionary the section cards read.
@@ -73,7 +73,7 @@ public class FeatureIconsTests
         symbols.Should().NotBeEmpty();
         foreach (var (key, value) in symbols)
         {
-            Enum.TryParse<FluentIcons.Common.Icon>(value, ignoreCase: true, out _).Should().BeTrue(key);
+            Enum.TryParse<Winhance.UI.Glyphs.Icon>(value, ignoreCase: true, out _).Should().BeTrue(key);
         }
     }
 

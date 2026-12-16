@@ -1284,7 +1284,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
         && AuthorsIntent
         && _applicationModeService?.CurrentBuilderTarget == BuilderTarget.Config;
 
-    public FluentIcons.Common.Icon IncludeIcon => IsIncluded ? FluentIcons.Common.Icon.Link : FluentIcons.Common.Icon.LinkOff;
+    public Winhance.UI.Glyphs.Icon IncludeIcon => IsIncluded ? Winhance.UI.Glyphs.Icon.Link : Winhance.UI.Glyphs.Icon.LinkOff;
 
     public string IncludeToolTip => IsIncluded
         ? _localizationService.GetStringOrDefault("Setting_Include_Tooltip_In", "Included in the file")
@@ -1488,11 +1488,11 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
 
     // Colour carries the severity and matches the banner severity: blue question (a choice to make) / yellow
     // exclamation (a recoverable fault) / red cross (we could not read it).
-    public FluentIcons.Common.Icon OverlayIconFor(SettingDetectionOutcome outcome) => outcome switch
+    public Winhance.UI.Glyphs.Icon OverlayIconFor(SettingDetectionOutcome outcome) => outcome switch
     {
-        SettingDetectionOutcome.Malformed => FluentIcons.Common.Icon.ErrorCircle,
-        SettingDetectionOutcome.Undetermined => FluentIcons.Common.Icon.DismissCircle,
-        _ => FluentIcons.Common.Icon.QuestionCircle,
+        SettingDetectionOutcome.Malformed => Winhance.UI.Glyphs.Icon.ErrorCircle,
+        SettingDetectionOutcome.Undetermined => Winhance.UI.Glyphs.Icon.DismissCircle,
+        _ => Winhance.UI.Glyphs.Icon.QuestionCircle,
     };
 
     // Each matches its icon ("?" / "!" / "x") so label and knob never disagree; localizable so a language can
@@ -1609,7 +1609,7 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
             ? Microsoft.UI.Xaml.Visibility.Visible
             : OverlayVisibilityFor(OutcomeForMode(mode));
 
-    public FluentIcons.Common.Icon OverlayIconForMode(SettingInputMode mode) =>
+    public Winhance.UI.Glyphs.Icon OverlayIconForMode(SettingInputMode mode) =>
         OverlayIconFor(OutcomeForMode(mode));
 
     // False for a detect-only state: the icons are a severity scale and this is not a fault.
@@ -3060,16 +3060,12 @@ public partial class SettingItemViewModel : BaseViewModel, ISettingWriteProgress
     {
         StatusBannerMessage = state.Message;
         StatusBannerSeverity = state.Severity;
-        // Fully qualified: this VM's own string `Icon` property shadows the FluentIcons.Common.Icon enum.
+        // Fully qualified: this VM's own string `Icon` property shadows the Winhance.UI.Glyphs.Icon enum.
         // A detection-outcome banner gets that outcome's colour icon - the SAME icon the toggle overlay knob
         // and the selection adornment show, from the one map, so the three can never disagree. Every other
         // banner passes null, which InfoBar reads as "use the severity's native icon".
         StatusBannerIconSource = state.DetectionOutcome is { } bannerOutcome
-            ? new FluentIcons.WinUI.FluentIconSource
-            {
-                Icon = OverlayIconFor(bannerOutcome),
-                IconVariant = FluentIcons.Common.IconVariant.Color,
-            }
+            ? Winhance.UI.Glyphs.Controls.FluentIcon.Source(OverlayIconFor(bannerOutcome), Winhance.UI.Glyphs.IconVariant.Color)
             : null;
     }
 

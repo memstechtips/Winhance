@@ -159,10 +159,10 @@ public class WimUtilViewModelTests : IDisposable
         _sut.Steps.Should().Equal(_sut.Step1State, _sut.Step2State, _sut.Step3State, _sut.Step4State);
         _sut.Steps.Should().NotContainNulls();
         _sut.Steps.Select(step => (step.StepNumber, step.Icon, step.IsExpanded, step.IsAvailable)).Should().Equal(
-            (1, FluentIcons.Common.Icon.Target, true, true),
-            (2, FluentIcons.Common.Icon.WrenchScrewdriver, false, false),
-            (3, FluentIcons.Common.Icon.Options, false, false),
-            (4, FluentIcons.Common.Icon.Rocket, false, false));
+            (1, Winhance.UI.Glyphs.Icon.Target, true, true),
+            (2, Winhance.UI.Glyphs.Icon.WrenchScrewdriver, false, false),
+            (3, Winhance.UI.Glyphs.Icon.Options, false, false),
+            (4, Winhance.UI.Glyphs.Icon.Rocket, false, false));
     }
 
     [Fact]
@@ -291,7 +291,7 @@ public class WimUtilViewModelTests : IDisposable
         _sut.Step5.Destination = WimOutputDestination.Usb;
 
         _sut.Step4State.Title.Should().Be("WIMUtil_ButtonWriteUsb");
-        _sut.Step4State.Icon.Should().Be(FluentIcons.Common.Icon.UsbStick);
+        _sut.Step4State.Icon.Should().Be(Winhance.UI.Glyphs.Icon.UsbStick);
         _sut.Step4State.StatusText.Should().Be("WIMUtil_Label_NoUsbSelected");
 
         _sut.Step5.SelectedUsbTarget = new RemovableDrive(2, "SanDisk Ultra", 61_530_439_680L, "USB", IsSystemDisk: false, HasRemovableMedia: true);
@@ -305,7 +305,7 @@ public class WimUtilViewModelTests : IDisposable
         _sut.Step5.Destination = WimOutputDestination.Iso;
 
         _sut.Step4State.Title.Should().Be("WIMUtil_Step4_Title");
-        _sut.Step4State.Icon.Should().Be(FluentIcons.Common.Icon.Rocket);
+        _sut.Step4State.Icon.Should().Be(Winhance.UI.Glyphs.Icon.Rocket);
         _sut.Step4State.StatusText.Should().Be("WIMUtil_Status_IsoCreated");
     }
 

@@ -5,7 +5,7 @@ namespace Winhance.UI.Features.Common.Helpers;
 
 public sealed record FeatureOutcomeRow(
     SettingDetectionOutcome Outcome,
-    FluentIcons.Common.Icon Icon,
+    Winhance.UI.Glyphs.Icon Icon,
     string Label,
     IReadOnlyList<string> Names,
     int Remaining);

@@ -6,7 +6,7 @@
     xmlns:local="using:Winhance.UI.Features.Settings"
     xmlns:viewModels="using:Winhance.UI.Features.Settings.ViewModels"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     xmlns:commonControls="using:Winhance.UI.Features.Common.Controls"
     xmlns:helpers="using:Winhance.UI.Features.Common.Helpers"
     xmlns:interfaces="using:Winhance.Core.Features.Common.Interfaces"

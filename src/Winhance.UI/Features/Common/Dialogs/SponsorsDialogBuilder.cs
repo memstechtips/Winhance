@@ -202,10 +202,10 @@ internal class SponsorsDialogBuilder
             CornerRadius = new CornerRadius(26),
             Style = Named("CodeBuilt.HeartWash"),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new FluentIcons.WinUI.FluentIcon
+            Child = new Winhance.UI.Glyphs.Controls.FluentIcon
             {
-                Icon = FluentIcons.Common.Icon.Heart,
-                IconVariant = FluentIcons.Common.IconVariant.Filled,
+                Icon = Winhance.UI.Glyphs.Icon.Heart,
+                IconVariant = Winhance.UI.Glyphs.IconVariant.Filled,
                 FontSize = 26,
                 Style = Named("CodeBuilt.HeartIcon"),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -241,9 +241,9 @@ internal class SponsorsDialogBuilder
     }
 
     // Both walls open with the same header shape so the business/individual split reads at a glance.
-    private Grid BuildSectionHeader(FluentIcons.Common.Icon icon, string titleKey, string subtitleKey, FrameworkElement? trailing)
+    private Grid BuildSectionHeader(Winhance.UI.Glyphs.Icon icon, string titleKey, string subtitleKey, FrameworkElement? trailing)
     {
-        var glyph = new FluentIcons.WinUI.FluentIcon
+        var glyph = new Winhance.UI.Glyphs.Controls.FluentIcon
         {
             Icon = icon,
             FontSize = 18,
@@ -296,7 +296,7 @@ internal class SponsorsDialogBuilder
             FontSize = 12,
             Padding = new Thickness(6, 2, 6, 2)
         };
-        section.Children.Add(BuildSectionHeader(FluentIcons.Common.Icon.Building, "Support_Sponsors", "Support_SponsorsSub", becomeSponsor));
+        section.Children.Add(BuildSectionHeader(Winhance.UI.Glyphs.Icon.Building, "Support_Sponsors", "Support_SponsorsSub", becomeSponsor));
 
         var wrap = new UniformWrapPanel
         {
@@ -403,10 +403,10 @@ internal class SponsorsDialogBuilder
             Spacing = 4,
             HorizontalAlignment = HorizontalAlignment.Center
         };
-        row.Children.Add(new FluentIcons.WinUI.FluentIcon
+        row.Children.Add(new Winhance.UI.Glyphs.Controls.FluentIcon
         {
-            Icon = SponsorRow.IsEmerald(sponsor) ? FluentIcons.Common.Icon.Diamond : FluentIcons.Common.Icon.Star,
-            IconVariant = FluentIcons.Common.IconVariant.Filled,
+            Icon = SponsorRow.IsEmerald(sponsor) ? Winhance.UI.Glyphs.Icon.Diamond : Winhance.UI.Glyphs.Icon.Star,
+            IconVariant = Winhance.UI.Glyphs.IconVariant.Filled,
             FontSize = 11,
             Style = Named(SponsorLogo.TierStyle(sponsor, "Icon")),
             VerticalAlignment = VerticalAlignment.Center
@@ -449,7 +449,7 @@ internal class SponsorsDialogBuilder
         var supporters = data?.Supporters ?? new List<SupporterEntry>();
         var content = new StackPanel { Spacing = 10 };
 
-        content.Children.Add(BuildSectionHeader(FluentIcons.Common.Icon.People, "Support_Supporters", "Support_SupportersSub", null));
+        content.Children.Add(BuildSectionHeader(Winhance.UI.Glyphs.Icon.People, "Support_Supporters", "Support_SupportersSub", null));
 
         if (supporters.Count > 0)
         {
@@ -508,9 +508,9 @@ internal class SponsorsDialogBuilder
         return BuildChip(BuildMonthlyIcon(), supporter.Name, null, months);
     }
 
-    private static FluentIcons.WinUI.FluentIcon BuildMonthlyIcon() => new()
+    private static Winhance.UI.Glyphs.Controls.FluentIcon BuildMonthlyIcon() => new()
     {
-        Icon = FluentIcons.Common.Icon.ArrowSync,
+        Icon = Winhance.UI.Glyphs.Icon.ArrowSync,
         FontSize = MonthlyIconSize,
         Style = Named("CodeBuilt.AccentIcon"),
         VerticalAlignment = VerticalAlignment.Center,

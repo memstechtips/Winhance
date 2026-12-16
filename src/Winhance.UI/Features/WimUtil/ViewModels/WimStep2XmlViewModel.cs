@@ -102,7 +102,7 @@ public partial class WimStep2XmlViewModel : ObservableObject, IMediaChoice, IDis
 
     public string ApplyTitleKey => "WIMUtil_Build_AddAnswerFile";
 
-    public FluentIcons.Common.Icon ApplyIcon => FluentIcons.Common.Icon.DocumentAdd;
+    public Winhance.UI.Glyphs.Icon ApplyIcon => Winhance.UI.Glyphs.Icon.DocumentAdd;
 
     public ServicingPhase? ServicedIn => null;
 

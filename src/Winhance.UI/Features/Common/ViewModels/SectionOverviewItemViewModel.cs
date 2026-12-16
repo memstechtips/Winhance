@@ -128,7 +128,7 @@ public sealed partial class SectionOverviewItemViewModel : ObservableObject, IDi
 
     public bool IsIncluded => IncludeState is not false;
 
-    public FluentIcons.Common.Icon IncludeIcon => IsIncluded ? FluentIcons.Common.Icon.Link : FluentIcons.Common.Icon.LinkOff;
+    public Winhance.UI.Glyphs.Icon IncludeIcon => IsIncluded ? Winhance.UI.Glyphs.Icon.Link : Winhance.UI.Glyphs.Icon.LinkOff;
 
     // A 20px checkbox, 8px, a 16px glyph, then 12px to the header icon.
     private const double IncludeBoxGutter = 56;

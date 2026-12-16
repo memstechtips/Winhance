@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
-using FluentIcons.WinUI;
+using Winhance.UI.Glyphs.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
@@ -196,7 +196,7 @@ public sealed partial class FeatureOutcomeBanner : UserControl
         panel.Children.Add(new FluentIcon
         {
             Icon = row.Icon,
-            IconVariant = FluentIcons.Common.IconVariant.Color,
+            IconVariant = Winhance.UI.Glyphs.IconVariant.Color,
             FontSize = OutcomeIconFontSize,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = OutcomeIconMargin,

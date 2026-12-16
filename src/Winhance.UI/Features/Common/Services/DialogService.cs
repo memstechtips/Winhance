@@ -301,9 +301,9 @@ public class DialogService : IDialogService
             }
 
             if (confirmationRequest.InstabilityLegend is { Length: > 0 } instabilityLegend)
-                contentPanel.Children.Add(BuildLegend(instabilityLegend, FluentIcons.Common.Icon.ErrorCircle, InfoBarSeverity.Warning));
+                contentPanel.Children.Add(BuildLegend(instabilityLegend, Winhance.UI.Glyphs.Icon.ErrorCircle, InfoBarSeverity.Warning));
             if (confirmationRequest.NoReinstallLegend is { Length: > 0 } noReinstallLegend)
-                contentPanel.Children.Add(BuildLegend(noReinstallLegend, FluentIcons.Common.Icon.Flag, InfoBarSeverity.Informational));
+                contentPanel.Children.Add(BuildLegend(noReinstallLegend, Winhance.UI.Glyphs.Icon.Flag, InfoBarSeverity.Informational));
 
             CheckBox? checkBox = null;
             if (!string.IsNullOrEmpty(confirmationRequest.CheckboxText))
@@ -361,33 +361,33 @@ public class DialogService : IDialogService
         var paragraph = new Paragraph();
         paragraph.Inlines.Add(new Run { Text = item.Name });
         if (item.HasInstabilityWarning)
-            paragraph.Inlines.Add(BuildRowIcon(FluentIcons.Common.Icon.ErrorCircle));
+            paragraph.Inlines.Add(BuildRowIcon(Winhance.UI.Glyphs.Icon.ErrorCircle));
         if (item.CannotBeReinstalled)
-            paragraph.Inlines.Add(BuildRowIcon(FluentIcons.Common.Icon.Flag));
+            paragraph.Inlines.Add(BuildRowIcon(Winhance.UI.Glyphs.Icon.Flag));
 
         var row = new RichTextBlock { TextWrapping = TextWrapping.Wrap };
         row.Blocks.Add(paragraph);
         return row;
     }
 
-    private static InlineUIContainer BuildRowIcon(FluentIcons.Common.Icon icon) => new()
+    private static InlineUIContainer BuildRowIcon(Winhance.UI.Glyphs.Icon icon) => new()
     {
         Child = new Viewbox
         {
             Width = 16,
             Height = 16,
             Margin = new Thickness(6, 0, 0, -3),
-            Child = new FluentIcons.WinUI.FluentIcon { Icon = icon, IconVariant = FluentIcons.Common.IconVariant.Color }
+            Child = new Winhance.UI.Glyphs.Controls.FluentIcon { Icon = icon, IconVariant = Winhance.UI.Glyphs.IconVariant.Color }
         }
     };
 
-    private static InfoBar BuildLegend(string text, FluentIcons.Common.Icon icon, InfoBarSeverity severity) => new()
+    private static InfoBar BuildLegend(string text, Winhance.UI.Glyphs.Icon icon, InfoBarSeverity severity) => new()
     {
         IsOpen = true,
         IsClosable = false,
         Severity = severity,
         Message = text,
-        IconSource = new FluentIcons.WinUI.FluentIconSource { Icon = icon, IconVariant = FluentIcons.Common.IconVariant.Color }
+        IconSource = Winhance.UI.Glyphs.Controls.FluentIcon.Source(icon, Winhance.UI.Glyphs.IconVariant.Color)
     };
 
     public async Task<bool> ShowSummaryAsync(SummaryRequest request) => (await AskSummaryAsync(request)).Confirmed;

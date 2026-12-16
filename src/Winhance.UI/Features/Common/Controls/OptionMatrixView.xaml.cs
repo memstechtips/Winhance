@@ -1,6 +1,6 @@
 ﻿using System.Windows.Input;
-using FluentIcons.Common;
-using FluentIcons.WinUI;
+using Winhance.UI.Glyphs;
+using Winhance.UI.Glyphs.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
