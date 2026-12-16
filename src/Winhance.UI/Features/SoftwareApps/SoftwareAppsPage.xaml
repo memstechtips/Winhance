@@ -107,12 +107,12 @@
             <ToggleButton x:Name="InstallActionToggle"
                           x:Load="{x:Bind ViewModel.IsInReviewMode, Mode=OneWay}"
                           IsChecked="{x:Bind ViewModel.CurrentInstallAction, Mode=TwoWay}"
-                          AutomationProperties.Name="{x:Bind ViewModel.InstallButtonText}"
-                          ToolTipService.ToolTip="{x:Bind ViewModel.InstallButtonText}"
+                          AutomationProperties.Name="{x:Bind ViewModel.PrimaryActionText, Mode=OneWay}"
+                          ToolTipService.ToolTip="{x:Bind ViewModel.PrimaryActionText, Mode=OneWay}"
                           Padding="10,6,12,6">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}">
                     <fluentIcons:FluentIcon Icon="ArrowDownload" IconVariant="Regular" FontSize="{StaticResource ActionBarIconFontSize}"/>
-                    <TextBlock x:Name="InstallToggleLabel" Text="{x:Bind ViewModel.InstallButtonText}"/>
+                    <TextBlock x:Name="InstallToggleLabel" Text="{x:Bind ViewModel.PrimaryActionText, Mode=OneWay}"/>
                 </StackPanel>
             </ToggleButton>
             <!-- Review mode: Remove action toggle -->

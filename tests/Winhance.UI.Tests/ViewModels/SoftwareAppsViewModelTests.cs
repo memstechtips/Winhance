@@ -1338,9 +1338,11 @@ public class SoftwareAppsViewModelTests
 
         Row(sut, "7-Zip").IsInstalled = true;
         sut.CanRemoveItems.Should().BeTrue();
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
 
         Row(sut, "7-Zip").IsInstalled = false;
         sut.CanRemoveItems.Should().BeFalse();
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected");
     }
 
     private async Task<SoftwareAppsViewModel> CreateSutWithCatalogApp(string name, params InstalledApp[] apps)
@@ -1361,14 +1363,17 @@ public class SoftwareAppsViewModelTests
         sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
 
         Row(sut, "VLC").IsSelected = true;
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
         changed.Should().Contain(nameof(sut.PrimaryActionText));
+        changed.Should().Contain(nameof(sut.RemoveButtonText));
 
         Row(sut, "Git").IsSelected = true;
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallOrUpdateSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallOrUpdateSelected (2)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (2)");
 
         Row(sut, "VLC").IsSelected = false;
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_UpdateSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_UpdateSelected (1)");
         sut.CanInstallItems.Should().BeTrue();
     }
 
@@ -1377,15 +1382,69 @@ public class SoftwareAppsViewModelTests
     {
         var sut = await CreateSutWithApps(WithUpdate("Git"));
         Row(sut, "Git").IsSelected = true;
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_UpdateSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_UpdateSelected (1)");
         var changed = new List<string?>();
         sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
         GivenScan(UpToDate("Git"));
         await sut.ExternalAppsViewModel.RefreshInstalledAppsAsync();
 
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
         changed.Should().Contain(nameof(sut.PrimaryActionText));
+    }
+
+    [Fact]
+    public async Task ActionLabels_FilterAndTabChanges_CountAllCheckedRowsOnTheActiveTab()
+    {
+        var sut = await CreateSutWithApps(WithUpdate("Git"), UpToDate("VLC"));
+        sut.ExternalAppsViewModel.ChangeSelection(() =>
+        {
+            Row(sut, "Git").IsSelected = true;
+            Row(sut, "VLC").IsSelected = true;
+        });
+        sut.SearchText = "Git";
+
+        sut.PrimaryActionText.Should().EndWith(" (2)");
+        sut.RemoveButtonText.Should().EndWith(" (2)");
+        sut.SelectWindowsAppsTab();
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected");
+        var app = WindowsAppRow(sut);
+        sut.WindowsAppsViewModel.ChangeSelection(() => app.IsSelected = true);
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
+
+        sut.SelectExternalAppsTab();
+        sut.ExternalAppsViewModel.ClearSelections();
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected");
+    }
+
+    [Fact]
+    public async Task ActionLabels_ReviewOfAnAvailableUpdate_CountsInstallAndRemoveChoices()
+    {
+        _applicationModeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.ConfigReview);
+        var sut = await CreateSutWithApps(WithUpdate("Git"));
+        sut.IsInReviewMode = true;
+        Row(sut, "Git").IsSelected = true;
+
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
+    }
+
+    [Fact]
+    public async Task ActionLabels_UnattendedBuilder_CountsOnlyTheAnswerFileAction()
+    {
+        GivenBuilder(BuilderTarget.Autounattend);
+        var sut = await CreateSutWithCatalogApp("7-Zip");
+        Row(sut, "7-Zip").IsSelected = true;
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected");
+
+        sut.SelectWindowsAppsTab();
+        var app = WindowsAppRow(sut);
+        sut.WindowsAppsViewModel.ChangeSelection(() => app.IsSelected = true);
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
     }
 
     [Fact]

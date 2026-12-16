@@ -20,7 +20,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     [
         nameof(PageTitle), nameof(PageDescription), nameof(SearchPlaceholder), nameof(WindowsAppsTabText), nameof(ExternalAppsTabText),
         nameof(PackageSearchPlaceholder), nameof(BuilderWindowsAppsBannerText), nameof(BuilderExternalAppsBannerText),
-        nameof(InstallButtonText), nameof(PrimaryActionText), nameof(RemoveButtonText), nameof(RefreshButtonText),
+        nameof(PrimaryActionText), nameof(RemoveButtonText), nameof(RefreshButtonText),
         nameof(InstallOptionsButtonText), nameof(ViewModeTableTooltip), nameof(ViewModeCardTooltip), nameof(ViewModeCompactTooltip),
         nameof(ViewMenuText), nameof(SortInstalledFirstText), nameof(SortNameAscText), nameof(SortNameDescText),
         nameof(SortTableHintText), nameof(FilterAllText), nameof(FilterInstalledText), nameof(FilterUpdatesText),
@@ -89,12 +89,12 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     public AppListViewModelBase ActiveTab => IsWindowsAppsTabSelected ? WindowsAppsViewModel : ExternalAppsViewModel;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RemoveButtonText), nameof(IsLoading), nameof(CurrentInstallAction), nameof(CurrentRemoveAction),
+    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(CurrentInstallAction), nameof(CurrentRemoveAction),
         nameof(IsInstallAccent), nameof(IsRemoveAccent))]
     public partial bool IsWindowsAppsTabSelected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RemoveButtonText), nameof(IsLoading), nameof(CurrentInstallAction), nameof(CurrentRemoveAction),
+    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(CurrentInstallAction), nameof(CurrentRemoveAction),
         nameof(IsInstallAccent), nameof(IsRemoveAccent))]
     public partial bool IsExternalAppsTabSelected { get; set; }
 
@@ -245,25 +245,22 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     public string WindowsAppsTabText => _localizationService.GetString("SoftwareApps_Tab_WindowsApps");
     public string ExternalAppsTabText => _localizationService.GetString("SoftwareApps_Tab_ExternalApps");
     public string PackageSearchPlaceholder => _localizationService.GetString("ExternalApps_PackageSearch_Placeholder");
-    public string InstallButtonText => _localizationService.GetString("SoftwareApps_Button_InstallSelected");
 
-    // On both app tabs the Install button also updates, so its label names what it will do with the ticked rows.
-    // Builder and a config review only choose apps to install, whatever this PC has an update for.
-    public string PrimaryActionText
+    private static readonly string[] ActionLabels = [nameof(PrimaryActionText), nameof(RemoveButtonText)];
+    private (int InstallOrUpdate, int Updates, int Remove) _actionCounts;
+
+    public string PrimaryActionText => ActionText(
+        _actionCounts.Updates == 0 ? "SoftwareApps_Button_InstallSelected"
+            : _actionCounts.Updates == _actionCounts.InstallOrUpdate ? "SoftwareApps_Button_UpdateSelected"
+            : "SoftwareApps_Button_InstallOrUpdateSelected",
+        _actionCounts.InstallOrUpdate);
+
+    public string RemoveButtonText => ActionText("SoftwareApps_Button_UninstallSelected", _actionCounts.Remove);
+
+    private string ActionText(string key, int count)
     {
-        get
-        {
-            if (!_applicationModeService.Capabilities().AppliesToSystem || !(IsExternalAppsTabSelected || IsWindowsAppsTabSelected))
-                return InstallButtonText;
-
-            var items = ActiveTab.Items;
-            var selected = items.Where(a => a.IsSelected).ToList();
-            var updates = selected.Count(a => a.HasUpdate);
-            var key = updates == 0 ? "SoftwareApps_Button_InstallSelected"
-                : updates == selected.Count ? "SoftwareApps_Button_UpdateSelected"
-                : "SoftwareApps_Button_InstallOrUpdateSelected";
-            return _localizationService.GetString(key);
-        }
+        var label = _localizationService.GetString(key);
+        return count == 0 ? label : $"{label} ({count})";
     }
 
     public string RefreshButtonText => _localizationService.GetString("Button_Refresh");
@@ -315,7 +312,6 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     private string ReviewTabBannerText(bool install, bool remove) => _localizationService.GetString(
         install ? "Review_Mode_Action_Install" : remove ? "Review_Mode_Action_Remove" : "Review_Mode_Select_Action");
 
-    public string RemoveButtonText => _localizationService.GetString("SoftwareApps_Button_UninstallSelected");
 
     public bool IsLoading => ActiveTab.IsLoading;
 
@@ -512,37 +508,37 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     {
         bool isAnyTaskRunning = WindowsAppsViewModel.IsTaskRunning || ExternalAppsViewModel.IsTaskRunning;
 
-        // Install/remove touch this PC, so they are gated on the capability rather than on a list of
-        // modes — a fourth mode that also must not write is then covered without editing this line.
-        // Read from the mode service, which is the source the local IsInReviewMode flag is derived
-        // from, so the gate cannot lag behind a transition that has already happened.
-        if (!_applicationModeService.Capabilities().AppliesToSystem)
+        // The commands operate on every tick, including those hidden by a filter or search.
+        // A mixed external uninstall also confirms every tick, but needs at least one installed app.
+        var live = _applicationModeService.Capabilities().AppliesToSystem;
+        int selected = 0, updates = 0;
+        if (IsWindowsAppsTabSelected || IsExternalAppsTabSelected)
         {
-            // A button bound to a command that cannot execute draws disabled, so the accent one must stay executable.
-            CanInstallItems = IsInstallAccent;
-            CanRemoveItems = IsRemoveAccent;
-        }
-        else if (IsWindowsAppsTabSelected)
-        {
-            // Removing an app that is not installed still registers it for continuous removal, so it never comes back.
-            var hasSelected = WindowsAppsViewModel.HasSelectedItems;
-            CanInstallItems = hasSelected && !isAnyTaskRunning;
-            CanRemoveItems = hasSelected && !isAnyTaskRunning;
-        }
-        else if (IsExternalAppsTabSelected)
-        {
-            CanInstallItems = ExternalAppsViewModel.HasSelectedItems && !isAnyTaskRunning;
-            CanRemoveItems = ExternalAppsViewModel.HasSelectedInstalledItems && !isAnyTaskRunning;
-        }
-        else
-        {
-            CanInstallItems = false;
-            CanRemoveItems = false;
+            foreach (var app in ActiveTab.Items)
+            {
+                if (!app.IsSelected) continue;
+                selected++;
+                if (live && app.HasUpdate) updates++;
+            }
         }
 
-        CanExportSelected = ActiveTab.HasSelectedItems;
+        // Windows also registers missing apps for continuous removal. Review lets the user choose
+        // either action. An unattended file only removes Windows apps and installs external apps.
+        bool canRemove = live ? IsWindowsAppsTabSelected || ExternalAppsViewModel.HasSelectedInstalledItems
+                              : IsInReviewMode || IsRemoveAccent;
+        var counts = (live || IsInReviewMode || IsInstallAccent ? selected : 0, updates, canRemove ? selected : 0);
+        if (_actionCounts != counts)
+        {
+            _actionCounts = counts;
+            foreach (var name in ActionLabels)
+                OnPropertyChanged(name);
+        }
 
-        OnPropertyChanged(nameof(PrimaryActionText));
+        // Accent buttons in Builder are indicators. They must draw enabled, but the commands never run there.
+        CanInstallItems = live ? selected > 0 && !isAnyTaskRunning : IsInstallAccent;
+        CanRemoveItems = live ? _actionCounts.Remove > 0 && !isAnyTaskRunning : IsRemoveAccent;
+        CanExportSelected = selected > 0;
+
         InstallSelectedItemsCommand.NotifyCanExecuteChanged();
         RemoveSelectedItemsCommand.NotifyCanExecuteChanged();
     }

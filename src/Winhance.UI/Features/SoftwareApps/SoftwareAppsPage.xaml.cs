@@ -87,9 +87,10 @@ public sealed partial class SoftwareAppsPage : Page
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SoftwareAppsViewModel.IsInReviewMode))
+        if (e.PropertyName is nameof(SoftwareAppsViewModel.IsInReviewMode) or nameof(SoftwareAppsViewModel.PrimaryActionText))
         {
-            // The action bar builds its buttons or toggles for the new mode, so the labels are measured again after.
+            // A collapsed label cannot resize the bar when its count shrinks. Measure both actions again
+            // after their bindings and any newly created review toggles have caught up.
             _dispatcherService.Enqueue(FitActionBar);
         }
         else if ((e.PropertyName == nameof(SoftwareAppsViewModel.IsWindowsAppsTabSelected) && ViewModel.IsWindowsAppsTabSelected)
