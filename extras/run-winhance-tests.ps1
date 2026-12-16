@@ -197,6 +197,11 @@ function Invoke-UITestProject {
     $uiProjectPath = "$solutionDir\tests\Winhance.UI.Tests\Winhance.UI.Tests.csproj"
     $msbuildPath = Find-MSBuild
     if (-not $msbuildPath) { return "nomsbuild" }
+    # On ARM64, build and run the tests natively, with VS's native Bin\arm64\MSBuild.exe: Bin\MSBuild.exe runs as x64
+    # and cannot load the ARM64 .NET SDK.
+    $platform = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'x64' }
+    $buildTool = "$(Split-Path $msbuildPath)\arm64\MSBuild.exe"
+    if ($platform -ne 'ARM64' -or -not (Test-Path $buildTool)) { $buildTool = $msbuildPath }
 
     Write-Host ""
     Write-Host ("=" * 60) -ForegroundColor DarkGray
@@ -206,7 +211,7 @@ function Invoke-UITestProject {
     Add-Log "msbuild: $msbuildPath"
     Add-Log "project: $uiProjectPath"
 
-    $buildOutput = & $msbuildPath $uiProjectPath /p:Configuration=Debug /p:Platform=x64 /verbosity:minimal -restore 2>&1 | Out-String
+    $buildOutput = & $buildTool $uiProjectPath /p:Configuration=Debug /p:Platform=$platform /verbosity:minimal -restore 2>&1 | Out-String
     $buildCode = $LASTEXITCODE
     Add-Log $buildOutput
     if ($buildCode -ne 0) {
@@ -239,14 +244,14 @@ function Invoke-UITestProject {
     }
     $dllRoots += "$solutionDir\tests\Winhance.UI.Tests\bin"
 
-    # Constrain to the x64\Debug output we just built. Without this, a Release build left behind by
+    # Constrain to the <platform>\Debug output we just built. Without this, a Release build left behind by
     # Visual Studio can be NEWER than an up-to-date (so not rewritten) Debug dll and win the sort -
     # which would run tests from an assembly this gate did not just verify.
     $uiTestDll = $null
     foreach ($root in $dllRoots) {
         if (-not (Test-Path $root)) { continue }
         $hit = Get-ChildItem -Path $root -Recurse -Filter "Winhance.UI.Tests.dll" -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -like "*\x64\Debug\*" } |
+            Where-Object { $_.FullName -like "*\$platform\Debug\*" } |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($hit) { $uiTestDll = $hit.FullName; break }
     }
@@ -267,7 +272,7 @@ function Invoke-UITestProject {
 
     Write-Host "  Attempting to run UI tests..." -ForegroundColor Cyan
     # Same hang guard as the dotnet suites: a test that runs 5 minutes is killed and named.
-    $runOutput = & $vstestConsolePath $uiTestDll /Platform:x64 "/Blame:CollectHangDump;TestTimeout=5m;HangDumpType=None" 2>&1 | Out-String
+    $runOutput = & $vstestConsolePath $uiTestDll /Platform:$platform "/Blame:CollectHangDump;TestTimeout=5m;HangDumpType=None" 2>&1 | Out-String
     Add-Log $runOutput
     if ($runOutput -match 'Test Run Aborted\.') { [regex]::Matches($runOutput, '(?m)^.*(?:inactivity time|active test|were not completed|Blame).*$') |
         ForEach-Object { Write-Host "    $($_.Value.Trim())" -ForegroundColor Red } }
