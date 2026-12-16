@@ -10,26 +10,26 @@
     <UserControl.Resources>
         <DataTemplate x:Key="SelectAllContentTemplate" x:DataType="x:String">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}">
-                <fluentIcons:FluentIcon Icon="Apps" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}" VerticalAlignment="Center"/>
+                <fluentIcons:FluentIcon Icon="Apps" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}" VerticalAlignment="Center"/>
                 <TextBlock Text="{x:Bind Mode=OneTime}" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="SelectInstalledContentTemplate" x:DataType="x:String">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}">
-                <fluentIcons:FluentIcon Icon="CheckmarkCircle" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}"
+                <fluentIcons:FluentIcon Icon="CheckmarkCircle" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}"
                                         VerticalAlignment="Center"/>
                 <TextBlock Text="{x:Bind Mode=OneTime}" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="SelectUpdatesContentTemplate" x:DataType="x:String">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}">
-                <fluentIcons:FluentIcon Icon="Clock" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}" VerticalAlignment="Center"/>
+                <fluentIcons:FluentIcon Icon="Clock" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}" VerticalAlignment="Center"/>
                 <TextBlock Text="{x:Bind Mode=OneTime}" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="SelectNotInstalledContentTemplate" x:DataType="x:String">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}">
-                <fluentIcons:FluentIcon Icon="DismissCircle" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}"
+                <fluentIcons:FluentIcon Icon="DismissCircle" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}"
                                         VerticalAlignment="Center"/>
                 <TextBlock Text="{x:Bind Mode=OneTime}" VerticalAlignment="Center"/>
             </StackPanel>

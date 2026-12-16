@@ -19,11 +19,14 @@
     <x:Double x:Key="TechnicalDetailsChevronFontSize">9</x:Double>
     <x:Double x:Key="CardExpanderChevronFontSize">16</x:Double>
 
-    <!-- Status glyph: WimUtil step and action cards, an app's install state, the select-all filters and the
-         pending-restart bar. -->
+    <!-- Status glyph: WimUtil step and action cards and the pending-restart bar. -->
     <x:Double x:Key="StatusIconFontSize">20</x:Double>
+    <!-- Software & Apps uses the drawn dimensions of the original glyphs.
+         The subset font fills its em square, with no built-in control padding. -->
+    <x:Double x:Key="AppStatusIconFontSize">16</x:Double>
+    <x:Double x:Key="AppLinkIconFontSize">13</x:Double>
     <!-- Install-state chip on an app card. -->
-    <x:Double x:Key="StatusChipIconFontSize">18</x:Double>
+    <x:Double x:Key="StatusChipIconFontSize">14.4</x:Double>
     <!-- WimUtil step rail: the step's own glyph. -->
     <x:Double x:Key="StepRailIconFontSize">18</x:Double>
 
@@ -36,13 +39,13 @@
 
     <!-- App chrome. -->
     <x:Double x:Key="NavIconFontSize">20</x:Double>
-    <x:Double x:Key="TitleBarIconFontSize">20</x:Double>
+    <x:Double x:Key="TitleBarIconFontSize">16</x:Double>
     <!-- Title bar back and nav-toggle buttons. -->
     <x:Double x:Key="TitleBarNavIconFontSize">16</x:Double>
     <!-- The labelled Support pill; one step up from its neighbours on purpose. -->
-    <x:Double x:Key="SupportHeartFontSize">22</x:Double>
+    <x:Double x:Key="SupportHeartFontSize">18</x:Double>
 
     <!-- Toolbar buttons above a list (install, remove, refresh, view mode). -->
-    <x:Double x:Key="ActionBarIconFontSize">18</x:Double>
+    <x:Double x:Key="ActionBarIconFontSize">14.4</x:Double>
 
 </ResourceDictionary>

@@ -21,11 +21,8 @@
         <x:Double x:Key="CompactIconSize">20</x:Double>
         <x:Double x:Key="DataGridIconSize">20</x:Double>
 
-        <!-- A Color FluentIcon carries padding inside its draw box, so it renders smaller than its FontSize.
-             The fallback icon (Apps, PuzzlePiece or StarSettings) is sized slightly over its 20px cell
-             (22, about 1px each side, absorbed by the icon spacing) so it reads like a real 20px app image. -->
-        <x:Double x:Key="CompactAppsIconSize">22</x:Double>
-        <x:Double x:Key="DataGridAppsIconSize">22</x:Double>
+        <!-- Both 20 DIP cells centre the same fallback glyph. Bitmap sizes stay unchanged. -->
+        <x:Double x:Key="AppFallbackIconSize">18</x:Double>
 
         <!-- Card-view cell width. The card view's wrap grid renders every cell at this
              width and wraps when the next cell would overflow, so cards never
@@ -46,13 +43,12 @@
              CompactItemWidth in ApplyTextScaling. -->
         <x:Double x:Key="CompactNameMaxWidth">210</x:Double>
         <x:Double x:Key="CardViewIconSize">36</x:Double>
-        <!-- The card fallback icon, over its 36px cell for the same padding reason as CompactAppsIconSize. -->
-        <x:Double x:Key="CardViewAppsIconSize">38</x:Double>
+        <x:Double x:Key="CardViewAppsIconSize">30.4</x:Double>
         <CornerRadius x:Key="CardViewCornerRadius">8</CornerRadius>
         <Thickness x:Key="CardViewPadding">12,10</Thickness>
 
         <!-- The wrap grid forces every cell to CardCellHeight so cards are uniform across rows. CardContentHeight is
-             the room inside the card (cell minus Border padding 10+10 and thickness 1+1, or 2+2 when Checked): the
+             the room inside the card (cell minus Border padding 10+10 and thickness 1+1, plus the remaining vertical slack): the
              name row (its website button is taller than the name), a 2-line description and the chip row. -->
         <x:Double x:Key="CardContentHeight">100</x:Double>
         <x:Double x:Key="CardCellHeight">124</x:Double>
@@ -72,103 +68,91 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <Style x:Key="CardToggleButtonStyle" TargetType="ToggleButton">
+        <!-- A checked app has the same outline in every view. The layer never changes layout
+             or captures input. Grid row selection only tracks keyboard and range navigation. -->
+        <Style x:Key="AppSelectionOutline" TargetType="Border">
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="CornerRadius" Value="{StaticResource SelectionCornerRadius}"/>
+        </Style>
+        <DataTemplate x:Key="CheckedRowOverlay" x:DataType="vm:AppItemViewModel">
+            <Grid>
+                <Border x:Name="TableSelection" x:Load="{x:Bind IsSelected, Mode=OneWay}"
+                        Style="{StaticResource AppSelectionOutline}"/>
+            </Grid>
+        </DataTemplate>
+
+        <Style x:Key="AppToggleStyle" TargetType="ToggleButton">
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="{StaticResource SelectionCornerRadius}"/>
             <Setter Property="UseSystemFocusVisuals" Value="True"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="CardBorder"
-                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="{StaticResource CardViewCornerRadius}"
-                                Padding="{StaticResource CardViewPadding}">
+                        <Grid>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal"/>
                                     <VisualState x:Name="PointerOver">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="Background">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="BorderBrush">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="AppHover.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                                        </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Pressed">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="Background">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="AppHover.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
+                                        </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Disabled">
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0"/>
-                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="AppSurface.Opacity" Value="0.5"/>
+                                        </VisualState.Setters>
                                     </VisualState>
-                                    <VisualState x:Name="Checked">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="BorderBrush">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="BorderThickness">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="2"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
-                                    </VisualState>
+                                    <VisualState x:Name="Checked"/>
                                     <VisualState x:Name="CheckedPointerOver">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="Background">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="BorderBrush">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="BorderThickness">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="2"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="AppHover.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                                        </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="CheckedPressed">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="Background">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="BorderBrush">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="BorderThickness">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="2"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="AppHover.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
+                                        </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="CheckedDisabled">
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0"/>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="CardBorder" Storyboard.TargetProperty="BorderBrush">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="AppSurface.Opacity" Value="0.5"/>
+                                        </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <ContentPresenter Content="{TemplateBinding Content}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                        </Border>
+                            <Border x:Name="AppSurface" Background="{TemplateBinding Background}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            </Border>
+                            <Border x:Name="AppHover" IsHitTestVisible="False" CornerRadius="{TemplateBinding CornerRadius}"/>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+        <Style x:Key="CardToggleButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource AppToggleStyle}">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{StaticResource CardViewCornerRadius}"/>
+            <Setter Property="Padding" Value="{StaticResource CardViewPadding}"/>
         </Style>
 
         <!-- First column header: left-rounded corners with select-all checkbox -->
@@ -304,9 +288,7 @@
         <!-- Removes the header-to-row separator line -->
         <SolidColorBrush x:Key="GridLinesBrush" Color="Transparent"/>
 
-        <!-- DataGridRow style with accent selection border.
-             Uses standard WinUI 3 brushes instead of DataGrid-internal theme resources
-             (DataGridRow*BackgroundColor etc. are not in scope at page level). -->
+        <!-- Keep row navigation separate from each app’s checkbox. -->
         <Style x:Key="SelectionRowStyle" TargetType="controls:DataGridRow">
             <Setter Property="IsTabStop" Value="False"/>
             <Setter Property="Template">
@@ -317,61 +299,22 @@
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal"/>
                                     <VisualState x:Name="NormalAlternatingRow"/>
+                                    <VisualState x:Name="NormalSelected"/>
+                                    <VisualState x:Name="UnfocusedSelected"/>
                                     <VisualState x:Name="PointerOver">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BackgroundRectangle"
-                                                                           Storyboard.TargetProperty="Fill">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
-                                    </VisualState>
-                                    <VisualState x:Name="NormalSelected">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BackgroundRectangle"
-                                                                           Storyboard.TargetProperty="Fill">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SelectionBorder"
-                                                                           Storyboard.TargetProperty="BorderBrush">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="BackgroundRectangle.Fill" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                                        </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="PointerOverSelected">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BackgroundRectangle"
-                                                                           Storyboard.TargetProperty="Fill">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SelectionBorder"
-                                                                           Storyboard.TargetProperty="BorderBrush">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="BackgroundRectangle.Fill" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                                        </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="PointerOverUnfocusedSelected">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BackgroundRectangle"
-                                                                           Storyboard.TargetProperty="Fill">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SelectionBorder"
-                                                                           Storyboard.TargetProperty="BorderBrush">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
-                                    </VisualState>
-                                    <VisualState x:Name="UnfocusedSelected">
-                                        <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BackgroundRectangle"
-                                                                           Storyboard.TargetProperty="Fill">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SelectionBorder"
-                                                                           Storyboard.TargetProperty="BorderBrush">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
-                                        </Storyboard>
+                                        <VisualState.Setters>
+                                            <Setter Target="BackgroundRectangle.Fill" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                                        </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
@@ -389,14 +332,6 @@
                             <Rectangle x:Name="BackgroundRectangle" Grid.ColumnSpan="2"
                                        Fill="Transparent"/>
 
-                            <!-- Accent selection border overlay -->
-                            <Border x:Name="SelectionBorder"
-                                    Grid.ColumnSpan="2"
-                                    BorderThickness="2"
-                                    CornerRadius="{StaticResource SelectionCornerRadius}"
-                                    Margin="0,0,4,0"
-                                    BorderBrush="Transparent"/>
-
                             <primitives:DataGridCellsPresenter x:Name="CellsPresenter" Grid.Column="1"
                                                                 primitives:DataGridFrozenGrid.IsFrozen="True"
                                                                 MinHeight="32"
@@ -404,6 +339,9 @@
                             <primitives:DataGridDetailsPresenter x:Name="DetailsPresenter" Grid.Row="1" Grid.Column="1"
                                                                   Background="Transparent"
                                                                   AutomationProperties.AccessibilityView="Raw"/>
+                            <ContentPresenter Grid.ColumnSpan="2" Margin="0,0,4,0" IsHitTestVisible="False"
+                                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                              Content="{TemplateBinding DataContext}" ContentTemplate="{StaticResource CheckedRowOverlay}"/>
                         </primitives:DataGridFrozenGrid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -514,7 +452,7 @@
                                                  NavigateUri="{x:Bind WebsiteUri}" ToolTipService.ToolTip="{x:Bind WebsiteUrl}"
                                                  AutomationProperties.Name="{x:Bind OpenWebsiteLabel, Mode=OneWay}"
                                                  Style="{StaticResource WebsiteLinkStyle}">
-                                    <fluentIcons:FluentIcon Icon="Open" IconVariant="Regular" FontSize="{StaticResource CardIconFontSize}"/>
+                                    <fluentIcons:FluentIcon Icon="Open" IconVariant="Regular" FontSize="{StaticResource AppLinkIconFontSize}"/>
                                 </HyperlinkButton>
                             </Grid>
 
@@ -582,6 +520,8 @@
                         </Grid>
                     </Grid>
                 </ToggleButton>
+                <Border x:Name="CardSelection" x:Load="{x:Bind IsSelected, Mode=OneWay}"
+                        Style="{StaticResource AppSelectionOutline}" CornerRadius="{StaticResource CardViewCornerRadius}"/>
             </Grid>
         </DataTemplate>
 
@@ -620,21 +560,21 @@
                            Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <fluentIcons:FluentIcon x:Name="CellFallbackIcon" x:Load="{x:Bind NeedsFallbackIcon, Mode=OneWay}"
                                             Icon="{x:Bind FallbackIcon}" IconVariant="Color"
-                                            FontSize="{StaticResource DataGridAppsIconSize}"/>
+                                            FontSize="{StaticResource AppFallbackIconSize}"/>
                 </Grid>
                 <TextBlock Grid.Column="1" Text="{x:Bind Name}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
                            ToolTipService.ToolTip="{x:Bind DescriptionTooltip, Mode=OneWay}"
                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
                 <fluentIcons:FluentIcon x:Name="CellWarning" x:Load="{x:Bind HasInstabilityWarning, Mode=OneWay}"
-                                        Icon="ErrorCircle" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}" Grid.Column="2"
+                                        Icon="ErrorCircle" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}" Grid.Column="2"
                                         VerticalAlignment="Center"
                                         ToolTipService.ToolTip="{x:Bind InstabilityWarningTooltip, Mode=OneWay}"/>
                 <HyperlinkButton x:Name="CellWebsiteLink" x:Load="{x:Bind HasWebsite}" Grid.Column="2"
                                  NavigateUri="{x:Bind WebsiteUri}" ToolTipService.ToolTip="{x:Bind WebsiteUrl}"
                                  AutomationProperties.Name="{x:Bind OpenWebsiteLabel, Mode=OneWay}"
                                  Style="{StaticResource WebsiteLinkStyle}">
-                    <fluentIcons:FluentIcon Icon="Open" IconVariant="Regular" FontSize="{StaticResource CardIconFontSize}"/>
+                    <fluentIcons:FluentIcon Icon="Open" IconVariant="Regular" FontSize="{StaticResource AppLinkIconFontSize}"/>
                 </HyperlinkButton>
             </Grid>
         </DataTemplate>
@@ -714,7 +654,7 @@
         </Style>
         <DataTemplate x:Key="AppSectionHeaderTemplate" x:DataType="vm:AppCategory">
             <StackPanel Orientation="Horizontal" Spacing="10" Padding="16,10">
-                <fluentIcons:FluentIcon Icon="{x:Bind SectionIcon, Mode=OneTime}" IconVariant="Regular" FontSize="{StaticResource CardIconFontSize}"/>
+                <fluentIcons:FluentIcon Icon="{x:Bind SectionIcon, Mode=OneTime}" IconVariant="Regular" FontSize="{StaticResource AppLinkIconFontSize}"/>
                 <TextBlock Text="{x:Bind Header.Text, Mode=OneWay}" FontWeight="SemiBold" FontSize="{StaticResource BodyTextBlockFontSize}" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
@@ -736,57 +676,59 @@
                                      both, so they share the trailing column. -->
                                 <DataTemplate x:DataType="vm:AppItemViewModel">
                                     <Grid Background="Transparent" Tag="{x:Bind}" ToolTipService.ToolTip="{x:Bind NoPackageTooltip, Mode=OneWay}">
-                                        <Border x:Name="CompactSelection" x:Load="{x:Bind IsSelected, Mode=OneWay}"
-                                                IsHitTestVisible="False" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
-                                                BorderThickness="2" CornerRadius="{StaticResource SelectionCornerRadius}">
-                                            <Border Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.12"
-                                                    CornerRadius="{StaticResource SelectionCornerRadius}"/>
-                                        </Border>
-                                        <CheckBox IsChecked="{x:Bind IsSelected, Mode=TwoWay}" MinWidth="0" Margin="6,0" Padding="4,3" FontSize="16"
-                                                  HorizontalAlignment="Stretch"
-                                                  IsEnabled="{x:Bind IsSelectable, Mode=OneWay}"
-                                                  AutomationProperties.Name="{x:Bind Name}">
-                                            <!-- Left-aligned Grid with a star name column: the row sits at its natural width, so the warning
-                                                 sits right after the name, but the name gets only what the icons and warning leave, so a long
-                                                 name ellipsizes instead of pushing the warning out of the cell. A horizontal StackPanel or an
-                                                 Auto name column measures the name at infinite width and never trims. -->
-                                            <Grid HorizontalAlignment="Left">
+                                        <ToggleButton Style="{StaticResource AppToggleStyle}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                                                      IsEnabled="{x:Bind IsSelectable, Mode=OneWay}" AutomationProperties.Name="{x:Bind Name}">
+                                            <Grid Margin="6,0" ColumnSpacing="6">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" Margin="0,1,0,0">
-                                                    <fluentIcons:FluentIcon Icon="{x:Bind StatusIcon, Mode=OneWay}" IconVariant="{x:Bind StatusIconVariant, Mode=OneWay}"
-                                                                            FontSize="{StaticResource StatusIconFontSize}" VerticalAlignment="Center"
-                                                                            ToolTipService.ToolTip="{x:Bind StatusTooltip, Mode=OneWay}"/>
-                                                    <Grid Width="{StaticResource CompactIconSize}" Height="{StaticResource CompactIconSize}" Margin="0,2,0,0"
-                                                          ToolTipService.ToolTip="{x:Bind DescriptionTooltip, Mode=OneWay}" VerticalAlignment="Center">
-                                                        <Image x:Name="RowIcon" x:Load="{x:Bind HasIcon, Mode=OneWay}"
-                                                               Source="{x:Bind IconSource, Mode=OneWay}"
-                                                               Width="{StaticResource CompactIconSize}" Height="{StaticResource CompactIconSize}"
-                                                               Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                        <fluentIcons:FluentIcon x:Name="RowFallbackIcon" x:Load="{x:Bind NeedsFallbackIcon, Mode=OneWay}"
-                                                                                Icon="{x:Bind FallbackIcon}" IconVariant="Color"
-                                                                                FontSize="{StaticResource CompactAppsIconSize}"
-                                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                    </Grid>
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="1" Text="{x:Bind Name}" VerticalAlignment="Center"
-                                                           TextTrimming="CharacterEllipsis" FontSize="{StaticResource ItemTitleFontSize}" Margin="{StaticResource InlineLeadingMargin}"
-                                                           MaxWidth="{StaticResource CompactNameMaxWidth}" ToolTipService.ToolTip="{x:Bind DescriptionTooltip, Mode=OneWay}"/>
-                                                <fluentIcons:FluentIcon x:Name="RowWarning" x:Load="{x:Bind HasInstabilityWarning, Mode=OneWay}"
-                                                                        Icon="ErrorCircle" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}" Grid.Column="2"
-                                                                        VerticalAlignment="Center" Margin="{StaticResource InlineLeadingMargin}"
-                                                                        ToolTipService.ToolTip="{x:Bind InstabilityWarningTooltip, Mode=OneWay}"/>
-                                                <HyperlinkButton x:Name="RowWebsiteLink" x:Load="{x:Bind HasWebsite}" Grid.Column="2" Margin="{StaticResource InlineLeadingMargin}"
-                                                                 NavigateUri="{x:Bind WebsiteUri}" ToolTipService.ToolTip="{x:Bind WebsiteUrl}"
-                                                                 AutomationProperties.Name="{x:Bind OpenWebsiteLabel, Mode=OneWay}"
-                                                                 Style="{StaticResource WebsiteLinkStyle}">
-                                                    <fluentIcons:FluentIcon Icon="Open" IconVariant="Regular" FontSize="{StaticResource CardIconFontSize}"/>
-                                                </HyperlinkButton>
+                                                <CheckBox IsChecked="{x:Bind IsSelected, Mode=OneWay}" MinWidth="0" Padding="0"
+                                                          IsHitTestVisible="False" IsTabStop="False" VerticalAlignment="Center"/>
+                                                <!-- Left-aligned Grid with a star name column: the row sits at its natural width, so the warning
+                                                     sits right after the name, but the name gets only what the icons and warning leave, so a long
+                                                     name ellipsizes instead of pushing the warning out of the cell. A horizontal StackPanel or an
+                                                     Auto name column measures the name at infinite width and never trims. -->
+                                                <Grid Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource CompactIconLabelSpacing}" Margin="0,0,0,2">
+                                                        <fluentIcons:FluentIcon Icon="{x:Bind StatusIcon, Mode=OneWay}" IconVariant="{x:Bind StatusIconVariant, Mode=OneWay}"
+                                                                                FontSize="{StaticResource AppStatusIconFontSize}" VerticalAlignment="Center"
+                                                                                ToolTipService.ToolTip="{x:Bind StatusTooltip, Mode=OneWay}"/>
+                                                        <Grid Width="{StaticResource CompactIconSize}" Height="{StaticResource CompactIconSize}"
+                                                              ToolTipService.ToolTip="{x:Bind DescriptionTooltip, Mode=OneWay}" VerticalAlignment="Center">
+                                                            <Image x:Name="RowIcon" x:Load="{x:Bind HasIcon, Mode=OneWay}"
+                                                                   Source="{x:Bind IconSource, Mode=OneWay}"
+                                                                   Width="{StaticResource CompactIconSize}" Height="{StaticResource CompactIconSize}"
+                                                                   Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            <fluentIcons:FluentIcon x:Name="RowFallbackIcon" x:Load="{x:Bind NeedsFallbackIcon, Mode=OneWay}"
+                                                                                    Icon="{x:Bind FallbackIcon}" IconVariant="Color"
+                                                                                    FontSize="{StaticResource AppFallbackIconSize}"
+                                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="1" Text="{x:Bind Name}" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" FontSize="{StaticResource ItemTitleFontSize}" Margin="{StaticResource InlineLeadingMargin}"
+                                                               MaxWidth="{StaticResource CompactNameMaxWidth}" ToolTipService.ToolTip="{x:Bind DescriptionTooltip, Mode=OneWay}"/>
+                                                    <fluentIcons:FluentIcon x:Name="RowWarning" x:Load="{x:Bind HasInstabilityWarning, Mode=OneWay}"
+                                                                            Icon="ErrorCircle" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}" Grid.Column="2"
+                                                                            VerticalAlignment="Center" Margin="{StaticResource InlineLeadingMargin}"
+                                                                            ToolTipService.ToolTip="{x:Bind InstabilityWarningTooltip, Mode=OneWay}"/>
+                                                    <HyperlinkButton x:Name="RowWebsiteLink" x:Load="{x:Bind HasWebsite}" Grid.Column="2" Margin="{StaticResource InlineLeadingMargin}"
+                                                                     NavigateUri="{x:Bind WebsiteUri}" ToolTipService.ToolTip="{x:Bind WebsiteUrl}"
+                                                                     AutomationProperties.Name="{x:Bind OpenWebsiteLabel, Mode=OneWay}"
+                                                                     Style="{StaticResource WebsiteLinkStyle}">
+                                                        <fluentIcons:FluentIcon Icon="Open" IconVariant="Regular" FontSize="{StaticResource AppLinkIconFontSize}"/>
+                                                    </HyperlinkButton>
+                                                </Grid>
                                             </Grid>
-                                        </CheckBox>
+                                        </ToggleButton>
+                                        <Border x:Name="CompactSelection" x:Load="{x:Bind IsSelected, Mode=OneWay}"
+                                                Style="{StaticResource AppSelectionOutline}"/>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsRepeater.ItemTemplate>
@@ -970,7 +912,7 @@
                                 <DataTemplate x:DataType="vm:AppItemViewModel">
                                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}" VerticalAlignment="Center">
                                         <fluentIcons:FluentIcon Icon="{x:Bind StatusIcon, Mode=OneWay}" IconVariant="{x:Bind StatusIconVariant, Mode=OneWay}"
-                                                                FontSize="{StaticResource StatusIconFontSize}" VerticalAlignment="Center"
+                                                                FontSize="{StaticResource AppStatusIconFontSize}" VerticalAlignment="Center"
                                                                 ToolTipService.ToolTip="{x:Bind StatusTooltip, Mode=OneWay}"/>
                                         <TextBlock Text="{x:Bind StatusColumnText, Mode=OneWay}" VerticalAlignment="Center"/>
                                     </StackPanel>
