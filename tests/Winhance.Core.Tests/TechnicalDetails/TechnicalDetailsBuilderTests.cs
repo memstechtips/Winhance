@@ -949,18 +949,28 @@ public class TechnicalDetailsBuilderTests
         filteredAds.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)
             .Should().Contain("privacy-content-delivery-allowed");
 
+        var compressTo = SettingCatalog.Find("context-menu-compress-to")!;
+        var filteredCompressTo = MatrixOf(TechnicalDetailsBuilder.Build(
+            compressTo,
+            Snap(),
+            FallbackLoc(),
+            Build,
+            id => id != "context-menu-classic"));
+
+        filteredCompressTo.OptionLinks.Should().BeEmpty();
+
         var repairMenu = SettingCatalog.Find("context-menu-repair-menu")!;
         var filteredRepair = MatrixOf(TechnicalDetailsBuilder.Build(
             repairMenu,
             Snap(),
             FallbackLoc(),
             Build,
-            id => id != "context-menu-classic"));
+            id => id != "context-menu-sfc"));
 
-        filteredRepair.OptionLinks.Should().ContainSingle("only the Disable row still has in-scope Controls chips");
+        filteredRepair.OptionLinks.Should().ContainSingle("only the Disable row has Controls chips");
         filteredRepair.OptionLinks[0].Chips.Select(c => c.LinkSettingId)
-            .Should().NotContain("context-menu-classic")
-            .And.Contain("context-menu-sfc");
+            .Should().NotContain("context-menu-sfc")
+            .And.Contain("context-menu-dism");
     }
 
     [Fact]

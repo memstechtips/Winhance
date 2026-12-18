@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Localization;
+using Winhance.Core.Features.Customize.Catalogs;
 using Xunit;
 
 namespace Winhance.Core.Tests.Catalog;
@@ -80,5 +81,51 @@ public class ContextMenuCascadeConformanceTests
 
         foreach (var entry in Entries(menuId))
             entry.Targets.OfType<RegTarget>().Single().Paths.Single().Should().StartWith(menuPath + @"\shell\", entry.Id);
+    }
+
+    [Fact]
+    public void OnlyCompressTo_DeclaresLinkToClassicMenu()
+    {
+        var classicDependents = ContextMenuCustomizationsCatalog.All
+            .Where(s => s.States.SelectMany(st => st.Links).Any(l => l.OtherId == "context-menu-classic"))
+            .Select(s => s.Id)
+            .ToList();
+
+        classicDependents.Should().Equal("context-menu-compress-to");
+    }
+
+    [Fact]
+    public void ResolveForward_NonCompressToContextMenuItems_DoNotRequireClassicMenu()
+    {
+        var itemIds = new[]
+        {
+            "context-menu-toggle-extensions",
+            "context-menu-ps1-edit-run",
+            "context-menu-repair-menu",
+            "context-menu-troubleshooting-menu",
+        }
+        .Concat(Entries("context-menu-repair-menu").Select(e => e.Id))
+        .Concat(Entries("context-menu-troubleshooting-menu").Select(e => e.Id));
+
+        foreach (var id in itemIds)
+        {
+            var setting = SettingCatalog.Find(id)!;
+            var actions = RelationshipResolver.ResolveForward(setting, On, _ => Off);
+
+            actions.Should().NotContain(a => a.SettingId == "context-menu-classic", id);
+        }
+    }
+
+    [Fact]
+    public void ResolveReverseCascade_DisablingClassicMenu_OnlyCascadesCompressTo()
+    {
+        var actions = RelationshipResolver.ResolveReverseCascade(
+            "context-menu-classic",
+            Off,
+            ContextMenuCustomizationsCatalog.All,
+            id => id == "context-menu-classic" ? Off : On,
+            default);
+
+        actions.Should().ContainSingle().Which.Should().Be(new ApplyAction("context-menu-compress-to", Off, IsReset: true));
     }
 }

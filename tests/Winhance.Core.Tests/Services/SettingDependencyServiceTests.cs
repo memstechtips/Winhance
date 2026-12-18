@@ -523,53 +523,41 @@ public class SettingDependencyServiceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetConflictAsync_WhenChildAlsoRequiresAnotherCard_OnlyWarnsForThatCard(bool classicEnabled)
+    public async Task GetConflictAsync_WhenChildAlsoRequiresAnotherCard_OnlyWarnsForThatCard(bool lockScreenEnabled)
     {
-        const string child = "context-menu-sfc";
-        const string parent = "context-menu-repair-menu";
-        const string other = "context-menu-classic";
+        const string child = "notifications-toast-above-lock";
+        const string parent = "windows-pushnotifications";
+        const string other = "privacy-lock-screen";
         _modeService.Setup(m => m.GetBuilderEdit(child)).Returns(new SettingChoice(child, new ChoiceValue.Toggle(true)));
         _modeService.Setup(m => m.GetBuilderEdit(parent)).Returns(new SettingChoice(parent, new ChoiceValue.Toggle(false)));
-        _modeService.Setup(m => m.GetBuilderEdit(other)).Returns(new SettingChoice(other, new ChoiceValue.Toggle(classicEnabled)));
+        _modeService.Setup(m => m.GetBuilderEdit(other)).Returns(new SettingChoice(other, new ChoiceValue.Toggle(lockScreenEnabled)));
 
         var sut = CreateSut();
 
         (await sut.GetConflictAsync(parent)).Should().BeNull();
         var conflict = await sut.GetConflictAsync(child);
-        if (classicEnabled)
+        if (lockScreenEnabled)
             conflict.Should().BeNull();
         else
             conflict.Should().Be(new SettingDependencyConflict(other, LocKey.Common.Enabled, IsDependentSide: true));
     }
 
     [Fact]
-    public async Task GetConflictAsync_WhenHardwareDependentIsOutsideScope_ReturnsNull()
+    public async Task GetConflictAsync_WhenDependentIsOutsideScope_ReturnsNull()
     {
-        const string batteryReportId = "context-menu-battery-report";
+        const string compressToId = "context-menu-compress-to";
         const string classicMenuId = "context-menu-classic";
 
         _modeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
         _catalogRegistry
-            .Setup(r => r.GetById(batteryReportId, CatalogScope.CurrentMachine))
+            .Setup(r => r.GetById(compressToId, CatalogScope.CurrentMachine))
             .Returns((Setting?)null);
-        _stateProvider
-            .Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
-            .ReturnsAsync((IReadOnlyList<Setting> settings) => settings.ToDictionary(
-                s => s.Id,
-                s => new SettingStateResult
-                {
-                    Success = true,
-                    Outcome = SettingDetectionOutcome.Resolved,
-                    IsEnabled = s.Id == batteryReportId,
-                }));
 
         var sut = CreateSut();
 
         (await sut.GetConflictAsync(classicMenuId, LocKey.Common.Disabled, CatalogScope.CurrentMachine))
             .Should().BeNull();
-        _stateProvider.Verify(
-            p => p.GetStatesAsync(It.Is<IReadOnlyList<Setting>>(batch => batch.All(s => s.Id != batteryReportId))),
-            Times.Once);
+        _stateProvider.Verify(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()), Times.Never);
     }
 
     [Fact]

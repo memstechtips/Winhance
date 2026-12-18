@@ -1462,10 +1462,34 @@ public class SettingApplicationServiceTests
     [Fact]
     public async Task ApplySettingAsync_MultiLinkDependentWithOutOfScopePrerequisite_SkipsOutOfScopeAndAppliesInScope()
     {
-        const string sfcId = "context-menu-sfc";
+        const string dependentId = "context-menu-sfc";
         const string repairMenuId = "context-menu-repair-menu";
         const string classicMenuId = "context-menu-classic";
-        SetupSettingInRegistry(sfcId);
+        var dependent = new Setting
+        {
+            Id = dependentId,
+            Display = new Display { Name = TestKeys.Of("Multi-Link Dependent"), Description = TestKeys.Of("Test") },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\WinhanceTest", "MultiLinkDependent")],
+            States =
+            [
+                new()
+                {
+                    Label = LocKey.Common.Enabled,
+                    Links =
+                    [
+                        new Link(classicMenuId, LinkKind.Requires, LocKey.Common.Enabled),
+                        new Link(repairMenuId, LinkKind.Requires, LocKey.Common.Enabled),
+                    ],
+                    Set = new Dictionary<string, StateValue> { ["MultiLinkDependent"] = StateValue.Of(1) },
+                },
+                new()
+                {
+                    Label = LocKey.Common.Disabled,
+                    Set = new Dictionary<string, StateValue> { ["MultiLinkDependent"] = StateValue.Of(0) },
+                },
+            ],
+        };
+        _mockSettingsRegistry.Setup(r => r.GetById(dependentId, It.IsAny<CatalogScope>())).Returns(dependent);
         SetupSettingInRegistry(repairMenuId);
 
         IReadOnlyCollection<Setting>? detectedScope = null;
@@ -1479,7 +1503,7 @@ public class SettingApplicationServiceTests
 
         var result = await _service.ApplySettingAsync(new ApplySettingRequest
         {
-            SettingId = sfcId,
+            SettingId = dependentId,
             Enable = true,
         });
 

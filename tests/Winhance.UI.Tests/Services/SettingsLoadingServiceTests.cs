@@ -451,17 +451,17 @@ public class SettingsLoadingServiceTests
     [Fact]
     public async Task RefreshScopeDerivedStateAsync_RefreshesDependencyWarningAndTechnicalDetailsOnSurvivors()
     {
-        const string repairMenuId = "context-menu-repair-menu";
+        const string compressToId = "context-menu-compress-to";
         const string classicMenuId = "context-menu-classic";
         var expandedScope = new CatalogScope(IncludeOtherOsVersions: true, IncludeOtherHardware: false);
 
         var mockDependency = new Mock<ISettingDependencyService>();
-        mockDependency.Setup(d => d.HasRequiresInvolvement(repairMenuId)).Returns(true);
+        mockDependency.Setup(d => d.HasRequiresInvolvement(compressToId)).Returns(true);
         mockDependency
-            .Setup(d => d.GetConflictAsync(repairMenuId, It.IsAny<LocKey?>(), expandedScope))
+            .Setup(d => d.GetConflictAsync(compressToId, It.IsAny<LocKey?>(), expandedScope))
             .ReturnsAsync(new SettingDependencyConflict(classicMenuId, LocKey.Common.Enabled, IsDependentSide: true));
         mockDependency
-            .Setup(d => d.GetConflictAsync(repairMenuId, It.IsAny<LocKey?>(), CatalogScope.CurrentMachine))
+            .Setup(d => d.GetConflictAsync(compressToId, It.IsAny<LocKey?>(), CatalogScope.CurrentMachine))
             .ReturnsAsync((SettingDependencyConflict?)null);
 
         _mockCatalogSettingsRegistry
@@ -472,8 +472,8 @@ public class SettingsLoadingServiceTests
             .Returns((Setting?)null);
 
         var vm = CreateMockSettingItemViewModel(
-            repairMenuId,
-            catalogSetting: SettingCatalog.Find(repairMenuId),
+            compressToId,
+            catalogSetting: SettingCatalog.Find(compressToId),
             isSelected: true,
             outcome: SettingDetectionOutcome.Resolved,
             dependencyService: mockDependency.Object,

@@ -253,7 +253,7 @@ public class SettingItemViewModelDependencyTests
     [Fact]
     public void RefreshTechnicalDetails_OmitsOutOfScopeLinksAndRestoresWhenScopeExpands()
     {
-        const string repairMenuId = "context-menu-repair-menu";
+        const string compressToId = "context-menu-compress-to";
         const string classicMenuId = "context-menu-classic";
 
         _dispatcher
@@ -265,7 +265,7 @@ public class SettingItemViewModelDependencyTests
             .Setup(r => r.GetById(classicMenuId, CatalogScope.CurrentMachine))
             .Returns((Setting?)null);
 
-        var vm = CreateCard(repairMenuId, isSelected: true, _scopeProvider.Object, _catalogRegistry.Object);
+        var vm = CreateCard(compressToId, isSelected: true, _scopeProvider.Object, _catalogRegistry.Object);
         vm.RefreshTechnicalDetails();
 
         vm.TechnicalDetailMatrix!.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)

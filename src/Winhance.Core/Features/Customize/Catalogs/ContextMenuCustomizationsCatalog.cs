@@ -269,7 +269,6 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["ExplorerCommandHandler"] = Of("{4ac6c205-2853-4bf5-b47c-919a42a48a16}") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -310,7 +309,6 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Edit or Run with") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -425,7 +423,6 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Repair and Maintenance") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -461,7 +458,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Repair Windows (DISM + SFC)") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -502,7 +499,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("SFC /SCANNOW") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -561,7 +558,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = OneOf("DISM", "Repair Windows Image") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -629,7 +626,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("CHKDSK") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -691,7 +688,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Create Restore Point") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -732,7 +729,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Disk Cleanup") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -786,7 +783,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Optimize Drives") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -829,7 +826,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Windows Memory Diagnostic") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -873,7 +870,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Rebuild Icon Cache") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -912,7 +909,6 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Troubleshooting") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -948,7 +944,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Restart Explorer") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -988,7 +984,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Restart Into") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -1054,7 +1050,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Network") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -1120,7 +1116,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("End Apps Not Responding") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -1160,7 +1156,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Reset Microsoft Store Cache") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -1200,7 +1196,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Reliability Monitor") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
@@ -1241,7 +1237,7 @@ public static class ContextMenuCustomizationsCatalog
                 new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Battery Report") },
                     Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
