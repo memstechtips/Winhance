@@ -1161,8 +1161,14 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
         {
             card.IsEnabled = false;
 
-            (answerFileChanged, var progress, var token, var replacements) =
-                await StartMediaWriteAsync(plan, statusKey);
+            _taskProgressService.StartTask(_localizationService.GetString(statusKey), true);
+            var progress = _taskProgressService.CreateDetailedProgress();
+            var token = _taskProgressService.CurrentTaskCancellationSource!.Token;
+            // Complete offline image work before writing to ISO or erasing USB media.
+            answerFileChanged = await RunImageBuildAsync(plan, progress, token);
+            await EnsureFinalGeneratedAnswerFileAsync(plan, answerFileChanged);
+            _mediaCard.IsProcessing = true;
+            var replacements = await PrepareBootFilesAsync(token);
 
             succeeded = await writeAsync(progress, token, replacements);
             _taskProgressService.CompleteTask();
@@ -1222,20 +1228,6 @@ public partial class WimStep5IsoViewModel : ObservableObject, IDisposable
         if (answerFileChanged && !plan.RequiresStrictAnswerFile)
             await RecheckServicedAnswerFileAsync();
         return succeeded;
-    }
-
-    private async Task<(bool AnswerFileChanged, IProgress<TaskProgressDetail> Progress, CancellationToken Token, BootFileReplacements Replacements)> StartMediaWriteAsync(
-        BuildPlan plan, string statusKey)
-    {
-        _taskProgressService.StartTask(_localizationService.GetString(statusKey), true);
-        var progress = _taskProgressService.CreateDetailedProgress();
-        var token = _taskProgressService.CurrentTaskCancellationSource!.Token;
-        // Complete offline image work before writing to ISO or erasing USB media.
-        var answerFileChanged = await RunImageBuildAsync(plan, progress, token);
-        await EnsureFinalGeneratedAnswerFileAsync(plan, answerFileChanged);
-        _mediaCard.IsProcessing = true;
-        var replacements = await PrepareBootFilesAsync(token);
-        return (answerFileChanged, progress, token, replacements);
     }
 
     private Task ShowInsufficientSpaceWarningAsync(InsufficientDiskSpaceException spaceEx)

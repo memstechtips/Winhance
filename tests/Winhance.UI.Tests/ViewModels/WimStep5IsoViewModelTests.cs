@@ -99,7 +99,7 @@ public class WimStep5IsoViewModelTests
     }
 
     [Fact]
-    public void Constructor_InitializesDefaults()
+    public void Constructor_NewIsoStep_InitializesDefaults()
     {
         _sut.OutputIsoPath.Should().BeEmpty();
         _sut.IsIsoCreated.Should().BeFalse();
@@ -1064,6 +1064,22 @@ public class WimStep5IsoViewModelTests
     }
 
     [Fact]
+    public async Task CreateMediaCommand_BootPreparationFailsAfterServicing_RechecksCustomAnswerFileWithoutWriting()
+    {
+        ArrangeIsoRun(new AnswerFileReport([]));
+        ArrangeImageMode();
+        _mockBootManagerService
+            .Setup(b => b.PrepareAsync(It.IsAny<string>(), It.IsAny<BootManager>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("Boot preparation failed"));
+
+        await _sut.CreateMediaCommand.ExecuteAsync(null);
+
+        _mockAnswerFileValidator.Verify(v => v.ValidateAsync("C:\\WorkDir\\autounattend.xml", It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _mockIsoService.Verify(i => i.CreateIsoAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<BootFileReplacements>(),
+            It.IsAny<IProgress<TaskProgressDetail>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task CreateMediaCommand_ImageModeNothingStaged_ChecksTheAnswerFileOnce()
     {
         ArrangeIsoRun(new AnswerFileReport([]));
@@ -1854,7 +1870,7 @@ public class WimStep5IsoViewModelTests
     [InlineData(1, 1, 2)]
     [InlineData(6, 6, 0)]
     [InlineData(1, 6, 1)]
-    public async Task CreateMediaCommand_RepeatingTheProCheckUsesTheSelectedImageEachTime(int first, int second, int warnings)
+    public async Task CreateMediaCommand_RepeatedProCheck_UsesTheSelectedImageEachTime(int first, int second, int warnings)
     {
         ArrangeDuringSetupEditions(KeepOption(LocKey.Setting.AutounattendMediaEditions.Option0), null, 4);
         ArrangeImageMode();
