@@ -173,6 +173,22 @@ public class AppSelectionSourceTests
         _themeService.Object) { Installed = app, IsSelected = true };
 
     [Fact]
+    public async Task CheckedExternalApps_MultipleRegistrations_SaveEachPackageOnlyOnce()
+    {
+        var machine = new InstalledApp("reg:machine:ff", "FFmpeg", InstalledAppKind.Program) { WinGetId = "Gyan.FFmpeg" };
+        var user = machine with { Key = "reg:user:ff", WinGetId = "gyan.ffmpeg" };
+        var other = machine with { Key = "reg:machine:other", WinGetId = "Gyan.FFmpeg.Shared" };
+        _externalApps.Setup(p => p.Items).Returns(new ObservableCollection<AppItemViewModel>
+        {
+            OtherInstalled(machine), OtherInstalled(user), OtherInstalled(other),
+        });
+
+        var result = await CreateSut().CheckedExternalAppsAsync();
+
+        result.Select(a => a.Id).Should().Equal("winget-Gyan.FFmpeg", "winget-Gyan.FFmpeg.Shared");
+    }
+
+    [Fact]
     public async Task CheckedExternalApps_SavesAnInstalledAppByItsPackageIdAndLeavesOutOneWithNone()
     {
         var catalog = CreateAppItemViewModel("catalog", "Catalog", isSelected: true, winGetPackageId: TwoWinGetIds);

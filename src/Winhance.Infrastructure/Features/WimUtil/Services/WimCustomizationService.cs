@@ -171,12 +171,7 @@ internal class WimCustomizationService : IWimCustomizationService
             }
             else
             {
-                var scratch = Path.Combine(workingDirectory, ".winhance-media-" + Guid.NewGuid().ToString("N"));
-                var stagedXml = Path.Combine(scratch, "autounattend.xml");
-                MediaPayloads.CheckNotRedirected(_fileSystemService, scratch);
-                _fileSystemService.CreateDirectory(scratch);
-                bool keepRecovery = false;
-                try
+                await MediaPayloads.PublishWithScratchAsync(_fileSystemService, destPath, workingDirectory, async (scratch, stagedXml) =>
                 {
                     // Keep the original XML encoding; importing must not rewrite the user's declaration.
                     _fileSystemService.CopyFile(xmlPath, stagedXml);
@@ -189,18 +184,7 @@ internal class WimCustomizationService : IWimCustomizationService
                         await _fileSystemService.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
                     }
                     await EnsureInstallStepsAsync(stagedXml, workingDirectory).ConfigureAwait(false);
-                    await MediaPayloads.PublishAsync(_fileSystemService, stagedXml, destPath, workingDirectory, scratch, CancellationToken.None).ConfigureAwait(false);
-                }
-                catch (MediaRollbackException)
-                {
-                    keepRecovery = true;
-                    throw;
-                }
-                finally
-                {
-                    if (!keepRecovery)
-                        _fileSystemService.DeleteDirectory(scratch, recursive: true);
-                }
+                }, CancellationToken.None).ConfigureAwait(false);
                 _logService.LogInformation($"Added autounattend.xml to image: {destPath}");
             }
 

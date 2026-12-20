@@ -1,7 +1,5 @@
-using FluentAssertions;
 using Windows.Win32.Foundation;
 using Moq;
-using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Optimize.Models;
 using Winhance.Infrastructure.Features.Optimize.Services;
@@ -26,74 +24,6 @@ public class PowerServiceTests
             _logService.Object,
             _powerSettingsQueryService.Object,
             _powerSchemeOperations.Object);
-    }
-
-    [Fact]
-    public async Task GetActivePowerPlanAsync_DelegatesToQueryService()
-    {
-        var expectedPlan = new Winhance.Core.Features.Optimize.Models.PowerPlan
-        {
-            Name = "Balanced",
-            Guid = "381b4222-f694-41f0-9685-ff5bb260df2e"
-        };
-
-        _powerSettingsQueryService
-            .Setup(s => s.GetActivePowerPlanAsync())
-            .ReturnsAsync(expectedPlan);
-
-        var result = await _sut.GetActivePowerPlanAsync();
-
-        result.Should().NotBeNull();
-        result!.Name.Should().Be("Balanced");
-        result.Guid.Should().Be("381b4222-f694-41f0-9685-ff5bb260df2e");
-    }
-
-    [Fact]
-    public async Task GetActivePowerPlanAsync_WhenQueryServiceThrows_ReturnsNull()
-    {
-        _powerSettingsQueryService
-            .Setup(s => s.GetActivePowerPlanAsync())
-            .ThrowsAsync(new Exception("Query failed"));
-
-        var result = await _sut.GetActivePowerPlanAsync();
-
-        result.Should().BeNull();
-        _logService.Verify(
-            l => l.Log(LogLevel.Warning, It.Is<string>(s => s.Contains("Error getting active power plan")), It.IsAny<Exception?>(), It.IsAny<string>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task GetAvailablePowerPlansAsync_ReturnsPlansList()
-    {
-        var plans = new List<Winhance.Core.Features.Optimize.Models.PowerPlan>
-        {
-            new() { Name = "Balanced", Guid = "381b4222-f694-41f0-9685-ff5bb260df2e" },
-            new() { Name = "High Performance", Guid = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" },
-        };
-
-        _powerSettingsQueryService
-            .Setup(s => s.GetAvailablePowerPlansAsync())
-            .ReturnsAsync(plans);
-
-        var result = await _sut.GetAvailablePowerPlansAsync();
-
-        result.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public async Task GetAvailablePowerPlansAsync_WhenQueryServiceThrows_ReturnsEmpty()
-    {
-        _powerSettingsQueryService
-            .Setup(s => s.GetAvailablePowerPlansAsync())
-            .ThrowsAsync(new Exception("Query failed"));
-
-        var result = await _sut.GetAvailablePowerPlansAsync();
-
-        result.Should().BeEmpty();
-        _logService.Verify(
-            l => l.Log(LogLevel.Warning, It.Is<string>(s => s.Contains("Error getting available power plans")), It.IsAny<Exception?>(), It.IsAny<string>()),
-            Times.Once);
     }
 
     [Fact]

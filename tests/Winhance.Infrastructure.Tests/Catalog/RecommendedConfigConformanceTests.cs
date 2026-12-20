@@ -53,6 +53,10 @@ public class RecommendedConfigConformanceTests
             var (hasRecommendation, mismatch) = CompareToRecommended(setting, item);
             if (hasRecommendation)
                 checkedWithRecommendation++;
+            // The cleanup actions have no state, and the power plan is selected by GUID.
+            else if (setting.Control != ControlKind.Action && setting.Id != "power-plan-selection"
+                && !RecommendedSettingsResolver.HasRecommendedValue(setting, Build))
+                violations.Add($"[stale] {canonicalId} has no catalog recommendation.");
             if (mismatch is not null)
                 violations.Add($"[value] {canonicalId} ({setting.Control}): {mismatch}");
         }
@@ -67,7 +71,15 @@ public class RecommendedConfigConformanceTests
             if (setting.IsAnswerFileOnly)
                 continue;
             if (!RecommendedSettingsResolver.HasRecommendedValue(setting, Build))
+            {
+                // New settings need an explicit decision. Never invent a value for a preference,
+                // or overwrite a machine's app source restrictions, preloading or history policy.
+                if (!setting.Display.IsSubjectivePreference && setting.Control != ControlKind.Action
+                    && setting.Id is not ("power-plan-selection" or "explorer-customization-prelaunch"
+                        or "security-app-install-source" or "start-jump-list-recent-items"))
+                    violations.Add($"[undecided] {setting.Id} needs a recommendation or an explicit omission.");
                 continue;
+            }
             if (presentCanonicalIds.Contains(setting.Id))
                 continue;
             violations.Add(

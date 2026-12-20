@@ -1,6 +1,6 @@
-using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Catalog;
+using Winhance.TestSupport;
 using Xunit;
 
 namespace Winhance.Core.Tests.Catalog;
@@ -32,22 +32,7 @@ public class CatalogDetectionModelConformanceTests
         Assert.True(missing.Count == 0,
             "precedence-corrected ids no longer in the catalog: " + string.Join(", ", missing));
     }
-    // A pair not in the dict reads as absent; KeyExists is false (none of the audited settings are key-existence toggles).
-    private sealed class Ctx : IDetectionContext
-    {
-        private readonly Dictionary<(string, string?), object?> _vals;
-        public Ctx(Dictionary<(string, string?), object?> vals, int build) => (_vals, CurrentBuild) = (vals, new(build));
-        public WinBuild CurrentBuild { get; }
-        public object? GetValue(string keyPath, string? valueName)
-            => _vals.TryGetValue((keyPath, valueName), out var v) ? v : null;
-        public bool KeyExists(string keyPath) => false;
-        public string[] GetSubKeyNames(string keyPath) => Array.Empty<string>();
-        public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => Array.Empty<DnsServer>();
-        public bool IsSystemRestoreEnabled() => false;
-        public bool? ScheduledTaskEnabled(string taskPath) => null;
-        public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) => null;
-        public string? ActivePowerPlanGuid() => null;
-    }
+
 
     private static readonly IReadOnlyDictionary<string, Setting> Catalog = SettingCatalog.All.ToDictionary(s => s.Id);
 
@@ -57,7 +42,7 @@ public class CatalogDetectionModelConformanceTests
     private static string? DetectOn(int build, string id, params (string Path, string? Value, object? Data)[] reads)
     {
         var dict = reads.ToDictionary(r => (r.Path, r.Value), r => r.Data);
-        return CatalogDiscovery.Detect(Catalog[id], new Ctx(dict, build)).Label;
+        return CatalogDiscovery.Detect(Catalog[id], new FakeDetectionContext { CurrentBuild = new(build), OnGetValue = (p, n) => dict.TryGetValue((p, n), out var v) ? v : null }).Label;
     }
 
     private const string AdPref = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo";
@@ -154,9 +139,9 @@ public class CatalogDetectionModelConformanceTests
         var build = new WinBuild(buildNumber);
         string targetKey = buildNumber < 22471 ? "Start" : "TextInputStart";
 
-        var defaultState = Assert.Single(setting.States.Where(s => s.HasRole(RoleKind.WindowsDefault, build)));
+        var defaultState = Assert.Single(setting.States, s => s.HasRole(RoleKind.WindowsDefault, build));
         Assert.Equal(defaultStart, defaultState.Set[targetKey].WritePayload);
-        var recommended = Assert.Single(setting.States.Where(s => s.HasRole(RoleKind.Recommended, build)));
+        var recommended = Assert.Single(setting.States, s => s.HasRole(RoleKind.Recommended, build));
         Assert.Equal(2, recommended.Set[targetKey].WritePayload);
     }
 

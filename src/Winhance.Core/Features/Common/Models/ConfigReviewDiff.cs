@@ -1,3 +1,5 @@
+using Winhance.Core.Features.Common.Localization;
+
 namespace Winhance.Core.Features.Common.Models;
 
 public sealed record ConfigReviewDiff
@@ -7,6 +9,8 @@ public sealed record ConfigReviewDiff
     public string SettingName { get; init; } = string.Empty;
 
     public string FeatureModuleId { get; init; } = string.Empty;
+
+    public LocKey? CurrentStateLabel { get; init; }
 
     public string CurrentValueDisplay { get; init; } = string.Empty;
 

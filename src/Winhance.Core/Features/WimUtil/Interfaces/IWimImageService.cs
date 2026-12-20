@@ -23,10 +23,20 @@ public interface IWimImageService
         IProgress<TaskProgressDetail>? progress = null,
         CancellationToken cancellationToken = default);
 
-    // Offline servicing mounts index 1, and DISM cannot mount an ESD.
-    Task<EditionRemovalResult> KeepEditionAsWimAsync(
+    // Offline servicing mounts index 1, and DISM cannot mount an ESD. Exporting to a separate staging WIM keeps
+    // every edition in the working folder intact until servicing commits.
+    Task<bool> ExportEditionToWimAsync(
         string workingDirectory,
         string editionName,
+        string destinationPath,
+        IProgress<TaskProgressDetail>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    // Replaces the working folder's image with index 1 of sourceWimPath after offline servicing commits.
+    Task<EditionRemovalResult> ReplaceFromWimAsync(
+        string workingDirectory,
+        string sourceWimPath,
+        ImageFormat targetFormat,
         IProgress<TaskProgressDetail>? progress = null,
         CancellationToken cancellationToken = default);
 

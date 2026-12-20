@@ -516,13 +516,10 @@ public sealed record TaskRow(
     string Title,
     string Detail,
     string PrimaryText,
-    ICommand? Primary,
+    ICommand Primary,
     string SecondaryText = "",
-    ICommand? Secondary = null,
-    double Opacity = 1.0)
+    ICommand? Secondary = null)
 {
-    public bool HasPrimary => Primary is not null;
-
     public bool HasSecondary => Secondary is not null;
 }
 

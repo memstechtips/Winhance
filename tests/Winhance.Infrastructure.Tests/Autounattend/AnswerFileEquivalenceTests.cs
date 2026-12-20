@@ -24,7 +24,7 @@ public class AnswerFileEquivalenceTests
     {
         var files = Directory.GetFiles(FixtureDir, "*.xml").Select(Path.GetFileNameWithoutExtension);
 
-        files.Should().BeEquivalentTo(AnswerFileScenarios.All.Select(scenario => scenario.Name));
+        files.Should().BeEquivalentTo(AnswerFileScenarios.All.Select(scenario => scenario.FixtureName).Distinct());
     }
 
     [Theory]
@@ -32,7 +32,7 @@ public class AnswerFileEquivalenceTests
     public void Serialize_EachScenario_RendersTheAnswerFileItsFixtureHolds(string name)
     {
         var scenario = AnswerFileScenarios.All.Single(candidate => candidate.Name == name);
-        var expected = Fixture(name);
+        var expected = Fixture(scenario.FixtureName);
         var actual = Rendered(scenario.Selections);
 
         actual.Should().Be(expected, $"'{name}' renders its captured answer file. "

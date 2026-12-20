@@ -11,42 +11,22 @@ using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
 using Winhance.UI.Features.Common.Interfaces;
-using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Common.ViewModels;
 using Winhance.UI.Features.Optimize.ViewModels;
-using Winhance.TestSupport;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 
 namespace Winhance.UI.Tests.ViewModels;
 
 public class SettingItemViewModelListTests
 {
-    private readonly Mock<ISettingApplicationService> _applyService = new();
-    private readonly Mock<ILogService> _logService = new();
-    private readonly Mock<IDispatcherService> _dispatcherService = new();
-    private readonly Mock<IDialogService> _dialogService = new();
-    private readonly Mock<ILocalizationService> _localizationService = new();
-    private readonly Mock<IApplicationModeService> _modeService = new();
+    private readonly SettingItemTestHarness _h = new SettingItemTestHarness().UseBuilderMode(recordGetEdits: false);
     private readonly Mock<ISettingsLoadingService> _settingsLoadingService = new();
-    private readonly Mock<IEventBus> _eventBus = new();
-    private readonly Mock<IFilePickerService> _filePicker = new();
-
-    private readonly Dictionary<string, SettingChoice> _authored = new();
-
-    public SettingItemViewModelListTests()
-    {
-        _localizationService.Setup(l => l.GetString(It.IsAny<string>())).Returns((string k) => k);
-        _localizationService.MirrorTryGetString();
-
-        _modeService.SetupGet(m => m.CurrentMode).Returns(WinhanceMode.Builder);
-        _modeService.SetupGet(m => m.CurrentBuilderTarget).Returns(BuilderTarget.Config);
-        _modeService.Setup(m => m.RecordBuilderEdit(It.IsAny<SettingChoice>()))
-            .Callback<SettingChoice>(e => _authored[e.SettingId] = e);
-        // A rebuilt card reads the record back through this; without it every rebuild assertion is vacuous.
-        _modeService.Setup(m => m.GetBuilderEdit(It.IsAny<string>()))
-            .Returns<string>(id => _authored.TryGetValue(id, out var e) ? e : null);
-        _modeService.Setup(m => m.IsIncluded(It.IsAny<string>())).Returns(true);
-    }
+    private Mock<IEventBus> _eventBus => _h.EventBus;
+    private Mock<IFilePickerService> _filePicker => _h.FilePicker;
+    private Mock<IApplicationModeService> _modeService => _h.ModeService;
+    private Mock<ILocalizationService> _localizationService => _h.LocalizationService;
+    private Dictionary<string, SettingChoice> _authored => _h.Authored;
 
     private static readonly Setting ListSetting =
         AutounattendCatalog.All.Single(s => s.Id == "autounattend-accounts");
@@ -72,28 +52,7 @@ public class SettingItemViewModelListTests
 
     private static readonly int Users = GroupIndexFor(LocKey.AutounattendAccounts.GroupUsers);
 
-    private SettingItemViewModel CreateCard(Setting setting, InputType inputType) =>
-        new(
-            new SettingItemViewModelConfig
-            {
-                Setting = setting,
-                SettingId = setting.Id,
-                Name = setting.Display.Name.Value,
-                Description = setting.Display.Description.Value,
-                InputType = inputType,
-            },
-            SettingWriteStrategies.Selector(
-                _applyService.Object, _dialogService.Object, _localizationService.Object,
-                _logService.Object, _modeService.Object),
-            _logService.Object,
-            _dispatcherService.Object,
-            _dialogService.Object,
-            _localizationService.Object,
-            null,
-            null,
-            null,
-            _modeService.Object,
-            _filePicker.Object);
+    private SettingItemViewModel CreateCard(Setting setting, InputType inputType) => _h.Create(setting, inputType, withFilePicker: true);
 
     private SettingItemViewModel CreateSut() => CreateCard(ListSetting, InputType.List);
 
@@ -101,8 +60,8 @@ public class SettingItemViewModelListTests
 
     // The gate lives on the feature view model, so a round trip that only drives the two cards would never close it.
     private TestableSettingsFeatureViewModel CreateFeature() =>
-        new(_settingsLoadingService.Object, _logService.Object, _localizationService.Object,
-            _dispatcherService.Object, _eventBus.Object, _modeService.Object);
+        new(_settingsLoadingService.Object, _h.LogService.Object, _localizationService.Object,
+            _h.DispatcherService.Object, _eventBus.Object, _modeService.Object);
 
     private void SetupLoad(params SettingItemViewModel[] cards) =>
         _settingsLoadingService

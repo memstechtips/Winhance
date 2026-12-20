@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:helpers="using:Winhance.UI.Features.Common.Helpers"
-    xmlns:fluentIcons="using:FluentIcons.WinUI">
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls">
 
     <!--
     Place this INSIDE a SettingsCard, not as a standalone item in SettingsExpander.ItemTemplate.

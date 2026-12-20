@@ -30,12 +30,12 @@ internal class ConfigMigrationService : IConfigMigrationService
 
         _migrations = new Dictionary<string, Action<ConfigurationItem>>
         {
-            ["taskbar-transparent"] = MigrateTaskbarTransparent,
-            ["explorer-customization-shortcut-suffix"] = MigrateToggleToSelection,
-            ["explorer-customization-shortcut-arrow"] = MigrateToggleToSelection,
-            ["gaming-background-apps"] = MigrateBackgroundApps,
+            ["taskbar-transparent"] = item => MigrateToggleToSelection(item, whenTrue: 1, whenFalse: 0),
+            ["explorer-customization-shortcut-suffix"] = item => MigrateToggleToSelection(item, whenTrue: 1, whenFalse: 0),
+            ["explorer-customization-shortcut-arrow"] = item => MigrateToggleToSelection(item, whenTrue: 1, whenFalse: 0),
+            ["gaming-background-apps"] = item => MigrateToggleToSelection(item, whenTrue: 0, whenFalse: 2),
             ["gaming-explorer-alt-tab-filter"] = MigrateAltTabFilter,
-            ["updates-notification-level"] = MigrateUpdateNotificationLevel,
+            ["updates-notification-level"] = item => MigrateToggleToSelection(item, whenTrue: 0, whenFalse: 0),
             ["region-short-date"] = MigrateShortDateToKey,
             ["gaming-dns-server"] = MigrateDnsDohOption,
             ["gaming-performance-autostart-delay"] = item => MigrateToggleToNumeric(item, onValue: 10000, offValue: 0),
@@ -51,21 +51,18 @@ internal class ConfigMigrationService : IConfigMigrationService
         RenameRetiredFeatures(config.Customize);
         RenameRetiredFeatures(config.Optimize);
 
-        if (config.Customize?.Features != null)
+        foreach (var group in new[] { config.Customize, config.Optimize })
         {
-            foreach (var kvp in config.Customize.Features)
-            {
+            if (group?.Features == null) continue;
+            foreach (var kvp in group.Features)
                 MigrateSection(kvp.Value, kvp.Key);
-            }
         }
 
-        if (config.Optimize?.Features != null)
-        {
-            foreach (var kvp in config.Optimize.Features)
-            {
-                MigrateSection(kvp.Value, kvp.Key);
-            }
-        }
+        // Review claims the first occurrence in Optimize then Customize order. Apply that same
+        // value even if an older file also lists a retired alias or the setting's previous feature.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (_, _, section, items) in config.SettingSections())
+            section.Items = items.Where(item => seen.Add(item.Id)).ToList();
 
         MigrateSection(config.WindowsApps, "WindowsApps");
 
@@ -205,87 +202,15 @@ internal class ConfigMigrationService : IConfigMigrationService
             $"Migrated config item '{item.Id}' from Selection index {index} to key '{item.SelectedKey}'");
     }
 
-    // Old: Toggle IsSelected true (applied) / false (default). New: Selection index 0 (default), 1 (applied).
-    private void MigrateToggleToSelection(ConfigurationItem item)
+    // Maps legacy Toggle states to Selection indices (e.g. Force Deny=2 when IsSelected=false on background apps,
+    // or always 0 on updates-notification-level where SetUpdateNotificationLevel=2 is obsolete).
+    private void MigrateToggleToSelection(ConfigurationItem item, int whenTrue, int whenFalse)
     {
         if (item.InputType != InputType.Toggle)
-            return; // Already migrated or not a toggle
+            return;
 
-        if (item.IsSelected == true)
-        {
-            item.SelectedIndex = 1;
-        }
-        else
-        {
-            item.SelectedIndex = 0;
-        }
-
-        item.InputType = InputType.Selection;
-        item.IsSelected = null;
-
-        _logService.Log(
-            LogLevel.Info,
-            $"Migrated config item '{item.Id}' from Toggle to Selection (SelectedIndex={item.SelectedIndex})");
-    }
-
-    // Both toggle positions map to index 0 ("Show all update notifications"), on purpose: IsSelected=false is
-    // what an untouched setting exported as, and IsSelected=true meant "I want update notifications", which IS
-    // index 0. Nobody had working suppression to preserve - the old state wrote SetUpdateNotificationLevel=2, which
-    // the ADMX gives no meaning; applying index 0 also clears that stale value.
-    private void MigrateUpdateNotificationLevel(ConfigurationItem item)
-    {
-        if (item.InputType != InputType.Toggle)
-            return; // Already migrated or not a toggle
-
-        item.SelectedIndex = 0;
-        item.InputType = InputType.Selection;
-        item.IsSelected = null;
-
-        _logService.Log(
-            LogLevel.Info,
-            $"Migrated config item '{item.Id}' from Toggle to Selection (SelectedIndex=0)");
-    }
-
-    // Old: Toggle IsSelected false (block background apps) / true (allow). New: index 0 User in Control, 1 Force
-    // Allow, 2 Force Deny. The old toggle's DisabledValue was 0 (User in Control) by mistake; IsSelected=false maps
-    // to Force Deny (2), which was the user's intent.
-    private void MigrateBackgroundApps(ConfigurationItem item)
-    {
-        if (item.InputType != InputType.Toggle)
-            return; // Already migrated or not a toggle
-
-        if (item.IsSelected == false)
-        {
-            item.SelectedIndex = 2;
-        }
-        else
-        {
-            item.SelectedIndex = 0;
-        }
-
-        item.InputType = InputType.Selection;
-        item.IsSelected = null;
-
-        _logService.Log(
-            LogLevel.Info,
-            $"Migrated config item '{item.Id}' from Toggle to Selection (SelectedIndex={item.SelectedIndex})");
-    }
-
-    // Old: Toggle IsSelected true (transparent) / false (default). New: index 0 Windows default, 1 Transparent, 2 Opaque.
-    private void MigrateTaskbarTransparent(ConfigurationItem item)
-    {
-        if (item.InputType != InputType.Toggle)
-            return; // Already migrated or not a toggle
-
-        if (item.IsSelected == true)
-        {
-            item.SelectedIndex = 1;
-        }
-        else
-        {
-            item.SelectedIndex = 0;
-        }
-
+        // A missing choice keeps the Windows default, even when false means Force Deny.
+        item.SelectedIndex = item.IsSelected switch { true => whenTrue, false => whenFalse, null => 0 };
         item.InputType = InputType.Selection;
         item.IsSelected = null;
 

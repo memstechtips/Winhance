@@ -88,90 +88,22 @@ public class WinGetProgressParserTests
         TranslateLine(key).Should().Be(expected);
     }
 
-    [Fact]
-    public void TranslateLine_ResourceKeyLookup_IsCaseInsensitive()
+    [Theory]
+    [InlineData("installerhashverified", "<Progress_WinGetLine_HashVerified>")]
+    [InlineData("INSTALLERHASHVERIFIED", "<Progress_WinGetLine_HashVerified>")]
+    [InlineData("(1/2) PackageRequiresDependencies", "[1/2] <Progress_WinGetLine_InstallingDependencies>")]
+    [InlineData("(1/3) InstallationDisclaimer1", null)]
+    [InlineData("(2/3) Some normal text", "[2/3] Some normal text")]
+    [InlineData("Downloading https://example.com/packages/installer-v1.2.3.exe", "<Progress_Downloading:installer-v1.2.3.exe>")]
+    [InlineData("Downloading https://example.com/", "<Progress_WinGetLine_Downloading>")]
+    [InlineData("ReportIdentityFound Google Chrome [Google.Chrome] ShowVersion 120.0.1", "<Progress_WinGetLine_Found:Google Chrome|120.0.1>")]
+    [InlineData("0x8a15000f : Something went wrong", "<Progress_WinGetLine_Error:Something went wrong>")]
+    [InlineData("Some random winget output text", "Some random winget output text")]
+    [InlineData("   Some random winget output text   ", "Some random winget output text")]
+    [InlineData("  - Microsoft.VCRedist.2015+.x64", "- Microsoft.VCRedist.2015+.x64")]
+    public void TranslateLine_InstallerOutput_FormatsOrPassesThroughText(string line, string? expected)
     {
-        TranslateLine("installerhashverified").Should().Be("<Progress_WinGetLine_HashVerified>");
-        TranslateLine("INSTALLERHASHVERIFIED").Should().Be("<Progress_WinGetLine_HashVerified>");
-    }
-
-    [Fact]
-    public void TranslateLine_StepPrefix_PreservedWithTranslation()
-    {
-        var result = TranslateLine("(1/2) PackageRequiresDependencies");
-        result.Should().Be("[1/2] <Progress_WinGetLine_InstallingDependencies>");
-    }
-
-    [Fact]
-    public void TranslateLine_StepPrefix_SuppressedResourceKey_ReturnsNull()
-    {
-        var result = TranslateLine("(1/3) InstallationDisclaimer1");
-        result.Should().BeNull();
-    }
-
-    [Fact]
-    public void TranslateLine_StepPrefix_PlainText_PreservedWithBrackets()
-    {
-        var result = TranslateLine("(2/3) Some normal text");
-        result.Should().Be("[2/3] Some normal text");
-    }
-
-    [Fact]
-    public void TranslateLine_DownloadUrl_ShowsFilenameOnly()
-    {
-        var line = "Downloading https://example.com/packages/installer-v1.2.3.exe";
-        var result = TranslateLine(line);
-        result.Should().Be("<Progress_Downloading:installer-v1.2.3.exe>");
-    }
-
-    [Fact]
-    public void TranslateLine_DownloadUrl_NoFilename_ReturnsFallback()
-    {
-        var line = "Downloading https://example.com/";
-        var result = TranslateLine(line);
-        result.Should().Be("<Progress_WinGetLine_Downloading>");
-    }
-
-    [Fact]
-    public void TranslateLine_ReportIdentityFound_TranslatedToFriendlyFormat()
-    {
-        var line = "ReportIdentityFound Google Chrome [Google.Chrome] ShowVersion 120.0.1";
-        var result = TranslateLine(line);
-        result.Should().Be("<Progress_WinGetLine_Found:Google Chrome|120.0.1>");
-    }
-
-    [Fact]
-    public void TranslateLine_HexErrorCode_Preserved()
-    {
-        var line = "0x8a15000f : Something went wrong";
-        var result = TranslateLine(line);
-        result.Should().Be("<Progress_WinGetLine_Error:Something went wrong>");
-    }
-
-    [Fact]
-    public void TranslateLine_NormalText_PassedThrough()
-    {
-        var line = "Some random winget output text";
-        var result = TranslateLine(line);
-        result.Should().Be("Some random winget output text");
-    }
-
-    [Fact]
-    public void TranslateLine_LeadingWhitespace_IsTrimmed()
-    {
-        var line = "   Some random winget output text   ";
-        var result = TranslateLine(line);
-        result.Should().Be("Some random winget output text");
-    }
-
-    [Fact]
-    public void TranslateLine_DependencyDetailLine_IsTrimmedAndPassedThrough()
-    {
-        // Lines starting with "  - " get trimmed before the StartsWith check,
-        // so they fall through to "return trimmed" (the trimmed value).
-        var line = "  - Microsoft.VCRedist.2015+.x64";
-        var result = TranslateLine(line);
-        result.Should().Be("- Microsoft.VCRedist.2015+.x64");
+        TranslateLine(line).Should().Be(expected);
     }
 
     [Theory]
@@ -184,231 +116,48 @@ public class WinGetProgressParserTests
         WinGetProgressParser.ParseLine(input).Should().BeNull();
     }
 
-    [Fact]
-    public void ParseLine_FoundPhrase_ReturnsFoundPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("Found Google Chrome [Google.Chrome]");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Found);
-        result.Percent.Should().BeNull();
-    }
-
-    [Fact]
-    public void ParseLine_PackageFound_ReturnsFoundPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("package found: Google Chrome");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Found);
-    }
-
-    [Fact]
-    public void ParseLine_ReportIdentityFoundKey_ReturnsFoundPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("ReportIdentityFound Chrome [Google.Chrome] ShowVersion 120.0");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Found);
-    }
-
-    [Fact]
-    public void ParseLine_DownloadWithPercentage_ReturnsDownloadingPhaseWithPercent()
-    {
-        var result = WinGetProgressParser.ParseLine("Downloading 52%");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Downloading);
-        result.Percent.Should().Be(52);
-    }
-
-    [Fact]
-    public void ParseLine_ProgressBar_ReturnsDownloadingPhaseWithPercent()
-    {
-        var result = WinGetProgressParser.ParseLine("██████████████████████████████  100%");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Downloading);
-        result.Percent.Should().Be(100);
-    }
-
-    [Fact]
-    public void ParseLine_PercentWithDecimal_ParsesCorrectly()
-    {
-        var result = WinGetProgressParser.ParseLine("Download progress: 52.3%");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Downloading);
-        result.Percent.Should().Be(52.3);
-    }
-
-    [Fact]
-    public void ParseLine_ByteProgress_CalculatesPercentage()
-    {
-        var result = WinGetProgressParser.ParseLine("1.2 MB / 2.4 MB");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Downloading);
-        result.Percent.Should().Be(50);
-    }
-
-    [Fact]
-    public void ParseLine_ByteProgressGB_CalculatesPercentage()
-    {
-        var result = WinGetProgressParser.ParseLine("0.5 GB / 1.0 GB");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Downloading);
-        result.Percent.Should().Be(50);
-    }
-
-    [Fact]
-    public void ParseLine_InstallingKeyword_ReturnsInstallingPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("Installing package...");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Installing);
-        result.Percent.Should().BeNull();
-    }
-
-    [Fact]
-    public void ParseLine_StartingPackageInstall_ReturnsInstallingPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("Starting package install...");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Installing);
-    }
-
-    [Fact]
-    public void ParseLine_InstallFlowStartingPackageInstallKey_ReturnsInstallingPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("InstallFlowStartingPackageInstall");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Installing);
-    }
-
-    [Fact]
-    public void ParseLine_InstallerHashVerifiedKey_ReturnsInstallingPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("InstallerHashVerified");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Installing);
-    }
-
-    [Fact]
-    public void ParseLine_ExtractingArchiveKey_ReturnsInstallingPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("ExtractingArchive");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Installing);
-    }
-
-    [Fact]
-    public void ParseLine_ExtractArchiveSucceededKey_ReturnsInstallingPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("ExtractArchiveSucceeded");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Installing);
-    }
-
-    [Fact]
-    public void ParseLine_InstallWithPercentage_ReturnsInstallingPhaseWithPercent()
-    {
-        var result = WinGetProgressParser.ParseLine("Installing 75%");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Installing);
-        result.Percent.Should().Be(75);
-    }
-
-    [Fact]
-    public void ParseLine_UninstallingKeyword_ReturnsUninstallingPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("Uninstalling package...");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Uninstalling);
-        result.Percent.Should().BeNull();
-    }
-
-    [Fact]
-    public void ParseLine_SuccessfullyInstalled_ReturnsCompletePhase()
-    {
-        var result = WinGetProgressParser.ParseLine("Successfully installed");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Complete);
-        result.Percent.Should().Be(100);
-    }
-
-    [Fact]
-    public void ParseLine_InstallationSuccessful_ReturnsCompletePhase()
-    {
-        var result = WinGetProgressParser.ParseLine("Installation successful");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Complete);
-        result.Percent.Should().Be(100);
-    }
-
-    [Fact]
-    public void ParseLine_SuccessfullyUninstalled_ReturnsCompletePhase()
-    {
-        var result = WinGetProgressParser.ParseLine("Successfully uninstalled");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Complete);
-        result.Percent.Should().Be(100);
-    }
-
-    [Fact]
-    public void ParseLine_UninstallSuccessful_ReturnsCompletePhase()
-    {
-        var result = WinGetProgressParser.ParseLine("Uninstall successful");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Complete);
-        result.Percent.Should().Be(100);
-    }
-
-    [Fact]
-    public void ParseLine_InstallFlowInstallSuccessKey_ReturnsCompletePhase()
-    {
-        var result = WinGetProgressParser.ParseLine("InstallFlowInstallSuccess");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Complete);
-        result.Percent.Should().Be(100);
-    }
-
-    [Fact]
-    public void ParseLine_NoApplicableInstaller_ReturnsErrorPhase()
-    {
-        var result = WinGetProgressParser.ParseLine("No applicable installer found");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Error);
-        result.Percent.Should().BeNull();
-    }
-
     [Theory]
-    [InlineData("No package found matching input criteria")]
-    [InlineData("No installed package found")]
-    public void ParseLine_PackageFoundPhrases_ReturnFoundPhase(string line)
+    [InlineData("Found Google Chrome [Google.Chrome]", "Found", null)]
+    [InlineData("package found: Google Chrome", "Found", null)]
+    [InlineData("ReportIdentityFound Chrome [Google.Chrome] ShowVersion 120.0", "Found", null)]
+    [InlineData("No package found matching input criteria", "Found", null)]
+    [InlineData("No installed package found", "Found", null)]
+    [InlineData("Downloading 52%", "Downloading", 52.0)]
+    [InlineData("\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588  100%", "Downloading", 100.0)]
+    [InlineData("Download progress: 52.3%", "Downloading", 52.3)]
+    [InlineData("1.2 MB / 2.4 MB", "Downloading", 50.0)]
+    [InlineData("0.5 GB / 1.0 GB", "Downloading", 50.0)]
+    [InlineData("Downloading...", "Downloading", null)]
+    [InlineData("Progress: 45%", "Downloading", 45.0)]
+    [InlineData("Installing package...", "Installing", null)]
+    [InlineData("Starting package install...", "Installing", null)]
+    [InlineData("InstallFlowStartingPackageInstall", "Installing", null)]
+    [InlineData("InstallerHashVerified", "Installing", null)]
+    [InlineData("ExtractingArchive", "Installing", null)]
+    [InlineData("ExtractArchiveSucceeded", "Installing", null)]
+    [InlineData("Installing 75%", "Installing", 75.0)]
+    [InlineData("Uninstalling package...", "Uninstalling", null)]
+    [InlineData("Successfully installed", "Complete", 100.0)]
+    [InlineData("Installation successful", "Complete", 100.0)]
+    [InlineData("Successfully uninstalled", "Complete", 100.0)]
+    [InlineData("Uninstall successful", "Complete", 100.0)]
+    [InlineData("InstallFlowInstallSuccess", "Complete", 100.0)]
+    [InlineData("No applicable installer found", "Error", null)]
+    public void ParseLine_InstallerOutput_MapsPhaseAndPercent(string line, string phaseName, double? percent)
     {
-        // These match "package found" before reaching the error check
         var result = WinGetProgressParser.ParseLine(line);
         result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Found);
-    }
-
-    [Fact]
-    public void ParseLine_DownloadingWithoutPercent_ReturnsDownloadingWithNullPercent()
-    {
-        var result = WinGetProgressParser.ParseLine("Downloading...");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Downloading);
-        result.Percent.Should().BeNull();
+        result!.Phase.Should().Be(Enum.Parse<WinGetPhase>(phaseName));
+        if (percent is double p)
+            result.Percent.Should().Be(p);
+        else if (line is "Found Google Chrome [Google.Chrome]" or "Installing package..." or "Uninstalling package..." or "No applicable installer found" or "Downloading...")
+            result.Percent.Should().BeNull();
     }
 
     [Fact]
     public void ParseLine_UnrecognizedLine_ReturnsNull()
     {
-        var result = WinGetProgressParser.ParseLine("Some random unrecognized output");
-        result.Should().BeNull();
-    }
-
-    [Fact]
-    public void ParseLine_PercentWithoutPhaseContext_DefaultsToDownloading()
-    {
-        var result = WinGetProgressParser.ParseLine("Progress: 45%");
-        result.Should().NotBeNull();
-        result!.Phase.Should().Be(WinGetPhase.Downloading);
-        result.Percent.Should().Be(45);
+        WinGetProgressParser.ParseLine("Some random unrecognized output").Should().BeNull();
     }
 
     [Fact]

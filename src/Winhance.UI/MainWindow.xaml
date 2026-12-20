@@ -3,9 +3,8 @@
     x:Class="Winhance.UI.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:Winhance.UI"
     xmlns:controls="using:Winhance.UI.Features.Common.Controls"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     Title="Winhance">
 
     <Grid x:Name="RootGrid" Loaded="RootGrid_Loaded" KeyboardAcceleratorPlacementMode="Hidden">
@@ -19,9 +18,9 @@
             <KeyboardAccelerator Key="Number6" Modifiers="Control" Invoked="NavigateAccelerator_Invoked"/>
             <KeyboardAccelerator Key="Number7" Modifiers="Control" Invoked="MoreMenuAccelerator_Invoked"/>
             <!-- Ctrl +/-/0: UI zoom (numpad keys; main-row +/- added in code-behind) -->
-            <KeyboardAccelerator Key="Add" Modifiers="Control" Invoked="ZoomInAccelerator_Invoked"/>
-            <KeyboardAccelerator Key="Subtract" Modifiers="Control" Invoked="ZoomOutAccelerator_Invoked"/>
-            <KeyboardAccelerator Key="Number0" Modifiers="Control" Invoked="ZoomResetAccelerator_Invoked"/>
+            <KeyboardAccelerator Key="Add" Modifiers="Control" Invoked="ZoomAccelerator_Invoked"/>
+            <KeyboardAccelerator Key="Subtract" Modifiers="Control" Invoked="ZoomAccelerator_Invoked"/>
+            <KeyboardAccelerator Key="Number0" Modifiers="Control" Invoked="ZoomAccelerator_Invoked"/>
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="BackAccelerator_Invoked"/>
             <!-- Ctrl+Shift+1-4: Title bar action buttons (Support, Filter, Bug, Docs) -->
             <KeyboardAccelerator Key="Number1" Modifiers="Control,Shift" Invoked="TitleBarAccelerator_Invoked"/>

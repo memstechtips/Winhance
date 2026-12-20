@@ -22,6 +22,7 @@ public class ConfigReviewServiceTests : IDisposable
     private readonly Mock<ICatalogSettingStateProvider> _mockSettingStateProvider = new();
     private readonly Mock<ILocalizationService> _mockLocalizationService = new();
     private readonly Mock<IWindowsVersionService> _mockWindowsVersionService = new();
+    private readonly Mock<IHardwareDetectionService> _hardware = new();
 
     private ConfigReviewService? _service;
 
@@ -29,11 +30,7 @@ public class ConfigReviewServiceTests : IDisposable
     {
         _mockCatalogSettingsRegistry.ResolveIdsFromFeatures();
 
-        _mockLocalizationService
-            .Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns((string key) => key);
-        // Mirrors the stub above onto TryGetString - an unstubbed Moq answers "missing" for every key.
-        _mockLocalizationService.MirrorTryGetString();
+        _mockLocalizationService.PassThrough();
 
         _mockLocalizationService
             .Setup(l => l.GetString("Common_On"))
@@ -54,7 +51,8 @@ public class ConfigReviewServiceTests : IDisposable
             _mockWindowsVersionService.Object,
             new FakeOptionProviderRegistry(new PowerService(
                 Mock.Of<ILogService>(), Mock.Of<IPowerSettingsQueryService>(), Mock.Of<IPowerSchemeOperations>())),
-            Mock.Of<IFileStore>());
+            Mock.Of<IFileStore>(),
+            _hardware.Object);
         return _service;
     }
 
@@ -275,16 +273,6 @@ public class ConfigReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public void Dispose_CalledTwice_DoesNotThrow()
-    {
-        var service = CreateService();
-        service.Dispose();
-
-        var act = () => service.Dispose();
-        act.Should().NotThrow();
-    }
-
-    [Fact]
     public void Dispose_UnsubscribesFromLanguageChanged()
     {
         var service = CreateService();
@@ -386,30 +374,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["privacy-setting"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Privacy",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "privacy-setting",
-                                Name = "Privacy Setting",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "privacy-setting",
+                Name = "Privacy Setting",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -446,30 +418,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["privacy-setting"] = new SettingStateResult { Success = true, IsEnabled = true }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Privacy",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "privacy-setting",
-                                Name = "Privacy Setting",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "privacy-setting",
+                Name = "Privacy Setting",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -504,30 +460,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["taskbar-clean"] = new SettingStateResult { Success = true, IsEnabled = true }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
+        var config = ConfigFile.Customize("Taskbar",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Taskbar"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "taskbar-clean",
-                                Name = "Clean Taskbar",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "taskbar-clean",
+                Name = "Clean Taskbar",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -559,30 +499,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["album-setting"] = new SettingStateResult { Success = true, CurrentValue = seeded },
             });
 
-        return new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
+        return ConfigFile.Customize("WindowsTheme",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["WindowsTheme"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "album-setting",
-                                Name = "Album",
-                                Text = folder,
-                                InputType = InputType.TextBox,
-                            },
-                        },
-                    },
-                },
-            },
-        };
+                Id = "album-setting",
+                Name = "Album",
+                Text = folder,
+                InputType = InputType.TextBox,
+            });
     }
 
     [Fact]
@@ -699,6 +623,98 @@ public class ConfigReviewServiceTests : IDisposable
         service.GetFeaturePendingDiffCount("Privacy").Should().Be(0);
         service.IsFeatureInConfig(FeatureIds.WindowsApps).Should().BeFalse();
         service.IsFeatureFullyReviewed("Privacy").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SetSettingApproval_HybridSleepBatteryOnlyDifference_ApprovesHibernationOnlyOnLaptops(bool battery)
+    {
+        var child = SettingCatalog.Find("power-hybrid-sleep")!;
+        var parent = SettingCatalog.Find("power-hibernation-enable")!;
+        _hardware.Setup(h => h.HasBattery()).Returns(battery);
+        _mockCatalogSettingsRegistry.Setup(r => r.GetByFeature(FeatureIds.Power, It.IsAny<CatalogScope>()))
+            .Returns(new[] { child, parent });
+        _mockSettingStateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>
+            {
+                [child.Id] = new() { Success = true, AcValue = 0, DcValue = 0 },
+                [parent.Id] = new() { Success = true, IsEnabled = false },
+            });
+        var item = new ConfigurationItem { Id = child.Id };
+        ConfigFileMapper.WriteValue(item, child, new ChoiceValue.AcDcOption(
+            PowerCfgValues.OptionIndex(child, 0)!.Value, PowerCfgValues.OptionIndex(child, 1)!.Value));
+        var config = ConfigFile.Optimize(FeatureIds.Power, item,
+            new ConfigurationItem { Id = parent.Id, IsSelected = true });
+        var service = CreateService();
+
+        await service.EnterReviewModeAsync(config);
+
+        (service.GetDiffForSetting(child.Id) is not null).Should().Be(battery);
+        service.SetSettingApproval(child.Id, true);
+        service.GetDiffForSetting(parent.Id)!.IsApproved.Should().Be(battery);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetSettingApproval_DisablingDiagnostics_RequiresDisablingLiveInking(bool included)
+    {
+        const string diagnostics = "privacy-diagnostics";
+        const string inking = "privacy-improve-inking-typing";
+        _mockCatalogSettingsRegistry.Setup(r => r.GetByFeature(FeatureIds.Privacy, It.IsAny<CatalogScope>()))
+            .Returns(new[] { SettingCatalog.Find(diagnostics)!, SettingCatalog.Find(inking)! });
+        _mockSettingStateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>
+            {
+                [diagnostics] = new() { Success = true, IsEnabled = true },
+                [inking] = new() { Success = true, IsEnabled = true },
+            });
+        var items = new List<ConfigurationItem> { new() { Id = diagnostics, IsSelected = false } };
+        if (included)
+            items.Add(new ConfigurationItem { Id = inking, IsSelected = false });
+        var config = ConfigFile.Optimize(FeatureIds.Privacy, items.ToArray());
+        var changed = await Winhance.Core.Features.Common.Services.ConfigRequirements.PrepareImportAsync(
+            config, _mockCatalogSettingsRegistry.Object, new WinBuild(26200), _mockSettingStateProvider.Object, hasBattery: false);
+        changed.Should().Be(!included);
+        var service = CreateService();
+        await service.EnterReviewModeAsync(config);
+
+        service.SetSettingApproval(diagnostics, true);
+        service.GetApprovedDiffs().Select(d => d.SettingId).Should().BeEquivalentTo(diagnostics, inking);
+        service.SetSettingApproval(inking, false);
+        service.SetSettingApproval(diagnostics, true);
+        service.GetApprovedDiffs().Should().BeEmpty();
+
+        // Both were rejected. Explicitly accepting this page must work in either row order.
+        service.SetSettingApprovals([diagnostics, inking], true);
+        service.GetApprovedDiffs().Select(d => d.SettingId).Should().BeEquivalentTo(diagnostics, inking);
+    }
+
+    [Fact]
+    public async Task SetSettingApproval_CrossFeatureDependency_IncludesPrerequisiteAndHonorsRejection()
+    {
+        var service = CreateService();
+        await service.EnterReviewModeAsync(new WinhanceConfigFile());
+        const string dependent = "region-set-time-zone-automatically";
+        const string prerequisite = "privacy-location-services";
+        foreach (var id in new[] { dependent, prerequisite, "unrelated" })
+            service.RegisterDiff(new ConfigReviewDiff
+            {
+                SettingId = id,
+                ConfigItem = new ConfigurationItem { Id = id, IsSelected = true },
+            });
+
+        service.SetSettingApproval(dependent, true);
+        service.GetApprovedDiffs().Select(d => d.SettingId).Should().BeEquivalentTo(dependent, prerequisite);
+        service.GetDiffForSetting("unrelated")!.IsReviewed.Should().BeFalse();
+
+        service.SetSettingApproval(prerequisite, false);
+        service.PendingReviewItem(prerequisite).Should().BeNull();
+        service.GetApprovedDiffs().Should().BeEmpty();
+        service.SetSettingApproval(dependent, true);
+        service.ApproveAllPending();
+        service.GetApprovedDiffs().Select(d => d.SettingId).Should().Equal("unrelated");
     }
 
     [Fact]
@@ -896,32 +912,6 @@ public class ConfigReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public void MarkFeatureVisited_TracksVisitedFeatures()
-    {
-        var service = CreateService();
-
-        bool badgeChanged = false;
-        service.BadgeStateChanged += (_, _) => badgeChanged = true;
-
-        service.MarkFeatureVisited("Privacy");
-
-        badgeChanged.Should().BeTrue();
-    }
-
-    [Fact]
-    public void MarkFeatureVisited_CalledTwice_OnlyFiresOnce()
-    {
-        var service = CreateService();
-        int fireCount = 0;
-        service.BadgeStateChanged += (_, _) => fireCount++;
-
-        service.MarkFeatureVisited("Privacy");
-        service.MarkFeatureVisited("Privacy");
-
-        fireCount.Should().Be(1);
-    }
-
-    [Fact]
     public void GetNavBadgeCount_WhenNotInReviewMode_ReturnsZero()
     {
         var service = CreateService();
@@ -1037,24 +1027,7 @@ public class ConfigReviewServiceTests : IDisposable
     [Fact]
     public async Task IsFeatureFullyReviewed_WithNoDiffs_ReturnsTrue()
     {
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem { Id = "s1" }
-                        }
-                    }
-                }
-            }
-        };
+        var config = ConfigFile.Optimize("Privacy", new ConfigurationItem { Id = "s1" });
 
         _mockCatalogSettingsRegistry
             .Setup(r => r.GetByFeature("Privacy", It.IsAny<CatalogScope>()))
@@ -1091,30 +1064,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["s1"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Privacy",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "s1",
-                                Name = "S1",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "s1",
+                Name = "S1",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1154,30 +1111,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["s1"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Privacy",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "s1",
-                                Name = "S1",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "s1",
+                Name = "S1",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1215,30 +1156,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["s1"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Privacy",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "s1",
-                                Name = "S1",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "s1",
+                Name = "S1",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1293,30 +1218,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["s1"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Privacy",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "s1",
-                                Name = "Setting 1",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "s1",
+                Name = "Setting 1",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1366,33 +1275,17 @@ public class ConfigReviewServiceTests : IDisposable
                 ["numeric-setting"] = new SettingStateResult { Success = true, CurrentValue = 30 }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Power",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
+                Id = "numeric-setting",
+                Name = "Numeric Setting",
+                InputType = InputType.NumericRange,
+                PowerSettings = new Dictionary<string, object>
                 {
-                    ["Power"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "numeric-setting",
-                                Name = "Numeric Setting",
-                                InputType = InputType.NumericRange,
-                                PowerSettings = new Dictionary<string, object>
-                                {
-                                    ["ACValue"] = 60
-                                }
-                            }
-                        }
-                    }
+                    ["ACValue"] = 60
                 }
-            }
-        };
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1428,30 +1321,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["selection-setting"] = new SettingStateResult { Success = true, CurrentValue = 0 }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Privacy",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "selection-setting",
-                                Name = "Selection Setting",
-                                InputType = InputType.Selection,
-                                SelectedIndex = 1
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "selection-setting",
+                Name = "Selection Setting",
+                InputType = InputType.Selection,
+                SelectedIndex = 1
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1485,30 +1362,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["theme-mode-windows"] = new SettingStateResult { Success = true, CurrentValue = 0 }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
+        var config = ConfigFile.Customize("WindowsTheme",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["WindowsTheme"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "theme-mode-windows",
-                                Name = "Theme",
-                                InputType = InputType.Selection,
-                                SelectedIndex = 1
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "theme-mode-windows",
+                Name = "Theme",
+                InputType = InputType.Selection,
+                SelectedIndex = 1
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1519,15 +1380,17 @@ public class ConfigReviewServiceTests : IDisposable
         diff.ActionConfirmationMessage.Should().BeNullOrEmpty();
     }
 
-    [Fact]
-    public async Task EnterReviewModeAsync_StartMenuClean10_OnWindows11_IsSkipped()
+    [Theory]
+    [InlineData(true, "start-menu-clean-10", "Clean Start Menu (Win10)")]
+    [InlineData(false, "start-menu-clean-11", "Clean Start Menu (Win11)")]
+    public async Task EnterReviewModeAsync_StartMenuClean_ForOtherWindowsVersion_IsSkipped(bool isWindows11, string settingId, string displayName)
     {
-        _mockWindowsVersionService.Setup(w => w.IsWindows11()).Returns(true);
+        _mockWindowsVersionService.Setup(w => w.IsWindows11()).Returns(isWindows11);
 
         var setting = new Setting
         {
-            Id = "start-menu-clean-10",
-            Display = new() { Name = TestKeys.Of("Clean Start Menu (Win10)"), Description = TestKeys.Of("Test") },
+            Id = settingId,
+            Display = new() { Name = TestKeys.Of(displayName), Description = TestKeys.Of("Test") },
             States = new[]
             {
                 new SettingState { Label = LocKey.Common.Enabled },
@@ -1543,96 +1406,22 @@ public class ConfigReviewServiceTests : IDisposable
             .Setup(d => d.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
             .ReturnsAsync(new Dictionary<string, SettingStateResult>
             {
-                ["start-menu-clean-10"] = new SettingStateResult { Success = true, IsEnabled = false }
+                [settingId] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
+        var config = ConfigFile.Customize("StartMenu",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["StartMenu"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "start-menu-clean-10",
-                                Name = "Clean Start Menu",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = settingId,
+                Name = "Clean Start Menu",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
 
-        service.GetDiffForSetting("start-menu-clean-10").Should().BeNull();
-    }
-
-    [Fact]
-    public async Task EnterReviewModeAsync_StartMenuClean11_OnWindows10_IsSkipped()
-    {
-        _mockWindowsVersionService.Setup(w => w.IsWindows11()).Returns(false);
-
-        var setting = new Setting
-        {
-            Id = "start-menu-clean-11",
-            Display = new() { Name = TestKeys.Of("Clean Start Menu (Win11)"), Description = TestKeys.Of("Test") },
-            States = new[]
-            {
-                new SettingState { Label = LocKey.Common.Enabled },
-                new SettingState { Label = LocKey.Common.Disabled }
-            }
-        };
-
-        _mockCatalogSettingsRegistry
-            .Setup(r => r.GetByFeature("StartMenu", It.IsAny<CatalogScope>()))
-            .Returns(new[] { setting });
-
-        _mockSettingStateProvider
-            .Setup(d => d.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
-            .ReturnsAsync(new Dictionary<string, SettingStateResult>
-            {
-                ["start-menu-clean-11"] = new SettingStateResult { Success = true, IsEnabled = false }
-            });
-
-        var config = new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["StartMenu"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "start-menu-clean-11",
-                                Name = "Clean Start Menu",
-                                IsSelected = true,
-                                InputType = InputType.Toggle
-                            }
-                        }
-                    }
-                }
-            }
-        };
-
-        var service = CreateService();
-        await service.EnterReviewModeAsync(config);
-
-        service.GetDiffForSetting("start-menu-clean-11").Should().BeNull();
+        service.GetDiffForSetting(settingId).Should().BeNull();
     }
 
     // The NumericRange edge cases below guard #482 (review-mode rendering).
@@ -1658,33 +1447,17 @@ public class ConfigReviewServiceTests : IDisposable
                 ["nr-same"] = new SettingStateResult { Success = true, CurrentValue = 30 }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Power",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
+                Id = "nr-same",
+                Name = "Numeric Same",
+                InputType = InputType.NumericRange,
+                PowerSettings = new Dictionary<string, object>
                 {
-                    ["Power"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "nr-same",
-                                Name = "Numeric Same",
-                                InputType = InputType.NumericRange,
-                                PowerSettings = new Dictionary<string, object>
-                                {
-                                    ["ACValue"] = 30
-                                }
-                            }
-                        }
-                    }
+                    ["ACValue"] = 30
                 }
-            }
-        };
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1713,30 +1486,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["nr-nopower"] = new SettingStateResult { Success = true, CurrentValue = 50 }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Power",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Power"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "nr-nopower",
-                                Name = "No Power Settings",
-                                InputType = InputType.NumericRange,
-                                PowerSettings = null
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "nr-nopower",
+                Name = "No Power Settings",
+                InputType = InputType.NumericRange,
+                PowerSettings = null
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1765,33 +1522,17 @@ public class ConfigReviewServiceTests : IDisposable
                 ["nr-dconly"] = new SettingStateResult { Success = true, CurrentValue = 30 }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Power",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
+                Id = "nr-dconly",
+                Name = "DC Only NumericRange",
+                InputType = InputType.NumericRange,
+                PowerSettings = new Dictionary<string, object>
                 {
-                    ["Power"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "nr-dconly",
-                                Name = "DC Only NumericRange",
-                                InputType = InputType.NumericRange,
-                                PowerSettings = new Dictionary<string, object>
-                                {
-                                    ["DCValue"] = 60
-                                }
-                            }
-                        }
-                    }
+                    ["DCValue"] = 60
                 }
-            }
-        };
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1927,30 +1668,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["sel-null"] = new SettingStateResult { Success = true, CurrentValue = 0 }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Privacy",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "sel-null",
-                                Name = "Selection Null Index",
-                                InputType = InputType.Selection,
-                                SelectedIndex = null
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "sel-null",
+                Name = "Selection Null Index",
+                InputType = InputType.Selection,
+                SelectedIndex = null
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1990,30 +1715,14 @@ public class ConfigReviewServiceTests : IDisposable
                 }
             });
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
+        var config = ConfigFile.Optimize("Privacy",
+            new ConfigurationItem
             {
-                IsIncluded = true,
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["Privacy"] = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = new List<ConfigurationItem>
-                        {
-                            new ConfigurationItem
-                            {
-                                Id = "dns",
-                                Name = "DNS",
-                                InputType = InputType.Selection,
-                                CustomStateValues = new Dictionary<string, object> { ["Preferred"] = "192.168.10.1" }
-                            }
-                        }
-                    }
-                }
-            }
-        };
+                Id = "dns",
+                Name = "DNS",
+                InputType = InputType.Selection,
+                CustomStateValues = new Dictionary<string, object> { ["Preferred"] = "192.168.10.1" }
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);

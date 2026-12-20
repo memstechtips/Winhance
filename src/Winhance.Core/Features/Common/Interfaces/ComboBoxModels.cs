@@ -1,16 +1,6 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Winhance.Core.Features.Common.Interfaces;
-
-// In Core rather than the UI because SettingStateSnapshot carries the option list into TechnicalDetailsBuilder.
-public class ComboBoxSetupResult
-{
-    public ObservableCollection<ComboBoxDisplayOption> Options { get; set; } = new();
-    public object? SelectedValue { get; set; }
-    public bool Success { get; set; }
-    public string? ErrorMessage { get; set; }
-}
 
 public partial class ComboBoxDisplayOption : ObservableObject
 {

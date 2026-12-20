@@ -6,13 +6,11 @@ using Xunit;
 using static Winhance.UI.Tests.Conventions.ConventionSource;
 using CatalogFluentIcons = Winhance.Core.Features.Common.Catalog.FluentIcons;
 using CatalogIcon = Winhance.Core.Features.Common.Catalog.Icon;
-using FluentGlyph = FluentIcons.Common.Icon;
+using FluentGlyph = Winhance.UI.Glyphs.Icon;
 
 namespace Winhance.UI.Tests.Conventions;
 
-// FluentIcon draws from SeagullFluentIcons.otf unless IconSize is set, and Seagull leaves out the icons FluentIcons
-// marks [NonResizable] in its source (the attribute does not survive into the shipped DLL, so the font is the check).
-// A missing one renders an empty box with no error. Seagull puts an icon's Regular glyph at U+F0000 + (int)icon * 4.
+// The bundled subset keeps the upstream variant and direction codepoints.
 public class IconConventionTests
 {
     private static readonly Regex[] UiIconNames =
@@ -22,13 +20,19 @@ public class IconConventionTests
         new(@"<x:String x:Key=""\w*Icon\w*"">([A-Z]\w*)</x:String>"),
     ];
 
-    private static readonly Lazy<HashSet<int>> SeagullCodepoints = new(ReadSeagullCodepoints);
+    private static readonly Lazy<HashSet<int>> BundledFontCodepoints = new(ReadBundledFontCodepoints);
 
     [Fact]
-    public void SeagullLookup_FindsResizableIconsAndMissesTheOthers()
+    public void BundledFont_EachIcon_HasRegularAndFilledVariants()
     {
-        InSeagull(nameof(FluentGlyph.Target)).Should().BeTrue();
-        InSeagull(nameof(FluentGlyph.Cd)).Should().BeFalse();
+        foreach (var icon in Enum.GetValues<FluentGlyph>())
+        {
+            foreach (int direction in new[] { 0xF0000, 0x100000 })
+            {
+                int code = direction + (int)icon * 4;
+                BundledFontCodepoints.Value.Should().Contain(code).And.Contain(code + 1);
+            }
+        }
     }
 
     [Fact]
@@ -43,17 +47,17 @@ public class IconConventionTests
         var used = catalog.Concat(ui).Where(n => Enum.IsDefined(typeof(FluentGlyph), n)).Distinct().ToList();
 
         used.Count.Should().BeGreaterThan(250);
-        used.Where(n => !InSeagull(n)).Should().BeEmpty("these render blank in FluentIcon's default font");
+        used.Where(n => !InBundledFont(n)).Should().BeEmpty("these render blank in FluentIcon's default font");
     }
 
-    private static bool InSeagull(string name) =>
-        SeagullCodepoints.Value.Contains(0xF0000 + (int)Enum.Parse<FluentGlyph>(name) * 4);
+    private static bool InBundledFont(string name) =>
+        BundledFontCodepoints.Value.Contains(0xF0000 + (int)Enum.Parse<FluentGlyph>(name) * 4);
 
     // The cmap's format 12 subtable (Windows, full Unicode) lists the font's codepoints as runs.
-    private static HashSet<int> ReadSeagullCodepoints()
+    private static HashSet<int> ReadBundledFontCodepoints()
     {
         var font = File.ReadAllBytes(Directory.EnumerateFiles(
-            AppContext.BaseDirectory, "SeagullFluentIcons.otf", SearchOption.AllDirectories).First());
+            AppContext.BaseDirectory, "WinhanceIcons.otf", SearchOption.AllDirectories).First());
         int U16(int at) => BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(at));
         int U32(int at) => (int)BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(at));
 

@@ -3,7 +3,6 @@ using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Optimize.Interfaces;
-using Winhance.Core.Features.Optimize.Models;
 
 namespace Winhance.Infrastructure.Features.Optimize.Services;
 
@@ -45,7 +44,7 @@ internal class PowerService(
         try
         {
             var systemPlans = await powerSettingsQueryService.GetAvailablePowerPlansAsync().ConfigureAwait(false);
-            var winhanceGuid = "57696e68-616e-6365-506f-776572000000";
+            var winhanceGuid = PowerPlanCatalog.WinhancePowerPlanGuid;
 
             var matchingPlan = systemPlans.FirstOrDefault(p =>
                 string.Equals(p.Guid, winhanceGuid, StringComparison.OrdinalIgnoreCase));
@@ -56,7 +55,7 @@ internal class PowerService(
 
                 if (matchingPlan.IsActive)
                 {
-                    var balancedGuid = Guid.Parse("381b4222-f694-41f0-9685-ff5bb260df2e");
+                    var balancedGuid = Guid.Parse(PowerPlanCatalog.BalancedGuid);
                     var activateResult = powerSchemeOperations.SetActiveScheme(balancedGuid);
                     if (activateResult == (uint)WIN32_ERROR.ERROR_SUCCESS)
                     {
@@ -82,40 +81,13 @@ internal class PowerService(
         }
     }
 
-    public async Task<PowerPlan?> GetActivePowerPlanAsync()
-    {
-        try
-        {
-            return await powerSettingsQueryService.GetActivePowerPlanAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logService.Log(LogLevel.Warning, $"Error getting active power plan: {ex.Message}");
-            return null;
-        }
-    }
-
-    public async Task<IEnumerable<object>> GetAvailablePowerPlansAsync()
-    {
-        try
-        {
-            var powerPlans = await powerSettingsQueryService.GetAvailablePowerPlansAsync().ConfigureAwait(false);
-            return powerPlans.Cast<object>().ToList();
-        }
-        catch (Exception ex)
-        {
-            logService.Log(LogLevel.Warning, $"Error getting available power plans: {ex.Message}");
-            return Enumerable.Empty<object>();
-        }
-    }
-
     public async Task<bool> DeletePowerPlanAsync(string powerPlanGuid)
     {
         try
         {
             logService.Log(LogLevel.Info, $"Attempting to delete power plan: {powerPlanGuid}");
 
-            var activePlan = await GetActivePowerPlanAsync().ConfigureAwait(false);
+            var activePlan = await powerSettingsQueryService.GetActivePowerPlanAsync().ConfigureAwait(false);
             if (activePlan != null && string.Equals(activePlan.Guid, powerPlanGuid, StringComparison.OrdinalIgnoreCase))
             {
                 logService.Log(LogLevel.Warning, "Cannot delete active power plan");
@@ -131,11 +103,9 @@ internal class PowerService(
                 logService.Log(LogLevel.Info, $"Successfully deleted power plan: {powerPlanGuid}");
                 return true;
             }
-            else
-            {
-                logService.Log(LogLevel.Error, $"Failed to delete power plan: {powerPlanGuid}. Error code: {result}");
-                return false;
-            }
+
+            logService.Log(LogLevel.Error, $"Failed to delete power plan: {powerPlanGuid}. Error code: {result}");
+            return false;
         }
         catch (Exception ex)
         {
@@ -143,5 +113,4 @@ internal class PowerService(
             return false;
         }
     }
-
 }

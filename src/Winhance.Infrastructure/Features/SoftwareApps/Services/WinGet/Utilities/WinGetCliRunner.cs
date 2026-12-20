@@ -46,26 +46,21 @@ internal static class WinGetCliRunner
         _ => null,
     };
 
-    // Bundled copy first (version-locked); system winget only when the bundled one is missing. System winget can be
-    // arbitrarily stale on machines with Store updates blocked, and newer flags (--disable-interactivity, winget
-    // 1.4) hard-exit on old versions.
-    public static string? GetWinGetExePath(IInteractiveUserService? interactiveUserService = null)
+    // Prefer bundled winget (version-locked); fall back to system winget.
+    public static string? GetWinGetExePath(IInteractiveUserService? interactiveUserService = null) =>
+        GetBundledWinGetExePath() ?? FindSystemWinGetPath(interactiveUserService);
+
+    public static bool IsSystemWinGetAvailable(IInteractiveUserService? interactiveUserService = null) =>
+        FindSystemWinGetPath(interactiveUserService) is not null;
+
+    private static string? FindSystemWinGetPath(IInteractiveUserService? interactiveUserService)
     {
-        var bundledPath = Path.Combine(AppContext.BaseDirectory, "winget-cli", "winget.exe");
-        if (File.Exists(bundledPath))
-            return bundledPath;
-
-        if (interactiveUserService != null && interactiveUserService.IsOtsElevation)
+        if (interactiveUserService?.IsOtsElevation == true)
         {
-            // Under OTS, the admin's PATH points at admin's WindowsApps. Resolve
-            // from the interactive user's profile instead.
-            var interactiveAppData = interactiveUserService.GetInteractiveUserFolderPath(
-                Environment.SpecialFolder.LocalApplicationData);
-            var interactiveWinGet = Path.Combine(interactiveAppData, "Microsoft", "WindowsApps", "winget.exe");
-            if (File.Exists(interactiveWinGet))
-                return interactiveWinGet;
-
-            return null;
+            var interactiveWinGet = Path.Combine(
+                interactiveUserService.GetInteractiveUserFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Microsoft", "WindowsApps", "winget.exe");
+            return File.Exists(interactiveWinGet) ? interactiveWinGet : null;
         }
 
         var pathDirs = Environment.GetEnvironmentVariable("PATH")?.Split(Path.PathSeparator) ?? Array.Empty<string>();
@@ -76,38 +71,10 @@ internal static class WinGetCliRunner
                 return candidate;
         }
 
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var windowsAppsPath = Path.Combine(localAppData, "Microsoft", "WindowsApps", "winget.exe");
-        if (File.Exists(windowsAppsPath))
-            return windowsAppsPath;
-
-        return null;
-    }
-
-    // Does NOT check the bundled path.
-    public static bool IsSystemWinGetAvailable(IInteractiveUserService? interactiveUserService = null)
-    {
-        // Under OTS, check the interactive user's WindowsApps (not admin's PATH)
-        if (interactiveUserService != null && interactiveUserService.IsOtsElevation)
-        {
-            var interactiveAppData = interactiveUserService.GetInteractiveUserFolderPath(
-                Environment.SpecialFolder.LocalApplicationData);
-            var interactiveWinGet = Path.Combine(interactiveAppData, "Microsoft", "WindowsApps", "winget.exe");
-            return File.Exists(interactiveWinGet);
-        }
-
-        var pathDirs = Environment.GetEnvironmentVariable("PATH")?.Split(Path.PathSeparator) ?? Array.Empty<string>();
-        foreach (var dir in pathDirs)
-        {
-            var candidate = Path.Combine(dir, "winget.exe");
-            if (File.Exists(candidate))
-                return true;
-        }
-
-        // WindowsApps (standard MSIX install location, may not be on PATH)
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var windowsAppsPath = Path.Combine(localAppData, "Microsoft", "WindowsApps", "winget.exe");
-        return File.Exists(windowsAppsPath);
+        var windowsAppsPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Microsoft", "WindowsApps", "winget.exe");
+        return File.Exists(windowsAppsPath) ? windowsAppsPath : null;
     }
 
     public static string? GetBundledWinGetExePath()
@@ -137,22 +104,24 @@ internal static class WinGetCliRunner
         Action? onStall = null,
         int stallAfterMs = StallNoticeMs,
         bool asShellUser = false,
-        int stallTimeoutMs = 0)
+        int stallTimeoutMs = 0,
+        TimeProvider? timeProvider = null)
     {
         var exePath = exePathOverride ?? GetWinGetExePath(interactiveUserService)
             ?? throw new FileNotFoundException("winget.exe not found. Bundled CLI may be missing.");
 
+        timeProvider ??= TimeProvider.System;
         CancellationTokenSource? wallClockCts = null;
         CancellationTokenSource? stallTimeoutCts = null;
-        Timer? stallTimer = null;
-        Timer? stallKillTimer = null;
+        ITimer? stallTimer = null;
+        ITimer? stallKillTimer = null;
         CancellationTokenSource? linkedCts = null;
         try
         {
             var tokens = new List<CancellationToken> { cancellationToken };
             if (timeoutMs > 0)
             {
-                wallClockCts = new CancellationTokenSource(timeoutMs);
+                wallClockCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(timeoutMs), timeProvider);
                 tokens.Add(wallClockCts.Token);
             }
             if (stallTimeoutMs > 0)
@@ -160,13 +129,13 @@ internal static class WinGetCliRunner
                 stallTimeoutCts = new CancellationTokenSource();
                 tokens.Add(stallTimeoutCts.Token);
                 var capturedStallCts = stallTimeoutCts;
-                stallKillTimer = new Timer(_ =>
+                stallKillTimer = timeProvider.CreateTimer(_ =>
                 {
                     try { capturedStallCts.Cancel(); } catch (ObjectDisposedException) { }
-                }, null, stallTimeoutMs, Timeout.Infinite);
+                }, null, TimeSpan.FromMilliseconds(stallTimeoutMs), Timeout.InfiniteTimeSpan);
             }
             if (onStall != null)
-                stallTimer = new Timer(_ => onStall(), null, stallAfterMs, Timeout.Infinite);
+                stallTimer = timeProvider.CreateTimer(_ => onStall(), null, TimeSpan.FromMilliseconds(stallAfterMs), Timeout.InfiniteTimeSpan);
             linkedCts = CancellationTokenSource.CreateLinkedTokenSource(tokens.ToArray());
 
             // Classifies why the process ended. Only a kill via Process.Kill reports
@@ -340,10 +309,10 @@ internal static class WinGetCliRunner
         return string.Concat(line.Where(c => !char.IsWhiteSpace(c) && c is not ('-' or '\\' or '|' or '/')));
     }
 
-    private static void RearmStall(Timer? timer, int stallAfterMs)
+    private static void RearmStall(ITimer? timer, int stallAfterMs)
     {
         if (timer == null) return;
-        try { timer.Change(stallAfterMs, Timeout.Infinite); }
+        try { timer.Change(TimeSpan.FromMilliseconds(stallAfterMs), Timeout.InfiniteTimeSpan); }
         catch (ObjectDisposedException) { } // race with cleanup; the notice no longer matters
     }
 

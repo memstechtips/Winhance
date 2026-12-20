@@ -25,11 +25,15 @@ public class TimeRegionLanguageServiceTests
     private const string Preload = @"HKEY_CURRENT_USER\Keyboard Layout\Preload";
     private const string Substitutes = @"HKEY_CURRENT_USER\Keyboard Layout\Substitutes";
     private const string Language = @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Nls\Language";
+    private const string MuiLanguages = @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\MUI\UILanguages";
+    private const string Desktop = @"HKEY_CURRENT_USER\Control Panel\Desktop";
 
     // CP_ACP 0, CP_OEMCP 1, CP_MACCP 2, CP_THREAD_ACP 3 - the Win32 "use the system's" constants.
     private const int HighestCodePageSentinel = 3;
 
     private const string GroupingShape = "^[0-9](;[0-9])*$";
+    private static readonly string[] PreferredDeEn = ["de-DE", "en-GB"];
+    private static readonly string[] PreferredEn = ["en-GB"];
 
     private static readonly TimeRegionLanguageService Service = new();
 
@@ -83,6 +87,8 @@ public class TimeRegionLanguageServiceTests
     private static Setting SystemLocale => SettingCatalog.Find("region-system-locale")!;
 
     private static Setting ShortDate => SettingCatalog.Find("region-short-date")!;
+
+    private static Setting DisplayLanguage => SettingCatalog.Find("region-display-language")!;
 
     private static IReadOnlyDictionary<string, StateValue>? SetFor(Setting setting, string key) =>
         KeyedOptions.SetFor(setting, key, Service);
@@ -1019,5 +1025,52 @@ public class TimeRegionLanguageServiceTests
         Service.CurrentKey(Format, new FakeDetectionContext().Set(International, "LocaleName", "en-ZA")).Should().Be("en-ZA");
         Service.CurrentKey(HomeLocation, new FakeDetectionContext().Set(Geo, "Nation", GeoIdOf("ZA"))).Should().Be("ZA");
         Service.CurrentKey(HomeLocation, new FakeDetectionContext().Set(Geo, "Nation", GeoIdOf("US"))).Should().Be("US");
+    }
+
+    [Fact]
+    public void CurrentKey_ForDisplayLanguageWithPreferredUiLanguages_PrefersPreferredUiLanguages()
+    {
+        var machine = new FakeDetectionContext()
+            .Sub(MuiLanguages, "en-GB", "de-DE")
+            .Set(Desktop, "PreferredUILanguages", PreferredDeEn)
+            .Set(Language, "InstallLanguage", "0809");
+
+        Service.CurrentKey(DisplayLanguage, machine).Should().Be("de-DE");
+    }
+
+    [Fact]
+    public void CurrentKey_ForDisplayLanguageWithMissingPreferredUiLanguagesAndSingleInstalled_ReturnsInstalledLanguage()
+    {
+        var machine = new FakeDetectionContext()
+            .Sub(MuiLanguages, "en-GB");
+
+        Service.CurrentKey(DisplayLanguage, machine).Should().Be("en-GB");
+    }
+
+    [Fact]
+    public void CurrentKey_ForDisplayLanguageWithMissingPreferredUiLanguagesAndMultipleInstalled_FallsBackToInstallLanguage()
+    {
+        var machine = new FakeDetectionContext()
+            .Sub(MuiLanguages, "en-GB", "de-DE")
+            .Set(Language, "InstallLanguage", "0809");
+
+        Service.CurrentKey(DisplayLanguage, machine).Should().Be("en-GB");
+    }
+
+    [Fact]
+    public void CurrentKey_ForDisplayLanguageWithZeroInstalled_ReturnsNull()
+    {
+        Service.CurrentKey(DisplayLanguage, new FakeDetectionContext()).Should().BeNull();
+    }
+
+    [Fact]
+    public void CurrentKey_ForDisplayLanguageWithNullPath_ReturnsNull()
+    {
+        var mediaSetting = DisplayLanguage with { Options = new(OptionSource.DisplayLanguages) };
+        var machine = new FakeDetectionContext()
+            .Sub(MuiLanguages, "en-GB")
+            .Set(Desktop, "PreferredUILanguages", PreferredEn);
+
+        Service.CurrentKey(mediaSetting, machine).Should().BeNull();
     }
 }

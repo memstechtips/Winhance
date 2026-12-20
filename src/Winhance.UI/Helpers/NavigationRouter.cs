@@ -1,5 +1,4 @@
 using Microsoft.UI.Xaml.Controls;
-using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Services;
 using Winhance.UI.Features.Autounattend;
@@ -91,8 +90,6 @@ internal sealed class NavigationRouter
 
                 if (tag == "SoftwareApps" && _configReviewService.IsInReviewMode)
                 {
-                    _configReviewService.MarkFeatureVisited(FeatureIds.WindowsApps);
-                    _configReviewService.MarkFeatureVisited(FeatureIds.ExternalApps);
                     _navBadgeService.SubscribeToSoftwareAppsChanges(() =>
                         _dispatcherService.Enqueue(() => applyNavBadges?.Invoke()));
                 }

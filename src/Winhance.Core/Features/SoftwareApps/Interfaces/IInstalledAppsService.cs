@@ -12,6 +12,8 @@ public interface IInstalledAppsService
     // Call after anything that installs, removes or updates an app: the next scan reads the PC again.
     void Invalidate();
 
+    // Success means the package manager accepted the update. Result is false when Windows deferred registration
+    // until the app restarts, so the next scan cannot verify it yet.
     Task<OperationResult<bool>> UpdateAsync(InstalledApp app, CancellationToken cancellationToken = default);
 
     // The Store apps among these with a process running from their package. Windows cannot swap an open app's

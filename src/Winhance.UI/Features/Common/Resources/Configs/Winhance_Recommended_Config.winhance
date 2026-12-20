@@ -629,19 +629,7 @@
             "InputType": 0
           },
           {
-            "Id": "explorer-customization-thispc-folder-desktop-win10",
-            "Name": "Show Desktop in This PC",
-            "IsSelected": false,
-            "InputType": 0
-          },
-          {
             "Id": "explorer-customization-thispc-folder-documents",
-            "Name": "Show Documents in This PC",
-            "IsSelected": false,
-            "InputType": 0
-          },
-          {
-            "Id": "explorer-customization-thispc-folder-documents-win10",
             "Name": "Show Documents in This PC",
             "IsSelected": false,
             "InputType": 0
@@ -653,19 +641,7 @@
             "InputType": 0
           },
           {
-            "Id": "explorer-customization-thispc-folder-downloads-win10",
-            "Name": "Show Downloads in This PC",
-            "IsSelected": false,
-            "InputType": 0
-          },
-          {
             "Id": "explorer-customization-thispc-folder-music",
-            "Name": "Show Music in This PC",
-            "IsSelected": false,
-            "InputType": 0
-          },
-          {
-            "Id": "explorer-customization-thispc-folder-music-win10",
             "Name": "Show Music in This PC",
             "IsSelected": false,
             "InputType": 0
@@ -677,19 +653,7 @@
             "InputType": 0
           },
           {
-            "Id": "explorer-customization-thispc-folder-pictures-win10",
-            "Name": "Show Pictures in This PC",
-            "IsSelected": false,
-            "InputType": 0
-          },
-          {
             "Id": "explorer-customization-thispc-folder-videos",
-            "Name": "Show Videos in This PC",
-            "IsSelected": false,
-            "InputType": 0
-          },
-          {
-            "Id": "explorer-customization-thispc-folder-videos-win10",
             "Name": "Show Videos in This PC",
             "IsSelected": false,
             "InputType": 0
@@ -1035,6 +999,12 @@
             "Name": "Enable Long File Paths",
             "IsSelected": true,
             "InputType": 0
+          },
+          {
+            "Id": "explorer-ntfs-8dot3-names",
+            "Name": "NTFS 8.3 Short File Names",
+            "InputType": 1,
+            "SelectedIndex": 0
           },
           {
             "Id": "explorer-autoplay",
@@ -1469,6 +1439,12 @@
             "Name": "Transparency effects",
             "IsSelected": false,
             "InputType": 0
+          },
+          {
+            "Id": "theme-signin-acrylic-blur",
+            "Name": "Sign-in screen acrylic blur",
+            "IsSelected": false,
+            "InputType": 0
           }
         ]
       }
@@ -1827,6 +1803,18 @@
             "SelectedIndex": 1
           },
           {
+            "Id": "gaming-ics-service",
+            "Name": "Internet Connection Sharing (ICS) Service",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-storage-service",
+            "Name": "Storage Service",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
             "Id": "gaming-sms-router-service",
             "Name": "Microsoft Windows SMS Router Service",
             "InputType": 1,
@@ -2164,6 +2152,18 @@
             "Name": "System Protection (Restore Points)",
             "IsSelected": true,
             "InputType": 0
+          },
+          {
+            "Id": "system-detailed-bsod",
+            "Name": "Detailed BSoD Information",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "system-verbose-logon-status",
+            "Name": "Verbose Logon Status Messages",
+            "IsSelected": false,
+            "InputType": 0
           }
         ]
       },
@@ -2370,6 +2370,21 @@
             "Name": "Fast Startup",
             "IsSelected": false,
             "InputType": 0
+          },
+          {
+            "Id": "power-sleep-mode",
+            "Name": "Sleep Mode (Modern Standby / S3)",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "power-standby-network-connectivity",
+            "Name": "Network Connectivity in Standby",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 2
+            }
           },
           {
             "Id": "start-power-hibernate-option",
@@ -2638,12 +2653,6 @@
             "InputType": 0
           },
           {
-            "Id": "security-smart-app-control",
-            "Name": "Smart App Control",
-            "InputType": 1,
-            "SelectedIndex": 0
-          },
-          {
             "Id": "security-developer-mode",
             "Name": "Developer Mode",
             "IsSelected": false,
@@ -2789,7 +2798,7 @@
           },
           {
             "Id": "privacy-diagnostics",
-            "Name": "Send Diagnostic Data",
+            "Name": "Send optional diagnostic data",
             "IsSelected": false,
             "InputType": 0
           },

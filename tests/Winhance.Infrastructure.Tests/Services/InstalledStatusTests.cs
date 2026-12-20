@@ -20,12 +20,14 @@ public class InstalledStatusTests
         IEnumerable<string>? appx = null,
         IEnumerable<string>? winGet = null,
         IEnumerable<string>? choco = null,
-        InstalledWindowsComponents? components = null) => new(
+        InstalledWindowsComponents? components = null,
+        bool oneDrivePinnedInExplorer = false) => new(
             entries?.ToList() ?? [],
             (appx ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase),
             winGet?.ToHashSet(StringComparer.OrdinalIgnoreCase),
             (choco ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase),
-            components);
+            components,
+            oneDrivePinnedInExplorer);
 
     private static UninstallEntry Entry(string keyName, string displayName = "", bool system = false) =>
         new(keyName, false, displayName, "uninstall.exe") { IsSystemComponent = system };
@@ -102,6 +104,21 @@ public class InstalledStatusTests
         var app = External("ext1", "AutoHotkey", TestAppId) with { RegistryDisplayName = "AutoHotkey {version}" };
 
         ExternalStatus(Sources(winGet: ["TestApp.Id"], entries: [Entry("AutoHotkey", "AutoHotkey 2.0.19")]), app)["ext1"].Should().BeTrue();
+    }
+
+    [Fact]
+    public void External_WinGetFalsePositiveOnVirtualBoxGuestAdditions_IsRejectedWhenFingerprintDisagrees()
+    {
+        var virtualBox = External("external-app-virtualbox", "Oracle VirtualBox", ["Oracle.VirtualBox"]) with
+        {
+            RegistryDisplayName = "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}",
+        };
+
+        ExternalStatus(
+            Sources(
+                winGet: ["Oracle.VirtualBox"],
+                entries: [Entry("Oracle VirtualBox Guest Additions", "Oracle VirtualBox Guest Additions 7.1.4")]),
+            virtualBox)["external-app-virtualbox"].Should().BeFalse();
     }
 
     [Fact]
@@ -216,6 +233,127 @@ public class InstalledStatusTests
         WindowsStatus(Sources(components: new InstalledWindowsComponents(null, null)), feature)["feat"].Should().BeFalse();
     }
 
+    [Fact]
+    public void Windows_ExistingDetectionPath_IsInstalled()
+    {
+        var app = new ItemDefinition
+        {
+            Id = "windows-app-onedrive",
+            Name = "OneDrive",
+            Description = "",
+            DetectionPaths = [Path.GetTempPath()],
+        };
+
+        WindowsStatus(Sources(), app)["windows-app-onedrive"].Should().BeTrue();
+    }
+
+    [Fact]
+    public void Windows_MissingDetectionPath_IsNotInstalled()
+    {
+        var app = new ItemDefinition
+        {
+            Id = "windows-app-onedrive",
+            Name = "OneDrive",
+            Description = "",
+            DetectionPaths = NonExistentDetectionPath,
+        };
+
+        WindowsStatus(Sources(), app)["windows-app-onedrive"].Should().BeFalse();
+    }
+
+    [Fact]
+    public void Windows_OneDrivePinnedInExplorer_MarksOnlyOneDriveInstalled()
+    {
+        var oneDrive = Appx("windows-app-onedrive", "Microsoft.OneDriveSync");
+        var other = Appx("windows-app-other", "Microsoft.Other");
+
+        var result = WindowsStatus(Sources(oneDrivePinnedInExplorer: true), oneDrive, other);
+
+        result["windows-app-onedrive"].Should().BeTrue();
+        result["windows-app-other"].Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_CanonicalClsidPinnedInHkcu_ReturnsTrue()
+    {
+        const string clsid = "{018D5C66-4533-4307-9B53-224DE2ED1FE6}";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace"))
+            .Returns([clsid]);
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(1);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_CanonicalClsidUnpinnedInHkcu_ReturnsFalse()
+    {
+        const string clsid = "{018D5C66-4533-4307-9B53-224DE2ED1FE6}";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace"))
+            .Returns([clsid]);
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(0);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_Absent_ReturnsFalse()
+    {
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace"))
+            .Returns([]);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_PerAccountOneDrivePinned_ReturnsTrue()
+    {
+        const string personalClsid = "{11111111-2222-3333-4444-555555555555}";
+        const string hkcuNameSpace = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(hkcuNameSpace)).Returns([personalClsid]);
+        registry.Setup(r => r.GetValue($@"{hkcuNameSpace}\{personalClsid}", "")).Returns("OneDrive - Personal");
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{personalClsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(1);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_UnrelatedNameSpaceEntry_IsIgnored()
+    {
+        const string spotlightClsid = "{2CC5CA98-6485-489A-920E-B3E88A6CCCE3}";
+        const string hkcuNameSpace = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(hkcuNameSpace)).Returns([spotlightClsid]);
+        registry.Setup(r => r.GetValue($@"{hkcuNameSpace}\{spotlightClsid}", "")).Returns("Windows Spotlight");
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{spotlightClsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(1);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsOneDrivePinnedInExplorer_HklmNameSpaceWithHkcuZeroOverride_ReturnsFalse()
+    {
+        const string clsid = "{018D5C66-4533-4307-9B53-224DE2ED1FE6}";
+        var registry = new Mock<IWindowsRegistryService>();
+        registry.Setup(r => r.GetSubKeyNames(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace"))
+            .Returns([]);
+        registry.Setup(r => r.KeyExists($@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\{clsid}"))
+            .Returns(true);
+        registry.Setup(r => r.GetValue($@"HKEY_CURRENT_USER\Software\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(0);
+        registry.Setup(r => r.GetValue($@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{clsid}", "System.IsPinnedToNameSpaceTree"))
+            .Returns(1);
+
+        InstalledStatus.IsOneDrivePinnedInExplorer(registry.Object).Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("MediaMonkey 5", "MediaMonkey {version}", true)]
     [InlineData("K-Lite Mega Codec Pack 19.5.0", "K-Lite Mega Codec Pack {version}", true)]
@@ -241,6 +379,15 @@ public class InstalledStatusTests
     [InlineData("GIMP 3.0.8-2", "Audacity {version}", false)]
     [InlineData("Microsoft .NET Runtime - 5.0.17 (x64)", "Microsoft .NET Runtime - 3.1.{version} ({arch})|Microsoft .NET Core Runtime - 3.1.{version} ({arch})", false)]
     [InlineData("Microsoft Visual C++ 2013 Redistributable (x64) - 12.0.30501", "Microsoft Visual C++ 2015-2022 Redistributable (x64) - {version}|Microsoft Visual C++ v14 Redistributable (x64) - {version}", false)]
+    [InlineData("WizTree v4.23", "WizTree {version}", true)]
+    [InlineData("TreeSize Free V4.7.2", "TreeSize Free {version}", true)]
+    [InlineData("Java 8 Update 431 (64-bit)", "Java {version}", true)]
+    [InlineData("Oracle VirtualBox 7.1.4", "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}", true)]
+    [InlineData("Oracle VM VirtualBox 7.0.20", "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}", true)]
+    [InlineData("Oracle VirtualBox Guest Additions 7.1.4", "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}", false)]
+    [InlineData("Oracle VM VirtualBox Guest Additions 7.0.20", "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}", false)]
+    [InlineData("Java Auto Updater", "Java {version}", false)]
+    [InlineData("CCleaner Browser", "CCleaner {version}", false)]
     [InlineData("", "Foo {version}", false)]
     public void MatchesPattern_ReturnsExpected(string input, string pattern, bool expected)
     {

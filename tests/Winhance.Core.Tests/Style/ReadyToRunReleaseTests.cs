@@ -55,6 +55,51 @@ public class ReadyToRunReleaseTests
     }
 
     [Fact]
+    public void ReleaseScript_SignedBuild_VerifiesAppAssembliesBeforePackaging()
+    {
+        Project.Should().Contain("PublishReadyToRunExclude Include=");
+        Project.Should().Contain("Winhance.dll;Winhance.Core.dll;Winhance.Infrastructure.dll;WindowsPackageManager.Interop.dll");
+        var binaries = Script.IndexOf("$applicationBinaries = @(", StringComparison.Ordinal);
+        binaries.Should().BePositive();
+        var packaging = Script.IndexOf("& $innoCompiler", StringComparison.Ordinal);
+        packaging.Should().BeGreaterThan(binaries);
+        var step = Script[binaries..packaging];
+        step.Should().Contain("'Winhance.exe', 'Winhance.dll', 'Winhance.Core.dll', 'Winhance.Infrastructure.dll', 'WindowsPackageManager.Interop.dll'");
+        step.Should().Contain("Get-AuthenticodeSignature").And.Contain("Microsoft.WinUI.dll");
+        step.Should().Contain("foreach ($binary in $applicationBinaries)");
+        step.Should().Contain("Set-FileSignature").And.Contain("throw");
+        Script.Should().Contain("Get-AuthenticodeSignature -LiteralPath $FilePath");
+        Script.Should().Contain("$signature.SignerCertificate.Thumbprint -eq $thumbprint");
+        Script.Should().NotContain("Continuing with unsigned");
+    }
+
+    [Fact]
+    public void ReleaseScript_YamlDotNet_BuildsPinnedSourceAndVerifiesBeforeSigning()
+    {
+        var root = RepoPaths.SolutionDir();
+        var builder = File.ReadAllText(Path.Combine(root, "extras", "Build-YamlDotNet.ps1"));
+        var infrastructure = File.ReadAllText(Path.Combine(root, "src", "Winhance.Infrastructure", "Winhance.Infrastructure.csproj"));
+        var version = Regex.Match(builder, @"\$version = '([\d.]+)'");
+        version.Success.Should().BeTrue();
+        infrastructure.Should().Contain($"<PackageReference Include=\"YamlDotNet\" Version=\"{version.Groups[1].Value}\" Condition=\"'$(WINHANCE_YAMLDOTNET_ASSEMBLY)' == ''\"");
+        infrastructure.Should().Contain("<HintPath>$(WINHANCE_YAMLDOTNET_ASSEMBLY)</HintPath>");
+        builder.Should().MatchRegex(@"\$commit = '[a-f0-9]{40}'").And.MatchRegex(@"\$sha256 = '[a-f0-9]{64}'");
+        var verify = builder.IndexOf("Get-FileHash -LiteralPath $archive -Algorithm SHA256", StringComparison.Ordinal);
+        verify.Should().BePositive();
+        builder.IndexOf("OpenRead($archive)", StringComparison.Ordinal).Should().BeGreaterThan(verify);
+        builder.Should().Contain("YamlDotNet.csproj.in").And.Contain("& dotnet build $project");
+        var build = Script.IndexOf("$env:WINHANCE_YAMLDOTNET_ASSEMBLY = &", StringComparison.Ordinal);
+        build.Should().BePositive();
+        var publish = Script.IndexOf("/t:Publish", StringComparison.Ordinal);
+        publish.Should().BeGreaterThan(build);
+        var check = Script.IndexOf("Get-FileHash -LiteralPath $publishedYaml", StringComparison.Ordinal);
+        check.Should().BeGreaterThan(publish);
+        var sign = Script.IndexOf("foreach ($binary in $applicationBinaries)", StringComparison.Ordinal);
+        sign.Should().BeGreaterThan(check);
+        Script[check..sign].Should().Contain("-ne $yamlHash").And.Contain("throw").And.Contain("'YamlDotNet.dll'");
+    }
+
+    [Fact]
     public void Installer_UpgradePreservesPortableData()
     {
         var installer = File.ReadAllText(Path.Combine(RepoPaths.SolutionDir(), "extras", "Winhance.Installer.iss"));
@@ -66,5 +111,16 @@ public class ReadyToRunReleaseTests
     {
         var installer = File.ReadAllText(Path.Combine(RepoPaths.SolutionDir(), "extras", "Winhance.Installer.iss"));
         Regex.Count(installer, @"^Source: ""C:\\Winhance\\src\\", RegexOptions.Multiline).Should().Be(1);
+    }
+
+    [Fact]
+    public void Installer_PublishDirectory_ExcludesLeftoverBuildArtifacts()
+    {
+        var installer = File.ReadAllText(Path.Combine(RepoPaths.SolutionDir(), "extras", "Winhance.Installer.iss"));
+        var filesLine = Regex.Match(installer, @"^Source: ""C:\\Winhance\\src\\.*$", RegexOptions.Multiline).Value;
+
+        filesLine.Should().Contain("*.pdb")
+            .And.Contain("*.xml")
+            .And.Contain(@"winget-cli\winget-version.txt");
     }
 }

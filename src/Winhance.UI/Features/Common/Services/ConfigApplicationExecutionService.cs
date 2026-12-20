@@ -45,24 +45,7 @@ public class ConfigApplicationExecutionService(
 
             if (hasWindowsApps) selectedSections.Add("WindowsApps");
             if (hasExternalApps) selectedSections.Add("ExternalApps");
-
-            foreach (var feature in config.Optimize.Features)
-            {
-                if (feature.Value.Items.Any())
-                {
-                    if (!selectedSections.Contains("Optimize")) selectedSections.Add("Optimize");
-                    selectedSections.Add($"Optimize_{feature.Key}");
-                }
-            }
-
-            foreach (var feature in config.Customize.Features)
-            {
-                if (feature.Value.Items.Any())
-                {
-                    if (!selectedSections.Contains("Customize")) selectedSections.Add("Customize");
-                    selectedSections.Add($"Customize_{feature.Key}");
-                }
-            }
+            AddSettingSections(config, selectedSections);
 
             if (selectedSections.Count == 0)
             {
@@ -176,11 +159,7 @@ public class ConfigApplicationExecutionService(
         WinhanceConfigFile config, string sourceName, bool isWindowsDefaults, bool restartExplorer, bool broadcastRegional)
     {
         var sections = new List<string>();
-        foreach (var group in config.SettingSections().Where(s => s.Items.Count > 0).GroupBy(s => s.Group))
-        {
-            sections.Add(group.Key);
-            sections.AddRange(group.Select(s => $"{group.Key}_{s.Feature}"));
-        }
+        AddSettingSections(config, sections);
 
         if (sections.Count == 0)
             return [];
@@ -289,34 +268,23 @@ public class ConfigApplicationExecutionService(
         bool hasOptimize,
         bool hasCustomize)
     {
+        var groups = new (bool Active, FeatureGroupSection? Group, string Name)[]
+        {
+            (hasOptimize, config.Optimize, "Optimize"),
+            (hasCustomize, config.Customize, "Customize"),
+        };
+
         int totalFeatures = 0;
-        if (hasOptimize && config.Optimize?.Features != null)
+        foreach (var (active, group, name) in groups)
         {
-            totalFeatures += config.Optimize.Features
-                .Count(f => selectedSections.Contains($"Optimize_{f.Key}"));
+            var prefix = $"{name}_";
+            if (active && group?.Features != null)
+                totalFeatures += group.Features.Count(f => selectedSections.Contains(prefix + f.Key));
+
+            totalFeatures += options.ActionOnlySubsections.Count(s =>
+                s.StartsWith(prefix, StringComparison.Ordinal)
+                && group?.Features?.ContainsKey(s[prefix.Length..]) != true);
         }
-        if (hasCustomize && config.Customize?.Features != null)
-        {
-            totalFeatures += config.Customize.Features
-                .Count(f => selectedSections.Contains($"Customize_{f.Key}"));
-        }
-        var actionOnlyExtras = options.ActionOnlySubsections
-            .Where(s =>
-            {
-                if (s.StartsWith("Optimize_"))
-                {
-                    var featureName = s.Substring("Optimize_".Length);
-                    return config.Optimize?.Features?.ContainsKey(featureName) != true;
-                }
-                if (s.StartsWith("Customize_"))
-                {
-                    var featureName = s.Substring("Customize_".Length);
-                    return config.Customize?.Features?.ContainsKey(featureName) != true;
-                }
-                return false;
-            })
-            .ToList();
-        totalFeatures += actionOnlyExtras.Count;
 
         if (totalFeatures == 0)
             totalFeatures = 1; // avoids a 0/0 display
@@ -333,29 +301,26 @@ public class ConfigApplicationExecutionService(
             logService.Log(LogLevel.Info, $"Feature completed: {featureName} ({completed}/{totalFeatures})");
         };
 
-        var groupTasks = new List<Task>();
-
-        if (hasOptimize)
-        {
-            groupTasks.Add(Task.Run(async () =>
+        var groupTasks = groups
+            .Where(g => g.Active)
+            .Select(g => Task.Run(async () =>
             {
                 var success = await ApplyFeatureGroupWithOptionsAsync(
-                    config.Optimize!, "Optimize", options, selectedSections, onFeatureCompleted);
-                logService.Log(LogLevel.Info, $"  Optimize group: {(success ? "Success" : "Failed")}");
-            }));
-        }
-
-        if (hasCustomize)
-        {
-            groupTasks.Add(Task.Run(async () =>
-            {
-                var success = await ApplyFeatureGroupWithOptionsAsync(
-                    config.Customize!, "Customize", options, selectedSections, onFeatureCompleted);
-                logService.Log(LogLevel.Info, $"  Customize group: {(success ? "Success" : "Failed")}");
-            }));
-        }
+                    g.Group!, g.Name, options, selectedSections, onFeatureCompleted);
+                logService.Log(LogLevel.Info, $"  {g.Name} group: {(success ? "Success" : "Failed")}");
+            }))
+            .ToList();
 
         await Task.WhenAll(groupTasks);
+    }
+
+    private static void AddSettingSections(WinhanceConfigFile config, List<string> sections)
+    {
+        foreach (var group in config.SettingSections().Where(s => s.Items.Count > 0).GroupBy(s => s.Group))
+        {
+            sections.Add(group.Key);
+            sections.AddRange(group.Select(s => $"{group.Key}_{s.Feature}"));
+        }
     }
 
     private async Task<bool> ApplyFeatureGroupWithOptionsAsync(
@@ -383,10 +348,10 @@ public class ConfigApplicationExecutionService(
                     return Task.FromResult((true, true));
 
                 if (settingId == SettingIds.CleanTaskbar)
-                    return Task.FromResult((true, options?.ApplyCleanTaskbar ?? false));
+                    return Task.FromResult((true, options.ApplyCleanTaskbar));
 
                 if (settingId is SettingIds.CleanStartMenu10 or SettingIds.CleanStartMenu11)
-                    return Task.FromResult((true, options?.ApplyCleanStartMenu ?? false));
+                    return Task.FromResult((true, options.ApplyCleanStartMenu));
 
                 // Only the clean actions carry a "also apply recommended" checkbox. Answering true for any other
                 // confirm-gated setting (theme mode, folder view) made the apply pass overwrite the file's own values.
@@ -421,27 +386,8 @@ public class ConfigApplicationExecutionService(
                 {
                     bool featureSuccess = true;
 
-                    if (actionItems.Count > 0)
-                    {
-                        var actionSection = new ConfigSection
-                        {
-                            IsIncluded = true,
-                            Items = actionItems
-                        };
-
-                        logService.Log(LogLevel.Info, $"Executing {actionItems.Count} action command(s) for {capturedFeatureName}");
-
-                        var success = await bridgeService.ApplyConfigurationSectionAsync(
-                            actionSection,
-                            $"{groupName}.{capturedFeatureName}",
-                            confirmationHandler);
-
-                        if (!success)
-                        {
-                            featureSuccess = false;
-                            logService.Log(LogLevel.Warning, $"Failed to apply action commands for {capturedFeatureName}");
-                        }
-                    }
+                    if (actionItems.Count > 0 && !await ExecuteActionSectionAsync(groupName, capturedFeatureName, actionItems, confirmationHandler))
+                        featureSuccess = false;
 
                     if (!isActionOnly)
                     {
@@ -474,42 +420,22 @@ public class ConfigApplicationExecutionService(
         foreach (var featureKey in unprocessedActionOnly)
         {
             var featureName = featureKey.Substring(groupName.Length + 1);
-            var actionItems = BuildActionItems(options!, featureName);
+            var actionItems = BuildActionItems(options, featureName);
 
             var capturedFeatureName = featureName;
             var capturedActionItems = actionItems;
 
             featureTasks.Add(Task.Run(async () =>
             {
-                if (capturedActionItems.Count > 0)
-                {
-                    var actionSection = new ConfigSection
-                    {
-                        IsIncluded = true,
-                        Items = capturedActionItems
-                    };
-
-                    logService.Log(LogLevel.Info, $"Executing {capturedActionItems.Count} action command(s) for {capturedFeatureName} (not in config file)");
-
-                    var success = await bridgeService.ApplyConfigurationSectionAsync(
-                        actionSection,
-                        $"{groupName}.{capturedFeatureName}",
-                        confirmationHandler);
-
-                    if (!success)
-                    {
-                        logService.Log(LogLevel.Warning, $"Failed to apply action commands for {capturedFeatureName}");
-                        onFeatureCompleted?.Invoke(capturedFeatureName);
-                        return false;
-                    }
-                }
-                else
-                {
+                bool ok = true;
+                if (capturedActionItems.Count == 0)
                     logService.Log(LogLevel.Info, $"No action commands to execute for {capturedFeatureName}");
-                }
+                else
+                    ok = await ExecuteActionSectionAsync(
+                        groupName, capturedFeatureName, capturedActionItems, confirmationHandler, " (not in config file)");
 
                 onFeatureCompleted?.Invoke(capturedFeatureName);
-                return true;
+                return ok;
             }));
         }
 
@@ -537,7 +463,7 @@ public class ConfigApplicationExecutionService(
     {
         var items = new List<ConfigurationItem>();
 
-        if (options?.ApplyCleanTaskbar == true && featureName == FeatureIds.Taskbar)
+        if (options.ApplyCleanTaskbar && featureName == FeatureIds.Taskbar)
         {
             items.Add(new ConfigurationItem
             {
@@ -548,7 +474,7 @@ public class ConfigApplicationExecutionService(
             });
         }
 
-        if (options?.ApplyCleanStartMenu == true && featureName == FeatureIds.StartMenu)
+        if (options.ApplyCleanStartMenu && featureName == FeatureIds.StartMenu)
         {
             var settingId = windowsVersionService.IsWindows11() ? SettingIds.CleanStartMenu11 : SettingIds.CleanStartMenu10;
             items.Add(new ConfigurationItem
@@ -561,6 +487,21 @@ public class ConfigApplicationExecutionService(
         }
 
         return items;
+    }
+
+    private async Task<bool> ExecuteActionSectionAsync(
+        string groupName,
+        string featureName,
+        List<ConfigurationItem> actionItems,
+        Func<string, object?, Task<(bool confirmed, bool checkboxResult)>> confirmationHandler,
+        string logSuffix = "")
+    {
+        var actionSection = new ConfigSection { IsIncluded = true, Items = actionItems };
+        logService.Log(LogLevel.Info, $"Executing {actionItems.Count} action command(s) for {featureName}{logSuffix}");
+        var success = await bridgeService.ApplyConfigurationSectionAsync(actionSection, $"{groupName}.{featureName}", confirmationHandler);
+        if (!success)
+            logService.Log(LogLevel.Warning, $"Failed to apply action commands for {featureName}");
+        return success;
     }
 
     private string BuildImportBatchHeader()

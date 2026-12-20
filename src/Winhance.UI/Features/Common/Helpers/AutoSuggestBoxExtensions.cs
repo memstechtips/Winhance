@@ -44,55 +44,36 @@ public static class AutoSuggestBoxExtensions
 
     private static void ApplyTrimming(DependencyObject root)
     {
-        var presenter = FindByName(root, "PlaceholderTextContentPresenter");
+        var presenter = FindDescendant<FrameworkElement>(root, fe => fe.Name == "PlaceholderTextContentPresenter");
         if (presenter is null) return;
 
         // ContentPresenter renders string content via a TextBlock child once it
         // measures. If that child already exists, set it now; otherwise hook
         // the presenter's Loaded to retry after layout fills it in.
-        var tb = FindDescendant<TextBlock>(presenter);
-        if (tb is not null)
-        {
-            tb.TextTrimming = TextTrimming.CharacterEllipsis;
-            tb.TextWrapping = TextWrapping.NoWrap;
+        if (TryTrimPlaceholder(presenter))
             return;
-        }
-        if (presenter is FrameworkElement fe)
-        {
-            fe.Loaded += (_, _) =>
-            {
-                var late = FindDescendant<TextBlock>(presenter);
-                if (late is not null)
-                {
-                    late.TextTrimming = TextTrimming.CharacterEllipsis;
-                    late.TextWrapping = TextWrapping.NoWrap;
-                }
-            };
-        }
+
+        presenter.Loaded += (_, _) => TryTrimPlaceholder(presenter);
     }
 
-    private static FrameworkElement? FindByName(DependencyObject root, string name)
+    private static bool TryTrimPlaceholder(DependencyObject presenter)
+    {
+        if (FindDescendant<TextBlock>(presenter) is not { } tb)
+            return false;
+
+        tb.TextTrimming = TextTrimming.CharacterEllipsis;
+        tb.TextWrapping = TextWrapping.NoWrap;
+        return true;
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root, Func<T, bool>? predicate = null) where T : DependencyObject
     {
         int count = VisualTreeHelper.GetChildrenCount(root);
         for (int i = 0; i < count; i++)
         {
             var child = VisualTreeHelper.GetChild(root, i);
-            if (child is FrameworkElement fe && fe.Name == name) return fe;
-            var hit = FindByName(child, name);
-            if (hit is not null) return hit;
-        }
-        return null;
-    }
-
-    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
-    {
-        int count = VisualTreeHelper.GetChildrenCount(root);
-        for (int i = 0; i < count; i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T match) return match;
-            var hit = FindDescendant<T>(child);
-            if (hit is not null) return hit;
+            if (child is T match && (predicate is null || predicate(match))) return match;
+            if (FindDescendant(child, predicate) is { } hit) return hit;
         }
         return null;
     }

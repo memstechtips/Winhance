@@ -17,52 +17,25 @@ public class CatalogDetectionServiceTests
     private static readonly string[] HkcuXPath = [@"HKEY_CURRENT_USER\X"];
     private static readonly string[] WallpapersPath = [@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers"];
 
-    private sealed class FakeContext : IPrefetchableDetectionContext
-    {
-        public int PrefetchCount;
-        private readonly Func<string, string?, object?> _get;
-        private readonly Func<string, string, PowerContext, int?> _power;
-        private readonly IReadOnlyList<DynamicOption> _plans;
-        private readonly string? _activeGuid;
-        private readonly Func<byte[], string?> _shellFolder;
-
-        public FakeContext(
-            Func<string, string?, object?>? get = null,
-            Func<string, string, PowerContext, int?>? power = null,
-            IReadOnlyList<DynamicOption>? plans = null,
-            string? activeGuid = null,
-            Func<byte[], string?>? shellFolder = null)
+    private static FakeDetectionContext FakeContext(
+        Func<string, string?, object?>? get = null,
+        Func<string, string, PowerContext, int?>? power = null,
+        IReadOnlyList<DynamicOption>? plans = null,
+        string? activeGuid = null,
+        Func<byte[], string?>? shellFolder = null) =>
+        new()
         {
-            _get = get ?? ((_, _) => null);
-            _power = power ?? ((_, _, _) => null);
-            _plans = plans ?? Array.Empty<DynamicOption>();
-            _activeGuid = activeGuid;
-            _shellFolder = shellFolder ?? (_ => null);
-        }
+            CurrentBuild = new(int.MaxValue),
+            OnGetValue = get ?? ((_, _) => null),
+            OnPowerCfgValue = power,
+            PowerPlans = plans ?? Array.Empty<DynamicOption>(),
+            ActivePowerPlan = activeGuid,
+            OnShellFolderPath = shellFolder,
+        };
 
-        public WinBuild CurrentBuild => new(int.MaxValue);
-        public object? GetValue(string keyPath, string? valueName) => _get(keyPath, valueName);
-        public string[] GetSubKeyNames(string keyPath) => Array.Empty<string>();
-        public bool KeyExists(string keyPath) => false;
-        public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => Array.Empty<DnsServer>();
-        public bool IsSystemRestoreEnabled() => false;
-        public bool? ScheduledTaskEnabled(string taskPath) => null;
-        public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context)
-            => _power(subgroupGuid, settingGuid, context);
-        public string? ActivePowerPlanGuid() => _activeGuid;
-        public IReadOnlyList<DynamicOption> InstalledPowerPlans() => _plans;
-        public string? ShellFolderPath(byte[] itemList) => _shellFolder(itemList);
+    private static CatalogDetectionService ServiceWith(FakeDetectionContext ctx) => ServiceWith(ctx, new Mock<ILogService>().Object);
 
-        public Task PrefetchAsync(IReadOnlyCollection<Setting> settings)
-        {
-            PrefetchCount++;
-            return Task.CompletedTask;
-        }
-    }
-
-    private static CatalogDetectionService ServiceWith(FakeContext ctx) => ServiceWith(ctx, new Mock<ILogService>().Object);
-
-    private static CatalogDetectionService ServiceWith(FakeContext ctx, ILogService log)
+    private static CatalogDetectionService ServiceWith(FakeDetectionContext ctx, ILogService log)
     {
         var factory = new Mock<ISystemDetectionContextFactory>();
         factory.Setup(f => f.Create()).Returns(ctx);
@@ -93,7 +66,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_WithAToggle_ResolvesItToItsStateLabel()
     {
-        var service = ServiceWith(new FakeContext(get: (_, _) => 1));
+        var service = ServiceWith(FakeContext(get: (_, _) => 1));
 
         var results = await service.DetectAsync(new[] { Toggle() });
 
@@ -106,7 +79,7 @@ public class CatalogDetectionServiceTests
     public async Task DetectAsync_WhenReadingMatchesNoState_LogsWhatWasRead()
     {
         var log = new Mock<ILogService>();
-        var service = ServiceWith(new FakeContext(get: (_, _) => 7), log.Object);
+        var service = ServiceWith(FakeContext(get: (_, _) => 7), log.Object);
 
         var results = await service.DetectAsync(new[] { Toggle() });
 
@@ -121,7 +94,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_WithANumericSetting_ReadsTheNumericValue()
     {
-        var service = ServiceWith(new FakeContext(power: (_, _, _) => 42));
+        var service = ServiceWith(FakeContext(power: (_, _, _) => 42));
 
         var results = await service.DetectAsync(new[] { NumericSetting() });
 
@@ -134,7 +107,7 @@ public class CatalogDetectionServiceTests
     public async Task DetectAsync_WithAPowercfgSetting_PopulatesAcAndDc()
     {
         // Distinct AC vs DC so the per-context read is exercised, not one shared value.
-        var service = ServiceWith(new FakeContext(power: (_, _, ctx) => ctx == PowerContext.DC ? 7 : 3));
+        var service = ServiceWith(FakeContext(power: (_, _, ctx) => ctx == PowerContext.DC ? 7 : 3));
 
         var results = await service.DetectAsync(new[] { NumericSetting() });
 
@@ -145,7 +118,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_WithARegistrySetting_LeavesAcAndDcNull()
     {
-        var service = ServiceWith(new FakeContext(get: (_, _) => 1));
+        var service = ServiceWith(FakeContext(get: (_, _) => 1));
 
         var results = await service.DetectAsync(new[] { Toggle() });
 
@@ -156,7 +129,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_Always_PrefetchesOnceBeforeDetecting()
     {
-        var ctx = new FakeContext();
+        var ctx = FakeContext();
         var service = ServiceWith(ctx);
 
         await service.DetectAsync(new[] { Toggle(), NumericSetting() });
@@ -167,7 +140,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_WhenStateIsUnresolved_MarksItNotDetected()
     {
-        var service = ServiceWith(new FakeContext(get: (_, _) => null));
+        var service = ServiceWith(FakeContext(get: (_, _) => null));
 
         var results = await service.DetectAsync(new[] { Toggle() });
 
@@ -198,7 +171,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_WithASlideshowFolder_FilesTheDecodedFolderUnderTheTargetsOwnKey()
     {
-        var service = ServiceWith(new FakeContext(
+        var service = ServiceWith(FakeContext(
             get: Wallpapers(2),
             shellFolder: _ => @"D:\Pictures\Holiday"));
 
@@ -211,7 +184,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_WhenShellCannotResolveTheStoredId_ReadsNoAlbum()
     {
-        var service = ServiceWith(new FakeContext(get: Wallpapers(2)));
+        var service = ServiceWith(FakeContext(get: Wallpapers(2)));
 
         var readings = (await service.DetectAsync(new[] { AlbumSetting() }))["album"].Readings;
 
@@ -225,7 +198,7 @@ public class CatalogDetectionServiceTests
     [InlineData(0)]
     public async Task DetectAsync_WhenBackgroundIsNotASlideshow_ReadsNoAlbum(int? backgroundType)
     {
-        var service = ServiceWith(new FakeContext(
+        var service = ServiceWith(FakeContext(
             get: Wallpapers(backgroundType),
             shellFolder: _ => @"D:\Pictures\Holiday"));
 
@@ -250,7 +223,7 @@ public class CatalogDetectionServiceTests
             new DynamicOption("Balanced", "bbbbbbbb-0000-0000-0000-000000000000"),
             new DynamicOption("High performance", "cccccccc-0000-0000-0000-000000000000"),
         };
-        var service = ServiceWith(new FakeContext(plans: plans, activeGuid: "cccccccc-0000-0000-0000-000000000000"));
+        var service = ServiceWith(FakeContext(plans: plans, activeGuid: "cccccccc-0000-0000-0000-000000000000"));
 
         var results = await service.DetectAsync(new[] { PowerPlanSetting() });
 
@@ -264,7 +237,7 @@ public class CatalogDetectionServiceTests
     public async Task DetectAsync_WhenNothingIsSelected_MarksAKeyedSettingUndetected()
     {
         var plans = new[] { new DynamicOption("Balanced", "bbbbbbbb-0000-0000-0000-000000000000") };
-        var service = ServiceWith(new FakeContext(plans: plans, activeGuid: null));
+        var service = ServiceWith(FakeContext(plans: plans, activeGuid: null));
 
         var results = await service.DetectAsync(new[] { PowerPlanSetting() });
 
@@ -279,7 +252,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_WhenDetectionThrows_ReportsUndetermined()
     {
-        var service = ServiceWith(new FakeContext(get: (_, _) => throw new InvalidOperationException("registry exploded")));
+        var service = ServiceWith(FakeContext(get: (_, _) => throw new InvalidOperationException("registry exploded")));
 
         var results = await service.DetectAsync(new[] { ThrowingSetting() });
 
@@ -295,7 +268,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_WithAWronglyTypedBinaryValue_ReportsMalformed()
     {
-        var service = ServiceWith(new FakeContext(get: (_, _) => "not-bytes"));
+        var service = ServiceWith(FakeContext(get: (_, _) => "not-bytes"));
 
         var results = await service.DetectAsync(new[] { BitmaskSetting() });
 
@@ -309,7 +282,7 @@ public class CatalogDetectionServiceTests
     [Fact]
     public async Task DetectAsync_WithAHealthySetting_ReportsResolved()
     {
-        var service = ServiceWith(new FakeContext(get: (_, _) => new byte[] { 0x00, 0x08 }));
+        var service = ServiceWith(FakeContext(get: (_, _) => new byte[] { 0x00, 0x08 }));
 
         var results = await service.DetectAsync(new[] { BitmaskSetting() });
 

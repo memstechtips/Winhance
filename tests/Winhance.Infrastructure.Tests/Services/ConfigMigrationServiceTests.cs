@@ -5,6 +5,7 @@ using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Infrastructure.Features.Common.Services;
+using Winhance.TestSupport;
 using Xunit;
 
 namespace Winhance.Infrastructure.Tests.Services;
@@ -22,19 +23,23 @@ public class ConfigMigrationServiceTests
 
     private static WinhanceConfigFile CreateConfigWithCustomizeItem(ConfigurationItem item)
     {
-        return new WinhanceConfigFile
-        {
-            Customize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["TaskbarCustomizations"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem> { item },
-                    },
-                },
-            },
-        };
+        return ConfigFile.Customize(false, false, "TaskbarCustomizations", item);
+    }
+
+    [Fact]
+    public void MigrateConfig_AliasRepeatedInAnotherGroup_KeepsOnlyFirstReviewedValue()
+    {
+        const string id = "explorer-customization-thispc-folder-videos";
+        var first = new ConfigurationItem { Id = id + "-win10", IsSelected = false };
+        var config = ConfigFile.Optimize("FormerFeature", first);
+        config.Customize = ConfigFile.Customize("Explorer",
+            new ConfigurationItem { Id = id, IsSelected = true }).Customize;
+
+        _sut.MigrateConfig(config);
+
+        config.SettingSections().SelectMany(s => s.Items).Should().ContainSingle().Which.Should().BeSameAs(first);
+        first.Id.Should().Be(id);
+        first.IsSelected.Should().BeFalse();
     }
 
     [Fact]
@@ -43,6 +48,20 @@ public class ConfigMigrationServiceTests
         var action = () => _sut.MigrateConfig(null!);
 
         action.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 2)]
+    [InlineData(null, 0)]
+    public void MigrateConfig_BackgroundAppsToggle_BlocksOnlyAnExplicitOptOut(bool? selected, int expected)
+    {
+        var item = new ConfigurationItem { Id = "gaming-background-apps", InputType = InputType.Toggle, IsSelected = selected };
+
+        _sut.MigrateConfig(ConfigFile.Optimize("Gaming", item));
+
+        item.SelectedIndex.Should().Be(expected);
+        item.IsSelected.Should().BeNull();
     }
 
     [Theory]
@@ -225,19 +244,7 @@ public class ConfigMigrationServiceTests
             IsSelected = true,
         };
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["SomeOptimization"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem> { item },
-                    },
-                },
-            },
-        };
+        var config = ConfigFile.Optimize(false, false, "SomeOptimization", item);
 
         _sut.MigrateConfig(config);
 
@@ -449,19 +456,7 @@ public class ConfigMigrationServiceTests
             IsSelected = false,
         };
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["SomeFeature"] = new ConfigSection
-                    {
-                        Items = new List<ConfigurationItem> { item },
-                    },
-                },
-            },
-        };
+        var config = ConfigFile.Optimize(false, false, "SomeFeature", item);
 
         _sut.MigrateConfig(config);
 
@@ -606,16 +601,7 @@ public class ConfigMigrationServiceTests
             IsSelected = isSelected,
         };
 
-        var config = new WinhanceConfigFile
-        {
-            Optimize = new FeatureGroupSection
-            {
-                Features = new Dictionary<string, ConfigSection>
-                {
-                    ["GamingAndPerformance"] = new ConfigSection { Items = [item] },
-                },
-            },
-        };
+        var config = ConfigFile.Optimize(false, false, "GamingAndPerformance", item);
 
         _sut.MigrateConfig(config);
 

@@ -4,8 +4,6 @@ public interface IConfigReviewBadgeService
 {
     event EventHandler? BadgeStateChanged;
 
-    void MarkFeatureVisited(string featureId);
-
     int GetNavBadgeCount(string sectionTag);
 
     int GetFeatureDiffCount(string featureId);

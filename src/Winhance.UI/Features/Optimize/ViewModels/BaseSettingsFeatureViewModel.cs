@@ -78,24 +78,17 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
             if (Settings == null || Settings.Count == 0)
                 return string.Empty;
 
-            var groups = Settings
+            var distinctGroups = Settings
                 .Where(s => !string.IsNullOrEmpty(s.GroupName))
                 .Select(s => s.GroupName)
                 .Distinct()
-                .Take(4)
                 .ToList();
 
-            if (groups.Count == 0)
+            if (distinctGroups.Count == 0)
                 return string.Empty;
 
-            var totalGroups = Settings
-                .Where(s => !string.IsNullOrEmpty(s.GroupName))
-                .Select(s => s.GroupName)
-                .Distinct()
-                .Count();
-
-            var text = string.Join(", ", groups);
-            if (totalGroups > 4)
+            var text = string.Join(", ", distinctGroups.Take(4));
+            if (distinctGroups.Count > 4)
                 text += ", ...";
 
             return text;
@@ -216,7 +209,10 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
         RefreshRelatedStatesAsync(subset).FireAndForget(_logService);
     }
 
-    private async Task RefreshRelatedStatesAsync(IReadOnlyList<SettingItemViewModel> subset)
+    private Task RefreshRelatedStatesAsync(IReadOnlyList<SettingItemViewModel> subset) =>
+        RefreshSubsetStatesAsync(subset, $"Related-card refresh failed in {ModuleId}");
+
+    private async Task RefreshSubsetStatesAsync(IReadOnlyList<SettingItemViewModel> subset, string errorContext)
     {
         try
         {
@@ -235,7 +231,7 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
         }
         catch (Exception ex)
         {
-            _logService.Log(LogLevel.Warning, $"Related-card refresh failed in {ModuleId}: {ex.Message}");
+            _logService.Log(LogLevel.Warning, $"{errorContext}: {ex.Message}");
         }
     }
 
@@ -475,14 +471,7 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
             // Cleared before the read, so an authoring exit that lands while this load is in flight still counts.
             NeedsRebuild = false;
 
-            if (Settings?.Any() == true)
-            {
-                foreach (var setting in Settings.OfType<IDisposable>())
-                {
-                    setting?.Dispose();
-                }
-                Settings.Clear();
-            }
+            ClearAndDisposeSettings();
 
             var loadedSettings = await _settingsLoadingService.LoadConfiguredSettingsAsync(
                 ModuleId,
@@ -513,14 +502,7 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
 
             _settingsLoaded = false;
 
-            if (Settings?.Any() == true)
-            {
-                foreach (var setting in Settings.OfType<IDisposable>())
-                {
-                    setting?.Dispose();
-                }
-                Settings.Clear();
-            }
+            ClearAndDisposeSettings();
 
             await LoadSettingsAsync();
 
@@ -542,38 +524,18 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
     // reads the system once.
     public Task RefreshOnNavigationAsync() => NeedsRebuild ? RefreshSettingsAsync() : RefreshSettingStatesAsync();
 
-    public virtual async Task RefreshSettingStatesAsync()
+    public virtual Task RefreshSettingStatesAsync()
     {
         if (!_settingsLoaded || Settings == null || Settings.Count == 0)
-            return;
+            return Task.CompletedTask;
 
         // Builder mode authors un-applied state into these ViewModels. A navigation refresh
         // keeps Normal mode truthful, but re-reading the system here would clobber the authored
         // Builder values - skip until Builder exit, which has the feature rebuilt from live state.
         if (_applicationModeService.Capabilities().AuthorsIntent)
-            return;
+            return Task.CompletedTask;
 
-        try
-        {
-            var states = await _settingsLoadingService.RefreshSettingStatesAsync(Settings);
-
-            _dispatcherService.RunOnUIThread(() =>
-            {
-                foreach (var setting in Settings)
-                {
-                    if (states.TryGetValue(setting.SettingId, out var state))
-                    {
-                        setting.UpdateStateFromSystemState(state);
-                    }
-                }
-
-                RefreshDeclaredGates();
-            });
-        }
-        catch (Exception ex)
-        {
-            _logService.Log(LogLevel.Warning, $"Error refreshing setting states in {ModuleId}: {ex.Message}");
-        }
+        return RefreshSubsetStatesAsync(Settings, $"Error refreshing setting states in {ModuleId}");
     }
 
     // THE PRESENTATION GATE - one implementation for every path.
@@ -898,14 +860,7 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
             _relatedRefreshTimer?.Stop();
             _relatedRefreshTimer = null;
 
-            if (Settings != null)
-            {
-                foreach (var setting in Settings.OfType<IDisposable>())
-                {
-                    setting?.Dispose();
-                }
-                Settings.Clear();
-            }
+            ClearAndDisposeSettings();
 
             _searchDebounceTimer?.Stop();
             _searchDebounceTimer = null;
@@ -917,5 +872,13 @@ public abstract partial class BaseSettingsFeatureViewModel : BaseViewModel, ISet
         }
 
         base.Dispose(disposing);
+    }
+
+    private void ClearAndDisposeSettings()
+    {
+        if (Settings is not { Count: > 0 }) return;
+        foreach (var setting in Settings.OfType<IDisposable>())
+            setting?.Dispose();
+        Settings.Clear();
     }
 }

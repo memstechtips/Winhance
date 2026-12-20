@@ -5,9 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     xmlns:helpers="using:Winhance.UI.Features.Common.Helpers"
-    xmlns:local="using:Winhance.UI.Features.Common.Controls"
     mc:Ignorable="d"
     d:DesignHeight="60"
     d:DesignWidth="400">

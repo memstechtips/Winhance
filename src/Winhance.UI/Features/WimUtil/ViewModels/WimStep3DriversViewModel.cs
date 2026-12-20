@@ -72,7 +72,7 @@ public partial class WimStep3DriversViewModel : ObservableObject, IMediaChoice
 
     public string ApplyTitleKey => "WIMUtil_Build_PrepareDrivers";
 
-    public FluentIcons.Common.Icon ApplyIcon => FluentIcons.Common.Icon.FolderArrowRight;
+    public Winhance.UI.Glyphs.Icon ApplyIcon => Winhance.UI.Glyphs.Icon.FolderArrowRight;
 
     public ServicingPhase? ServicedIn => ServicingPhase.Drivers;
 

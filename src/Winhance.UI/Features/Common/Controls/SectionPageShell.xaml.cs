@@ -15,13 +15,13 @@ public sealed partial class SectionPageShell : UserControl
     // build error - whereas the XAML parser rejects an unknown enum name.
     public static readonly DependencyProperty PageIconProperty = DependencyProperty.Register(
         nameof(PageIcon),
-        typeof(FluentIcons.Common.Icon),
+        typeof(Winhance.UI.Glyphs.Icon),
         typeof(SectionPageShell),
-        new PropertyMetadata(FluentIcons.Common.Icon.Settings));
+        new PropertyMetadata(Winhance.UI.Glyphs.Icon.Settings));
 
-    public FluentIcons.Common.Icon PageIcon
+    public Winhance.UI.Glyphs.Icon PageIcon
     {
-        get => (FluentIcons.Common.Icon)GetValue(PageIconProperty);
+        get => (Winhance.UI.Glyphs.Icon)GetValue(PageIconProperty);
         set => SetValue(PageIconProperty, value);
     }
 

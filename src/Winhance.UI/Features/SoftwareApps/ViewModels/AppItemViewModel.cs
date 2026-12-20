@@ -1,11 +1,12 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
-using FluentIcons.Common;
+using Winhance.UI.Glyphs;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Enums;
+using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Services;
@@ -19,8 +20,9 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     private static readonly string[] LocalizedProperties =
     [
         nameof(InstalledStatusText), nameof(ReinstallableStatusText), nameof(DescriptionTooltip), nameof(StatusColumnText),
-        nameof(InstabilityWarningLabel), nameof(InstabilityWarningTooltip), nameof(InstalledStatusTooltip),
-        nameof(CategoryDisplayName), nameof(UpdateAvailableLabel), nameof(UpdateAvailableTooltip), nameof(NoPackageTooltip),
+        nameof(InstabilityWarningLabel), nameof(InstabilityWarningTooltip), nameof(InstalledStatusTooltip), nameof(StatusTooltip),
+        nameof(CategoryDisplayName), nameof(AvailableVersion), nameof(UpdateAvailableLabel), nameof(UpdateAvailableTooltip), nameof(NoPackageTooltip),
+        nameof(UpdatesIgnoredLabel), nameof(UpdatesIgnoredTooltip), nameof(IgnoreUpdatesMenuText),
         nameof(ItemTypeDescription), nameof(OpenWebsiteLabel),
     ];
 
@@ -80,6 +82,9 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
             IsSelected = false;
     }
 
+    [ObservableProperty]
+    public partial AppGroupLabel TableSelection { get; internal set; } = new();
+
     public string Name => Definition.Name;
 
     public string Description => Definition.Description;
@@ -87,13 +92,17 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     public string Id => Definition.Id;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InstalledStatusText), nameof(InstalledStatusTooltip), nameof(HasUpdate), nameof(IsInstalledUpToDate),
-        nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusTooltip))]
+    [NotifyPropertyChangedFor(nameof(InstalledStatusText), nameof(InstalledStatusTooltip), nameof(HasUpdate), nameof(IsInstalledUpToDate), nameof(AvailableVersion),
+        nameof(ShowUpdateIgnoredBadge), nameof(CanToggleIgnoreUpdates),
+        nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusIconVariant), nameof(StatusTooltip))]
     public partial bool IsInstalled { get; set; }
 
     partial void OnIsInstalledChanged(bool value) => Definition.IsInstalled = value;
 
     public bool CanBeReinstalled => Definition.CanBeReinstalled;
+
+    public bool SupportsUpdates =>
+        string.IsNullOrEmpty(Definition.CapabilityName) && string.IsNullOrEmpty(Definition.OptionalFeatureName);
 
     public bool IsOtherInstalled => GroupName == OtherInstalledItem.GroupName;
 
@@ -101,13 +110,14 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(IsInstalledUpToDate), nameof(StatusColumnText), nameof(Version), nameof(VersionSortKey), nameof(AvailableVersion),
         nameof(InstalledOn), nameof(InstalledOnText), nameof(SizeBytes), nameof(SizeText), nameof(UpdateAvailableTooltip),
-        nameof(StatusIcon), nameof(StatusTooltip))]
+        nameof(StatusIcon), nameof(StatusIconVariant), nameof(StatusTooltip))]
     public partial InstalledApp? Installed { get; set; }
 
     partial void OnInstalledChanged(InstalledApp? value) => UpdateIsSelectable();
 
     // Builder writes a file for another PC, which can only install an app a package manager offers.
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggleIgnoreUpdates))]
     public partial bool AuthorsIntent { get; set; }
 
     partial void OnAuthorsIntentChanged(bool value) => UpdateIsSelectable();
@@ -131,21 +141,68 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     public string? NoPackageTooltip => IsSelectable ? null : _localizationService.GetString("ExternalApps_NoPackageSource_Tooltip",
         _localizationService.GetString("Setting_autounattend-own-installers_Name"), _localizationService.GetString("Nav_Autounattend"));
 
-    public bool HasUpdate => IsInstalled && Installed?.HasUpdate == true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(IsInstalledUpToDate), nameof(ShowUpdateIgnoredBadge),
+        nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusIconVariant), nameof(StatusTooltip),
+        nameof(IgnoreUpdatesMenuText), nameof(IgnoreUpdatesMenuIcon), nameof(CanToggleIgnoreUpdates))]
+    public partial bool IsUpdateIgnored { get; set; }
 
-    public bool IsInstalledUpToDate => IsInstalled && !HasUpdate;
+    // A program's uninstall key can change with every release. Keep user and machine installs separate.
+    // Store package family names are already stable.
+    internal string UpdateIgnoreKey
+    {
+        get
+        {
+            if (Installed is not { } app || string.IsNullOrWhiteSpace(app.Key))
+                return Id;
 
-    public string StatusColumnText => HasUpdate ? UpdateAvailableLabel : InstalledStatusText;
+            var scope = app.Key.StartsWith("reg:user:", StringComparison.OrdinalIgnoreCase) ? "user"
+                : app.Key.StartsWith("reg:machine:", StringComparison.OrdinalIgnoreCase) ? "machine" : null;
+            if (scope is null)
+                return app.Key;
 
-    public Icon StatusIcon => HasUpdate ? Icon.Clock : IsInstalled ? Icon.CheckmarkCircle : Icon.DismissCircle;
+            var identity = app.CatalogId ?? OtherInstalledItem.PackageId(app);
+            return identity is null ? app.Key : $"program:{scope}:{identity}";
+        }
+    }
 
-    public string StatusTooltip => HasUpdate ? UpdateAvailableTooltip : InstalledStatusTooltip;
+    internal bool UpdatesIgnoredBy(IIgnoredAppUpdatesService? service) =>
+        service?.IsIgnored(UpdateIgnoreKey, Id, Installed?.Key) == true;
+
+    public bool CanToggleIgnoreUpdates => !AuthorsIntent && SupportsUpdates && (IsInstalled || IsUpdateIgnored);
+
+    public bool ShowUpdateIgnoredBadge => IsInstalled && IsUpdateIgnored;
+
+    public bool HasAvailableUpdate => IsInstalled && Installed?.HasUpdate == true;
+
+    public bool HasUpdate => HasAvailableUpdate && !IsUpdateIgnored;
+
+    public bool IsInstalledUpToDate => IsInstalled && !HasUpdate && !IsUpdateIgnored;
+
+    public string StatusColumnText => HasUpdate
+        ? UpdateAvailableLabel
+        : ShowUpdateIgnoredBadge ? UpdatesIgnoredLabel : InstalledStatusText;
+
+    public Icon StatusIcon => HasUpdate
+        ? Icon.Clock
+        : ShowUpdateIgnoredBadge ? Icon.Prohibited
+        : IsInstalled ? Icon.CheckmarkCircle : Icon.DismissCircle;
+
+    public IconVariant StatusIconVariant => !HasUpdate && ShowUpdateIgnoredBadge
+        ? IconVariant.Regular
+        : IconVariant.Color;
+
+    public string StatusTooltip => HasUpdate
+        ? UpdateAvailableTooltip
+        : ShowUpdateIgnoredBadge ? UpdatesIgnoredTooltip : InstalledStatusTooltip;
 
     public string Version => Installed?.Version ?? string.Empty;
 
     public System.Version? VersionSortKey => System.Version.TryParse(Version, out var version) ? version : null;
 
-    public string AvailableVersion => Installed?.AvailableVersion ?? string.Empty;
+    public string AvailableVersion => !string.IsNullOrEmpty(Installed?.AvailableVersion)
+        ? Installed.AvailableVersion
+        : HasAvailableUpdate ? _localizationService.GetString("AppUpdate_UnknownVersion") : string.Empty;
 
     public DateTime? InstalledOn => Installed?.InstalledOn;
 
@@ -157,7 +214,18 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
 
     public string UpdateAvailableLabel => _localizationService.GetString("Card_Pill_UpdateAvailable");
 
-    public string UpdateAvailableTooltip => _localizationService.GetString("Card_Pill_UpdateAvailable_Tooltip", Version, AvailableVersion);
+    public string UpdateAvailableTooltip => !string.IsNullOrEmpty(Installed?.AvailableVersion)
+        ? _localizationService.GetString("Card_Pill_UpdateAvailable_Tooltip", Version, Installed.AvailableVersion)
+        : _localizationService.GetString("Card_Pill_UpdateAvailable_UnknownVersion_Tooltip", Version);
+
+    public string UpdatesIgnoredLabel => _localizationService.GetString("Card_Pill_UpdatesIgnored");
+
+    public string UpdatesIgnoredTooltip => _localizationService.GetString("Card_Pill_UpdatesIgnored_Tooltip");
+
+    public string IgnoreUpdatesMenuText => _localizationService.GetString(
+        IsUpdateIgnored ? "SoftwareApps_Menu_AllowUpdates" : "SoftwareApps_Menu_IgnoreUpdates");
+
+    public Icon IgnoreUpdatesMenuIcon => IsUpdateIgnored ? Icon.CheckmarkCircle : Icon.Prohibited;
 
     // Three significant figures, the way File Explorer shows sizes.
     internal static string FormatSize(long bytes)
@@ -257,18 +325,8 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
         // .dark.png if synthesized (only mono-dark sources have one, e.g.
         // Xbox Game Bar; mono-light sources fall through to the primary
         // which already renders correctly in dark mode).
-        if (_themeService.GetEffectiveTheme() == ElementTheme.Light)
-        {
-            var lightPath = stem + ".light.png";
-            if (File.Exists(lightPath)) return lightPath;
-        }
-        else
-        {
-            var darkPath = stem + ".dark.png";
-            if (File.Exists(darkPath)) return darkPath;
-        }
-
-        return basePath;
+        var variant = stem + (_themeService.GetEffectiveTheme() == ElementTheme.Light ? ".light.png" : ".dark.png");
+        return File.Exists(variant) ? variant : basePath;
     }
 
     public bool HasIcon => !string.IsNullOrEmpty(Definition.IconPath);
@@ -330,7 +388,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     // Windows capabilities and optional features have no update source, so they cannot claim "up to date".
     public string InstalledStatusTooltip => _localizationService.GetString(
         !IsInstalled ? "Card_Pill_NotInstalled_Tooltip"
-        : !string.IsNullOrEmpty(Definition.CapabilityName) || !string.IsNullOrEmpty(Definition.OptionalFeatureName)
+        : !SupportsUpdates
             ? "Card_Pill_Installed_Tooltip"
             : "Card_Pill_InstalledUpToDate_Tooltip");
 

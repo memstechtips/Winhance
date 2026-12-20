@@ -41,6 +41,14 @@ public class WinGetOutputStreamTests
     }
 
     [Fact]
+    public void HandleOutputLine_UpgradeComplete_WaitsForVerification()
+    {
+        Stream(WinGetOperation.Upgrade).HandleOutputLine("Successfully installed");
+
+        _reported.Should().ContainSingle().Which.StatusText.Should().Be("Progress_VerifyingUpdate");
+    }
+
+    [Fact]
     public void HandleOutputLine_RegistrationDeferredKey_MarksTheInstallDeferred()
     {
         var stream = Stream(WinGetOperation.Install);

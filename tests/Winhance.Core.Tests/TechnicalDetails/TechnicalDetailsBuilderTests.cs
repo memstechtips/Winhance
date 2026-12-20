@@ -934,6 +934,46 @@ public class TechnicalDetailsBuilderTests
     }
 
     [Fact]
+    public void OptionLinks_RestrictedScope_OmitsUnrelatedSettingsOutsideScope()
+    {
+        var adsMaster = SettingCatalog.Find("privacy-ads-promotional-master")!;
+        var filteredAds = MatrixOf(TechnicalDetailsBuilder.Build(
+            adsMaster,
+            Snap(),
+            FallbackLoc(),
+            Build,
+            id => id is not ("start-show-suggestions" or "privacy-timeline-suggestions")));
+
+        filteredAds.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)
+            .Should().NotContain(["start-show-suggestions", "privacy-timeline-suggestions"]);
+        filteredAds.OptionLinks.SelectMany(r => r.Chips).Select(c => c.LinkSettingId)
+            .Should().Contain("privacy-content-delivery-allowed");
+
+        var compressTo = SettingCatalog.Find("context-menu-compress-to")!;
+        var filteredCompressTo = MatrixOf(TechnicalDetailsBuilder.Build(
+            compressTo,
+            Snap(),
+            FallbackLoc(),
+            Build,
+            id => id != "context-menu-classic"));
+
+        filteredCompressTo.OptionLinks.Should().BeEmpty();
+
+        var repairMenu = SettingCatalog.Find("context-menu-repair-menu")!;
+        var filteredRepair = MatrixOf(TechnicalDetailsBuilder.Build(
+            repairMenu,
+            Snap(),
+            FallbackLoc(),
+            Build,
+            id => id != "context-menu-sfc"));
+
+        filteredRepair.OptionLinks.Should().ContainSingle("only the Disable row has Controls chips");
+        filteredRepair.OptionLinks[0].Chips.Select(c => c.LinkSettingId)
+            .Should().NotContain("context-menu-sfc")
+            .And.Contain("context-menu-dism");
+    }
+
+    [Fact]
     public void Requirements_HoldOnlyWhatTheSettingItselfDoes()
     {
         // What one OPTION changes is not a fact about the setting, and the strip has no room for it:

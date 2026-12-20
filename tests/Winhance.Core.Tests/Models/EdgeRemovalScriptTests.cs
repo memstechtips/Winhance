@@ -233,4 +233,14 @@ public class EdgeRemovalScriptTests
         script.Should().Contain("$signature.SignerCertificate.Subject -match 'O=Microsoft Corporation'");
         script.IndexOf("Copy-Item $stubPath $savedStub", StringComparison.Ordinal).Should().BeGreaterThan(check);
     }
+
+    [Fact]
+    public void GetScript_OpenWebSearch_WritesFilesInsideOwsDir()
+    {
+        var script = EdgeRemovalScript.GetScript();
+
+        script.Should().NotContain("$scriptsDir");
+        script.Should().Contain("$owsDir\\OpenWebSearch.cmd");
+        script.Should().Contain("$owsDir\\OpenWebSearchRepair.ps1");
+    }
 }

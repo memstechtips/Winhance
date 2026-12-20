@@ -57,20 +57,19 @@ exit 0
             return DriverInstallStepResult.NoDriversStaged;
         }
 
-        var (doc, root, existed) = await AnswerFileSteps.LoadAsync(files, xmlPath, cancellationToken).ConfigureAwait(false);
-
-        var added = AnswerFileSteps.EnsureScriptFile(root, ScriptPath, InstallScript);
-        foreach (var component in AnswerFileSteps.Components(root, "specialize", "Microsoft-Windows-Deployment"))
+        var (added, existed) = await AnswerFileSteps.EnsureStepAsync(files, xmlPath, ScriptPath, InstallScript, root =>
         {
-            added |= EnsureCommands(component);
-        }
+            var changed = false;
+            foreach (var component in AnswerFileSteps.Components(root, "specialize", "Microsoft-Windows-Deployment"))
+                changed |= EnsureCommands(component);
+            return changed;
+        }, cancellationToken).ConfigureAwait(false);
 
         if (!added)
         {
             return DriverInstallStepResult.AlreadyPresent;
         }
 
-        await AnswerFileSteps.SaveAsync(files, xmlPath, doc, cancellationToken).ConfigureAwait(false);
         if (existed)
         {
             log.LogInformation($"Added the driver install step to {xmlPath}");
@@ -81,26 +80,8 @@ exit 0
         return DriverInstallStepResult.CreatedXml;
     }
 
-    public async Task<bool> RemoveAsync(string workingDirectory, CancellationToken cancellationToken = default)
-    {
-        var xmlPath = files.CombinePath(workingDirectory, "autounattend.xml");
-        if (!files.FileExists(xmlPath))
-        {
-            return false;
-        }
-
-        var (doc, root, _) = await AnswerFileSteps.LoadAsync(files, xmlPath, cancellationToken).ConfigureAwait(false);
-        var removedCommands = AnswerFileSteps.RemoveCommands(root, Unattend + "RunSynchronousCommand", Marker);
-        var removedScript = AnswerFileSteps.RemoveScriptFile(root, ScriptPath);
-        if (removedCommands == 0 && !removedScript)
-        {
-            return false;
-        }
-
-        await AnswerFileSteps.SaveAsync(files, xmlPath, doc, cancellationToken).ConfigureAwait(false);
-        log.LogInformation($"Removed the step '{Marker}' from {xmlPath}");
-        return true;
-    }
+    public Task<bool> RemoveAsync(string workingDirectory, CancellationToken cancellationToken = default) =>
+        AnswerFileSteps.RemoveStepAsync(files, log, workingDirectory, Unattend + "RunSynchronousCommand", Marker, ScriptPath, cancellationToken);
 
     // An answer file that disables network adapters in specialize does it to keep OOBE offline
     // for the local-account flow, and only adapters that exist at that moment get disabled. A NIC

@@ -3,7 +3,7 @@ namespace Winhance.Core.Features.SoftwareApps.Models;
 public static class OneDriveRemovalScript
 {
     public const string ScriptName = "OneDriveRemoval";
-    public const string ScriptVersion = "2.0";
+    public const string ScriptVersion = "2.1";
 
     public static string GetScript()
     {
@@ -20,7 +20,7 @@ public static class OneDriveRemovalScript
       - OneDrive files and folders from every user profile's AppData folder. (NOTE: Userdata in %USERPROFILE%\OneDrive is preserved)
       - System-wide OneDrive installation files
       - OneDrive scheduled tasks
-      - Start Menu shortcuts
+      - Start Menu shortcuts and File Explorer navigation pane entries
       - Default user profile configuration to prevent auto-installation
       Runs in any context: user sessions, SYSTEM account, or scheduled tasks.
       With -Image it cleans a mounted offline Windows image instead: the hive roots are already-loaded registry paths.
@@ -34,30 +34,8 @@ param([string]$Image = '',
       [string]$SoftwareRoot = 'HKEY_LOCAL_MACHINE\SOFTWARE',
       [string]$UserRoot = 'HKEY_CURRENT_USER')
 
-If (-not $Image -and !([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]'Administrator')) {
-    Try { Start-Process PowerShell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File ""{0}""' -f $PSCommandPath) -Verb RunAs }
-    Catch { Write-Host 'Failed to run as Administrator. Please rerun with elevated privileges.' }
-    Exit
-}
-
-$Offline = $Image -ne ''
-$logFolder = 'C:\ProgramData\Winhance\Logs'
-$logFile = ""$logFolder\OneDriveRemovalLog.txt""
-$logHint = if ($Offline) { '' } else { "" See $logFile for details."" }
-if (-not $Offline) { New-Item -ItemType Directory -Path $logFolder -Force | Out-Null }
+" + RemovalScriptPreamble.ElevationAndLogging("OneDriveRemovalLog.txt", includeLogHint: true) + @"
 $root = if ($Offline) { $Image.TrimEnd('\') } else { $env:SystemDrive }
-
-function Write-Log([string]$Message) {
-    if ($Offline) { Write-Host $Message; return }
-    $timestamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-    if ((Test-Path $logFile) -and (Get-Item $logFile).Length -gt 512000) {
-        Remove-Item $logFile -Force -ErrorAction SilentlyContinue
-        ""$timestamp - Log rotated - previous log exceeded 500KB"" | Out-File -FilePath $logFile
-    }
-    ""$timestamp - $Message"" | Out-File -FilePath $logFile -Append
-    Write-Host $Message
-}
-
 # A mounted image has no reboot to wait for, so only a live run queues deletions
 function Schedule-DeleteOnReboot([string]$Path) {
     if (-not ([System.Management.Automation.PSTypeName]'Win32.Kernel32').Type) {
@@ -133,7 +111,34 @@ Write-Log 'Starting cleanup tasks'
 if (-not $Offline) { Stop-Process -Name '*OneDrive*' -Force -ErrorAction SilentlyContinue }
 
 # 3.1: Delete OneDrive registry keys
-foreach ($key in $hklmUninstallKeys + ""$SoftwareRoot\Microsoft\OneDrive"", ""$SoftwareRoot\WOW6432Node\Microsoft\OneDrive"") {
+$oneDriveClsid = '{018D5C66-4533-4307-9B53-224DE2ED1FE6}'
+
+function Get-PsRegistryPath([string]$Key) {
+    'Registry::' + ($Key -replace '^HKU\\', 'HKEY_USERS\' -replace '^HKLM\\', 'HKEY_LOCAL_MACHINE\' -replace '^HKCU\\', 'HKEY_CURRENT_USER\')
+}
+
+$discoveredClsids = @($oneDriveClsid)
+$syncRootKey = ""$SoftwareRoot\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager""
+$syncRootPs = Get-PsRegistryPath $syncRootKey
+if (Test-Path -LiteralPath $syncRootPs) {
+    foreach ($entry in Get-ChildItem -LiteralPath $syncRootPs -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like 'OneDrive!*' }) {
+        $nsClsid = (Get-ItemProperty -LiteralPath $entry.PSPath -Name 'NamespaceCLSID' -ErrorAction SilentlyContinue).NamespaceCLSID
+        if ($nsClsid -is [string] -and $nsClsid -match '^\{[0-9a-fA-F-]{36}\}$' -and $discoveredClsids -notcontains $nsClsid) {
+            $discoveredClsids += $nsClsid
+        }
+        reg.exe delete ""$syncRootKey\$($entry.PSChildName)"" /f 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) { Write-Log ""Deleted registry key: $syncRootKey\$($entry.PSChildName)"" }
+    }
+}
+
+$hklmKeys = $hklmUninstallKeys + @(
+    ""$SoftwareRoot\Microsoft\OneDrive"",
+    ""$SoftwareRoot\WOW6432Node\Microsoft\OneDrive"",
+    ""$SoftwareRoot\Classes\CLSID\$oneDriveClsid"",
+    ""$SoftwareRoot\Classes\WOW6432Node\CLSID\$oneDriveClsid"",
+    ""$SoftwareRoot\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\$oneDriveClsid""
+)
+foreach ($key in $hklmKeys) {
     reg.exe delete $key /f 2>&1 | Out-Null
     if ($LASTEXITCODE -eq 0) { Write-Log ""Deleted registry key: $key"" }
 }
@@ -144,27 +149,92 @@ function Remove-OneDriveUserKeys([string]$Hive) {
         reg.exe delete ""$Hive\$subKey"" /f 2>&1 | Out-Null
         if ($LASTEXITCODE -eq 0) { Write-Log ""Deleted registry key: $Hive\$subKey"" }
     }
+
+    $clsids = @($discoveredClsids)
+    $nameSpaceKey = ""$Hive\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace""
+    $nameSpacePs = Get-PsRegistryPath $nameSpaceKey
+    if (Test-Path -LiteralPath $nameSpacePs) {
+        foreach ($entry in Get-ChildItem -LiteralPath $nameSpacePs -ErrorAction SilentlyContinue) {
+            $defaultVal = (Get-ItemProperty -LiteralPath $entry.PSPath -ErrorAction SilentlyContinue).'(default)'
+            if ($defaultVal -is [string] -and $defaultVal -match '^OneDrive(\s+-|$)' -and $entry.PSChildName -match '^\{[0-9a-fA-F-]{36}\}$' -and $clsids -notcontains $entry.PSChildName) {
+                $clsids += $entry.PSChildName
+            }
+        }
+    }
+
+    foreach ($clsid in $clsids) {
+        reg.exe delete ""$nameSpaceKey\$clsid"" /f 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) { Write-Log ""Deleted registry key: $nameSpaceKey\$clsid"" }
+
+        foreach ($hideKey in ""$Hive\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel"", ""$Hive\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\ClassicStartMenu"") {
+            reg.exe delete $hideKey /v $clsid /f 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0) { Write-Log ""Deleted registry value: $hideKey\$clsid"" }
+        }
+    }
+
+    $runKey = ""$Hive\SOFTWARE\Microsoft\Windows\CurrentVersion\Run""
+    foreach ($runValue in 'OneDrive', 'OneDriveSetup') {
+        reg.exe delete $runKey /v $runValue /f 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) { Write-Log ""Deleted registry value: $runKey\$runValue"" }
+    }
+
+    return $clsids
+}
+
+function Remove-OneDriveClassesKeys([string]$ClassesHive, [string[]]$Clsids) {
+    foreach ($clsid in $Clsids) {
+        foreach ($subKey in ""CLSID\$clsid"", ""WOW6432Node\CLSID\$clsid"") {
+            reg.exe delete ""$ClassesHive\$subKey"" /f 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0) { Write-Log ""Deleted registry key: $ClassesHive\$subKey"" }
+        }
+    }
 }
 
 if ($Offline) {
-    Remove-OneDriveUserKeys $UserRoot
+    $clsids = Remove-OneDriveUserKeys $UserRoot
+    Remove-OneDriveClassesKeys ""$UserRoot\Software\Classes"" $clsids
 } else {
     $loadedSids = @(Get-ChildItem Registry::HKEY_USERS -ErrorAction SilentlyContinue |
         Where-Object { $_.PSChildName -match '^S-1-5-21-' -and $_.PSChildName -notlike '*_Classes' } |
         ForEach-Object { $_.PSChildName })
-    foreach ($sid in $loadedSids) { Remove-OneDriveUserKeys ""HKU\$sid"" }
+    foreach ($sid in $loadedSids) {
+        $clsids = Remove-OneDriveUserKeys ""HKU\$sid""
+        $classesHive = if (Test-Path ""Registry::HKEY_USERS\${sid}_Classes"") { ""HKU\${sid}_Classes"" } else { ""HKU\$sid\Software\Classes"" }
+        Remove-OneDriveClassesKeys $classesHive $clsids
+    }
 
     $profileList = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' -ErrorAction SilentlyContinue |
         Where-Object { $_.PSChildName -match '^S-1-5-21-' -and $_.PSChildName -notin $loadedSids }
     foreach ($entry in $profileList) {
-        $hive = Join-Path (Get-ItemProperty $entry.PSPath).ProfileImagePath 'NTUSER.DAT'
-        if (-not (Test-Path $hive)) { continue }
-        reg.exe load HKU\WinhanceTemp $hive 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { Write-Log ""Could not load $hive""; continue }
-        Remove-OneDriveUserKeys 'HKU\WinhanceTemp'
-        [gc]::Collect()
-        reg.exe unload HKU\WinhanceTemp 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { Write-Log ""Could not unload $hive"" }
+        $profilePath = (Get-ItemProperty $entry.PSPath).ProfileImagePath
+        $clsids = @($discoveredClsids)
+        $hive = Join-Path $profilePath 'NTUSER.DAT'
+        if (Test-Path $hive) {
+            reg.exe load HKU\WinhanceTemp $hive 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                Write-Log ""Could not load $hive""
+            } else {
+                $clsids = Remove-OneDriveUserKeys 'HKU\WinhanceTemp'
+                [gc]::Collect()
+                [gc]::WaitForPendingFinalizers()
+                reg.exe unload HKU\WinhanceTemp 2>&1 | Out-Null
+                if ($LASTEXITCODE -ne 0) { Write-Log ""Could not unload $hive"" }
+            }
+        }
+
+        $usrClass = Join-Path $profilePath 'AppData\Local\Microsoft\Windows\UsrClass.dat'
+        if (Test-Path $usrClass) {
+            reg.exe load HKU\WinhanceTempClasses $usrClass 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                Write-Log ""Could not load $usrClass""
+            } else {
+                Remove-OneDriveClassesKeys 'HKU\WinhanceTempClasses' $clsids
+                [gc]::Collect()
+                [gc]::WaitForPendingFinalizers()
+                reg.exe unload HKU\WinhanceTempClasses 2>&1 | Out-Null
+                if ($LASTEXITCODE -ne 0) { Write-Log ""Could not unload $usrClass"" }
+            }
+        }
     }
 }
 
@@ -229,18 +299,12 @@ if ($remaining -and -not $Offline) {
 # 3.5: Delete OneDrive scheduled tasks
 if (-not $Offline) {
     Write-Log 'Checking for OneDrive scheduled tasks'
-    try {
-        foreach ($task in Get-ScheduledTask -TaskName 'OneDrive*' -ErrorAction SilentlyContinue) {
-            if ($task.TaskPath -ne '\' -or $task.TaskName -notmatch '^OneDrive (Standalone Update Task|Reporting Task|Startup Task)(-S-1-[0-9-]+)?$') { continue }
-            if (-not ($task.Actions | Where-Object { $_.Execute -and [IO.Path]::GetFileName($_.Execute.Trim('""')) -in 'OneDrive.exe','OneDriveStandaloneUpdater.exe','OneDriveSetup.exe' })) { continue }
-            try {
-                Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction SilentlyContinue
-                Write-Log ""Deleted scheduled task: $($task.TaskName)""
-            }
-            catch { Write-Log ""Failed to delete scheduled task: $($task.TaskName) - $($_.Exception.Message)"" }
-        }
+    foreach ($task in Get-ScheduledTask -TaskName 'OneDrive*' -ErrorAction SilentlyContinue) {
+        if ($task.TaskPath -ne '\' -or $task.TaskName -notmatch '^OneDrive (Standalone Update Task|Reporting Task|Startup Task)(-S-1-[0-9-]+)?$') { continue }
+        if (-not ($task.Actions | Where-Object { $_.Execute -and [IO.Path]::GetFileName($_.Execute.Trim('""')) -in 'OneDrive.exe','OneDriveStandaloneUpdater.exe','OneDriveSetup.exe' })) { continue }
+        Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction SilentlyContinue
+        Write-Log ""Deleted scheduled task: $($task.TaskName)""
     }
-    catch { Write-Log ""Failed to check scheduled tasks: $($_.Exception.Message)"" }
 }
 
 # 3.6: Configure default user registry to prevent OneDrive auto-install

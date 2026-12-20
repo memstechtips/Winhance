@@ -10,136 +10,93 @@ public static class ContextMenuCustomizationsCatalog
 {
     public const string FeatureId = FeatureIds.ContextMenu;
 
-    public static IReadOnlyList<Setting> All { get; } = new Setting[]
-    {
+    public static IReadOnlyList<Setting> All { get; } =
+    [
         new()
         {
             Id = "context-menu-classic",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuClassic.Name,
-                Description = LocKey.Setting.ContextMenuClassic.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.Navigation,
-                IsSubjectivePreference = true,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows11 } },
+            Display = Display.Of(LocKey.Setting.ContextMenuClassic.Text, LocKey.SettingGroup.General, FluentIcons.Navigation, preference: true),
+            Availability = new() { Builds = [BuildRange.Windows11] },
             Apply = new() { Restart = new RestartProcess("Explorer") },
-            Targets = new Target[]
-            {
+            Targets =
+            [
                 // The redesigned menu uses a different CLSID, even on the same Windows build.
-                new RegTarget("", new[] { @"HKEY_CURRENT_USER\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" }, "", RegistryValueKind.String),
-                new RegTarget("Redesigned", new[] { @"HKEY_CURRENT_USER\Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}\InprocServer32" }, "", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
-                {
-                    Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.Recommended },
-                    Set = new Dictionary<string, StateValue> { [""] = Of(""), ["Redesigned"] = Of("") },
-                },
-                new SettingState
+                new RegTarget(@"HKEY_CURRENT_USER\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32", "", RegistryValueKind.String),
+                new RegTarget("Redesigned", [@"HKEY_CURRENT_USER\Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}\InprocServer32"], "", RegistryValueKind.String),
+            ],
+            States =
+            [
+                new() { Label = LocKey.Common.Enabled, Roles = [StateRole.Recommended], Set = new Dictionary<string, StateValue> { [""] = Of(""), ["Redesigned"] = Of("") } },
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { [""] = Absent, ["Redesigned"] = Absent },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-ask-copilot",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuAskCopilot.Name,
-                Description = LocKey.Setting.ContextMenuAskCopilot.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.BotSparkle,
-                IsSubjectivePreference = true,
-                AddedInVersion = "26.09.30",
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuAskCopilot.Text, LocKey.SettingGroup.General, FluentIcons.BotSparkle, "26.09.30", true),
             Apply = new() { Restart = new RestartProcess("Explorer") },
-            Targets = new Target[]
-            {
-                new RegTarget("{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked" }, "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}", RegistryValueKind.String),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}"] = Absent },
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended },
+                    Roles = [StateRole.Recommended],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}"] = Of("") },
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-windows-terminal",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuWindowsTerminal.Name,
-                Description = LocKey.Setting.ContextMenuWindowsTerminal.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.WindowConsole,
-                IsSubjectivePreference = true,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Windows11 } },
+            Display = Display.Of(LocKey.Setting.ContextMenuWindowsTerminal.Text, LocKey.SettingGroup.General, FluentIcons.WindowConsole, preference: true),
+            Availability = new() { Builds = [BuildRange.Windows11] },
             Apply = new() { Restart = new RestartProcess("Explorer") },
-            Targets = new Target[]
-            {
-                new RegTarget("{9F156763-7844-4DC4-B2B1-901F640F5155}", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked" }, "{9F156763-7844-4DC4-B2B1-901F640F5155}", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", "{9F156763-7844-4DC4-B2B1-901F640F5155}", RegistryValueKind.String),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     Set = new Dictionary<string, StateValue> { ["{9F156763-7844-4DC4-B2B1-901F640F5155}"] = Absent },
                 },
-                new SettingState
-                {
-                    Label = LocKey.Common.Disabled,
-                    IsFallback = true,
-                    Set = new Dictionary<string, StateValue> { ["{9F156763-7844-4DC4-B2B1-901F640F5155}"] = Of("") },
-                },
-            },
+                new() { Label = LocKey.Common.Disabled, IsFallback = true, Set = new Dictionary<string, StateValue> { ["{9F156763-7844-4DC4-B2B1-901F640F5155}"] = Of("") } },
+            ],
         },
         new()
         {
             Id = "context-menu-compress-to",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuCompressTo.Name,
-                Description = LocKey.Setting.ContextMenuCompressTo.Description,
-                GroupName = LocKey.SettingGroup.General,
-                Icon = FluentIcons.FolderZip,
-                AddedInVersion = "25.04.09",
-                IsSubjectivePreference = true,
-            },
-            Availability = new() { Builds = new[] { BuildRange.Between(26100, int.MaxValue) } },
-            Targets = new Target[]
-            {
-                new RegTarget("ExplorerCommandHandler", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\*\shell\CompressToFullMenu_ForOldContextMenu" }, "ExplorerCommandHandler", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.ContextMenuCompressTo.Text, LocKey.SettingGroup.General, FluentIcons.FolderZip, "25.04.09", true),
+            Availability = new() { Builds = [BuildRange.Between(26100, int.MaxValue)] },
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\*\shell\CompressToFullMenu_ForOldContextMenu", "ExplorerCommandHandler", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["ExplorerCommandHandler"] = Of("{7AE6900F-6EB0-44A2-9CA1-DB2F7EF352AF}") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 ; Credit: ThioJoe - https://github.com/ThioJoe/
 ; Source: https://gist.github.com/ThioJoe/f4b0799e2f0d95466f4c2bd4e46d1e67
@@ -155,46 +112,36 @@ public static class ContextMenuCustomizationsCatalog
 ""ExplorerCommandHandler""=""{7AE6900F-6EB0-44A2-9CA1-DB2F7EF352AF}""
 ""MUIVerb""=""@Windows.UI.FileExplorer.dll,-51797""
 ""Note""=""Copied from original Command Store command: Windows.CompressTo""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["ExplorerCommandHandler"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\*\shell\CompressToFullMenu_ForOldContextMenu]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Folder\shell\CompressToFullMenu_ForOldContextMenu]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-take-ownership",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuTakeOwnership.Name,
-                Description = LocKey.Setting.ContextMenuTakeOwnership.Description,
-                GroupName = LocKey.SettingGroup.FilesAndFolders,
-                Icon = FluentIcons.Shield,
-                IsSubjectivePreference = true,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\*\shell\TakeOwnership" }, "", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.ContextMenuTakeOwnership.Text, LocKey.SettingGroup.FilesAndFolders, FluentIcons.Shield, preference: true),
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\*\shell\TakeOwnership", "", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Roles = new[] { StateRole.Recommended },
+                    Roles = [StateRole.Recommended],
                     Set = new Dictionary<string, StateValue> { [""] = Of("Take Ownership") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 ; Created by: Shawn Brink
 ; Created on: January 28, 2015
@@ -238,48 +185,37 @@ public static class ContextMenuCustomizationsCatalog
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Drive\shell\runas\command]
 @=""cmd.exe /c takeown /f \""%1\\\"" /r /d y && icacls \""%1\\\"" /grant *S-1-3-4:F /t /c & Pause""
 ""IsolatedCommand""=""cmd.exe /c takeown /f \""%1\\\"" /r /d y && icacls \""%1\\\"" /grant *S-1-3-4:F /t /c & Pause""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.WindowsDefault },
+                    Roles = [StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { [""] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\*\shell\TakeOwnership]
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\*\shell\runas]
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\shell\TakeOwnership]
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Drive\shell\runas]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-firewall",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuFirewall.Name,
-                Description = LocKey.Setting.ContextMenuFirewall.Description,
-                GroupName = LocKey.SettingGroup.FilesAndFolders,
-                Icon = FluentIcons.ShieldLock,
-                AddedInVersion = "26.10.16",
-                IsSubjectivePreference = true,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\exefile\shell\WinhanceFirewall" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.ContextMenuFirewall.Text, LocKey.SettingGroup.FilesAndFolders, FluentIcons.ShieldLock, "26.10.16", true),
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\exefile\shell\WinhanceFirewall", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Windows Firewall") },
                     // Each command touches only the two rules it names, so a rule an installer added is never removed.
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\exefile\shell\WinhanceFirewall]
 
@@ -308,44 +244,33 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\exefile\shell\WinhanceFirewall\shell\03Remove\command]
 @=""powershell -windowstyle hidden -command \""Start-Process cmd -WindowStyle Hidden -Verb runAs -ArgumentList '/c netsh advfirewall firewall delete rule name=\\\""Winhance allow: %1\\\"" & netsh advfirewall firewall delete rule name=\\\""Winhance block: %1\\\""'\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\exefile\shell\WinhanceFirewall]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-toggle-extensions",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuToggleExtensions.Name,
-                Description = LocKey.Setting.ContextMenuToggleExtensions.Description,
-                GroupName = LocKey.SettingGroup.FilesAndFolders,
-                Icon = FluentIcons.DocumentQuestionMark,
-                IsSubjectivePreference = true,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("ExplorerCommandHandler", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\AllFilesystemObjects\shell\Windows.ShowFileExtensions" }, "ExplorerCommandHandler", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.ContextMenuToggleExtensions.Text, LocKey.SettingGroup.FilesAndFolders, FluentIcons.DocumentQuestionMark, preference: true),
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\AllFilesystemObjects\shell\Windows.ShowFileExtensions", "ExplorerCommandHandler", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue> { ["ExplorerCommandHandler"] = Of("{4ac6c205-2853-4bf5-b47c-919a42a48a16}") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\AllFilesystemObjects\shell\Windows.ShowFileExtensions]
 ""CommandStateSync""=""""
@@ -358,46 +283,34 @@ public static class ContextMenuCustomizationsCatalog
 ""Description""=""@shell32.dll,-37571""
 ""ExplorerCommandHandler""=""{4ac6c205-2853-4bf5-b47c-919a42a48a16}""
 ""MUIVerb""=""@shell32.dll,-37570""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["ExplorerCommandHandler"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\AllFilesystemObjects\shell\Windows.ShowFileExtensions]
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Windows.ShowFileExtensions]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-ps1-edit-run",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuPs1EditRun.Name,
-                Description = LocKey.Setting.ContextMenuPs1EditRun.Description,
-                GroupName = LocKey.SettingGroup.FilesAndFolders,
-                Icon = FluentIcons.WindowConsole,
-                AddedInVersion = "25.04.09",
-                IsSubjectivePreference = true,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\SystemFileAssociations\.ps1\Shell\Edit-Run-with" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.ContextMenuPs1EditRun.Text, LocKey.SettingGroup.FilesAndFolders, FluentIcons.WindowConsole, "25.04.09", true),
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\SystemFileAssociations\.ps1\Shell\Edit-Run-with", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Edit or Run with") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 ; Created by: Shawn Brink
 ; Created on: December 4, 2023
@@ -485,92 +398,69 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\SystemFileAssociations\.ps1\Shell\Edit-Run-with\shell\010flyout\Command]
 @=""PowerShell -windowstyle hidden -Command \""Start-Process cmd -ArgumentList '/s,/c,start C:\\Windows\\System32\\notepad.exe \""\""%1\""\""'  -Verb RunAs\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\SystemFileAssociations\.ps1\Shell\Edit-Run-with]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-repair-menu",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuRepairMenu.Name,
-                Description = LocKey.Setting.ContextMenuRepairMenu.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.WrenchSettings,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.ContextMenuRepairMenu.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.WrenchSettings, "26.11.10", true),
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Repair and Maintenance") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance]
 ""MUIVerb""=""Repair and Maintenance""
 ""Icon""=""WmiPrvSE.exe""
 ""Position""=""Bottom""
 ""SubCommands""=""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
                     Controls = new Dictionary<string, LocKey> { ["context-menu-repair-windows"] = LocKey.Common.Disabled, ["context-menu-sfc"] = LocKey.Common.Disabled, ["context-menu-dism"] = LocKey.Common.Disabled, ["context-menu-chkdsk"] = LocKey.Common.Disabled, ["context-menu-restore-point"] = LocKey.Common.Disabled, ["context-menu-disk-cleanup"] = LocKey.Common.Disabled, ["context-menu-optimize-drives"] = LocKey.Common.Disabled, ["context-menu-memory-diagnostic"] = LocKey.Common.Disabled, ["context-menu-icon-cache"] = LocKey.Common.Disabled },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-repair-windows",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuRepairWindows.Name,
-                Description = LocKey.Setting.ContextMenuRepairWindows.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.Wrench,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuRepairWindows.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.Wrench, "26.11.10", true),
             UiParentId = "context-menu-repair-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\01RepairWindows" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\01RepairWindows", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Repair Windows (DISM + SFC)") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairWindows]
 
@@ -581,48 +471,37 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\01RepairWindows\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""Start-Process cmd -ArgumentList '/s,/k, DISM /Online /Cleanup-Image /RestoreHealth & sfc /scannow' -Verb runAs\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\01RepairWindows]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairWindows]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-sfc",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuSfc.Name,
-                Description = LocKey.Setting.ContextMenuSfc.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.SearchVisual,
-                AddedInVersion = "25.04.09",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuSfc.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.SearchVisual, "25.04.09", true),
             UiParentId = "context-menu-repair-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\02SFC" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\02SFC", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("SFC /SCANNOW") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\SFC]
 
@@ -648,48 +527,40 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\02SFC\shell\002menu\command]
 @=""PowerShell -ExecutionPolicy Bypass (sls [SR] $env:windir\\Logs\\CBS\\CBS.log -s).Line >\""$env:userprofile\\Desktop\\sfcdetails.txt\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\02SFC]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\SFC]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-dism",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuDism.Name,
-                Description = LocKey.Setting.ContextMenuDism.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.BriefcaseMedical,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuDism.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.BriefcaseMedical, "26.11.10", true),
             UiParentId = "context-menu-repair-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\03RepairWindowsImage" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\03RepairWindowsImage", "MUIVerb", RegistryValueKind.String),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = OneOf("DISM", "Repair Windows Image") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairWindowsImage]
 
@@ -727,48 +598,37 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\03RepairWindowsImage\shell\004menu\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""Start-Process cmd -ArgumentList '/s,/k, DISM /Online /Cleanup-Image /StartComponentCleanup' -Verb runAs\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\03RepairWindowsImage]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairWindowsImage]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-chkdsk",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuChkdsk.Name,
-                Description = LocKey.Setting.ContextMenuChkdsk.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.HardDrive,
-                AddedInVersion = "25.04.09",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuChkdsk.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.HardDrive, "25.04.09", true),
             UiParentId = "context-menu-repair-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\04CHKDSK" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\04CHKDSK", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("CHKDSK") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\CHKDSK]
 
@@ -797,48 +657,40 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\04CHKDSK\shell\003menu\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""Start-Process cmd -ArgumentList '/v:on,/s,/k, set /p d=Enter drive letter (e.g. C): & chkdsk !d!: /r' -Verb runAs\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\04CHKDSK]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\CHKDSK]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-restore-point",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuRestorePoint.Name,
-                Description = LocKey.Setting.ContextMenuRestorePoint.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.History,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuRestorePoint.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.History, "26.11.10", true),
             UiParentId = "context-menu-repair-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\05CreateRestorePoint" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\05CreateRestorePoint", "MUIVerb", RegistryValueKind.String),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Create Restore Point") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\CreateRestorePoint]
 
@@ -849,48 +701,37 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\05CreateRestorePoint\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""Start-Process PowerShell -ArgumentList '-NoExit -ExecutionPolicy Bypass -Command $k=''HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore''; $old=(Get-ItemProperty $k).SystemRestorePointCreationFrequency; Set-ItemProperty $k SystemRestorePointCreationFrequency 0 -Type DWord; try { Checkpoint-Computer -Description ''Winhance context menu'' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop; Write-Host ''Restore point created.'' } catch { Write-Host $_.Exception.Message } finally { if ($null -eq $old) { Remove-ItemProperty $k SystemRestorePointCreationFrequency } else { Set-ItemProperty $k SystemRestorePointCreationFrequency $old } }' -Verb runAs\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\05CreateRestorePoint]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\CreateRestorePoint]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-disk-cleanup",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuDiskCleanup.Name,
-                Description = LocKey.Setting.ContextMenuDiskCleanup.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.Broom,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuDiskCleanup.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.Broom, "26.11.10", true),
             UiParentId = "context-menu-repair-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\06DiskCleanup" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\06DiskCleanup", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Disk Cleanup") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\DiskCleanup]
 
@@ -911,48 +752,40 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\06DiskCleanup\shell\002menu\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""Start-Process PowerShell -ArgumentList '-NoExit -ExecutionPolicy Bypass -Command Remove-Item $env:TEMP\\* -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item $env:SystemRoot\\Temp\\* -Recurse -Force -ErrorAction SilentlyContinue; Write-Host ''Temporary files cleaned.''' -Verb runAs\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\06DiskCleanup]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\DiskCleanup]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-optimize-drives",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuOptimizeDrives.Name,
-                Description = LocKey.Setting.ContextMenuOptimizeDrives.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.TopSpeed,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuOptimizeDrives.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.TopSpeed, "26.11.10", true),
             UiParentId = "context-menu-repair-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\07OptimizeDrives" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\07OptimizeDrives", "MUIVerb", RegistryValueKind.String),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Optimize Drives") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\OptimizeDrives]
 
@@ -962,48 +795,40 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\07OptimizeDrives\command]
 @=""dfrgui.exe""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\07OptimizeDrives]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\OptimizeDrives]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-memory-diagnostic",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuMemoryDiagnostic.Name,
-                Description = LocKey.Setting.ContextMenuMemoryDiagnostic.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.Ram,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuMemoryDiagnostic.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.Ram, "26.11.10", true),
             UiParentId = "context-menu-repair-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\08MemoryDiagnostic" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\08MemoryDiagnostic", "MUIVerb", RegistryValueKind.String),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Windows Memory Diagnostic") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\MemoryDiagnostic]
 
@@ -1014,48 +839,40 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\08MemoryDiagnostic\command]
 @=""mdsched.exe""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\08MemoryDiagnostic]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\MemoryDiagnostic]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-icon-cache",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuIconCache.Name,
-                Description = LocKey.Setting.ContextMenuIconCache.Description,
-                GroupName = LocKey.SettingGroup.RepairAndMaintenance,
-                Icon = FluentIcons.ArrowSync,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuIconCache.Text, LocKey.SettingGroup.RepairAndMaintenance, FluentIcons.ArrowSync, "26.11.10", true),
             UiParentId = "context-menu-repair-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\09RebuildIconCache" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets =
+            [
+                new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\09RebuildIconCache", "MUIVerb", RegistryValueKind.String),
+            ],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-repair-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Rebuild Icon Cache") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RebuildIconCache]
 
@@ -1065,94 +882,71 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\09RebuildIconCache\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""$p=Get-Process explorer -ErrorAction SilentlyContinue; $p | Stop-Process -Force; $p | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue; Remove-Item $env:LOCALAPPDATA\\IconCache.db -Force -ErrorAction SilentlyContinue; Remove-Item $env:LOCALAPPDATA\\Microsoft\\Windows\\Explorer\\*cache_*.db -Force -ErrorAction SilentlyContinue; Start-Sleep 2; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RepairAndMaintenance\shell\09RebuildIconCache]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RebuildIconCache]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-troubleshooting-menu",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuTroubleshootingMenu.Name,
-                Description = LocKey.Setting.ContextMenuTroubleshootingMenu.Description,
-                GroupName = LocKey.SettingGroup.Troubleshooting,
-                Icon = FluentIcons.Stethoscope,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Display = Display.Of(LocKey.Setting.ContextMenuTroubleshootingMenu.Text, LocKey.SettingGroup.Troubleshooting, FluentIcons.Stethoscope, "26.11.10", true),
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled) },
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Troubleshooting") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting]
 ""MUIVerb""=""Troubleshooting""
 ""Icon""=""msconfig.exe""
 ""Position""=""Bottom""
 ""SubCommands""=""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
                     Controls = new Dictionary<string, LocKey> { ["context-menu-restart-explorer"] = LocKey.Common.Disabled, ["context-menu-restart-into"] = LocKey.Common.Disabled, ["context-menu-network"] = LocKey.Common.Disabled, ["context-menu-end-frozen-apps"] = LocKey.Common.Disabled, ["context-menu-store-reset"] = LocKey.Common.Disabled, ["context-menu-reliability-monitor"] = LocKey.Common.Disabled, ["context-menu-battery-report"] = LocKey.Common.Disabled },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-restart-explorer",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuRestartExplorer.Name,
-                Description = LocKey.Setting.ContextMenuRestartExplorer.Description,
-                GroupName = LocKey.SettingGroup.Troubleshooting,
-                Icon = FluentIcons.FolderSync,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuRestartExplorer.Text, LocKey.SettingGroup.Troubleshooting, FluentIcons.FolderSync, "26.11.10", true),
             UiParentId = "context-menu-troubleshooting-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\01RestartExplorer" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\01RestartExplorer", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Restart Explorer") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RestartExplorer]
 
@@ -1162,48 +956,37 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\01RestartExplorer\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""$p=Get-Process explorer -ErrorAction SilentlyContinue; $p | Stop-Process -Force; $p | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue; Start-Sleep 2; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\01RestartExplorer]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RestartExplorer]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-restart-into",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuRestartInto.Name,
-                Description = LocKey.Setting.ContextMenuRestartInto.Description,
-                GroupName = LocKey.SettingGroup.Troubleshooting,
-                Icon = FluentIcons.ArrowClockwise,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuRestartInto.Text, LocKey.SettingGroup.Troubleshooting, FluentIcons.ArrowClockwise, "26.11.10", true),
             UiParentId = "context-menu-troubleshooting-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\02RestartInto" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\02RestartInto", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Restart Into") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RestartInto]
 
@@ -1239,48 +1022,37 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\02RestartInto\shell\004menu\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""Start-Process cmd -ArgumentList '/s,/c, choice /c YN /m \\\""Turn off Safe Mode and restart now\\\"" & if not errorlevel 2 (bcdedit /deletevalue {current} safeboot && shutdown /r /t 0 || pause)' -Verb runAs\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\02RestartInto]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\RestartInto]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-network",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuNetwork.Name,
-                Description = LocKey.Setting.ContextMenuNetwork.Description,
-                GroupName = LocKey.SettingGroup.Troubleshooting,
-                Icon = FluentIcons.NetworkCheck,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuNetwork.Text, LocKey.SettingGroup.Troubleshooting, FluentIcons.NetworkCheck, "26.11.10", true),
             UiParentId = "context-menu-troubleshooting-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\03NetworkTools" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\03NetworkTools", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Network") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\NetworkTools]
 
@@ -1316,48 +1088,37 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\03NetworkTools\shell\004menu\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""Start-Process cmd -ArgumentList '/s,/k, netsh int ip reset' -Verb runAs\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\03NetworkTools]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\NetworkTools]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-end-frozen-apps",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuEndFrozenApps.Name,
-                Description = LocKey.Setting.ContextMenuEndFrozenApps.Description,
-                GroupName = LocKey.SettingGroup.Troubleshooting,
-                Icon = FluentIcons.DismissCircle,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuEndFrozenApps.Text, LocKey.SettingGroup.Troubleshooting, FluentIcons.DismissCircle, "26.11.10", true),
             UiParentId = "context-menu-troubleshooting-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\04EndFrozenApps" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\04EndFrozenApps", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("End Apps Not Responding") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\EndFrozenApps]
 
@@ -1367,48 +1128,37 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\04EndFrozenApps\command]
 @=""cmd /k taskkill /f /fi \""status eq not responding\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\04EndFrozenApps]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\EndFrozenApps]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-store-reset",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuStoreReset.Name,
-                Description = LocKey.Setting.ContextMenuStoreReset.Description,
-                GroupName = LocKey.SettingGroup.Troubleshooting,
-                Icon = FluentIcons.BuildingShop,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuStoreReset.Text, LocKey.SettingGroup.Troubleshooting, FluentIcons.BuildingShop, "26.11.10", true),
             UiParentId = "context-menu-troubleshooting-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\05ResetStoreCache" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\05ResetStoreCache", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Reset Microsoft Store Cache") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\ResetStoreCache]
 
@@ -1418,48 +1168,37 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\05ResetStoreCache\command]
 @=""wsreset.exe""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\05ResetStoreCache]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\ResetStoreCache]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-reliability-monitor",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuReliabilityMonitor.Name,
-                Description = LocKey.Setting.ContextMenuReliabilityMonitor.Description,
-                GroupName = LocKey.SettingGroup.Troubleshooting,
-                Icon = FluentIcons.DataLine,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
+            Display = Display.Of(LocKey.Setting.ContextMenuReliabilityMonitor.Text, LocKey.SettingGroup.Troubleshooting, FluentIcons.DataLine, "26.11.10", true),
             UiParentId = "context-menu-troubleshooting-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\06ReliabilityMonitor" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\06ReliabilityMonitor", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Reliability Monitor") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\ReliabilityMonitor]
 
@@ -1469,49 +1208,38 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\06ReliabilityMonitor\command]
 @=""perfmon.exe /rel""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\06ReliabilityMonitor]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\ReliabilityMonitor]
-") },
+") ],
                 },
-            },
+            ],
         },
         new()
         {
             Id = "context-menu-battery-report",
-            Display = new()
-            {
-                Name = LocKey.Setting.ContextMenuBatteryReport.Name,
-                Description = LocKey.Setting.ContextMenuBatteryReport.Description,
-                GroupName = LocKey.SettingGroup.Troubleshooting,
-                Icon = FluentIcons.BatteryCharge,
-                AddedInVersion = "26.11.10",
-                IsSubjectivePreference = true,
-            },
-            Availability = new() { Hardware = new[] { HardwareRequirement.Battery } },
+            Display = Display.Of(LocKey.Setting.ContextMenuBatteryReport.Text, LocKey.SettingGroup.Troubleshooting, FluentIcons.BatteryCharge, "26.11.10", true),
+            Availability = new() { Hardware = [HardwareRequirement.Battery] },
             UiParentId = "context-menu-troubleshooting-menu",
-            Targets = new Target[]
-            {
-                new RegTarget("MUIVerb", new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\07BatteryReport" }, "MUIVerb", RegistryValueKind.String),
-            },
-            States = new[]
-            {
-                new SettingState
+            Targets = [new RegTarget(@"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\07BatteryReport", "MUIVerb", RegistryValueKind.String)],
+            States =
+            [
+                new()
                 {
                     Label = LocKey.Common.Enabled,
-                    Links = new[] { new Link("context-menu-classic", LinkKind.Requires, LocKey.Common.Enabled), new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled) },
+                    Links = [new Link("context-menu-troubleshooting-menu", LinkKind.Requires, LocKey.Common.Enabled)],
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Of("Battery Report") },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\BatteryReport]
 
@@ -1521,22 +1249,22 @@ public static class ContextMenuCustomizationsCatalog
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\07BatteryReport\command]
 @=""PowerShell -ExecutionPolicy Bypass -windowstyle hidden -command \""powercfg /batteryreport /output $env:TEMP\\battery-report.html; Start-Process $env:TEMP\\battery-report.html\""""
-") },
+") ],
                 },
-                new SettingState
+                new()
                 {
                     Label = LocKey.Common.Disabled,
-                    Roles = new[] { StateRole.Recommended, StateRole.WindowsDefault },
+                    Roles = [StateRole.Recommended, StateRole.WindowsDefault],
                     IsFallback = true,
                     Set = new Dictionary<string, StateValue> { ["MUIVerb"] = Absent },
-                    Effects = new Effect[] { new RegContentEffect(@"Windows Registry Editor Version 5.00
+                    Effects = [ new RegContentEffect(@"Windows Registry Editor Version 5.00
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\Troubleshooting\shell\07BatteryReport]
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Directory\Background\shell\BatteryReport]
-") },
+") ],
                 },
-            },
+            ],
         },
-    };
+    ];
 }

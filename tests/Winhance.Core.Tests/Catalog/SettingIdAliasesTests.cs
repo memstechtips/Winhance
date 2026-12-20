@@ -36,6 +36,14 @@ public class SettingIdAliasesTests
     }
 
     [Theory]
+    [InlineData("explorer-customization-lock-screen", "privacy-show-lock-screen")]
+    [InlineData("explorer-lock-screen", "privacy-show-lock-screen")]
+    public void Normalize_MapsRetiredLockScreenId_ToPrivacyShowLockScreen(string retired, string canonical)
+    {
+        Assert.Equal(canonical, SettingIdAliases.Normalize(retired));
+    }
+
+    [Theory]
     [InlineData("explorer-customization-thispc-folder-desktop")] // already canonical
     [InlineData("security-uac-level")]
     [InlineData("taskbar-search-box-10")]                        // a different "-10" id that is NOT merged
@@ -86,5 +94,7 @@ public class SettingIdAliasesTests
         "explorer-customization-thispc-folder-music-win10",
         "explorer-customization-thispc-folder-pictures-win10",
         "explorer-customization-thispc-folder-videos-win10",
+        "explorer-customization-lock-screen",
+        "explorer-lock-screen",
     };
 }

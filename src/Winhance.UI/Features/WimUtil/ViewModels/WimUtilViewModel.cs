@@ -42,6 +42,12 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         nameof(FormatWimText), nameof(FormatEsdText),
     ];
 
+    private static readonly string[] AnswerFileBannerProperties =
+    [
+        nameof(AnswerFileBannerOpen), nameof(AnswerFileBannerSeverity), nameof(AnswerFileBannerTitle),
+        nameof(AnswerFileBannerSummary), nameof(AnswerFileBannerMessage),
+    ];
+
     private readonly ILocalizationService _localizationService;
     private readonly IFileSystemService _fileSystemService;
     private readonly ILogService _logService;
@@ -142,7 +148,6 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
 
     public string MountFolderWarningText => _localizationService.GetString("WIMUtil_Msg_MountFolderUnsupported");
 
-    // Step 2's answer-file choice.
     public string AnswerFileChoiceTitle => _localizationService.GetString("WIMUtil_AnswerFile_Title");
     public string AnswerFileChoiceDescription => _localizationService.GetString("WIMUtil_AnswerFile_Description");
     public string AnswerFileBuilderText => _localizationService.GetString("WIMUtil_AnswerFile_Builder");
@@ -181,11 +186,11 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
             ImageFormat.IsBuiltIntoImage = builtIntoImage;
     }
 
-    public string AnswerFileCardTitle => Step2.UsesOwnAnswerFile
+    public string AnswerFileCardTitle => Step2.IsOwnXmlChosen
         ? Step2.OwnAnswerFileName
         : _localizationService.GetString("WIMUtil_Step3_AnswerFile_Title");
     public string AnswerFileCardDescription => _localizationService.GetString(
-        Step2.UsesOwnAnswerFile ? "WIMUtil_Step3_AnswerFile_OwnFile" : "WIMUtil_Step3_AnswerFile_Description");
+        Step2.IsOwnXmlChosen ? "WIMUtil_Step3_AnswerFile_OwnFile" : "WIMUtil_Step3_AnswerFile_Description");
     public string ChangeInAutounattendText
     {
         get
@@ -346,16 +351,8 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         AnswerFileCheck.PropertyChanged += OnAnswerFileCheckChanged;
         _session.ChangesChanged += OnSessionChangesChanged;
 
-        // Propagate Step1's initial WorkingDirectory to sub-VMs.
-        // The constructor assignment above fires before subscriptions,
-        // so without this, sub-VMs never receive the default value.
-        var initialWorkingDir = Step1.WorkingDirectory;
-        ImageFormat.WorkingDirectory = initialWorkingDir;
-        Step2.WorkingDirectory = initialWorkingDir;
-        Step3.WorkingDirectory = initialWorkingDir;
-        Step4.WorkingDirectory = initialWorkingDir;
-        Step5.WorkingDirectory = initialWorkingDir;
-        PushServicingMode();
+        // Constructor assignment happens before subscriptions, so push the initial directory now.
+        PropagateWorkingDirectory(Step1.WorkingDirectory);
     }
 
     public void OnNavigatedTo()
@@ -429,7 +426,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         Step1State = new WizardStepState
         {
             StepNumber = 1,
-            Icon = FluentIcons.Common.Icon.Target,
+            Icon = Winhance.UI.Glyphs.Icon.Target,
             HasNextStep = true,
             StatusText = _localizationService.GetString("WIMUtil_Status_NoIsoSelected"),
             IsExpanded = true,
@@ -439,7 +436,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         Step2State = new WizardStepState
         {
             StepNumber = 2,
-            Icon = FluentIcons.Common.Icon.WrenchScrewdriver,
+            Icon = Winhance.UI.Glyphs.Icon.WrenchScrewdriver,
             HasNextStep = true,
             StatusText = _localizationService.GetString("WIMUtil_Status_CompleteStep1")
         };
@@ -447,7 +444,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         Step3State = new WizardStepState
         {
             StepNumber = 3,
-            Icon = FluentIcons.Common.Icon.Options,
+            Icon = Winhance.UI.Glyphs.Icon.Options,
             HasNextStep = true,
             StatusText = _localizationService.GetString("WIMUtil_Status_CompleteStep1")
         };
@@ -455,7 +452,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         Step4State = new WizardStepState
         {
             StepNumber = 4,
-            Icon = FluentIcons.Common.Icon.Rocket,
+            Icon = Winhance.UI.Glyphs.Icon.Rocket,
             StatusText = _localizationService.GetString("WIMUtil_Status_CompleteStep1")
         };
     }
@@ -472,7 +469,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
         SetStepTitle(Step2State, "WIMUtil_Step2_Title");
         SetStepTitle(Step3State, "WIMUtil_Step3_Title");
         SetStepTitle(Step4State, toUsb ? "WIMUtil_ButtonWriteUsb" : "WIMUtil_Step4_Title");
-        Step4State.Icon = toUsb ? FluentIcons.Common.Icon.UsbStick : FluentIcons.Common.Icon.Rocket;
+        Step4State.Icon = toUsb ? Winhance.UI.Glyphs.Icon.UsbStick : Winhance.UI.Glyphs.Icon.Rocket;
 
         Step1State.IsAvailable = !IsImageLocked;
         Step1State.IsComplete = extractionComplete;
@@ -566,24 +563,21 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
     // is. Applied once per completed extraction; restarting extraction resets it.
     private void RefreshStepExpansion()
     {
-        if (Step1.IsExtractionComplete)
-        {
-            if (_autoExpandApplied) return;
-            _autoExpandApplied = true;
+        bool expand = Step1.IsExtractionComplete;
+        if (expand && _autoExpandApplied) return;
+        _autoExpandApplied = expand;
+        if (!expand) Step1State.IsExpanded = true;
+        Step2State.IsExpanded = Step3State.IsExpanded = Step4State.IsExpanded = expand;
+    }
 
-            Step2State.IsExpanded = true;
-            Step3State.IsExpanded = true;
-            Step4State.IsExpanded = true;
-        }
-        else
-        {
-            _autoExpandApplied = false;
-
-            Step1State.IsExpanded = true;
-            Step2State.IsExpanded = false;
-            Step3State.IsExpanded = false;
-            Step4State.IsExpanded = false;
-        }
+    private void PropagateWorkingDirectory(string wd)
+    {
+        ImageFormat.WorkingDirectory = wd;
+        Step2.WorkingDirectory = wd;
+        Step3.WorkingDirectory = wd;
+        Step4.WorkingDirectory = wd;
+        Step5.WorkingDirectory = wd;
+        PushServicingMode();
     }
 
     private void OnMediaReady(object? sender, EventArgs e) => Step2.PickUpMediaAnswerFileAsync().FireAndForget(_logService);
@@ -595,13 +589,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
             switch (e.PropertyName)
             {
                 case nameof(WimStep1ViewModel.WorkingDirectory):
-                    var wd = Step1.WorkingDirectory;
-                    ImageFormat.WorkingDirectory = wd;
-                    Step2.WorkingDirectory = wd;
-                    Step3.WorkingDirectory = wd;
-                    Step4.WorkingDirectory = wd;
-                    Step5.WorkingDirectory = wd;
-                    PushServicingMode();
+                    PropagateWorkingDirectory(Step1.WorkingDirectory);
                     // The old report described a file in the previous working directory.
                     AnswerFileCheck.Publish(null, null);
                     break;
@@ -664,7 +652,7 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
                 case nameof(WimStep2XmlViewModel.Choice):
                     PushBuildChoices();
                     break;
-                case nameof(WimStep2XmlViewModel.UsesOwnAnswerFile):
+                case nameof(WimStep2XmlViewModel.IsOwnXmlChosen):
                     OnPropertyChanged(nameof(AnswerFileCardTitle));
                     OnPropertyChanged(nameof(AnswerFileCardDescription));
                     break;
@@ -731,11 +719,8 @@ public partial class WimUtilViewModel : ObservableObject, IDisposable
     private void OnAnswerFileCheckChanged(object? sender, PropertyChangedEventArgs e)
     {
         UpdateStepStates();
-        OnPropertyChanged(nameof(AnswerFileBannerOpen));
-        OnPropertyChanged(nameof(AnswerFileBannerSeverity));
-        OnPropertyChanged(nameof(AnswerFileBannerTitle));
-        OnPropertyChanged(nameof(AnswerFileBannerSummary));
-        OnPropertyChanged(nameof(AnswerFileBannerMessage));
+        foreach (var name in AnswerFileBannerProperties)
+            OnPropertyChanged(name);
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)

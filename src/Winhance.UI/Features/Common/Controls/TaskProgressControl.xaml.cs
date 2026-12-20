@@ -1,9 +1,9 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using System.Windows.Input;
 using Winhance.UI.Features.Common.Utilities;
+using Winhance.UI.Helpers;
 
 namespace Winhance.UI.Features.Common.Controls;
 
@@ -165,11 +165,11 @@ public sealed partial class TaskProgressControl : UserControl
         {
             var name = control.AppName;
             if (!string.IsNullOrEmpty(name))
-                control.AnnounceStatus($"Applying: {name}");
+                DialogAccessibilityHelper.AnnounceToNarrator(control, $"Applying: {name}", "TaskProgress");
         }
         else
         {
-            control.AnnounceStatus("Operation complete");
+            DialogAccessibilityHelper.AnnounceToNarrator(control, "Operation complete", "TaskProgress");
         }
     }
 
@@ -180,19 +180,7 @@ public sealed partial class TaskProgressControl : UserControl
 
         var name = e.NewValue as string;
         if (!string.IsNullOrEmpty(name))
-            control.AnnounceStatus($"Applying: {name}");
-    }
-
-    private void AnnounceStatus(string message)
-    {
-        var peer = FrameworkElementAutomationPeer.FromElement(this)
-                   ?? FrameworkElementAutomationPeer.CreatePeerForElement(this);
-
-        peer?.RaiseNotificationEvent(
-            AutomationNotificationKind.ActionCompleted,
-            AutomationNotificationProcessing.ImportantMostRecent,
-            message,
-            "TaskProgress");
+            DialogAccessibilityHelper.AnnounceToNarrator(control, $"Applying: {name}", "TaskProgress");
     }
 
     // The card is built only while a task shows, so a line that arrived before it was built is drawn once it loads.

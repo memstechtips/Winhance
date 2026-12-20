@@ -64,7 +64,7 @@ public partial class WimStep4UpdatesViewModel : ObservableObject, IMediaChoice
 
     public string ApplyTitleKey => "WIMUtil_Build_PrepareUpdate";
 
-    public FluentIcons.Common.Icon ApplyIcon => FluentIcons.Common.Icon.CloudArrowDown;
+    public Winhance.UI.Glyphs.Icon ApplyIcon => Winhance.UI.Glyphs.Icon.CloudArrowDown;
 
     public ServicingPhase? ServicedIn => ServicingPhase.Update;
 

@@ -6,7 +6,6 @@ using Winhance.Core.Features.WimUtil.Interfaces;
 using Winhance.Core.Features.Autounattend.Interfaces;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Customize.Interfaces;
-using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Infrastructure.Extensions.DI;
 using Winhance.Infrastructure.Features.Customize.Services;
 using Winhance.Infrastructure.Features.Optimize.Services;
@@ -39,7 +38,6 @@ public class InfrastructureContainerSmokeTests
     [InlineData(typeof(IComboBoxResolver))]
     [InlineData(typeof(ISettingApplicationService))]
     [InlineData(typeof(IConfigImportState))]
-    [InlineData(typeof(IInitializationService))]
     [InlineData(typeof(IScheduledTaskService))]
     [InlineData(typeof(IScheduledTaskStateService))]
     [InlineData(typeof(IVersionService))]

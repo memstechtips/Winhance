@@ -20,6 +20,7 @@ public class OfflineServicingServiceTests
     private const string Sxs = Work + @"\sources\sxs";
     private const string Oem = Work + @"\sources\$OEM$\$$\Drivers";
     private const string MountDir = @"D:\iso\WinhanceMount";
+    private const string StagedWim = @"D:\iso\WinhanceMount.wim";
     private const string OemRoot = Work + @"\sources\$OEM$";
     private const string AppsParent = OemRoot + @"\$1\ProgramData\Winhance\Unattend";
     private const string Checkpoint = "windows11.0-kb5043080-x64.msu";
@@ -55,11 +56,15 @@ public class OfflineServicingServiceTests
         _files.Setup(f => f.GetFileSize(It.IsAny<string>())).Returns(1000L);
         _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Wim, Wim, "Windows 11 Pro"));
         _wimImages
-            .Setup(w => w.KeepEditionAsWimAsync(Work, It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .Setup(w => w.ExportEditionToWimAsync(Work, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
             .Callback(() => _events.Add("prepare"))
-            .ReturnsAsync(new EditionRemovalResult(true));
+            .ReturnsAsync(true);
         _wimImages
             .Setup(w => w.RewriteAsync(Work, It.IsAny<ImageFormat>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .Callback(() => _events.Add("export"))
+            .ReturnsAsync(new EditionRemovalResult(true));
+        _wimImages
+            .Setup(w => w.ReplaceFromWimAsync(Work, It.IsAny<string>(), It.IsAny<ImageFormat>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
             .Callback(() => _events.Add("export"))
             .ReturnsAsync(new EditionRemovalResult(true));
         _appRemover
@@ -82,7 +87,10 @@ public class OfflineServicingServiceTests
 
     private OfflineServicingService Sut() => new(
         _dism.Object, _files.Object, _localization.Object, new Mock<ILogService>().Object,
-        _driverStep.Object, _updateStep.Object, _stager.Object, _wimImages.Object, _appRemover.Object, _settings.Object);
+        _driverStep.Object, _updateStep.Object, _stager.Object, _wimImages.Object, _appRemover.Object, _settings.Object)
+    {
+        UnmountRetryDelay = TimeSpan.Zero,
+    };
 
     private void StageDrivers()
     {
@@ -477,21 +485,23 @@ public class OfflineServicingServiceTests
     }
 
     [Fact]
-    public async Task ServiceAsync_MultiEditionWim_KeepsTheChosenEditionBeforeMounting()
+    public async Task ServiceAsync_MultiEditionWim_ExportsChosenEditionToStagingWimAndReplacesOnCommit()
     {
         StageUpdate(Target);
         _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Wim, Wim, "Windows 11 Home", "Windows 11 Pro"));
 
         var result = await Sut().ServiceAsync(Req() with { EditionIndex = 2 }, null, null, CancellationToken.None);
 
-        _wimImages.Verify(w => w.KeepEditionAsWimAsync(Work, "Windows 11 Pro", It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
+        _wimImages.Verify(w => w.ExportEditionToWimAsync(Work, "Windows 11 Pro", StagedWim, It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
+        Args.Should().Contain($"/Mount-Image /ImageFile:\"{StagedWim}\" /Index:1 /MountDir:\"{MountDir}\"");
+        _wimImages.Verify(w => w.ReplaceFromWimAsync(Work, StagedWim, ImageFormat.Wim, It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
         _events.IndexOf("prepare").Should().BeLessThan(_events.FindIndex(e => e.StartsWith("/Mount-Image")));
         result.Update.Should().Be(ServicedItemOutcome.Added);
         result.Phases.Should().Contain(new ServicingPhaseUpdate(ServicingPhase.PrepareImage, ServicingPhaseState.Done));
     }
 
     [Fact]
-    public async Task ServiceAsync_EsdSource_IsExportedToWimBeforeMounting()
+    public async Task ServiceAsync_EsdSource_IsExportedToStagingWimBeforeMounting()
     {
         StageUpdate(Target);
         _files.Setup(f => f.FileExists(Esd)).Returns(true);
@@ -499,7 +509,9 @@ public class OfflineServicingServiceTests
 
         var result = await Sut().ServiceAsync(Req(), null, null, CancellationToken.None);
 
-        _wimImages.Verify(w => w.KeepEditionAsWimAsync(Work, "Windows 11 Pro", It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
+        _wimImages.Verify(w => w.ExportEditionToWimAsync(Work, "Windows 11 Pro", StagedWim, It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
+        Args.Should().Contain($"/Mount-Image /ImageFile:\"{StagedWim}\" /Index:1 /MountDir:\"{MountDir}\"");
+        _wimImages.Verify(w => w.ReplaceFromWimAsync(Work, StagedWim, ImageFormat.Wim, It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
         result.Update.Should().Be(ServicedItemOutcome.Added);
     }
 
@@ -509,8 +521,8 @@ public class OfflineServicingServiceTests
         StageUpdate(Target);
         _files.Setup(f => f.FileExists(Esd)).Returns(true);
         _wimImages
-            .Setup(w => w.KeepEditionAsWimAsync(Work, It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(EditionRemovalResult.Failed);
+            .Setup(w => w.ExportEditionToWimAsync(Work, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
         _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Esd, Esd, "Windows 11 Pro"));
 
         var result = await Sut().ServiceAsync(Req(), null, null, CancellationToken.None);
@@ -526,7 +538,7 @@ public class OfflineServicingServiceTests
         StageUpdate(Target);
         _files.Setup(f => f.FileExists(Esd)).Returns(true);
         _wimImages
-            .Setup(w => w.KeepEditionAsWimAsync(Work, It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .Setup(w => w.ExportEditionToWimAsync(Work, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IOException("disk error"));
         _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Esd, Esd, "Windows 11 Pro"));
 
@@ -858,5 +870,146 @@ public class OfflineServicingServiceTests
     public void MountDir_DriveRootWorkingDirectory_UsesTemp()
     {
         OfflineServicingService.MountDirFor(@"E:\", _files.Object).Should().Be(@"C:\Temp\WinhanceMount");
+    }
+
+    [Fact]
+    public void StagingWim_OfflineServicing_StaysOutsideWorkingDirectory()
+    {
+        var stagingWim = OfflineServicingService.StagingWimFor(Work + "\\", _files.Object);
+
+        stagingWim.Should().Be(StagedWim);
+        stagingWim.Should().NotStartWith(Work);
+    }
+
+    [Fact]
+    public async Task ServiceAsync_MultiEditionWim_AddPackageFails_UnmountsAndDeletesStagedWimWithoutTouchingOriginal()
+    {
+        StageDrivers();
+        StageUpdate(Target);
+        _files.Setup(f => f.FileExists(StagedWim)).Returns(true);
+        _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Wim, Wim, "Windows 11 Home", "Windows 11 Pro"));
+        _exit = a => a.Contains("/Add-Package") ? PackageNotApplicable : 0;
+
+        var result = await Sut().ServiceAsync(Req() with { EditionIndex = 2 }, null, null, CancellationToken.None);
+
+        result.Should().BeEquivalentTo(new OfflineServicingResult(ServicedItemOutcome.FellBackToSetup, ServicedItemOutcome.FellBackToSetup), o => o.Excluding(r => r.Phases));
+        Args.Last().Should().Be($"/Unmount-Image /MountDir:\"{MountDir}\" /Discard");
+        _wimImages.Verify(w => w.ReplaceFromWimAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ImageFormat>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _wimImages.Verify(w => w.RewriteAsync(It.IsAny<string>(), It.IsAny<ImageFormat>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _files.Verify(f => f.DeleteFile(StagedWim), Times.Once);
+    }
+
+    [Fact]
+    public async Task ServiceAsync_MultiEditionWim_CancelledDuringServicing_UnmountsAndDeletesStagedWim()
+    {
+        StageUpdate(Target);
+        _files.Setup(f => f.FileExists(StagedWim)).Returns(true);
+        _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Wim, Wim, "Windows 11 Home", "Windows 11 Pro"));
+        _exit = a => a.Contains("/Add-Package") ? throw new OperationCanceledException() : 0;
+        using var cts = new CancellationTokenSource();
+
+        var act = () => Sut().ServiceAsync(Req() with { EditionIndex = 2 }, null, null, cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        _calls.Last().Should().Be(($"/Unmount-Image /MountDir:\"{MountDir}\" /Discard", CancellationToken.None));
+        _wimImages.Verify(w => w.ReplaceFromWimAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ImageFormat>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _files.Verify(f => f.DeleteFile(StagedWim), Times.Once);
+    }
+
+    [Fact]
+    public async Task ServiceAsync_MultiEditionWim_ReplaceFromWimFails_FallsBackToSetupAndDeletesStagedWim()
+    {
+        StageDrivers();
+        StageUpdate(Target);
+        _files.Setup(f => f.FileExists(StagedWim)).Returns(true);
+        _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Wim, Wim, "Windows 11 Home", "Windows 11 Pro"));
+        _wimImages
+            .Setup(w => w.ReplaceFromWimAsync(Work, StagedWim, It.IsAny<ImageFormat>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(EditionRemovalResult.Failed);
+
+        var result = await Sut().ServiceAsync(Req() with { EditionIndex = 2 }, null, null, CancellationToken.None);
+
+        result.Should().BeEquivalentTo(new OfflineServicingResult(ServicedItemOutcome.FellBackToSetup, ServicedItemOutcome.FellBackToSetup), o => o.Excluding(r => r.Phases));
+        result.Phases.Should().Contain(new ServicingPhaseUpdate(ServicingPhase.Export, ServicingPhaseState.Failed));
+        _driverStep.Verify(d => d.EnsureAsync(Work, It.IsAny<CancellationToken>()), Times.Once);
+        _updateStep.Verify(u => u.EnsureAsync(Work, It.IsAny<CancellationToken>()), Times.Once);
+        _files.Verify(f => f.DeleteFile(StagedWim), Times.Once);
+    }
+
+    [Fact]
+    public async Task ServiceAsync_MultiEditionWim_ReplaceFromWimOutOfSpace_FallsBackToSetupAndDeletesStagedWim()
+    {
+        StageUpdate(Target);
+        _files.Setup(f => f.FileExists(StagedWim)).Returns(true);
+        _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Wim, Wim, "Windows 11 Home", "Windows 11 Pro"));
+        _wimImages
+            .Setup(w => w.ReplaceFromWimAsync(Work, StagedWim, It.IsAny<ImageFormat>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InsufficientDiskSpaceException("D:", 10, 2, "Image export"));
+
+        var result = await Sut().ServiceAsync(Req() with { EditionIndex = 2 }, null, null, CancellationToken.None);
+
+        result.Update.Should().Be(ServicedItemOutcome.FellBackToSetup);
+        result.Phases.Should().Contain(new ServicingPhaseUpdate(ServicingPhase.Export, ServicingPhaseState.Failed));
+        _updateStep.Verify(u => u.EnsureAsync(Work, It.IsAny<CancellationToken>()), Times.Once);
+        _files.Verify(f => f.DeleteFile(StagedWim), Times.Once);
+    }
+
+    [Fact]
+    public async Task ServiceAsync_MultiEditionWim_ReplaceFromWimCancelled_TidiesAsFellBackToSetupAndDeletesStagedWim()
+    {
+        StageUpdate(Target);
+        _files.Setup(f => f.FileExists(StagedWim)).Returns(true);
+        _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Wim, Wim, "Windows 11 Home", "Windows 11 Pro"));
+        _wimImages
+            .Setup(w => w.ReplaceFromWimAsync(Work, StagedWim, It.IsAny<ImageFormat>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+        using var cts = new CancellationTokenSource();
+
+        var act = () => Sut().ServiceAsync(Req() with { EditionIndex = 2 }, null, null, cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        _updateStep.Verify(u => u.EnsureAsync(Work, It.IsAny<CancellationToken>()), Times.Once);
+        _files.Verify(f => f.DeleteFile(StagedWim), Times.Once);
+    }
+
+    [Fact]
+    public async Task ServiceAsync_UnmountFailsFirstAttempt_CleansMountpointsAndRetries()
+    {
+        StageUpdate(Target);
+        var unmountAttempts = 0;
+        var mountDirExists = false;
+        _files.Setup(f => f.DirectoryExists(MountDir)).Returns(() => mountDirExists);
+        _files.Setup(f => f.CreatePrivateDirectory(MountDir)).Callback(() => mountDirExists = true).Returns(true);
+        _exit = a =>
+        {
+            if (a.Contains("/Add-Package"))
+                return PackageNotApplicable;
+            if (a.Contains("/Unmount-Image") && ++unmountAttempts == 1)
+                return 50;
+            return 0;
+        };
+
+        await Sut().ServiceAsync(Req(), null, null, CancellationToken.None);
+
+        unmountAttempts.Should().Be(2);
+        Args.Count(a => a.StartsWith("/Unmount-Image") && a.EndsWith("/Discard")).Should().Be(2);
+        Args.Count(a => a == "/Cleanup-Mountpoints").Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ServiceAsync_StaleMountDirPresent_CleansUpBeforePreparingImage()
+    {
+        StageUpdate(Target);
+        var staleExists = true;
+        _files.Setup(f => f.DirectoryExists(MountDir)).Returns(() => staleExists);
+        _files.Setup(f => f.DeleteDirectory(MountDir)).Callback(() => staleExists = false);
+        _wimImages.Setup(w => w.DetectImageFormatAsync(Work)).ReturnsAsync(Image(ImageFormat.Wim, Wim, "Windows 11 Home", "Windows 11 Pro"));
+
+        await Sut().ServiceAsync(Req() with { EditionIndex = 2 }, null, null, CancellationToken.None);
+
+        var unmountIndex = _events.FindIndex(e => e == $"/Unmount-Image /MountDir:\"{MountDir}\" /Discard");
+        var prepareIndex = _events.IndexOf("prepare");
+        unmountIndex.Should().Be(0);
+        prepareIndex.Should().BeGreaterThan(unmountIndex);
     }
 }

@@ -6,39 +6,19 @@ namespace Winhance.Core.Features.Common.Catalog;
 // Malformed, never as the raw value: a wrong-format value must not surface as "Custom".
 public static class RegTargetReader
 {
-    // A target whose ValueName is null encodes its state as key existence.
     public static TargetReading Read(RegTarget target, IDetectionContext ctx)
     {
-        // ValueName == null: the state is whether the key exists, not a stored value. Mirror paths fold
-        // HKLM-first - the first existing key wins; absent under every path means not present.
         if (target.ValueName is null)
-        {
-            foreach (var path in OrderHklmFirst(target.Paths))
-            {
-                if (ctx.KeyExists(path))
-                    return TargetReading.Of(null);
-            }
-            return TargetReading.Absent;
-        }
+            return OrderHklmFirst(target.Paths).Any(ctx.KeyExists) ? TargetReading.Of(null) : TargetReading.Absent;
 
         if (target.PerNetworkInterface || target.PerMonitor)
             return ReadPerSubkey(target, ctx);
 
-        object? raw = null;
-        foreach (var path in OrderHklmFirst(target.Paths))
-        {
-            var v = ReadValue(target, path, ctx);
-            if (v != null)
-            {
-                raw = v;
-                break; // first non-null mirror wins
-            }
-        }
+        var raw = OrderHklmFirst(target.Paths).Select(path => ReadValue(target, path, ctx)).FirstOrDefault(v => v is not null);
 
         if (raw is null)
             return TargetReading.Absent;
 
-        // CompositeStringKey: the value is a ";"-delimited "key=value" string; reduce to the sub-value.
         if (target.CompositeStringKey is { } compositeKey)
         {
             if (raw is not string composite)
@@ -76,7 +56,6 @@ public static class RegTargetReader
             return TargetReading.Absent; // right type, unparseable content - treat as absent
         }
 
-        // REG_BINARY bit test -> bool
         if (target.BitMask is { } mask && target.ByteIndex is { } maskIdx)
         {
             if (raw is not byte[] maskBlob)
@@ -86,7 +65,6 @@ public static class RegTargetReader
             return TargetReading.Absent; // right type, blob too short
         }
 
-        // REG_BINARY single byte
         if (target.ByteOnly && target.ByteIndex is { } byteIdx)
         {
             if (raw is not byte[] byteBlob)
@@ -96,11 +74,7 @@ public static class RegTargetReader
             return TargetReading.Absent; // right type, blob too short
         }
 
-        // Plain value. Deliberately NOT type-checked against RegTarget.Type: CatalogValueComparer is
-        // numeric-lenient (Convert.ToInt64), so a DWord target holding REG_SZ "1" still matches Of(1)
-        // and detects correctly today - flagging it would regress working settings for no gain. Such a
-        // target also needs no repair path: the plain apply write already passes RegTarget.Type, and
-        // RegistryKey.SetValue overwrites an existing value's type.
+        // Plain value: not type-checked against RegTarget.Type because CatalogValueComparer is numeric-lenient.
         return TargetReading.Of(raw);
     }
 

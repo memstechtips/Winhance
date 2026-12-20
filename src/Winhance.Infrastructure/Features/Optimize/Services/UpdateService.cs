@@ -32,19 +32,15 @@ internal class UpdateService(
         switch (selectionIndex)
         {
             case 0:
-                await ApplyNormalModeAsync().ConfigureAwait(false);
-                break;
             case 1:
-                await ApplySecurityOnlyModeAsync().ConfigureAwait(false);
+            case 4:
+                await ApplyActiveModeAsync(selectionIndex).ConfigureAwait(false);
                 break;
             case 2:
                 await ApplyPausedModeAsync(settingApplicationService).ConfigureAwait(false);
                 break;
             case 3:
                 await ApplyDisabledModeAsync(settingApplicationService).ConfigureAwait(false);
-                break;
-            case 4:
-                await ApplyNotifyOnlyModeAsync().ConfigureAwait(false);
                 break;
             default:
                 throw new ArgumentException($"Invalid selection index: {selectionIndex}");
@@ -53,167 +49,123 @@ internal class UpdateService(
         logService.Log(LogLevel.Info, $"Successfully applied updates-policy-mode index {selectionIndex}");
     }
 
-    private async Task ApplyNormalModeAsync()
+    private static readonly string[] UpdateServices = ["wuauserv", "UsoSvc", "WaaSMedicSvc"];
+    private static readonly (string Service, string StartType)[] EnabledServiceStartTypes =
+        [("wuauserv", "auto"), ("UsoSvc", "auto"), ("WaaSMedicSvc", "demand")];
+    private static readonly string[] CriticalDlls = ["WaaSMedicSvc.dll", "wuaueng.dll"];
+    private static readonly string[] DisableTaskFolders =
+    [
+        @"\Microsoft\Windows\InstallService\",
+        @"\Microsoft\Windows\UpdateOrchestrator\",
+        @"\Microsoft\Windows\UpdateAssistant\",
+        @"\Microsoft\Windows\WaaSMedic\",
+        @"\Microsoft\Windows\WindowsUpdate\",
+    ];
+    private static readonly string[] EnableTaskFolders =
+    [
+        @"\Microsoft\Windows\UpdateOrchestrator\",
+        @"\Microsoft\Windows\WindowsUpdate\",
+    ];
+
+    private async Task ApplyActiveModeAsync(int index)
     {
         await RestoreCriticalDllsAsync().ConfigureAwait(false);
         await EnableUpdateServicesAsync().ConfigureAwait(false);
-        await EnableUpdateTasksAsync().ConfigureAwait(false);
-        await ApplyRegistrySettingsForIndexAsync(0).ConfigureAwait(false);
+        await SetUpdateTasksEnabledAsync(EnableTaskFolders, enable: true).ConfigureAwait(false);
+        await ApplyRegistrySettingsForIndexAsync(index).ConfigureAwait(false);
     }
 
-    private async Task ApplySecurityOnlyModeAsync()
-    {
-        await RestoreCriticalDllsAsync().ConfigureAwait(false);
-        await EnableUpdateServicesAsync().ConfigureAwait(false);
-        await EnableUpdateTasksAsync().ConfigureAwait(false);
-        await ApplyRegistrySettingsForIndexAsync(1).ConfigureAwait(false);
-    }
-
-    private async Task ApplyNotifyOnlyModeAsync()
-    {
-        await RestoreCriticalDllsAsync().ConfigureAwait(false);
-        await EnableUpdateServicesAsync().ConfigureAwait(false);
-        await EnableUpdateTasksAsync().ConfigureAwait(false);
-        await ApplyRegistrySettingsForIndexAsync(4).ConfigureAwait(false);
-    }
-
-    // Based on work by Aetherinox: https://github.com/Aetherinox/pause-windows-updates/blob/main/windows-updates-pause.reg
+    // Based on Aetherinox: https://github.com/Aetherinox/pause-windows-updates/blob/main/windows-updates-pause.reg
     private async Task ApplyPausedModeAsync(ISettingApplicationService? settingApplicationService)
     {
-        logService.Log(LogLevel.Info, "Applying recommended settings before pausing updates");
-        try
-        {
-            if (settingApplicationService == null)
-                throw new InvalidOperationException("settingApplicationService is required for applying recommended settings");
-            await settingApplicationService.ApplyRecommendedSettingsForFeatureAsync("updates-policy-mode").ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logService.Log(LogLevel.Warning, $"Failed to apply some recommended settings: {ex.Message}");
-        }
-
+        await ApplyRecommendedBestEffortAsync(settingApplicationService, "pausing updates").ConfigureAwait(false);
         await RestoreCriticalDllsAsync().ConfigureAwait(false);
         await SetUpdateServicesManualAsync().ConfigureAwait(false);
-        await EnableUpdateTasksAsync().ConfigureAwait(false);
+        await SetUpdateTasksEnabledAsync(EnableTaskFolders, enable: true).ConfigureAwait(false);
         await ApplyRegistrySettingsForIndexAsync(2).ConfigureAwait(false);
     }
 
-    // Based on work by Chris Titus: https://github.com/ChrisTitusTech/winutil/blob/main/functions/public/Invoke-WPFUpdatesdisable.ps1
+    // Based on Chris Titus: https://github.com/ChrisTitusTech/winutil/blob/main/functions/public/Invoke-WPFUpdatesdisable.ps1
     private async Task ApplyDisabledModeAsync(ISettingApplicationService? settingApplicationService)
     {
-        logService.Log(LogLevel.Info, "Applying recommended settings before disabling updates");
-        try
-        {
-            if (settingApplicationService == null)
-                throw new InvalidOperationException("settingApplicationService is required for applying recommended settings");
-            await settingApplicationService.ApplyRecommendedSettingsForFeatureAsync("updates-policy-mode").ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logService.Log(LogLevel.Warning, $"Failed to apply some recommended settings: {ex.Message}");
-        }
-
+        await ApplyRecommendedBestEffortAsync(settingApplicationService, "disabling updates").ConfigureAwait(false);
         await DisableUpdateServicesAsync().ConfigureAwait(false);
-        await DisableUpdateTasksAsync().ConfigureAwait(false);
+        await SetUpdateTasksEnabledAsync(DisableTaskFolders, enable: false).ConfigureAwait(false);
         await RenameCriticalDllsAsync().ConfigureAwait(false);
         await CleanupUpdateFilesAsync().ConfigureAwait(false);
         await ApplyRegistrySettingsForIndexAsync(3).ConfigureAwait(false);
     }
 
-    private async Task<(bool Success, string Output, string Error)> RunCommandAsync(string command)
+    private async Task ApplyRecommendedBestEffortAsync(ISettingApplicationService? settingApplicationService, string phase)
     {
+        logService.Log(LogLevel.Info, $"Applying recommended settings before {phase}");
         try
         {
-            var result = await processExecutor.ExecuteAsync(
-                "cmd.exe",
-                $"/c chcp 65001 && {command}").ConfigureAwait(false);
-
-            return (result.Succeeded, result.StandardOutput, result.StandardError);
+            if (settingApplicationService == null)
+                throw new InvalidOperationException("settingApplicationService is required for applying recommended settings");
+            await settingApplicationService.ApplyRecommendedSettingsForFeatureAsync("updates-policy-mode").ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            return (false, string.Empty, ex.Message);
+            logService.Log(LogLevel.Warning, $"Failed to apply some recommended settings: {ex.Message}");
         }
+    }
+
+    private async Task RunCommandAsync(string command)
+    {
+        try
+        {
+            await processExecutor.ExecuteAsync("cmd.exe", $"/c chcp 65001 && {command}").ConfigureAwait(false);
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task TakeOwnershipAndGrantAsync(string path)
+    {
+        await RunCommandAsync($"takeown /f \"{path}\"").ConfigureAwait(false);
+        await RunCommandAsync($"icacls \"{path}\" /grant *S-1-1-0:F").ConfigureAwait(false);
     }
 
     private async Task DisableUpdateServicesAsync()
     {
-        var services = new[] { "wuauserv", "UsoSvc", "WaaSMedicSvc" };
-
-        foreach (var service in services)
+        foreach (var service in UpdateServices)
         {
-            try
-            {
-                await RunCommandAsync($"net stop {service}").ConfigureAwait(false);
-                await RunCommandAsync($"sc config {service} start= disabled").ConfigureAwait(false);
-                await RunCommandAsync($"sc failure {service} reset= 0 actions= \"\"").ConfigureAwait(false);
-                logService.Log(LogLevel.Info, $"Disabled service: {service}");
-            }
-            catch (Exception ex)
-            {
-                logService.Log(LogLevel.Warning, $"Failed to disable {service}: {ex.Message}");
-            }
+            await RunCommandAsync($"net stop {service}").ConfigureAwait(false);
+            await RunCommandAsync($"sc config {service} start= disabled").ConfigureAwait(false);
+            await RunCommandAsync($"sc failure {service} reset= 0 actions= \"\"").ConfigureAwait(false);
+            logService.Log(LogLevel.Info, $"Disabled service: {service}");
         }
     }
 
     private async Task EnableUpdateServicesAsync()
     {
-        var services = new[]
+        foreach (var (service, startType) in EnabledServiceStartTypes)
         {
-            ("wuauserv", "auto"),
-            ("UsoSvc", "auto"),
-            ("WaaSMedicSvc", "demand")
-        };
-
-        foreach (var (service, startType) in services)
-        {
-            try
-            {
-                await RunCommandAsync($"sc config {service} start= {startType}").ConfigureAwait(false);
-                await RunCommandAsync($"net start {service}").ConfigureAwait(false);
-                logService.Log(LogLevel.Info, $"Enabled service: {service}");
-            }
-            catch (Exception ex)
-            {
-                logService.Log(LogLevel.Warning, $"Failed to enable {service}: {ex.Message}");
-            }
+            await RunCommandAsync($"sc config {service} start= {startType}").ConfigureAwait(false);
+            await RunCommandAsync($"net start {service}").ConfigureAwait(false);
+            logService.Log(LogLevel.Info, $"Enabled service: {service}");
         }
     }
 
     private async Task SetUpdateServicesManualAsync()
     {
-        var services = new[] { "wuauserv", "UsoSvc", "WaaSMedicSvc" };
-
-        foreach (var service in services)
+        foreach (var service in UpdateServices)
         {
-            try
-            {
-                await RunCommandAsync($"sc config {service} start= demand").ConfigureAwait(false);
-                logService.Log(LogLevel.Info, $"Set {service} to manual");
-            }
-            catch (Exception ex)
-            {
-                logService.Log(LogLevel.Warning, $"Failed to set {service} to manual: {ex.Message}");
-            }
+            await RunCommandAsync($"sc config {service} start= demand").ConfigureAwait(false);
+            logService.Log(LogLevel.Info, $"Set {service} to manual");
         }
     }
 
-    private async Task DisableUpdateTasksAsync()
+    private async Task SetUpdateTasksEnabledAsync(string[] folderPaths, bool enable)
     {
-        var folderPaths = new[]
-        {
-            @"\Microsoft\Windows\InstallService\",
-            @"\Microsoft\Windows\UpdateOrchestrator\",
-            @"\Microsoft\Windows\UpdateAssistant\",
-            @"\Microsoft\Windows\WaaSMedic\",
-            @"\Microsoft\Windows\WindowsUpdate\",
-        };
-
+        var cmdlet = enable ? "Enable-ScheduledTask" : "Disable-ScheduledTask";
         foreach (var folderPath in folderPaths)
         {
             try
             {
-                var script = $"Get-ScheduledTask -TaskPath '{folderPath}' -ErrorAction SilentlyContinue | Disable-ScheduledTask -ErrorAction SilentlyContinue";
+                var script = $"Get-ScheduledTask -TaskPath '{folderPath}' -ErrorAction SilentlyContinue | {cmdlet} -ErrorAction SilentlyContinue";
                 await powerShellRunner.RunScriptAsync(script).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -223,60 +175,30 @@ internal class UpdateService(
         }
     }
 
-    private async Task EnableUpdateTasksAsync()
-    {
-        var folderPaths = new[]
-        {
-            @"\Microsoft\Windows\UpdateOrchestrator\",
-            @"\Microsoft\Windows\WindowsUpdate\",
-        };
-
-        foreach (var folderPath in folderPaths)
-        {
-            try
-            {
-                var script = $"Get-ScheduledTask -TaskPath '{folderPath}' -ErrorAction SilentlyContinue | Enable-ScheduledTask -ErrorAction SilentlyContinue";
-                await powerShellRunner.RunScriptAsync(script).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                logService.Log(LogLevel.Warning, $"Failed to process tasks in {folderPath}: {ex.Message}");
-            }
-        }
-    }
+    private (string DllPath, string BackupPath) GetDllPaths(string dll) =>
+        ($@"C:\Windows\System32\{dll}", $@"C:\Windows\System32\{fileSystemService.GetFileNameWithoutExtension(dll)}_BAK.dll");
 
     private async Task RenameCriticalDllsAsync()
     {
-        var dlls = new[] { "WaaSMedicSvc.dll", "wuaueng.dll" };
-
-        foreach (var dll in dlls)
+        foreach (var dll in CriticalDlls)
         {
             try
             {
-                var dllPath = $@"C:\Windows\System32\{dll}";
-                var backupPath = $@"C:\Windows\System32\{fileSystemService.GetFileNameWithoutExtension(dll)}_BAK.dll";
-
+                var (dllPath, backupPath) = GetDllPaths(dll);
                 if (fileSystemService.FileExists(backupPath))
                 {
-                    if (fileSystemService.FileExists(dllPath))
-                    {
-                        logService.Log(LogLevel.Info, $"Conflict detected for {dll}. Deleting stale backup.");
-                        await RunCommandAsync($"takeown /f \"{backupPath}\"").ConfigureAwait(false);
-                        await RunCommandAsync($"icacls \"{backupPath}\" /grant *S-1-1-0:F").ConfigureAwait(false);
-                        fileSystemService.DeleteFile(backupPath);
-                    }
-                    else
-                    {
+                    if (!fileSystemService.FileExists(dllPath))
                         continue;
-                    }
+
+                    logService.Log(LogLevel.Info, $"Conflict detected for {dll}. Deleting stale backup.");
+                    await TakeOwnershipAndGrantAsync(backupPath).ConfigureAwait(false);
+                    fileSystemService.DeleteFile(backupPath);
                 }
 
                 if (!fileSystemService.FileExists(dllPath) || fileSystemService.FileExists(backupPath))
                     continue;
 
-                await RunCommandAsync($"takeown /f \"{dllPath}\"").ConfigureAwait(false);
-                await RunCommandAsync($"icacls \"{dllPath}\" /grant *S-1-1-0:F").ConfigureAwait(false);
-
+                await TakeOwnershipAndGrantAsync(dllPath).ConfigureAwait(false);
                 fileSystemService.MoveFile(dllPath, backupPath);
                 logService.Log(LogLevel.Info, $"Renamed {dll} to backup");
             }
@@ -289,32 +211,24 @@ internal class UpdateService(
 
     private async Task RestoreCriticalDllsAsync()
     {
-        var dlls = new[] { "WaaSMedicSvc.dll", "wuaueng.dll" };
-
-        foreach (var dll in dlls)
+        foreach (var dll in CriticalDlls)
         {
             try
             {
-                var dllPath = $@"C:\Windows\System32\{dll}";
-                var backupPath = $@"C:\Windows\System32\{fileSystemService.GetFileNameWithoutExtension(dll)}_BAK.dll";
+                var (dllPath, backupPath) = GetDllPaths(dll);
+                if (!fileSystemService.FileExists(backupPath))
+                    continue;
 
-                if (fileSystemService.FileExists(backupPath))
+                await TakeOwnershipAndGrantAsync(backupPath).ConfigureAwait(false);
+                if (fileSystemService.FileExists(dllPath))
                 {
-                    if (fileSystemService.FileExists(dllPath))
-                    {
-                        logService.Log(LogLevel.Info, $"System already restored {dll}. Removing backup.");
-                        await RunCommandAsync($"takeown /f \"{backupPath}\"").ConfigureAwait(false);
-                        await RunCommandAsync($"icacls \"{backupPath}\" /grant *S-1-1-0:F").ConfigureAwait(false);
-                        fileSystemService.DeleteFile(backupPath);
-                    }
-                    else
-                    {
-                        await RunCommandAsync($"takeown /f \"{backupPath}\"").ConfigureAwait(false);
-                        await RunCommandAsync($"icacls \"{backupPath}\" /grant *S-1-1-0:F").ConfigureAwait(false);
-
-                        fileSystemService.MoveFile(backupPath, dllPath);
-                        logService.Log(LogLevel.Info, $"Restored {dll} from backup");
-                    }
+                    logService.Log(LogLevel.Info, $"System already restored {dll}. Removing backup.");
+                    fileSystemService.DeleteFile(backupPath);
+                }
+                else
+                {
+                    fileSystemService.MoveFile(backupPath, dllPath);
+                    logService.Log(LogLevel.Info, $"Restored {dll} from backup");
                 }
             }
             catch (Exception ex)

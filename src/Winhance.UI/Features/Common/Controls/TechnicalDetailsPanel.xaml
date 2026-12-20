@@ -5,10 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Winhance.UI.Features.Common.Controls"
     xmlns:helpers="using:Winhance.UI.Features.Common.Helpers"
-    xmlns:utilities="using:Winhance.UI.Features.Common.Utilities"
-    xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
-    xmlns:td="using:Winhance.Core.Features.Common.TechnicalDetails"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     HorizontalAlignment="Stretch"
     HorizontalContentAlignment="Stretch">
 

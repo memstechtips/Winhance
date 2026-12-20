@@ -16,6 +16,48 @@ internal static class AnswerFileSteps
     // or windows-1252 declaration over UTF-8 bytes makes Setup reject or mis-decode the file.
     private const string Declaration = @"<?xml version=""1.0"" encoding=""utf-8""?>";
 
+    internal static async Task<(bool Added, bool Existed)> EnsureStepAsync(
+        IFileSystemService files,
+        string xmlPath,
+        string scriptPath,
+        string script,
+        Func<XElement, bool> editComponents,
+        CancellationToken cancellationToken)
+    {
+        var (doc, root, existed) = await LoadAsync(files, xmlPath, cancellationToken).ConfigureAwait(false);
+        var added = EnsureScriptFile(root, scriptPath, script);
+        added |= editComponents(root);
+        if (!added)
+            return (false, existed);
+
+        await SaveAsync(files, xmlPath, doc, cancellationToken).ConfigureAwait(false);
+        return (true, existed);
+    }
+
+    internal static async Task<bool> RemoveStepAsync(
+        IFileSystemService files,
+        ILogService log,
+        string workingDirectory,
+        XName commandName,
+        string marker,
+        string scriptPath,
+        CancellationToken cancellationToken)
+    {
+        var xmlPath = files.CombinePath(workingDirectory, "autounattend.xml");
+        if (!files.FileExists(xmlPath))
+            return false;
+
+        var (doc, root, _) = await LoadAsync(files, xmlPath, cancellationToken).ConfigureAwait(false);
+        var removedCommands = RemoveCommands(root, commandName, marker);
+        var removedScript = RemoveScriptFile(root, scriptPath);
+        if (removedCommands == 0 && !removedScript)
+            return false;
+
+        await SaveAsync(files, xmlPath, doc, cancellationToken).ConfigureAwait(false);
+        log.LogInformation($"Removed the step '{marker}' from {xmlPath}");
+        return true;
+    }
+
     internal static async Task<(XDocument Doc, XElement Root, bool Existed)> LoadAsync(
         IFileSystemService files, string xmlPath, CancellationToken cancellationToken)
     {

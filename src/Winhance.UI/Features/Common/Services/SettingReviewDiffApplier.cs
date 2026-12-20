@@ -63,10 +63,7 @@ public class SettingReviewDiffApplier(
                     viewModel.IsReviewActionRejected = true;
             }
 
-            viewModel.ReviewApprovalChanged -= OnReviewApprovalChanged;
-            viewModel.ReviewApprovalChanged += OnReviewApprovalChanged;
-            viewModel.ReviewActionApprovalChanged -= OnReviewActionApprovalChanged;
-            viewModel.ReviewActionApprovalChanged += OnReviewActionApprovalChanged;
+            AttachReviewHandlers(viewModel, includeAction: true);
             return;
         }
 
@@ -98,9 +95,17 @@ public class SettingReviewDiffApplier(
             };
             configReviewDiffService.RegisterDiff(diff);
 
-            viewModel.ReviewApprovalChanged -= OnReviewApprovalChanged;
-            viewModel.ReviewApprovalChanged += OnReviewApprovalChanged;
+            AttachReviewHandlers(viewModel, includeAction: false);
         }
+    }
+
+    private void AttachReviewHandlers(SettingItemViewModel viewModel, bool includeAction)
+    {
+        viewModel.ReviewApprovalChanged -= OnReviewApprovalChanged;
+        viewModel.ReviewApprovalChanged += OnReviewApprovalChanged;
+        if (!includeAction) return;
+        viewModel.ReviewActionApprovalChanged -= OnReviewActionApprovalChanged;
+        viewModel.ReviewActionApprovalChanged += OnReviewActionApprovalChanged;
     }
 
     private void OnReviewApprovalChanged(object? sender, bool approved)
@@ -115,22 +120,10 @@ public class SettingReviewDiffApplier(
             configReviewDiffService.SetActionApproval(viewModel.SettingId, approved);
     }
 
-    private (ConfigurationItem? item, string? featureId) FindConfigItemForSetting(string settingId, WinhanceConfigFile config)
-    {
-        foreach (var feature in config.Optimize.Features)
-        {
-            var item = feature.Value.Items.FirstOrDefault(i => i.Id == settingId);
-            if (item != null) return (item, feature.Key);
-        }
-
-        foreach (var feature in config.Customize.Features)
-        {
-            var item = feature.Value.Items.FirstOrDefault(i => i.Id == settingId);
-            if (item != null) return (item, feature.Key);
-        }
-
-        return (null, null);
-    }
+    private (ConfigurationItem? item, string? featureId) FindConfigItemForSetting(string settingId, WinhanceConfigFile config) =>
+        config.Optimize.Features.Concat(config.Customize.Features)
+            .Select(f => (item: f.Value.Items.FirstOrDefault(i => i.Id == settingId), featureId: (string?)f.Key))
+            .FirstOrDefault(match => match.item != null);
 
     private (bool hasDiff, string currentDisplay, string configDisplay) ComputeDiff(
         SettingItemViewModel viewModel,

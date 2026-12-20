@@ -76,21 +76,19 @@ function Run-TestProject {
     Write-Host "  Running $Name..." -ForegroundColor Cyan
     Write-Host ("=" * 60) -ForegroundColor DarkGray
 
-    $outArg = ""
+    $dotnetArgs = @(
+        "test", $ProjectPath, "--verbosity", "quiet",
+        "--logger", "console;verbosity=normal",
+        "--blame-hang", "--blame-hang-timeout", "5m", "--blame-hang-dump-type", "none"
+    )
     if ($OutputDir) {
-        $projOut = Join-Path $OutputDir ($Name -replace '[^A-Za-z0-9]', '_')
-        $outArg = "--output `"$projOut`""
+        $dotnetArgs += "--output", (Join-Path $OutputDir ($Name -replace '[^A-Za-z0-9]', '_'))
     }
-
-    # The console logger is what prints a failed test's assertion message; --verbosity only controls
-    # MSBuild, so without it the log records "Failed: 1" and not one word about which test or why.
-    # Without --blame-hang one hung test stalls the gate forever and unnamed. It kills the test host after 5 minutes
-    # with no test finishing and names the test that was running; no single test here needs that long.
-    $cmd = "dotnet test `"$ProjectPath`" --verbosity quiet --logger `"console;verbosity=normal`" --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none $outArg $ExtraArgs"
-    # $ErrorActionPreference is Stop for the script, which turns a native command's stderr into a
-    # TERMINATING error, which would kill the runner before it could parse, print or log anything.
-    # Scope Continue to the call so stderr is just more output.
-    $output = & { $ErrorActionPreference = "Continue"; Invoke-Expression $cmd 2>&1 } | Out-String
+    if ($ExtraArgs) {
+        $dotnetArgs += ($ExtraArgs -split '\s+' | Where-Object { $_ })
+    }
+    # Scope Continue so redirected stderr never aborts parsing/logging.
+    $output = & { $ErrorActionPreference = "Continue"; & dotnet @dotnetArgs 2>&1 } | Out-String
     $exitCode = $LASTEXITCODE
     Add-Log "### $Name"
     Add-Log $output
@@ -149,31 +147,11 @@ function Run-TestProject {
 # The compiler servers (the SDK's and Visual Studio's) also idle on after a build; shut them so the memory
 # comes back as soon as the run ends.
 function Stop-BuildServers {
-    try { dotnet build-server shutdown 2>&1 | Out-Null } catch { }
+    $ErrorActionPreference = "Continue"
+    dotnet build-server shutdown 2>&1 | Out-Null
     $msbuild = Find-MSBuild
     $vbcs = if ($msbuild) { Join-Path (Split-Path $msbuild) "Roslyn\VBCSCompiler.exe" }
-    if ($vbcs -and (Test-Path $vbcs)) {
-        try { & $vbcs -shutdown 2>&1 | Out-Null } catch { }
-    }
-}
-
-function Find-MSBuild {
-    # WinUI3/WindowsAppSDK projects cannot be built by the .NET SDK alone - the XAML compiler needs
-    # the MSVC toolset - so require BOTH components, same as build-and-package.ps1 does.
-    $vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-    if (Test-Path $vswherePath) {
-        # The installer dir is shared across side-by-side VS versions, so -latest finds VS 18 too.
-        $found = & $vswherePath -latest -requires Microsoft.Component.MSBuild -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
-        if ($found -and (Test-Path $found)) { return $found }
-    }
-    # Fallback for a machine whose vswhere is missing or too old to know the newer install.
-    foreach ($ver in @("18", "2022")) {
-        foreach ($edition in @("Community", "Professional", "Enterprise")) {
-            $path = "${env:ProgramFiles}\Microsoft Visual Studio\$ver\$edition\MSBuild\Current\Bin\MSBuild.exe"
-            if (Test-Path $path) { return $path }
-        }
-    }
-    return $null
+    if ($vbcs -and (Test-Path $vbcs)) { & $vbcs -shutdown 2>&1 | Out-Null }
 }
 
 function Invoke-UITestProject {
@@ -450,6 +428,8 @@ Write-Host ("=" * 60) -ForegroundColor Cyan
 
 $startTime = Get-Date
 
+$logDir = Split-Path -Parent $logFile
+if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 "# Winhance test gate: $(Get-Date -Format o)" | Out-File -FilePath $logFile -Encoding utf8
 Write-Host "  log:     $logFile" -ForegroundColor Cyan
 

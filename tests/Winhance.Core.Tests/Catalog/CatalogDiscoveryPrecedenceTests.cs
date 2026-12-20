@@ -1,6 +1,5 @@
 using Microsoft.Win32;
 using Winhance.Core.Features.Common.Catalog;
-using Winhance.Core.Features.Common.Interfaces;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -9,22 +8,8 @@ namespace Winhance.Core.Tests.Catalog;
 
 public class CatalogDiscoveryPrecedenceTests
 {
-    // A pair not in the dict reads as absent.
-    private sealed class Ctx : IDetectionContext
-    {
-        private readonly Dictionary<(string, string?), object?> _vals;
-        public Ctx(Dictionary<(string, string?), object?> vals) => _vals = vals;
-        public WinBuild CurrentBuild => new(int.MaxValue);
-        public object? GetValue(string keyPath, string? valueName)
-            => _vals.TryGetValue((keyPath, valueName), out var v) ? v : null;
-        public bool KeyExists(string keyPath) => false;
-        public string[] GetSubKeyNames(string keyPath) => Array.Empty<string>();
-        public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => Array.Empty<DnsServer>();
-        public bool IsSystemRestoreEnabled() => false;
-        public bool? ScheduledTaskEnabled(string taskPath) => null;
-        public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) => null;
-        public string? ActivePowerPlanGuid() => null;
-    }
+    private static FakeDetectionContext Ctx(Dictionary<(string, string?), object?> vals) =>
+        new() { CurrentBuild = new(int.MaxValue), OnGetValue = (p, n) => vals.TryGetValue((p, n), out var v) ? v : null };
 
     private const string Pref = @"HKEY_CURRENT_USER\Software\X\AdvertisingInfo";
     private const string Gpo = @"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\X\AdvertisingInfo";
@@ -62,14 +47,14 @@ public class CatalogDiscoveryPrecedenceTests
     [Fact]
     public void Detect_WhenPreferenceOnAndMirrorAbsent_ReadsEnabled() // the 29-diff bug case
     {
-        var ctx = new Ctx(new() { [(Pref, "Enabled")] = 1 });
+        var ctx = Ctx(new() { [(Pref, "Enabled")] = 1 });
         Assert.Equal(LocKey.Common.Enabled.Value, CatalogDiscovery.Detect(AdSetting(), ctx).Label);
     }
 
     [Fact]
     public void Detect_WhenGroupPolicyOverridesPreference_GroupPolicyWins()
     {
-        var ctx = new Ctx(new() { [(Pref, "Enabled")] = 1, [(Gpo, "DisabledByGroupPolicy")] = 1 });
+        var ctx = Ctx(new() { [(Pref, "Enabled")] = 1, [(Gpo, "DisabledByGroupPolicy")] = 1 });
         Assert.Equal(LocKey.Common.Disabled.Value, CatalogDiscovery.Detect(AdSetting(), ctx).Label);
     }
 
@@ -84,21 +69,21 @@ public class CatalogDiscoveryPrecedenceTests
                 new RegTarget("Gp", new[] { Mirror }, "Value", RegistryValueKind.DWord) { Overrides = true },
             },
         };
-        var ctx = new Ctx(new() { [(Pref, "Enabled")] = 1, [(Mirror, "Value")] = 1 });
+        var ctx = Ctx(new() { [(Pref, "Enabled")] = 1, [(Mirror, "Value")] = 1 });
         Assert.Equal(LocKey.Common.Disabled.Value, CatalogDiscovery.Detect(setting, ctx).Label);
     }
 
     [Fact]
     public void Detect_WhenNothingPresent_FallsToTheFallbackState()
     {
-        var ctx = new Ctx(new());
+        var ctx = Ctx(new());
         Assert.Equal(LocKey.Common.Enabled.Value, CatalogDiscovery.Detect(AdSetting(), ctx).Label);
     }
 
     [Fact]
     public void Detect_WhenPreferenceOff_ReadsDisabled()
     {
-        var ctx = new Ctx(new() { [(Pref, "Enabled")] = 0 });
+        var ctx = Ctx(new() { [(Pref, "Enabled")] = 0 });
         Assert.Equal(LocKey.Common.Disabled.Value, CatalogDiscovery.Detect(AdSetting(), ctx).Label);
     }
 
@@ -124,7 +109,7 @@ public class CatalogDiscoveryPrecedenceTests
         };
 
         // mixed (light apps, dark taskbar) matches neither state -> Custom (null), NOT "Light"
-        var ctx = new Ctx(new() { [(@"HKEY_CURRENT_USER\Themes", "AppsUseLightTheme")] = 1, [(@"HKEY_CURRENT_USER\Themes", "SystemUsesLightTheme")] = 0 });
+        var ctx = Ctx(new() { [(@"HKEY_CURRENT_USER\Themes", "AppsUseLightTheme")] = 1, [(@"HKEY_CURRENT_USER\Themes", "SystemUsesLightTheme")] = 0 });
         Assert.Null(CatalogDiscovery.Detect(setting, ctx).Label);
     }
 
@@ -143,8 +128,8 @@ public class CatalogDiscoveryPrecedenceTests
             },
         };
 
-        Assert.Equal("On", CatalogDiscovery.Detect(setting, new Ctx(new() { [(@"HKEY_LOCAL_MACHINE\TEST", "V")] = 1 })).Label);
-        Assert.Equal("Off", CatalogDiscovery.Detect(setting, new Ctx(new() { [(@"HKEY_LOCAL_MACHINE\TEST", "V")] = 0 })).Label);
+        Assert.Equal("On", CatalogDiscovery.Detect(setting, Ctx(new() { [(@"HKEY_LOCAL_MACHINE\TEST", "V")] = 1 })).Label);
+        Assert.Equal("Off", CatalogDiscovery.Detect(setting, Ctx(new() { [(@"HKEY_LOCAL_MACHINE\TEST", "V")] = 0 })).Label);
     }
 
     [Fact]
@@ -152,7 +137,7 @@ public class CatalogDiscoveryPrecedenceTests
     {
         // Enabled=5 is PRESENT but matches neither Of(1).OrAbsent() nor Of(0): detection is honest and
         // reports Custom (null) instead of falling to the IsFallback state.
-        var ctx = new Ctx(new() { [(Pref, "Enabled")] = 5 });
+        var ctx = Ctx(new() { [(Pref, "Enabled")] = 5 });
         Assert.Null(CatalogDiscovery.Detect(AdSetting(), ctx).Label);
     }
 
@@ -173,7 +158,7 @@ public class CatalogDiscoveryPrecedenceTests
             },
         };
 
-        Assert.Equal("Off", CatalogDiscovery.Detect(setting, new Ctx(new())).Label);
+        Assert.Equal("Off", CatalogDiscovery.Detect(setting, Ctx(new())).Label);
     }
 
     [Fact]
@@ -181,7 +166,7 @@ public class CatalogDiscoveryPrecedenceTests
     {
         // Matched != fell through: a present value that matches the IsFallback state's OWN pattern
         // (Enabled=1 vs Of(1).OrAbsent()) returns that state via the normal match, never Custom.
-        var ctx = new Ctx(new() { [(Pref, "Enabled")] = 1 });
+        var ctx = Ctx(new() { [(Pref, "Enabled")] = 1 });
         Assert.Equal(LocKey.Common.Enabled.Value, CatalogDiscovery.Detect(AdSetting(), ctx).Label);
     }
 }

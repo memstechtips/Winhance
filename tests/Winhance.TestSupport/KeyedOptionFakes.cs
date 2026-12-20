@@ -69,8 +69,27 @@ public sealed class FakeDetectionContext : IPrefetchableDetectionContext
     private readonly Dictionary<string, string[]> _subKeys = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly Dictionary<string, string> _folders = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _keys = new(StringComparer.OrdinalIgnoreCase);
 
     public WinBuild CurrentBuild { get; init; } = new(26100);
+    public Func<string, string?, object?>? OnGetValue { get; init; }
+    public Func<string, bool>? OnKeyExists { get; init; }
+    public Func<string, string[]>? OnGetSubKeyNames { get; init; }
+    public Func<string, string, PowerContext, int?>? OnPowerCfgValue { get; init; }
+    public Func<byte[], string?>? OnShellFolderPath { get; init; }
+    public bool? ScheduledTaskResult { get; init; }
+    public bool RestoreEnabled { get; init; }
+    public IReadOnlyList<DnsServer> DnsServers { get; init; } = Array.Empty<DnsServer>();
+    public string? ActivePowerPlan { get; init; }
+    public IReadOnlyList<DynamicOption> PowerPlans { get; init; } = Array.Empty<DynamicOption>();
+    public bool CriticalDllsRenamed { get; init; }
+    public int PrefetchCount { get; private set; }
+
+    public FakeDetectionContext Key(string keyPath)
+    {
+        _keys.Add(NormalizeHive(keyPath));
+        return this;
+    }
 
     public FakeDetectionContext Set(string keyPath, string valueName, object? value)
     {
@@ -93,7 +112,9 @@ public sealed class FakeDetectionContext : IPrefetchableDetectionContext
     }
 
     public string? ShellFolderPath(byte[] itemList) =>
-        _folders.TryGetValue(Convert.ToBase64String(itemList), out var path) ? path : null;
+        OnShellFolderPath is not null
+            ? OnShellFolderPath(itemList)
+            : (_folders.TryGetValue(Convert.ToBase64String(itemList), out var path) ? path : null);
 
     // Until a test names the files this PC has, every path exists.
     public FakeDetectionContext Existing(params string[] paths)
@@ -108,31 +129,47 @@ public sealed class FakeDetectionContext : IPrefetchableDetectionContext
     public ISystemDetectionContextFactory AsFactory() =>
         Mock.Of<ISystemDetectionContextFactory>(f => f.Create() == this);
 
-    public Task PrefetchAsync(IReadOnlyCollection<Setting> settings) => Task.CompletedTask;
+    public Task PrefetchAsync(IReadOnlyCollection<Setting> settings)
+    {
+        PrefetchCount++;
+        return Task.CompletedTask;
+    }
 
     public object? GetValue(string keyPath, string? valueName) =>
-        _values.TryGetValue($@"{NormalizeHive(keyPath)}\{valueName}", out var value) ? value : null;
+        OnGetValue is not null
+            ? OnGetValue(keyPath, valueName)
+            : (_values.TryGetValue($@"{NormalizeHive(keyPath)}\{valueName}", out var value) ? value : null);
 
     // A copy: a context can be a shared static fixture, and a caller sorting the array in place would reorder it.
     public string[] GetSubKeyNames(string keyPath) =>
-        _subKeys.TryGetValue(NormalizeHive(keyPath), out var names) ? [.. names] : Array.Empty<string>();
+        OnGetSubKeyNames is not null
+            ? OnGetSubKeyNames(keyPath)
+            : (_subKeys.TryGetValue(NormalizeHive(keyPath), out var names) ? [.. names] : Array.Empty<string>());
 
     public bool KeyExists(string keyPath)
     {
+        if (OnKeyExists is not null)
+            return OnKeyExists(keyPath);
         var path = NormalizeHive(keyPath);
-        return _subKeys.ContainsKey(path)
+        return _keys.Contains(path)
+            || _subKeys.ContainsKey(path)
             || _values.Keys.Any(stored => stored.StartsWith($@"{path}\", StringComparison.OrdinalIgnoreCase));
     }
 
-    public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => Array.Empty<DnsServer>();
+    public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => DnsServers;
 
-    public bool IsSystemRestoreEnabled() => false;
+    public bool IsSystemRestoreEnabled() => RestoreEnabled;
 
-    public bool? ScheduledTaskEnabled(string taskPath) => null;
+    public bool? ScheduledTaskEnabled(string taskPath) => ScheduledTaskResult;
 
-    public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) => null;
+    public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) =>
+        OnPowerCfgValue is not null ? OnPowerCfgValue(subgroupGuid, settingGuid, context) : null;
 
-    public string? ActivePowerPlanGuid() => null;
+    public string? ActivePowerPlanGuid() => ActivePowerPlan;
+
+    public IReadOnlyList<DynamicOption> InstalledPowerPlans() => PowerPlans;
+
+    public bool CriticalUpdateDllsRenamed() => CriticalDllsRenamed;
 
     private static string NormalizeHive(string keyPath)
     {

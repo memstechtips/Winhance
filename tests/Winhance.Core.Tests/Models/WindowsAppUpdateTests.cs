@@ -41,6 +41,16 @@ public class WindowsAppUpdateTests
         WindowsAppUpdate.Applies(App("Unknown", "2.0", PackageSources.WinGet)).Should().BeFalse();
     }
 
+    [Fact]
+    public void Applies_StoreCliUpdateWithoutAvailableVersion_AppliesOnlyForReadableMsStore()
+    {
+        WindowsAppUpdate.Applies(App("11.2610.25.0", null, PackageSources.MsStore)).Should().BeTrue();
+        WindowsAppUpdate.Applies(App("1.0.0.1", null, PackageSources.MsStore)).Should().BeFalse();
+        WindowsAppUpdate.Applies(App("0.0.0.0", null, PackageSources.MsStore)).Should().BeFalse();
+        WindowsAppUpdate.Applies(App("Unknown", null, PackageSources.MsStore)).Should().BeFalse();
+        WindowsAppUpdate.Applies(App("1.25.2733.0", null, PackageSources.WinGet)).Should().BeFalse();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

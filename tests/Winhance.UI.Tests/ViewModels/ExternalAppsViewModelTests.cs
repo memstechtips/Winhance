@@ -4,9 +4,11 @@ using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.Infrastructure.Features.SoftwareApps.Services;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.SoftwareApps.Models;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -25,17 +27,11 @@ public class ExternalAppsViewModelTests
     private readonly Mock<ILocalizationService> _localizationService = new();
     private readonly Mock<IDispatcherService> _dispatcherService = new();
     private readonly Mock<IThemeService> _themeService = new();
+    private readonly Mock<IIgnoredAppUpdatesService> _ignoredAppUpdates = new();
 
     public ExternalAppsViewModelTests()
     {
-        _dispatcherService.Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(a => a());
-        _dispatcherService.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-        _dispatcherService.Setup(d => d.RunOnUIThreadWithContextAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
+        _dispatcherService.Inline(runWithContext: true, withEnqueue: false, syncAsync: true);
 
         _localizationService.Setup(l => l.GetString(It.IsAny<string>()))
             .Returns<string>(k => k);
@@ -54,7 +50,8 @@ public class ExternalAppsViewModelTests
         _dialogService.Object,
         _localizationService.Object,
         _dispatcherService.Object,
-        _themeService.Object);
+        _themeService.Object,
+        ignoredAppUpdates: _ignoredAppUpdates.Object);
 
     private ItemDefinition CreateTestItem(string id, string name = "Test App",
         string group = "Browsers", bool isInstalled = false) => new()
@@ -90,7 +87,34 @@ public class ExternalAppsViewModelTests
             .ReturnsAsync(succeeds ? OperationResult<bool>.Succeeded(true) : OperationResult<bool>.Failed("install failed"));
 
     [Fact]
-    public void Constructor_SetsDefaultValues()
+    public async Task RefreshInstalledAppsAsync_GuestAdditionsOnly_KeepsVirtualBoxUninstalledAndSeparate()
+    {
+        var virtualBox = new ItemDefinition
+        {
+            Id = "external-app-virtualbox", Name = "VirtualBox", Description = "",
+            RegistryDisplayName = "Oracle VirtualBox {version}", WinGetPackageId = ["Oracle.VirtualBox"],
+        };
+        const string guest = "Oracle VirtualBox Guest Additions";
+        var apps = InstalledAppsBuilder.Build([new UninstallEntry(guest, false, guest + " 7.1.4", "uninstall.exe")], [],
+            [new WinGetInstalledPackage("Oracle.VirtualBox", "VirtualBox", "7.1.4", "winget", "7.2.0") { ProductCodes = [guest] }],
+            new HashSet<string>(), new Dictionary<string, string>(), [virtualBox], new Dictionary<string, StoreCatalogUpdate>());
+        _externalAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync([virtualBox]);
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.External, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan(apps, true, new Dictionary<string, bool> { [virtualBox.Id] = false }));
+        var sut = CreateSut();
+
+        await sut.LoadItemsAsync();
+        await sut.RefreshInstalledAppsAsync();
+
+        sut.Items.Should().HaveCount(2);
+        var host = sut.Items.Single(a => a.Id == virtualBox.Id);
+        host.IsInstalled.Should().BeFalse();
+        host.Installed.Should().BeNull();
+        sut.Items.Single(a => a.Id != virtualBox.Id).Installed.Should().Be(apps.Single());
+    }
+
+    [Fact]
+    public void Constructor_NewExternalAppsTab_InitializesDefaultsCollectionsAndLabels()
     {
         var sut = CreateSut();
 
@@ -99,57 +123,13 @@ public class ExternalAppsViewModelTests
         sut.IsLoading.Should().BeFalse();
         sut.IsInitialized.Should().BeFalse();
         sut.IsTaskRunning.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_InitializesCollections()
-    {
-        var sut = CreateSut();
-
-        sut.Items.Should().NotBeNull();
-        sut.Items.Should().BeEmpty();
+        sut.Items.Should().NotBeNull().And.BeEmpty();
         sut.ItemsView.Should().NotBeNull();
-        sut.Categories.Should().NotBeNull();
-        sut.Categories.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void HasSelectedItems_WhenNoItems_ReturnsFalse()
-    {
-        var sut = CreateSut();
-
+        sut.Groups.Should().NotBeNull().And.BeEmpty();
         sut.HasSelectedItems.Should().BeFalse();
-    }
-
-    [Fact]
-    public void IsAllSelected_WhenNoItems_ReturnsFalse()
-    {
-        var sut = CreateSut();
-
         sut.IsAllSelected.Should().BeFalse();
-    }
-
-    [Fact]
-    public void SelectAllLabel_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SelectAllLabel.Should().Be("Common_SelectAll");
-    }
-
-    [Fact]
-    public void SelectAllInstalledLabel_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SelectAllInstalledLabel.Should().Be("Common_SelectAll_Installed");
-    }
-
-    [Fact]
-    public void SelectAllNotInstalledLabel_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SelectAllNotInstalledLabel.Should().Be("Common_SelectAll_NotInstalled");
     }
 
@@ -253,7 +233,43 @@ public class ExternalAppsViewModelTests
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
 
-        sut.Categories.Should().HaveCount(2);
+        sut.Groups.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task SelectionCounts_VisibleRows_UpdateWithoutRebuildingGroupsOrChangingSortKeys()
+    {
+        GivenCatalogForInstall(CreateTestItem("a", "Firefox"), CreateTestItem("b", "Chrome"),
+            CreateTestItem("c", "7-Zip", "Compression"));
+        using var sut = CreateSut();
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+        var groups = sut.Groups;
+        var browsers = groups.Single(g => g.GroupName == "Browsers");
+        var firefox = browsers.Apps.Single(a => a.Id == "a");
+        var name = firefox.CategoryDisplayName;
+
+        firefox.IsSelected = true;
+
+        sut.Groups.Should().BeSameAs(groups);
+        browsers.Header.Text.Should().Be($"{name} (1)");
+        browsers.Apps.Should().OnlyContain(a => a.TableSelection.Text == " (1)");
+        firefox.CategoryDisplayName.Should().Be(name);
+        groups.Single(g => g.GroupName == "Compression").Apps.Single().TableSelection.Text.Should().BeEmpty();
+
+        browsers.Apps.Should().OnlyContain(a => a.TableSelection == firefox.TableSelection);
+        int notifications = 0;
+        firefox.TableSelection.PropertyChanged += (_, _) => notifications++;
+        sut.ToggleSelectAllCommand.Execute(null);
+        notifications.Should().Be(1);
+        browsers.Header.Text.Should().Be($"{name} (2)");
+        sut.SearchText = "Firefox";
+        sut.Groups.Single().Header.Text.Should().Be($"{name} (1)");
+        firefox.TableSelection.Text.Should().Be(" (1)");
+        sut.SearchText = string.Empty;
+        sut.Groups[0].Header.Text.Should().Be($"{name} (2)");
+        sut.ClearSelections();
+        sut.Groups[0].Header.Text.Should().Be(name);
+        sut.Items.Should().OnlyContain(a => a.TableSelection.Text == string.Empty);
     }
 
     [Fact]
@@ -272,11 +288,11 @@ public class ExternalAppsViewModelTests
         await sut.LoadAppsAndCheckInstallationStatusAsync();
         sut.Filter = AppFilter.Installed;
 
-        sut.Categories.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
+        sut.Groups.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
 
         sut.Filter = AppFilter.All;
 
-        sut.Categories.Should().HaveCount(2);
+        sut.Groups.Should().HaveCount(2);
     }
 
     [Fact]
@@ -301,8 +317,8 @@ public class ExternalAppsViewModelTests
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
 
-        sut.Categories.Should().HaveCount(1);
-        var category = sut.Categories[0];
+        sut.Groups.Should().HaveCount(1);
+        var category = sut.Groups[0];
         var names = category.Apps.Select(i => i.Name).ToList();
         names.Should().BeInAscendingOrder();
         names.Should().ContainInOrder("Arc", "Chrome", "Firefox");
@@ -383,7 +399,7 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
-    public async Task InstallAppsAsync_WhenNoItemsSelected_ShowsWarning()
+    public async Task InstallOrUpdateSelectedAsync_WhenNoItemsSelected_ShowsWarning()
     {
         _externalAppsService.Setup(s => s.GetAppsAsync())
             .ReturnsAsync(new[] { CreateTestItem("app1") });
@@ -393,7 +409,7 @@ public class ExternalAppsViewModelTests
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
 
-        await sut.InstallAppsAsync();
+        await sut.InstallOrUpdateSelectedAsync();
 
         _dialogService.Verify(d => d.ShowWarningAsync(
             It.Is<string>(s => s.Contains("ExternalApps_NoSelection_Install")),
@@ -401,7 +417,7 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
-    public async Task InstallAppsAsync_WhenUserCancelsConfirmation_DoesNotInstall()
+    public async Task InstallOrUpdateSelectedAsync_WhenUserCancelsConfirmation_DoesNotInstall()
     {
         _externalAppsService.Setup(s => s.GetAppsAsync())
             .ReturnsAsync(new[] { CreateTestItem("app1") });
@@ -414,7 +430,7 @@ public class ExternalAppsViewModelTests
         await sut.LoadAppsAndCheckInstallationStatusAsync();
         sut.Items[0].IsSelected = true;
 
-        await sut.InstallAppsAsync();
+        await sut.InstallOrUpdateSelectedAsync();
 
         _externalAppsService.Verify(s => s.InstallAppAsync(
             It.IsAny<ItemDefinition>(), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Never);
@@ -526,7 +542,7 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
-    public async Task InstallAppsAsync_WhenTheInstallThrows_ShowsTheErrorAndFailsTheTask()
+    public async Task InstallOrUpdateSelectedAsync_WhenTheInstallThrows_ShowsTheErrorAndFailsTheTask()
     {
         GivenCatalogForInstall(CreateTestItem("app1", "Alpha"));
         _dialogService.Setup(d => d.ShowConfirmationAsync(It.IsAny<ConfirmationRequest>()))
@@ -539,7 +555,7 @@ public class ExternalAppsViewModelTests
         await sut.LoadAppsAndCheckInstallationStatusAsync();
         sut.Items[0].IsSelected = true;
 
-        await sut.InstallAppsAsync();
+        await sut.InstallOrUpdateSelectedAsync();
 
         _dialogService.Verify(d => d.ShowErrorAsync(
             It.Is<string>(s => s.StartsWith("Progress_WinGet_InstallationError") && s.Contains("Alpha") && s.Contains("boom")),
@@ -828,7 +844,7 @@ public class ExternalAppsViewModelTests
         await sut.SearchPackagesAsync("player", CancellationToken.None);
 
         sut.Items.Should().Contain(i => i.Id == "winget-VideoLAN.VLC").And.Contain(i => i.Id == "choco-mpv");
-        sut.Categories.Select(c => c.GroupName).Should().Equal("Browsers", WinGetPackageItem.GroupName, ChocoPackageItem.GroupName);
+        sut.Groups.Select(c => c.GroupName).Should().Equal("Browsers", WinGetPackageItem.GroupName, ChocoPackageItem.GroupName);
         sut.IsSearchingPackages.Should().BeFalse();
         sut.IsChocolateyNoteVisible.Should().BeFalse();
     }
@@ -875,7 +891,20 @@ public class ExternalAppsViewModelTests
         sut.SearchText = "zz";
 
         sut.Items.Select(i => i.Id).Should().BeEquivalentTo("app1", "winget-VideoLAN.VLC");
-        sut.Categories.Should().ContainSingle().Which.GroupName.Should().Be(WinGetPackageItem.GroupName);
+        sut.Groups.Should().ContainSingle().Which.GroupName.Should().Be(WinGetPackageItem.GroupName);
+    }
+
+    [Fact]
+    public async Task InstallOnNewPcAsync_AlreadyInstalledPackage_IsNeitherReinstalledNorReportedUnknown()
+    {
+        var sut = await CreateScannedSut(Scanned("reg:user:ff", "FFmpeg") with { WinGetId = "Gyan.FFmpeg" });
+
+        await sut.InstallOnNewPcAsync(["winget-Gyan.FFmpeg", "winget-gyan.ffmpeg"], null);
+
+        _appInstallationService.Verify(s => s.InstallOnNewPcAsync(
+            It.IsAny<ItemDefinition>(), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Never);
+        _dialogService.Verify(d => d.ShowInformationAsync(
+            "ExternalApps_NewPc_Done", "ExternalApps_NewPc_Title", It.IsAny<string>()), Times.Once);
     }
 
     [Fact]
@@ -1042,7 +1071,7 @@ public class ExternalAppsViewModelTests
         firefox.Version.Should().Be("1.0");
         firefox.AvailableVersion.Should().Be("2.0");
         sut.Items.Single(i => i.Id == "reg:machine:tool").IsOtherInstalled.Should().BeTrue();
-        sut.Categories.Select(c => c.GroupName).Should().Equal("Browsers", "Compression", OtherInstalledItem.GroupName);
+        sut.Groups.Select(c => c.GroupName).Should().Equal("Browsers", "Compression", OtherInstalledItem.GroupName);
     }
 
     [Fact]
@@ -1065,7 +1094,7 @@ public class ExternalAppsViewModelTests
 
         sut.Filter = AppFilter.UpdatesAvailable;
 
-        sut.Categories.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
+        sut.Groups.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
     }
 
     [Fact]
@@ -1174,7 +1203,7 @@ public class ExternalAppsViewModelTests
     public async Task AuthorsIntent_NotifiesSelectabilityOnlyOnRowsThatCanLock()
     {
         var sut = await CreateScannedSut(Scanned("reg:machine:tool", "Tool") with { WinGetId = null }, Scanned("reg:machine:git", "Git"));
-        var categories = sut.Categories;
+        var categories = sut.Groups;
         var notified = new List<string>();
         foreach (var item in sut.Items)
             item.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppItemViewModel.IsSelectable)) notified.Add(item.Id); };
@@ -1182,7 +1211,7 @@ public class ExternalAppsViewModelTests
         sut.AuthorsIntent = true;
 
         notified.Should().Equal("reg:machine:tool");
-        sut.Categories.Should().BeSameAs(categories);
+        sut.Groups.Should().BeSameAs(categories);
     }
 
     [Fact]
@@ -1190,9 +1219,9 @@ public class ExternalAppsViewModelTests
     {
         var sut = await CreateScannedSut(Scanned("reg:machine:git", "Git.Git"));
 
-        sut.AddSearchItems(["winget-Git.Git"]);
+        sut.AddSearchItems(["winget-Git.Git", "winget-git.git"]);
 
-        sut.Items.Should().NotContain(i => i.Id == "winget-Git.Git");
+        sut.Items.Should().NotContain(i => WinGetPackageItem.Is(i.Id));
     }
 
     [Fact]
@@ -1241,7 +1270,7 @@ public class ExternalAppsViewModelTests
 
         sut.IsInitialized.Should().BeTrue();
         sut.IsContentReady.Should().BeTrue();
-        sut.Categories.Should().ContainSingle();
+        sut.Groups.Should().ContainSingle();
     }
 
     [Fact]
@@ -1249,13 +1278,13 @@ public class ExternalAppsViewModelTests
     {
         var sut = await CreateScannedSut(Scanned("reg:machine:ff", "Firefox", catalogId: "app1", availableVersion: "2.0"));
         sut.Filter = AppFilter.UpdatesAvailable;
-        sut.Categories.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
+        sut.Groups.SelectMany(c => c.Apps).Select(a => a.Id).Should().Equal("app1");
         _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.External, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new InstalledAppsScan([], true, new Dictionary<string, bool> { ["app1"] = false, ["app2"] = false }));
 
         await sut.RecheckInstallationStatusAsync();
 
-        sut.Categories.Should().BeEmpty();
+        sut.Groups.Should().BeEmpty();
     }
 
     [Fact]
@@ -1477,6 +1506,55 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
+    public async Task InstallOrUpdateSelectedAsync_SameOfferAfterSuccess_WarnsAndKeepsOnlyThatAppSelected()
+    {
+        var webView = Scanned("reg:machine:EdgeWebView", "WebView2", availableVersion: "159.0.4402.72") with
+        {
+            Version = "159.0.4402.55",
+            WinGetId = "Microsoft.EdgeWebView2Runtime",
+        };
+        var sut = await CreateScannedSut(webView, FirefoxScan("2.0"));
+        GivenUpdatesRun();
+        GivenScan(webView, FirefoxScan() with { Version = "2.0" });
+        var rows = sut.Items.Where(i => i.HasUpdate).ToList();
+        rows.Should().HaveCount(2);
+        foreach (var row in rows)
+            row.IsSelected = true;
+
+        await sut.InstallOrUpdateSelectedAsync();
+
+        sut.Items.Where(i => i.IsSelected).Should().ContainSingle().Which.Installed.Should().Be(webView);
+        _progressService.Verify(p => p.FailTask(), Times.Once);
+        _progressService.Verify(p => p.CompleteTask(), Times.Never);
+        _progressService.Verify(p => p.UpdateProgress(100, "Progress_UpdatedSuccess: WebView2"), Times.Never);
+        _dialogService.Verify(d => d.ShowWarningAsync(
+            It.Is<string>(m => m.Contains("WebView2") && m.Contains("159.0.4402.55") && m.Contains("159.0.4402.72") && !m.Contains("Firefox")),
+            "Notify_UpdatesAvailable_Title", It.IsAny<string>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("1.1", "2.0", PackageSources.WinGet, "Firefox", true)]
+    [InlineData("1.0", "2.1", PackageSources.WinGet, "Firefox", true)]
+    [InlineData("1.0", "2.0", PackageSources.Chocolatey, "Firefox", true)]
+    [InlineData("1.0", "2.0", PackageSources.WinGet, "Other.Firefox", true)]
+    [InlineData("1.0", "2.0", PackageSources.WinGet, "Firefox", false)]
+    public async Task UpdateAppsAsync_ChangedOfferOrDeferredRegistration_DoesNotWarn(
+        string version, string offered, PackageSources source, string id, bool verify)
+    {
+        var sut = await CreateScannedSut(FirefoxScan("2.0"));
+        GivenUpdatesRun();
+        _installedAppsService.Setup(s => s.UpdateAsync(It.IsAny<InstalledApp>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OperationResult<bool>.Succeeded(verify));
+        GivenScan(FirefoxScan(offered) with { Version = version, UpdateVia = source, WinGetId = id });
+
+        var run = await sut.UpdateAppsAsync([sut.Items.Single(i => i.Id == "app1")], askToCloseOpenApps: true);
+
+        run.Updated.Should().Be(0);
+        _progressService.Verify(p => p.FailTask(), Times.Never);
+        _dialogService.Verify(d => d.ShowWarningAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
     public async Task UpdateAppsAsync_Always_PassesTheTaskTokenAndLeavesTheTicksAlone()
     {
         var sut = await CreateScannedSut(FirefoxScan("2.0"));
@@ -1620,6 +1698,8 @@ public class ExternalAppsViewModelTests
         await sut.InstallOrUpdateSelectedAsync();
 
         firefox.IsSelected.Should().BeTrue();
+        _progressService.Verify(p => p.UpdateProgress(100, It.IsAny<string>()), Times.Never);
+        _dialogService.Verify(d => d.ShowWarningAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     private static readonly InstallOptions MachineX86 = new() { Scope = InstallScope.Machine, Architecture = InstallArchitecture.X86 };
@@ -1741,5 +1821,107 @@ public class ExternalAppsViewModelTests
             It.Is<ItemDefinition>(d => d.Id == "winget-memstechtips.Winhance"), It.IsAny<IProgress<TaskProgressDetail>>()), Times.Never);
         _dialogService.Verify(d => d.ShowInformationAsync(
             "ExternalApps_NewPc_Done", "ExternalApps_NewPc_Title", It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ToggleIgnoreUpdatesAsync_PreferenceChanged_SyncsWithService()
+    {
+        var item = new ItemDefinition { Id = "Python", Name = "Python", Description = "Python", IsInstalled = true };
+        _externalAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync([item]);
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.External, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan(
+                [new InstalledApp("winget:Python.Python.3.12", "Python", InstalledAppKind.Program) { CatalogId = "Python", Version = "3.12.0", AvailableVersion = "3.12.1", UpdateVia = PackageSources.WinGet }],
+                true,
+                new Dictionary<string, bool> { ["Python"] = true }));
+
+        var isIgnored = false;
+        _ignoredAppUpdates.Setup(i => i.IsIgnored(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>())).Returns(() => isIgnored);
+        _ignoredAppUpdates.Setup(i => i.IgnoreAsync("winget:Python.Python.3.12", "Python"))
+            .Callback(() =>
+            {
+                isIgnored = true;
+                _ignoredAppUpdates.Raise(i => i.Changed += null, EventArgs.Empty);
+            })
+            .ReturnsAsync(OperationResult.Succeeded());
+        _ignoredAppUpdates.Setup(i => i.AllowAsync("winget:Python.Python.3.12", "Python", "winget:Python.Python.3.12"))
+            .Callback(() =>
+            {
+                isIgnored = false;
+                _ignoredAppUpdates.Raise(i => i.Changed += null, EventArgs.Empty);
+            })
+            .ReturnsAsync(OperationResult.Succeeded());
+
+        var sut = CreateSut();
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+        var vm = sut.Items.Single();
+        vm.HasUpdate.Should().BeTrue();
+
+        await sut.ToggleIgnoreUpdatesAsync(vm);
+
+        vm.IsUpdateIgnored.Should().BeTrue();
+        vm.HasUpdate.Should().BeFalse();
+        sut.UpdatesCount.Should().Be(0);
+
+        await sut.ToggleIgnoreUpdatesAsync(vm);
+
+        vm.IsUpdateIgnored.Should().BeFalse();
+        vm.HasUpdate.Should().BeTrue();
+        sut.UpdatesCount.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("app1", "Firefox")]
+    [InlineData(null, "Tool")]
+    public async Task ToggleIgnoreUpdatesAsync_UninstallKeyChanges_IgnoresOnlyTheSameInstallationScope(string? catalogId, string name)
+    {
+        string? saved = null;
+        _ignoredAppUpdates.Setup(i => i.IgnoreAsync(It.IsAny<string>(), name))
+            .Callback<string, string>((key, _) => saved = key)
+            .ReturnsAsync(OperationResult.Succeeded());
+        _ignoredAppUpdates.Setup(i => i.IsIgnored(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>()))
+            .Returns<string?, string?, string?>((key, fallback, legacy) =>
+                saved is not null && (key == saved || fallback == saved || legacy == saved));
+        var original = Scanned($"reg:user:{name} 1", name, catalogId, "2");
+        var sut = await CreateScannedSut(original);
+
+        await sut.ToggleIgnoreUpdatesAsync(sut.Items.Single(i => i.Name == name));
+        var updated = original with { Key = $"reg:user:{name} 2", Version = "2", AvailableVersion = "3" };
+        GivenScan(updated);
+        await sut.RefreshInstalledAppsAsync();
+
+        sut.Items.Single(i => i.Name == name).IsUpdateIgnored.Should().BeTrue();
+        GivenScan(updated with { Key = $"reg:machine:{name} 2" });
+        await sut.RefreshInstalledAppsAsync();
+
+        sut.Items.Single(i => i.Name == name).HasUpdate.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ToggleIgnoreUpdatesAsync_LegacyUninstallKey_RecognizesAndRemovesTheSavedChoice()
+    {
+        const string key = "reg:user:Firefox 1";
+        _ignoredAppUpdates.Setup(i => i.IsIgnored(It.IsAny<string?>(), "app1", key)).Returns(true);
+        _ignoredAppUpdates.Setup(i => i.AllowAsync(It.IsAny<string>(), "app1", key)).ReturnsAsync(OperationResult.Succeeded());
+        var sut = await CreateScannedSut(Scanned(key, "Firefox", "app1", "2"));
+        var firefox = sut.Items.Single(i => i.Id == "app1");
+
+        firefox.IsUpdateIgnored.Should().BeTrue();
+        await sut.ToggleIgnoreUpdatesAsync(firefox);
+
+        _ignoredAppUpdates.Verify(i => i.AllowAsync(It.IsAny<string>(), "app1", key), Times.Once);
+    }
+
+    [Fact]
+    public async Task ToggleIgnoreUpdatesAsync_SaveFails_ShowsErrorAndKeepsTheUpdateAvailable()
+    {
+        _ignoredAppUpdates.Setup(i => i.IgnoreAsync(It.IsAny<string>(), "Firefox")).ReturnsAsync(OperationResult.Failed("disk full"));
+        var sut = await CreateScannedSut(Scanned("reg:user:Firefox 1", "Firefox", "app1", "2"));
+        var firefox = sut.Items.Single(i => i.Id == "app1");
+
+        await sut.ToggleIgnoreUpdatesAsync(firefox);
+
+        firefox.HasUpdate.Should().BeTrue();
+        firefox.CanToggleIgnoreUpdates.Should().BeTrue();
+        _dialogService.Verify(d => d.ShowErrorAsync("Common_ActionFailed: disk full", "Settings_IgnoredAppUpdates_Title", It.IsAny<string>()), Times.Once);
     }
 }

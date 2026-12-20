@@ -26,9 +26,7 @@ public class LogService : ILogService, IDisposable
     private List<string>? _beforeHeader;
     private ISystemInfoProvider? _systemInfoProvider;
 
-    public LogService() : this(Path.Combine(AppDataPaths.MachineRoot, "Logs"))
-    {
-    }
+    public LogService() : this(Path.Combine(AppDataPaths.MachineRoot, "Logs")) { }
 
     internal LogService(string logDirectory)
     {
@@ -36,46 +34,22 @@ public class LogService : ILogService, IDisposable
         _flushTimer = new Timer(_ => Flush());
     }
 
-    public void SetSystemInfoProvider(ISystemInfoProvider systemInfoProvider)
-    {
-        _systemInfoProvider = systemInfoProvider;
-    }
+    public void SetSystemInfoProvider(ISystemInfoProvider systemInfoProvider) => _systemInfoProvider = systemInfoProvider;
 
     public void Log(LogLevel level, string message, Exception? exception = null, [CallerFilePath] string callerFilePath = "")
     {
-        switch (level)
-        {
-            case LogLevel.Warning:
-                LogWarning(message, callerFilePath);
-                break;
-            case LogLevel.Error:
-                LogError(message, exception, callerFilePath);
-                break;
-            case LogLevel.Success:
-                WriteLog(message, "SUCCESS", callerFilePath);
-                break;
-            case LogLevel.Debug:
-                LogDebug(message, callerFilePath);
-                break;
-            default:
-                LogInformation(message, callerFilePath);
-                break;
-        }
+        if (level == LogLevel.Error) { LogError(message, exception, callerFilePath); return; }
+        var tag = level switch { LogLevel.Warning => "WARNING", LogLevel.Success => "SUCCESS", LogLevel.Debug => "DEBUG", _ => "INFO" };
+        WriteLog(message, tag, callerFilePath);
     }
 
     public void StartLog()
     {
         try
         {
-            var logDirectory = Path.GetDirectoryName(_logPath);
-            if (logDirectory != null)
-            {
-                Directory.CreateDirectory(logDirectory);
-            }
-            else
-            {
-                throw new InvalidOperationException("Log directory path is null.");
-            }
+            var logDirectory = Path.GetDirectoryName(_logPath)
+                ?? throw new InvalidOperationException("Log directory path is null.");
+            Directory.CreateDirectory(logDirectory);
 
             CleanupOldLogs(logDirectory, maxAgeDays: 30, maxFiles: 50);
 
@@ -179,27 +153,14 @@ public class LogService : ILogService, IDisposable
         }
     }
 
-    public void LogInformation(string message, [CallerFilePath] string callerFilePath = "")
-    {
-        WriteLog(message, "INFO", callerFilePath);
-    }
-
-    public void LogWarning(string message, [CallerFilePath] string callerFilePath = "")
-    {
-        WriteLog(message, "WARNING", callerFilePath);
-    }
+    public void LogInformation(string message, [CallerFilePath] string callerFilePath = "") => WriteLog(message, "INFO", callerFilePath);
+    public void LogWarning(string message, [CallerFilePath] string callerFilePath = "") => WriteLog(message, "WARNING", callerFilePath);
+    public void LogDebug(string message, [CallerFilePath] string callerFilePath = "") => WriteLog(message, "DEBUG", callerFilePath);
 
     public void LogError(string message, Exception? exception = null, [CallerFilePath] string callerFilePath = "")
     {
-        string fullMessage = exception != null
-            ? $"{message} - Exception: {exception.Message}\n{exception.StackTrace}"
-            : message;
+        string fullMessage = exception != null ? $"{message} - Exception: {exception.Message}\n{exception.StackTrace}" : message;
         WriteLog(fullMessage, "ERROR", callerFilePath, flushNow: true);
-    }
-
-    public void LogDebug(string message, [CallerFilePath] string callerFilePath = "")
-    {
-        WriteLog(message, "DEBUG", callerFilePath);
     }
 
     // "App.xaml.cs" is the App type, so everything from the first dot goes, not just the extension.
@@ -211,10 +172,7 @@ public class LogService : ILogService, IDisposable
         return name.Length == 0 ? "Unknown" : name;
     }
 
-    public string GetLogPath()
-    {
-        return _logPath;
-    }
+    public string GetLogPath() => _logPath;
 
     internal static void CleanupOldLogs(string logDirectory, int maxAgeDays = 30, int maxFiles = 50)
     {

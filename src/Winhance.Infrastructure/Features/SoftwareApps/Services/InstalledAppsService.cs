@@ -20,7 +20,6 @@ internal sealed class InstalledAppsService(
     private readonly object _scanGate = new();
     private Task<ScanResult>? _appsScan;
     private Task<ScanResult>? _componentsScan;
-    private InstalledApp? _lastUpdated;
 
     // What one read of the PC found, shared by every caller of that read: the apps are the same for everyone, the status
     // is worked out per caller from the sources.
@@ -77,37 +76,38 @@ internal sealed class InstalledAppsService(
 
     private async Task<ScanResult> ScanAsync(bool withComponents, CancellationToken cancellationToken)
     {
-        // Taken before reading, so a scan already running when the update finished never judges it.
-        var updated = Interlocked.Exchange(ref _lastUpdated, null);
-        var registryRead = Task.Run(() => UninstallRegistryReader.ReadBoth(registry), cancellationToken);
+        var registryRead = Task.Run(() => (
+            Uninstall: UninstallRegistryReader.ReadBoth(registry),
+            OneDrivePinnedInExplorer: InstalledStatus.IsOneDrivePinnedInExplorer(registry)), cancellationToken);
         var storePackages = appxPackageSource.GetStorePackagesAsync(cancellationToken);
+        var storeCliUpdates = storeCatalogService.GetCliUpdatesAsync(cancellationToken);
         var winGet = ReadWinGetAsync(cancellationToken);
         var chocoInstalled = chocolateyService.GetInstalledPackageIdsAsync(cancellationToken);
         var chocoOutdated = chocolateyService.GetOutdatedPackagesAsync(cancellationToken);
         var windowsCatalog = WindowsAppDefinitions.GetWindowsApps().Items;
         var components = withComponents ? ReadComponentsAsync() : Task.FromResult<InstalledWindowsComponents?>(null);
         var catalog = ExternalAppDefinitions.GetExternalApps().Items.Concat(windowsCatalog).ToList();
-        var storeUpdates = CheckStoreCatalogAsync(storePackages, catalog, cancellationToken);
+        var storeUpdates = CheckStoreCatalogAsync(storePackages, winGet, catalog, storeCliUpdates, cancellationToken);
         await Task.WhenAll(registryRead, storePackages, winGet, chocoInstalled, chocoOutdated, components, storeUpdates).ConfigureAwait(false);
 
-        var (allEntries, programs) = registryRead.Result;
+        var (allEntries, programs) = registryRead.Result.Uninstall;
         var winGetPackages = winGet.Result?.Packages;
         var apps = InstalledAppsBuilder.Build(programs, storePackages.Result, winGetPackages ?? [], chocoInstalled.Result,
-            chocoOutdated.Result ?? new Dictionary<string, string>(), catalog, storeUpdates.Result, line => logService.LogDebug($"Update sources: {line}"));
+            chocoOutdated.Result ?? new Dictionary<string, string>(), catalog, storeUpdates.Result.Updates, line => logService.LogDebug($"Update sources: {line}"));
         logService.LogInformation($"Installed apps: {apps.Count} ({programs.Count} programs, {storePackages.Result.Count} Store packages, "
             + $"{winGetPackages?.Count.ToString() ?? "no"} winget matches, {apps.Count(a => a.HasUpdate)} updates)");
-        WarnIfStillOffered(updated, apps);
 
         // The PackageManager list is empty when it failed; WMI and Get-AppxPackage can still name the packages.
         var appxNames = storePackages.Result.Count > 0
             ? storePackages.Result.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : await appxPackageSource.GetInstalledPackageNamesAsync(cancellationToken).ConfigureAwait(false);
-        var sources = new ScanSources(allEntries, appxNames, winGet.Result?.Ids, chocoInstalled.Result, components.Result);
+        var sources = new ScanSources(allEntries, appxNames, winGet.Result?.Ids, chocoInstalled.Result, components.Result, registryRead.Result.OneDrivePinnedInExplorer);
 
         // winget's list comes over COM only. A PC without winget has nothing to ask there, so Chocolatey alone answers.
         var chocolateyAlone = !winGetBootstrapper.IsSystemWinGetAvailable
             && await chocolateyService.IsChocolateyInstalledAsync(cancellationToken).ConfigureAwait(false);
-        var updatesKnown = chocoOutdated.Result is not null && (winGetPackages is not null || chocolateyAlone);
+        var updatesKnown = chocoOutdated.Result is not null && (winGetPackages is not null || chocolateyAlone)
+            && storeUpdates.Result.Status != StoreCheckStatus.Failed;
         return new ScanResult(sources, apps, updatesKnown);
     }
 
@@ -158,12 +158,20 @@ internal sealed class InstalledAppsService(
         return new InstalledWindowsComponents(null, null);
     }
 
-    // Starts once the AppX list is in, beside winget's slower walk.
-    private async Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> CheckStoreCatalogAsync(
-        Task<IReadOnlyList<StorePackage>> storePackages, IReadOnlyList<ItemDefinition> catalog, CancellationToken cancellationToken)
+    // Starts DisplayCatalog once AppX and winget complete, and merges it with the parallel Store CLI scan.
+    private async Task<StoreUpdateCheck> CheckStoreCatalogAsync(
+        Task<IReadOnlyList<StorePackage>> storePackages,
+        Task<(IReadOnlyList<WinGetInstalledPackage>? Packages, HashSet<string> Ids)?> winGet,
+        IReadOnlyList<ItemDefinition> catalog,
+        Task<StoreUpdateCheck> storeCliUpdates,
+        CancellationToken cancellationToken)
     {
         var packages = await storePackages.ConfigureAwait(false);
-        return await storeCatalogService.GetUpdatesAsync(InstalledAppsBuilder.StoreCatalogApps(packages, catalog), cancellationToken).ConfigureAwait(false);
+        var winGetResult = await winGet.ConfigureAwait(false);
+        var catalogApps = InstalledAppsBuilder.StoreCatalogApps(packages, catalog, winGetResult?.Packages);
+        var catalogTask = storeCatalogService.GetCatalogUpdatesAsync(catalogApps, cancellationToken);
+        await Task.WhenAll(catalogTask, storeCliUpdates).ConfigureAwait(false);
+        return StoreCatalogService.MergeUpdates(catalogTask.Result, storeCliUpdates.Result);
     }
 
     public async Task<OperationResult<bool>> UpdateAsync(InstalledApp app, CancellationToken cancellationToken = default)
@@ -179,27 +187,13 @@ internal sealed class InstalledAppsService(
             };
             if (!success)
                 return OperationResult<bool>.Failed(error ?? $"Updating {app.Name} failed");
-            if (!deferred)
-                _lastUpdated = app;
-            return OperationResult<bool>.Succeeded(true);
+            return OperationResult<bool>.Succeeded(!deferred);
         }
         finally
         {
             // A cancelled update may have changed the app before it stopped.
             Invalidate();
         }
-    }
-
-    // A package manager can report success while the installed version stays where it was, so the scan after an update
-    // says so instead of leaving only a badge that never clears.
-    private void WarnIfStillOffered(InstalledApp? updated, IReadOnlyList<InstalledApp> apps)
-    {
-        if (updated is null
-            || apps.FirstOrDefault(a => a.Key == updated.Key) is not { HasUpdate: true } still)
-            return;
-
-        logService.LogWarning($"{still.Name} still has an update after {updated.UpdateVia} reported updating it to {updated.AvailableVersion}: "
-            + $"installed {still.Version}, offered {still.AvailableVersion} via {still.UpdateVia}");
     }
 
     private static (bool, string?, bool) FromInstall(PackageInstallResult result) => (result.Success, result.ErrorMessage, result.RegistrationDeferred);

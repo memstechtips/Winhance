@@ -7,15 +7,14 @@ using Winhance.Core.Features.Common.Models;
 
 namespace Winhance.Infrastructure.Features.Common.Services;
 
-internal class SystemBackupService : ISystemBackupService
+internal class SystemBackupService(
+    ILogService logService,
+    ILocalizationService localization,
+    IProcessExecutor processExecutor,
+    ISystemRestoreService systemRestoreService,
+    IWmiApi wmiApi,
+    ISystemRestorePointWriter restorePointWriter) : ISystemBackupService
 {
-    private readonly ILogService _logService;
-    private readonly ILocalizationService _localization;
-    private readonly IProcessExecutor _processExecutor;
-    private readonly ISystemRestoreService _systemRestoreService;
-    private readonly IWmiApi _wmiApi;
-    private readonly ISystemRestorePointWriter _restorePointWriter;
-
     private const int MaxRetries = 10;
     private static readonly TimeSpan VerificationRetryDelay = TimeSpan.FromSeconds(3);
 
@@ -32,21 +31,10 @@ internal class SystemBackupService : ISystemBackupService
     // when the VSS service is disabled, although STATEMGRSTATUS documents no VSS codes.
     private const int VssUnexpectedError = unchecked((int)0x80042302);
 
-    public SystemBackupService(
-        ILogService logService,
-        ILocalizationService localization,
-        IProcessExecutor processExecutor,
-        ISystemRestoreService systemRestoreService,
-        IWmiApi wmiApi,
-        ISystemRestorePointWriter restorePointWriter)
-    {
-        _logService = logService;
-        _localization = localization;
-        _processExecutor = processExecutor;
-        _systemRestoreService = systemRestoreService;
-        _wmiApi = wmiApi;
-        _restorePointWriter = restorePointWriter;
-    }
+    private static string SystemDriveRoot => (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:") + "\\";
+
+    private void ReportIndeterminate(IProgress<TaskProgressDetail>? progress, string key) =>
+        progress?.Report(new TaskProgressDetail { StatusText = localization.GetString(key), IsIndeterminate = true });
 
     public async Task<BackupResult> CreateRestorePointAsync(
         string? name = null,
@@ -59,34 +47,23 @@ internal class SystemBackupService : ISystemBackupService
             var restorePointName = name
                 ?? $"Winhance Restore Point - {DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}";
 
-            _logService.Log(LogLevel.Info, $"Creating restore point '{restorePointName}'...");
-
-            progress?.Report(new TaskProgressDetail
-            {
-                StatusText = _localization.GetString("Progress_CheckingRestoreStatus"),
-                IsIndeterminate = true
-            });
+            logService.Log(LogLevel.Info, $"Creating restore point '{restorePointName}'...");
+            ReportIndeterminate(progress, "Progress_CheckingRestoreStatus");
 
             cancellationToken.ThrowIfCancellationRequested();
-            var isEnabled = _systemRestoreService.IsEnabledForC();
-            if (!isEnabled)
+            if (!systemRestoreService.IsEnabledForC())
             {
-                _logService.Log(LogLevel.Warning, "System Restore is currently disabled, enabling...");
-
-                progress?.Report(new TaskProgressDetail
-                {
-                    StatusText = _localization.GetString("Progress_EnablingRestore"),
-                    IsIndeterminate = true
-                });
+                logService.Log(LogLevel.Warning, "System Restore is currently disabled, enabling...");
+                ReportIndeterminate(progress, "Progress_EnablingRestore");
 
                 var enabled = await EnableSystemRestoreAsync().ConfigureAwait(false);
                 if (!enabled)
                 {
-                    _logService.Log(LogLevel.Error, "Failed to enable System Restore");
-                    return BackupResult.CreateFailure(_localization.GetString("RestorePoint_Error_EnableFailed"));
+                    logService.Log(LogLevel.Error, "Failed to enable System Restore");
+                    return BackupResult.CreateFailure(localization.GetString("RestorePoint_Error_EnableFailed"));
                 }
 
-                _logService.Log(LogLevel.Info, "System Restore enabled successfully");
+                logService.Log(LogLevel.Info, "System Restore enabled successfully");
                 turnedOn = true;
             }
 
@@ -98,11 +75,7 @@ internal class SystemBackupService : ISystemBackupService
                 cancellationToken.ThrowIfCancellationRequested();
                 await EnsureSufficientShadowStorageAsync().ConfigureAwait(false);
 
-                progress?.Report(new TaskProgressDetail
-                {
-                    StatusText = _localization.GetString("Progress_CreatingRestorePoint"),
-                    IsIndeterminate = true
-                });
+                ReportIndeterminate(progress, "Progress_CreatingRestorePoint");
 
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -111,49 +84,45 @@ internal class SystemBackupService : ISystemBackupService
 
                 if (!apiSuccess)
                 {
-                    _logService.Log(LogLevel.Error, $"Failed to create restore point. Status: 0x{statusCode:X8}");
+                    logService.Log(LogLevel.Error, $"Failed to create restore point. Status: 0x{statusCode:X8}");
                     return BackupResult.CreateFailure(DescribeStatus(statusCode), turnedOn);
                 }
 
                 if (statusCode != (int)WIN32_ERROR.ERROR_SUCCESS)
                 {
-                    _logService.Log(LogLevel.Warning, $"SRSetRestorePointW returned success but status code is 0x{statusCode:X8}");
+                    logService.Log(LogLevel.Warning, $"SRSetRestorePointW returned success but status code is 0x{statusCode:X8}");
                 }
 
-                _logService.Log(LogLevel.Info, "Restore point API call succeeded, verifying creation...");
+                logService.Log(LogLevel.Info, "Restore point API call succeeded, verifying creation...");
 
                 var verifiedDate = await VerifyRestorePointCreatedAsync(restorePointName, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
 
                 if (verifiedDate != null)
                 {
-                    _logService.Log(LogLevel.Info, $"Successfully verified restore point '{restorePointName}' (created: {verifiedDate.Value})");
+                    logService.Log(LogLevel.Info, $"Successfully verified restore point '{restorePointName}' (created: {verifiedDate.Value})");
                     return BackupResult.CreateSuccess(
                         restorePointDate: verifiedDate.Value,
                         restorePointCreated: true);
                 }
 
-                _logService.Log(LogLevel.Error, $"Restore point '{restorePointName}' could not be verified after creation.");
-                return BackupResult.CreateFailure(_localization.GetString("RestorePoint_Error_NotVerified"), turnedOn);
+                logService.Log(LogLevel.Error, $"Restore point '{restorePointName}' could not be verified after creation.");
+                return BackupResult.CreateFailure(localization.GetString("RestorePoint_Error_NotVerified"), turnedOn);
             }
             catch (OperationCanceledException)
             {
                 if (createdSequenceNumber is uint created)
-                {
                     await RemoveRestorePointAsync(created).ConfigureAwait(false);
-                }
 
                 if (turnedOn)
-                {
                     await TurnOffSystemRestoreAsync().ConfigureAwait(false);
-                }
 
                 throw;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService.Log(LogLevel.Error, $"Error creating restore point: {ex.Message}");
+            logService.Log(LogLevel.Error, $"Error creating restore point: {ex.Message}");
             return BackupResult.CreateFailure(DescribeStatus(ex.HResult), turnedOn);
         }
     }
@@ -162,7 +131,7 @@ internal class SystemBackupService : ISystemBackupService
         RetryUntilAnsweredAsync(VerificationRetryDelay, async attempt =>
         {
             var found = await FindRestorePointAsync(description).ConfigureAwait(false);
-            _logService.Log(LogLevel.Info, found != null
+            logService.Log(LogLevel.Info, found != null
                 ? $"Restore point verified on attempt {attempt}/{MaxRetries}"
                 : $"Restore point not yet visible (attempt {attempt}/{MaxRetries}), retrying...");
             return found;
@@ -187,49 +156,43 @@ internal class SystemBackupService : ISystemBackupService
         return null;
     }
 
-    internal async Task<DateTime?> FindRestorePointAsync(string description)
-    {
-        return await Task.Run(() =>
+    internal Task<DateTime?> FindRestorePointAsync(string description) =>
+        Task.Run(() =>
         {
             try
             {
-                _logService.Log(LogLevel.Info, $"Querying for restore point: '{description}'");
+                logService.Log(LogLevel.Info, $"Querying for restore point: '{description}'");
 
                 var escapedDescription = description.Replace("'", "\\'");
-                var results = _wmiApi.Query(
+                var results = wmiApi.Query(
                     SystemRestoreNamespace, "SystemRestore", $"Description = '{escapedDescription}'");
 
                 if (results.Count > 0)
                 {
                     using var found = results[0];
                     foreach (var extra in results.Skip(1))
-                    {
                         extra.Dispose();
-                    }
 
-                    _logService.Log(LogLevel.Info, $"Found existing restore point: '{description}'");
+                    logService.Log(LogLevel.Info, $"Found existing restore point: '{description}'");
 
                     var creationTimeStr = found.Get("CreationTime")?.ToString();
                     if (creationTimeStr != null)
-                    {
                         return (DateTime?)ManagementDateTimeConverter.ToDateTime(creationTimeStr);
-                    }
                     return (DateTime?)DateTime.Now;
                 }
 
-                _logService.Log(LogLevel.Info, $"No restore point found with description: '{description}'");
+                logService.Log(LogLevel.Info, $"No restore point found with description: '{description}'");
                 return (DateTime?)null;
             }
             catch (Exception ex)
             {
-                _logService.Log(LogLevel.Error, $"Error querying restore point: {ex.Message}");
+                logService.Log(LogLevel.Error, $"Error querying restore point: {ex.Message}");
                 return (DateTime?)null;
             }
-        }).ConfigureAwait(false);
-    }
+        });
 
     private Task<(bool Success, int StatusCode, uint? SequenceNumber)> CreateRestorePointNativeAsync(string description) =>
-        Task.Run(() => _restorePointWriter.CreateRestorePoint(description));
+        Task.Run(() => restorePointWriter.CreateRestorePoint(description));
 
     private async Task RemoveRestorePointAsync(uint sequenceNumber)
     {
@@ -237,62 +200,58 @@ internal class SystemBackupService : ISystemBackupService
         {
             var status = await RetryUntilAnsweredAsync(RemovalRetryDelay, async _ =>
             {
-                var removal = await Task.Run(() => _restorePointWriter.RemoveRestorePoint(sequenceNumber)).ConfigureAwait(false);
+                var removal = await Task.Run(() => restorePointWriter.RemoveRestorePoint(sequenceNumber)).ConfigureAwait(false);
                 return removal == (int)WIN32_ERROR.ERROR_FILE_NOT_FOUND ? null : (int?)removal;
             }, CancellationToken.None).ConfigureAwait(false) ?? (int)WIN32_ERROR.ERROR_FILE_NOT_FOUND;
 
             if (status == (int)WIN32_ERROR.ERROR_SUCCESS)
-            {
-                _logService.Log(LogLevel.Info, $"Restore point cancelled, removed restore point {sequenceNumber}");
-            }
+                logService.Log(LogLevel.Info, $"Restore point cancelled, removed restore point {sequenceNumber}");
             else
-            {
-                _logService.Log(LogLevel.Error, $"Failed to remove restore point {sequenceNumber} after cancel. Status: {status}");
-            }
+                logService.Log(LogLevel.Error, $"Failed to remove restore point {sequenceNumber} after cancel. Status: {status}");
         }
         catch (Exception ex)
         {
-            _logService.Log(LogLevel.Error, $"Failed to remove restore point {sequenceNumber} after cancel: {ex.Message}");
+            logService.Log(LogLevel.Error, $"Failed to remove restore point {sequenceNumber} after cancel: {ex.Message}");
         }
     }
 
     // The nStatus codes STATEMGRSTATUS documents, plus the VSS code a disabled shadow copy service gives.
     internal string DescribeStatus(int statusCode) => statusCode switch
     {
-        (int)WIN32_ERROR.ERROR_SERVICE_DISABLED => _localization.GetString("RestorePoint_Error_ServiceDisabled"),
-        (int)WIN32_ERROR.ERROR_DISK_FULL => _localization.GetString("RestorePoint_Error_DiskFull"),
-        (int)WIN32_ERROR.ERROR_BAD_ENVIRONMENT => _localization.GetString("RestorePoint_Error_SafeMode"),
-        (int)WIN32_ERROR.ERROR_TIMEOUT => _localization.GetString("RestorePoint_Error_Timeout"),
-        (int)WIN32_ERROR.ERROR_INTERNAL_ERROR => _localization.GetString("RestorePoint_Error_Internal"),
-        VssUnexpectedError => _localization.GetString("RestorePoint_Error_ShadowCopy"),
-        _ => _localization.GetString("RestorePoint_Error_WindowsCode", $"0x{statusCode:X8}"),
+        (int)WIN32_ERROR.ERROR_SERVICE_DISABLED => localization.GetString("RestorePoint_Error_ServiceDisabled"),
+        (int)WIN32_ERROR.ERROR_DISK_FULL => localization.GetString("RestorePoint_Error_DiskFull"),
+        (int)WIN32_ERROR.ERROR_BAD_ENVIRONMENT => localization.GetString("RestorePoint_Error_SafeMode"),
+        (int)WIN32_ERROR.ERROR_TIMEOUT => localization.GetString("RestorePoint_Error_Timeout"),
+        (int)WIN32_ERROR.ERROR_INTERNAL_ERROR => localization.GetString("RestorePoint_Error_Internal"),
+        VssUnexpectedError => localization.GetString("RestorePoint_Error_ShadowCopy"),
+        _ => localization.GetString("RestorePoint_Error_WindowsCode", $"0x{statusCode:X8}"),
     };
 
     private async Task EnsureSufficientShadowStorageAsync()
     {
         try
         {
-            var systemDrive = Environment.GetEnvironmentVariable("SystemDrive") ?? "C:";
+            var root = SystemDriveRoot;
 
-            var result = await _processExecutor.ExecuteAsync(
+            var result = await processExecutor.ExecuteAsync(
                 "vssadmin",
-                $"list shadowstorage /For={systemDrive}\\").ConfigureAwait(false);
+                $"list shadowstorage /For={root}").ConfigureAwait(false);
 
             if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.StandardOutput))
             {
-                _logService.Log(LogLevel.Warning, "Could not query shadow storage usage, skipping resize check");
+                logService.Log(LogLevel.Warning, "Could not query shadow storage usage, skipping resize check");
                 return;
             }
 
             var (usedBytes, maxBytes) = ParseShadowStorageOutput(result.StandardOutput);
             if (usedBytes < 0 || maxBytes <= 0)
             {
-                _logService.Log(LogLevel.Warning, "Could not parse shadow storage values, skipping resize check");
+                logService.Log(LogLevel.Warning, "Could not parse shadow storage values, skipping resize check");
                 return;
             }
 
             var freePercent = (1.0 - (double)usedBytes / maxBytes) * 100.0;
-            _logService.Log(LogLevel.Info, $"Shadow storage: used {usedBytes / (1024 * 1024)} MB / max {maxBytes / (1024 * 1024)} MB ({freePercent:F1}% free)");
+            logService.Log(LogLevel.Info, $"Shadow storage: used {usedBytes / (1024 * 1024)} MB / max {maxBytes / (1024 * 1024)} MB ({freePercent:F1}% free)");
 
             if (freePercent < MinFreeStoragePercent)
             {
@@ -300,16 +259,16 @@ internal class SystemBackupService : ISystemBackupService
                 var newMaxGb = newMaxBytes / (1024L * 1024 * 1024);
                 newMaxGb = Math.Clamp(newMaxGb, 1, 64);
 
-                _logService.Log(LogLevel.Info, $"Shadow storage nearly full ({freePercent:F1}% free), resizing max to {newMaxGb} GB");
+                logService.Log(LogLevel.Info, $"Shadow storage nearly full ({freePercent:F1}% free), resizing max to {newMaxGb} GB");
 
-                await _processExecutor.ExecuteAsync(
+                await processExecutor.ExecuteAsync(
                     "vssadmin",
-                    $"Resize ShadowStorage /For={systemDrive}\\ /On={systemDrive}\\ /MaxSize={newMaxGb}GB").ConfigureAwait(false);
+                    $"Resize ShadowStorage /For={root} /On={root} /MaxSize={newMaxGb}GB").ConfigureAwait(false);
             }
         }
         catch (Exception ex)
         {
-            _logService.Log(LogLevel.Warning, $"Shadow storage check failed: {ex.Message}");
+            logService.Log(LogLevel.Warning, $"Shadow storage check failed: {ex.Message}");
         }
     }
 
@@ -367,33 +326,34 @@ internal class SystemBackupService : ISystemBackupService
         return (long)(number * multiplier);
     }
 
+    private Task InvokeSystemRestoreMethodAsync(string method) =>
+        Task.Run(() =>
+        {
+            using var result = wmiApi.InvokeClassMethod(
+                SystemRestoreNamespace, "SystemRestore", method,
+                new Dictionary<string, object> { ["Drive"] = SystemDriveRoot });
+        });
+
     internal async Task<bool> EnableSystemRestoreAsync()
     {
         try
         {
-            var systemDrive = Environment.GetEnvironmentVariable("SystemDrive") ?? "C:";
-
             // Enable System Restore via WMI (blocking COM call, run on thread pool)
-            await Task.Run(() =>
-            {
-                using var result = _wmiApi.InvokeClassMethod(
-                    SystemRestoreNamespace, "SystemRestore", "Enable",
-                    new Dictionary<string, object> { ["Drive"] = systemDrive + "\\" });
-            }).ConfigureAwait(false);
+            await InvokeSystemRestoreMethodAsync("Enable").ConfigureAwait(false);
+            logService.Log(LogLevel.Info, "System Restore enabled via WMI");
 
-            _logService.Log(LogLevel.Info, "System Restore enabled via WMI");
-
-            await _processExecutor.ExecuteAsync(
+            var root = SystemDriveRoot;
+            await processExecutor.ExecuteAsync(
                 "vssadmin",
-                $"Resize ShadowStorage /For={systemDrive}\\ /On={systemDrive}\\ /MaxSize=20GB")
+                $"Resize ShadowStorage /For={root} /On={root} /MaxSize=20GB")
                 .ConfigureAwait(false);
 
-            _logService.Log(LogLevel.Info, "Shadow storage resized");
+            logService.Log(LogLevel.Info, "Shadow storage resized");
             return true;
         }
         catch (Exception ex)
         {
-            _logService.Log(LogLevel.Error, $"Failed to enable System Restore: {ex.Message}");
+            logService.Log(LogLevel.Error, $"Failed to enable System Restore: {ex.Message}");
             return false;
         }
     }
@@ -402,19 +362,12 @@ internal class SystemBackupService : ISystemBackupService
     {
         try
         {
-            var systemDrive = Environment.GetEnvironmentVariable("SystemDrive") ?? "C:";
-            await Task.Run(() =>
-            {
-                using var result = _wmiApi.InvokeClassMethod(
-                    SystemRestoreNamespace, "SystemRestore", "Disable",
-                    new Dictionary<string, object> { ["Drive"] = systemDrive + "\\" });
-            }).ConfigureAwait(false);
-
-            _logService.Log(LogLevel.Info, "System Restore turned back off");
+            await InvokeSystemRestoreMethodAsync("Disable").ConfigureAwait(false);
+            logService.Log(LogLevel.Info, "System Restore turned back off");
         }
         catch (Exception ex)
         {
-            _logService.Log(LogLevel.Error, $"Failed to turn System Restore back off: {ex.Message}");
+            logService.Log(LogLevel.Error, $"Failed to turn System Restore back off: {ex.Message}");
         }
     }
 }

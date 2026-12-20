@@ -10,7 +10,7 @@
     xmlns:converters="using:Winhance.UI.Features.Common.Converters"
     xmlns:selectors="using:Winhance.UI.Features.Common.TemplateSelectors"
     xmlns:coreModels="using:Winhance.Core.Features.Common.Models"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     xmlns:helpers="using:Winhance.UI.Features.Common.Helpers">
 
     <ResourceDictionary.MergedDictionaries>
@@ -269,6 +269,17 @@
                 Message="{x:Bind StatusBannerMessage, Mode=OneWay}"
                 IconSource="{x:Bind StatusBannerIconSource, Mode=OneWay}"/>
             <commonControls:QuietInfoBar
+                x:Name="DependencyWarningBanner"
+                x:Load="{x:Bind HasDependencyWarning, Mode=OneWay}"
+                Style="{StaticResource JoinedSettingCardBannerStyle}"
+                Severity="Warning">
+                <TextBlock
+                    helpers:InlineLink.Content="{x:Bind DependencyWarning, Mode=OneWay}"
+                    TextWrapping="Wrap"
+                    VerticalAlignment="Center"
+                    Margin="0,10,12,10"/>
+            </commonControls:QuietInfoBar>
+            <commonControls:QuietInfoBar
                 x:Name="WallpaperExportBanner"
                 x:Load="{x:Bind ShowWallpaperExportBanner, Mode=OneWay}"
                 Style="{StaticResource JoinedSettingCardBannerStyle}"
@@ -333,6 +344,30 @@
                             MinWidth="0"
                             VerticalAlignment="Center"/>
                     </Grid>
+            </commonControls:QuietInfoBar>
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SettingRowsContentTemplate" x:DataType="viewModels:SettingItemViewModel">
+        <StackPanel Spacing="{StaticResource ItemStackSpacing}">
+            <!-- Nested: a SettingsListView item, the setting's card -->
+            <ItemsControl ItemsSource="{x:Bind Rows}" ItemTemplate="{StaticResource ListRowTemplate}" IsTabStop="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="{StaticResource ItemStackSpacing}"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <commonControls:QuietInfoBar
+                x:Name="PasswordBanner"
+                x:Load="{x:Bind ShowPasswordBanner, Mode=OneWay}"
+                Style="{StaticResource SettingCardBannerStyle}"
+                Severity="Informational"
+                Message="{x:Bind SavePasswordsNote, Mode=OneWay}">
+                <CheckBox
+                    Content="{x:Bind SavePasswordsLabel, Mode=OneWay}"
+                    IsChecked="{x:Bind SavePasswords, Mode=TwoWay}"
+                    Margin="{StaticResource BlockBottomMargin}"/>
             </commonControls:QuietInfoBar>
         </StackPanel>
     </DataTemplate>
@@ -417,27 +452,7 @@
                         Margin="{StaticResource JoinedCardMargin}"
                         MinHeight="0"
                         Padding="{x:Bind RowPadding, Mode=OneWay}">
-                        <StackPanel Spacing="{StaticResource ItemStackSpacing}">
-                            <!-- Nested: a SettingsListView item, the setting's card -->
-                            <ItemsControl ItemsSource="{x:Bind Rows}" ItemTemplate="{StaticResource ListRowTemplate}" IsTabStop="False">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="{StaticResource ItemStackSpacing}"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                            <commonControls:QuietInfoBar
-                                x:Name="PasswordBanner"
-                                x:Load="{x:Bind ShowPasswordBanner, Mode=OneWay}"
-                                Style="{StaticResource SettingCardBannerStyle}"
-                                Severity="Informational"
-                                Message="{x:Bind SavePasswordsNote, Mode=OneWay}">
-                                <CheckBox
-                                    Content="{x:Bind SavePasswordsLabel, Mode=OneWay}"
-                                    IsChecked="{x:Bind SavePasswords, Mode=TwoWay}"
-                                    Margin="{StaticResource BlockBottomMargin}"/>
-                            </commonControls:QuietInfoBar>
-                        </StackPanel>
+                        <ContentControl Content="{x:Bind}" ContentTemplate="{StaticResource SettingRowsContentTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch"/>
                     </controls:SettingsCard>
                 </ContentControl>
 
@@ -510,7 +525,7 @@
 
                 <ContentControl
                     x:Name="CardBanners"
-                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner), Mode=OneWay}"
+                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner, HasDependencyWarning), Mode=OneWay}"
                     Content="{x:Bind}"
                     ContentTemplate="{StaticResource SettingCardBannersTemplate}"
                     IsTabStop="False"
@@ -632,7 +647,7 @@
 
                 <ContentControl
                     x:Name="CardBanners"
-                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner), Mode=OneWay}"
+                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner, HasDependencyWarning), Mode=OneWay}"
                     Content="{x:Bind}"
                     ContentTemplate="{StaticResource SettingCardBannersTemplate}"
                     IsTabStop="False"
@@ -749,27 +764,7 @@
                                         CornerRadius="{StaticResource JoinedCardCornerRadius}"
                                         Margin="{StaticResource JoinedCardMargin}"
                                         Padding="54,8,52,12">
-                                        <StackPanel Spacing="{StaticResource ItemStackSpacing}">
-                                            <!-- Nested: a SettingsListView item, the parent setting's card -->
-                                            <ItemsControl ItemsSource="{x:Bind Rows}" ItemTemplate="{StaticResource ListRowTemplate}" IsTabStop="False">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <StackPanel Spacing="{StaticResource ItemStackSpacing}"/>
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                            </ItemsControl>
-                                            <commonControls:QuietInfoBar
-                                                x:Name="ChildPasswordBanner"
-                                                x:Load="{x:Bind ShowPasswordBanner, Mode=OneWay}"
-                                                Style="{StaticResource SettingCardBannerStyle}"
-                                                Severity="Informational"
-                                                Message="{x:Bind SavePasswordsNote, Mode=OneWay}">
-                                                <CheckBox
-                                                    Content="{x:Bind SavePasswordsLabel, Mode=OneWay}"
-                                                    IsChecked="{x:Bind SavePasswords, Mode=TwoWay}"
-                                                    Margin="{StaticResource BlockBottomMargin}"/>
-                                            </commonControls:QuietInfoBar>
-                                        </StackPanel>
+                                        <ContentControl Content="{x:Bind}" ContentTemplate="{StaticResource SettingRowsContentTemplate}" IsTabStop="False" HorizontalContentAlignment="Stretch"/>
                                     </Border>
                                 </ContentControl>
 
@@ -786,7 +781,7 @@
 
                                 <ContentControl
                                     x:Name="ChildCardBanners"
-                                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner), Mode=OneWay}"
+                                    x:Load="{x:Bind ShowsCardBanners(HasStatusBanner, HasReviewBanners, ShowWallpaperExportBanner, HasDependencyWarning), Mode=OneWay}"
                                     Content="{x:Bind}"
                                     ContentTemplate="{StaticResource SettingCardBannersTemplate}"
                                     IsTabStop="False"

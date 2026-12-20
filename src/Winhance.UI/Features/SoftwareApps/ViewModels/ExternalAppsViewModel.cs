@@ -1,110 +1,22 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.WinUI.Collections;
-using FluentIcons.Common;
+using Winhance.UI.Glyphs;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
-using Winhance.Core.Features.Common.Utils;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.Core.Features.SoftwareApps.Utilities;
 using Winhance.UI.Features.Common.Interfaces;
-using Winhance.UI.Features.Common.ViewModels;
-using Winhance.UI.Features.SoftwareApps.Models;
 
 namespace Winhance.UI.Features.SoftwareApps.ViewModels;
 
-public record AppCategory(string GroupName, string DisplayName, Icon SectionIcon, IReadOnlyList<AppItemViewModel> Apps)
+public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalAppsItemsProvider
 {
-    // A group's accessible name is its ToString.
-    public override string ToString() => DisplayName;
-
-    // A new list makes a view rebuild every row it shows and jump back to the top. Rows update in place, so a view
-    // swaps its list only when a row came, went or moved.
-    public static bool SameLayout(IReadOnlyList<AppCategory> current, IReadOnlyList<AppCategory> rebuilt) =>
-        current.Count == rebuilt.Count
-        && current.Zip(rebuilt).All(pair => pair.First.GroupName == pair.Second.GroupName
-            && pair.First.DisplayName == pair.Second.DisplayName
-            && pair.First.Apps.SequenceEqual(pair.Second.Apps));
-}
-
-// How an update run ended. UpdatesKnown is the scan after it: only then does a row without an update mean it updated.
-public readonly record struct AppUpdateRun(bool Started, bool Cancelled, bool UpdatesKnown);
-
-public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsProvider, ISelectAllSource
-{
-    private static readonly string[] VisibleRowProperties =
+    private static readonly string[] ExternalLocalizedProperties =
     [
-        nameof(IsAllSelected), nameof(IsAllSelectedInstalled), nameof(IsAllSelectedNotInstalled), nameof(IsAllSelectedWithUpdates),
-        nameof(UpdatesCount), nameof(HasUpdates), nameof(SelectAllWithUpdatesLabel),
+        nameof(ChocolateyNoteText), nameof(PackageSearchStatus),
     ];
-
-    private static readonly string[] LocalizedProperties =
-    [
-        nameof(SelectAllWithUpdatesLabel), nameof(SelectAllLabel), nameof(SelectAllInstalledLabel), nameof(SelectAllNotInstalledLabel),
-        nameof(ChocolateyNoteText), nameof(StatusText), nameof(PackageSearchStatus),
-    ];
-
-    private readonly IExternalAppsService _externalAppsService;
-    private readonly IInstalledAppsService _installedAppsService;
-    private readonly IAppInstallationService _appInstallationService;
-    private readonly IStagedAppInstaller _stagedAppInstaller;
-    private readonly IInstallOptionsService _installOptionsService;
-    private readonly ITaskProgressService _progressService;
-    private readonly ILogService _logService;
-    private readonly IDialogService _dialogService;
-    private readonly ILocalizationService _localizationService;
-    private readonly IDispatcherService _dispatcherService;
-    private readonly IThemeService _themeService;
-    private readonly IAppIconResolver? _iconResolver;
-
-    public ExternalAppsViewModel(
-        IExternalAppsService externalAppsService,
-        IInstalledAppsService installedAppsService,
-        IAppInstallationService appInstallationService,
-        IStagedAppInstaller stagedAppInstaller,
-        IInstallOptionsService installOptionsService,
-        ITaskProgressService progressService,
-        ILogService logService,
-        IDialogService dialogService,
-        ILocalizationService localizationService,
-        IDispatcherService dispatcherService,
-        IThemeService themeService,
-        IAppIconResolver? iconResolver = null)
-    {
-        _externalAppsService = externalAppsService;
-        _installedAppsService = installedAppsService;
-        _appInstallationService = appInstallationService;
-        _stagedAppInstaller = stagedAppInstaller;
-        _installOptionsService = installOptionsService;
-        _progressService = progressService;
-        _logService = logService;
-        _dialogService = dialogService;
-        _localizationService = localizationService;
-        _dispatcherService = dispatcherService;
-        _themeService = themeService;
-        _iconResolver = iconResolver;
-
-        _localizationService.LanguageChanged += OnLanguageChanged;
-
-        Items = new ObservableCollection<AppItemViewModel>();
-        ItemsView = new AdvancedCollectionView(Items, true);
-        ItemsView.Filter = FilterItem;
-        AppSortHelper.ApplySortDescriptions(ItemsView, SortMode);
-
-        StatusKey = string.Empty;
-        // Must come after ItemsView: OnSearchTextChanged uses it.
-        SearchText = string.Empty;
-    }
-
-    public ObservableCollection<AppItemViewModel> Items { get; }
-    public AdvancedCollectionView ItemsView { get; }
-
-    [ObservableProperty]
-    public partial IReadOnlyList<AppCategory> Categories { get; private set; } = [];
 
     private static readonly Dictionary<string, Icon> CategoryIcons = new()
     {
@@ -129,56 +41,47 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         [ChocoPackageItem.GroupName] = Icon.Box,
     };
 
-    private void RebuildCategories()
+    private const int PackageSearchMinLength = 3;
+    private static readonly TimeSpan PackageSearchDelay = TimeSpan.FromMilliseconds(500);
+
+    private readonly IExternalAppsService _externalAppsService;
+    private readonly IAppInstallationService _appInstallationService;
+    private readonly IStagedAppInstaller _stagedAppInstaller;
+    private readonly IInstallOptionsService _installOptionsService;
+    private Dictionary<string, InstalledApp> _otherRegistrations = new();
+    private bool _selectByPackage;
+    private CancellationTokenSource? _packageSearchCts;
+
+    public ExternalAppsViewModel(
+        IExternalAppsService externalAppsService,
+        IInstalledAppsService installedAppsService,
+        IAppInstallationService appInstallationService,
+        IStagedAppInstaller stagedAppInstaller,
+        IInstallOptionsService installOptionsService,
+        ITaskProgressService progressService,
+        ILogService logService,
+        IDialogService dialogService,
+        ILocalizationService localizationService,
+        IDispatcherService dispatcherService,
+        IThemeService themeService,
+        IAppIconResolver? iconResolver = null,
+        IIgnoredAppUpdatesService? ignoredAppUpdates = null)
+        : base(
+            installedAppsService,
+            progressService,
+            logService,
+            dialogService,
+            localizationService,
+            dispatcherService,
+            themeService,
+            iconResolver,
+            ignoredAppUpdates)
     {
-        var filtered = Items.Where(a => FilterItem(a)).ToList();
-        var groups = filtered
-            .GroupBy(a => a.GroupName)
-            .Where(g => !string.IsNullOrEmpty(g.Key))
-            .OrderBy(g => GroupRank(g.Key))
-            .ThenBy(g => g.Key);
-
-        var rebuilt = groups
-            .Select(group => new AppCategory(group.Key, group.First().CategoryDisplayName,
-                CategoryIcons.GetValueOrDefault(group.Key, Icon.Toolbox), AppSortHelper.Order(group, SortMode).ToList()))
-            .ToList();
-
-        if (!AppCategory.SameLayout(Categories, rebuilt))
-            Categories = rebuilt;
+        _externalAppsService = externalAppsService;
+        _appInstallationService = appInstallationService;
+        _stagedAppInstaller = stagedAppInstaller;
+        _installOptionsService = installOptionsService;
     }
-
-    // The catalog's categories, then the apps it does not list, then search results.
-    private static int GroupRank(string group) => group switch
-    {
-        OtherInstalledItem.GroupName => 1,
-        WinGetPackageItem.GroupName => 2,
-        ChocoPackageItem.GroupName => 3,
-        _ => 0,
-    };
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsContentReady))]
-    public partial bool IsLoading { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsContentReady))]
-    public partial bool IsInitialized { get; set; }
-
-    // When a scan last read every installed app's update; a scheduled check skips a read this recent.
-    public DateTime? UpdatesReadUtc { get; private set; }
-
-    // The tab shows only its loader until this is true, on the first load and on every refresh.
-    public bool IsContentReady => IsInitialized && !IsLoading;
-
-    // Held as a key so a language switch re-reads it.
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText))]
-    public partial string StatusKey { get; private set; }
-
-    public string StatusText => StatusKey.Length == 0 ? string.Empty : _localizationService.GetString(StatusKey);
-
-    [ObservableProperty]
-    public partial string SearchText { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWorkingInBackground))]
@@ -188,7 +91,7 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
     [NotifyPropertyChangedFor(nameof(IsWorkingInBackground))]
     public partial bool IsScanningInstalledApps { get; set; }
 
-    public bool IsWorkingInBackground => IsSearchingPackages || IsScanningInstalledApps;
+    public override bool IsWorkingInBackground => IsSearchingPackages || IsScanningInstalledApps;
 
     // Held as a key and a count so a language switch re-reads it.
     [ObservableProperty]
@@ -234,131 +137,39 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
 
     public string ChocolateyNoteText => _localizationService.GetString("ExternalApps_ChocolateyNotInstalled");
 
-    private const int PackageSearchMinLength = 3;
-    private static readonly TimeSpan PackageSearchDelay = TimeSpan.FromMilliseconds(500);
-    private CancellationTokenSource? _packageSearchCts;
-
-    [ObservableProperty]
-    public partial AppSortMode SortMode { get; set; } = AppSortMode.NameAscInstalledFirst;
-
-    partial void OnSortModeChanged(AppSortMode value)
-    {
-        AppSortHelper.ApplySortDescriptions(ItemsView, value);
-        RebuildCategories();
-    }
-
-    [ObservableProperty]
-    public partial AppFilter Filter { get; set; }
-
-    partial void OnFilterChanged(AppFilter value) => RefreshFilter();
-
-    private void RefreshFilter()
-    {
-        using (ItemsView.DeferRefresh())
-        {
-            ItemsView.RefreshFilter();
-        }
-        RebuildCategories();
-        NotifyVisibleRowsChanged();
-    }
-
-    // The select-all boxes and the update count cover the rows the filter and search show, so they match what the
-    // user sees.
-    private IEnumerable<AppItemViewModel> VisibleSelectableItems => Items.Where(a => a.IsSelectable && FilterItem(a));
-
-    public bool IsAllSelected => SelectAllRows.AreAllSelected(VisibleSelectableItems);
-    public bool IsAllSelectedInstalled => SelectAllRows.AreAllSelected(VisibleSelectableItems.Where(a => a.IsInstalled));
-    public bool IsAllSelectedNotInstalled => SelectAllRows.AreAllSelected(VisibleSelectableItems.Where(a => !a.IsInstalled));
-    public bool IsAllSelectedWithUpdates => SelectAllRows.AreAllSelected(VisibleSelectableItems.Where(a => a.HasUpdate));
-
-    public int UpdatesCount => Items.Count(a => a.HasUpdate && FilterItem(a));
-    public bool HasUpdates => Items.Any(a => a.HasUpdate && FilterItem(a));
-
-    [RelayCommand]
-    private void ToggleSelectAll() => ChangeSelection(() => SelectAllRows.Toggle(VisibleSelectableItems));
-
-    [RelayCommand]
-    private void ToggleSelectAllInstalled() =>
-        ChangeSelection(() => SelectAllRows.Toggle(VisibleSelectableItems.Where(a => a.IsInstalled && !WinhancePackageIdentity.IsSelf(a.Definition))));
-
-    [RelayCommand]
-    private void ToggleSelectAllNotInstalled() =>
-        ChangeSelection(() => SelectAllRows.Toggle(VisibleSelectableItems.Where(a => !a.IsInstalled)));
-
-    [RelayCommand]
-    private void ToggleSelectAllWithUpdates() =>
-        ChangeSelection(() => SelectAllRows.Toggle(VisibleSelectableItems.Where(a => a.HasUpdate)));
-
-    [ObservableProperty]
-    public partial bool AuthorsIntent { get; set; }
-
-    partial void OnAuthorsIntentChanged(bool value) => ChangeSelection(() =>
-    {
-        foreach (var item in Items)
-            item.AuthorsIntent = value;
-    });
-
-    // Each tick or status change re-scans every row for the select-all boxes, so a change across the list notifies
-    // once, at the end.
-    public void ChangeSelection(Action change)
-    {
-        _changingSelection = true;
-        try
-        {
-            change();
-        }
-        finally
-        {
-            _changingSelection = false;
-        }
-        NotifySelectionStateChanged();
-    }
-
-    private void NotifySelectionStateChanged()
-    {
-        OnPropertyChanged(nameof(HasSelectedItems));
-        NotifyVisibleRowsChanged();
-        SelectedItemsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    public string SelectAllLabel => _localizationService.GetStringOrDefault("Common_SelectAll", "Select All");
-    public string SelectAllInstalledLabel => _localizationService.GetStringOrDefault("Common_SelectAll_Installed", "Select All Installed");
-    public string SelectAllWithUpdatesLabel => _localizationService.GetString("Common_SelectAll_WithUpdates", UpdatesCount);
-    public string SelectAllNotInstalledLabel => _localizationService.GetStringOrDefault("Common_SelectAll_NotInstalled", "Select All Not Installed");
-
-    [ObservableProperty]
-    public partial bool IsTaskRunning { get; set; }
-
-    public event EventHandler? SelectedItemsChanged;
-
-    private bool _changingSelection;
-
-    public bool HasSelectedItems => Items.Any(a => a.IsSelected);
     public bool HasSelectedInstalledItems => Items.Any(a => a.IsSelected && a.IsInstalled);
 
-    partial void OnSearchTextChanged(string value)
+    protected override string LoadingStatusKey => "Progress_LoadingExternalApps";
+
+    protected override IEnumerable<string> AdditionalLocalizedProperties => ExternalLocalizedProperties;
+
+    protected override IReadOnlyList<AppCategory> BuildGroups() =>
+        Items.Where(a => FilterItem(a))
+            .GroupBy(a => a.GroupName)
+            .Where(g => !string.IsNullOrEmpty(g.Key))
+            .OrderBy(g => GroupRank(g.Key))
+            .ThenBy(g => g.Key)
+            .Select(group => new AppCategory(group.Key, group.First().CategoryDisplayName,
+                CategoryIcons.GetValueOrDefault(group.Key, Icon.Toolbox), AppSortHelper.Order(group, SortMode).ToList()))
+            .ToList();
+
+    // The catalog's categories, then the apps it does not list, then search results.
+    private static int GroupRank(string group) => group switch
     {
-        RefreshFilter();
-        StartPackageSearch(value);
-    }
+        OtherInstalledItem.GroupName => 1,
+        WinGetPackageItem.GroupName => 2,
+        ChocoPackageItem.GroupName => 3,
+        _ => 0,
+    };
+
+    protected override bool CanSelectInstalledRow(AppItemViewModel app) =>
+        app.IsInstalled && !WinhancePackageIdentity.IsSelf(app.Definition);
 
     // Search picks are the current results plus earlier ticked ones, so the text filter never hides them.
-    private bool FilterItem(object obj)
-    {
-        if (obj is AppItemViewModel app)
-        {
-            var passesFilter = Filter switch
-            {
-                AppFilter.Installed => app.IsInstalled,
-                AppFilter.UpdatesAvailable => app.HasUpdate,
-                _ => true,
-            };
-            return passesFilter
-                && (PackageSearchItem.Is(app.Id)
-                    || SearchHelper.MatchesSearchTerm(SearchText, app.Name, app.Description, app.Id));
-        }
-        return true;
-    }
+    protected override bool MatchesSearch(AppItemViewModel app) =>
+        PackageSearchItem.Is(app.Id) || base.MatchesSearch(app);
+
+    protected override void OnSearchTextUpdated(string value) => StartPackageSearch(value);
 
     private void StartPackageSearch(string query)
     {
@@ -445,17 +256,10 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         return (shown.Count, Items.Count(item => PackageSearchItem.Is(item.Id) && !shownIds.Contains(item.Id)));
     }
 
-    private void RemoveItem(AppItemViewModel item)
-    {
-        item.PropertyChanged -= Item_PropertyChanged;
-        item.Dispose();
-        Items.Remove(item);
-    }
-
     // A config file or answer file saves a search pick by its id alone; this rebuilds it so selection can find it. An
     // id an installed app already carries is that app.
     public void AddSearchItems(IEnumerable<string> ids) =>
-        AddItems(ids.Where(id => Items.All(item => item.PackageId != id))
+        AddItems(ids.Except(Items.Select(item => item.PackageId ?? item.Id), StringComparer.OrdinalIgnoreCase)
             .Select(PackageSearchItem.FromId).OfType<ItemDefinition>().ToList());
 
     private void AddItems(IReadOnlyList<ItemDefinition> definitions)
@@ -465,7 +269,7 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
             .DistinctBy(definition => definition.Id)
             .ToList();
         var added = LoadAppsIntoItems(newDefinitions);
-        RebuildCategories();
+        RebuildGroups();
         if (added.Count == 0)
             return;
 
@@ -474,79 +278,20 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         ResolveIconsAsync(added).FireAndForget(_logService);
     }
 
-    public Task LoadItemsAsync() => LoadAppsAndCheckInstallationStatusAsync();
+    protected override string NoSelectionTitleKey => "ExternalApps_NoSelection_Title";
 
-    private readonly object _loadGate = new();
-    private Task? _loadTask;
-
-    // Exactly once, idempotent: startup triggers this from two independent paths (StartupUiCoordinator, and
-    // first-run backup-config creation via StartupOrchestrator). An `if (IsInitialized)` guard is not enough -
-    // IsInitialized is only set when the load FINISHES - so two full passes would clobber Items and race over
-    // icon-cache .tmp files. The first caller starts the load and every other caller awaits the same Task, on
-    // the UI thread with a SynchronizationContext so continuations stay UI-affine.
-    [RelayCommand]
-    public Task LoadAppsAndCheckInstallationStatusAsync()
+    protected override async Task FetchDefinitionsAsync()
     {
-        lock (_loadGate)
-        {
-            return _loadTask ??= _dispatcherService.RunOnUIThreadWithContextAsync(
-                LoadAppsAndCheckInstallationStatusCoreAsync);
-        }
+        var allItems = await _externalAppsService.GetAppsAsync();
+        LoadAppsIntoItems(allItems);
     }
 
-    private async Task LoadAppsAndCheckInstallationStatusCoreAsync()
+    // The unavailable-app lookup runs beside the scan, and the rows are hidden once the scan says which are installed.
+    protected override async Task LoadInitialStatusAsync()
     {
-        IsLoading = true;
-        StatusKey = "Progress_LoadingExternalApps";
-
-        try
-        {
-            foreach (var item in Items)
-                item.Dispose();
-            Items.Clear();
-
-            var allItems = await _externalAppsService.GetAppsAsync();
-            LoadAppsIntoItems(allItems);
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError("Error loading app definitions", ex);
-        }
-
-        // The unavailable-app lookup runs beside the scan, and the rows are hidden once the scan says which are installed.
-        try
-        {
-            var unavailable = FindUnavailableAsync();
-            await RefreshInstalledAppsAsync();
-            HideUnavailable(await unavailable);
-        }
-        catch (Exception ex)
-        {
-            _logService.LogWarning($"Install status check failed, items loaded without status: {ex.Message}");
-        }
-
-        // IsInitialized first: a handler that throws below must not leave the tab behind its loader for good.
-        try
-        {
-            IsInitialized = true;
-            RebuildCategories();
-            NotifySelectionStateChanged();
-        }
-        catch (Exception ex)
-        {
-            _logService.LogWarning($"Error finalizing: {ex.Message}");
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-
-        // Resolve icons in the background — never block the load flow. Callers such
-        // as config-import review-mode setup await LoadItemsAsync, and the icon
-        // pipeline is network-bound (rate-limit retries can run for over a minute).
-        // Awaiting it here would keep the import command's task pending that whole time,
-        // leaving the Import Config button greyed out.
-        ResolveIconsAsync(Items.ToList()).FireAndForget(_logService);
+        var unavailable = FindUnavailableAsync();
+        await RefreshInstalledAppsAsync();
+        HideUnavailable(await unavailable);
     }
 
     // One read of the PC gives every catalog app its status, version and update, and lists the installed apps the
@@ -605,6 +350,17 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         }
     });
 
+    internal void SetModeCapabilities(ModeCapabilities capabilities)
+    {
+        AuthorsIntent = capabilities.AuthorsIntent;
+        if (_selectByPackage == !capabilities.AppliesToSystem)
+            return;
+
+        _selectByPackage = !capabilities.AppliesToSystem;
+        if (_otherRegistrations.Count > 0)
+            SyncOtherInstalledRows();
+    }
+
     private void MergeInstalledApps(IReadOnlyList<InstalledApp> apps, bool updatesKnown)
     {
         var byCatalogId = apps.Where(app => app.CatalogId is not null).DistinctBy(app => app.CatalogId).ToDictionary(app => app.CatalogId!);
@@ -621,32 +377,55 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
             }
         }
 
+        foreach (var item in Items.Where(item => !item.IsOtherInstalled))
+        {
+            var installed = byCatalogId.GetValueOrDefault(item.Id) ?? shownElsewhere.GetValueOrDefault(item);
+            item.Installed = updatesKnown ? installed : KeepKnownUpdate(item.Installed, installed);
+            item.IsUpdateIgnored = item.UpdatesIgnoredBy(_ignoredAppUpdates);
+        }
+
+        if (!updatesKnown)
+        {
+            foreach (var (key, app) in others)
+                others[key] = KeepKnownUpdate(_otherRegistrations.GetValueOrDefault(key), app)!;
+        }
+        _otherRegistrations = others;
+        SyncOtherInstalledRows();
+    }
+
+    // Normal mode needs each exact uninstall target. A config can only address a package, even when Windows
+    // registers it under multiple keys. Keep the selection on that package when a refresh changes its first key.
+    private void SyncOtherInstalledRows()
+    {
+        var rows = _selectByPackage
+            ? _otherRegistrations.Values.DistinctBy(app => OtherInstalledItem.PackageId(app) ?? app.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(app => app.Key)
+            : _otherRegistrations;
+        var selected = _selectByPackage
+            ? Items.Where(i => i.IsSelected).Select(i => i.PackageId).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
+
         using (ItemsView.DeferRefresh())
         {
-            foreach (var gone in Items.Where(item => item.IsOtherInstalled && !others.ContainsKey(item.Id)).ToList())
+            foreach (var gone in Items.Where(item => item.IsOtherInstalled && !rows.ContainsKey(item.Id)).ToList())
                 RemoveItem(gone);
         }
 
+        // Defer removals only. Replacing the whole view on insertion makes the toolkit restore its
+        // current item through WinUI even when no table is attached.
         var listed = Items.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
-        LoadAppsIntoItems(others.Values.Where(app => !listed.Contains(app.Key)).Select(OtherInstalledItem.Create));
-        foreach (var item in Items)
+        LoadAppsIntoItems(rows.Values.Where(app => !listed.Contains(app.Key)).Select(OtherInstalledItem.Create));
+        foreach (var item in Items.Where(item => item.IsOtherInstalled))
         {
-            var installed = item.IsOtherInstalled ? others[item.Id]
-                : byCatalogId.GetValueOrDefault(item.Id) ?? shownElsewhere.GetValueOrDefault(item);
-            item.Installed = updatesKnown ? installed : KeepKnownUpdate(item.Installed, installed);
+            item.Installed = rows[item.Id];
+            item.IsUpdateIgnored = item.UpdatesIgnoredBy(_ignoredAppUpdates);
+            if (selected is not null && item.PackageId is { } id)
+                item.IsSelected = selected.Contains(id);
         }
 
         RefreshFilter();
         NotifySelectionStateChanged();
     }
-
-    // A scan that could not read the updates says nothing about them, so the app keeps the update it had. A changed
-    // version means the app was updated since, and its update is gone.
-    private static InstalledApp? KeepKnownUpdate(InstalledApp? previous, InstalledApp? scanned) =>
-        previous is { HasUpdate: true } && scanned is { HasUpdate: false }
-            && scanned.Key == previous.Key && scanned.Version == previous.Version
-            ? previous
-            : scanned;
 
     // The scan left this app without a catalog id. A shared package id says it is the row's app whatever the row's
     // status reads; a shared name only counts for a row already detected as installed.
@@ -674,84 +453,17 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
                 RemoveItem(item);
         }
 
-        RebuildCategories();
+        RebuildGroups();
         NotifySelectionStateChanged();
     }
 
-    private List<AppItemViewModel> LoadAppsIntoItems(IEnumerable<ItemDefinition> definitions)
-    {
-        var added = new List<AppItemViewModel>();
-        foreach (var definition in definitions)
-        {
-            var viewModel = new AppItemViewModel(
-                definition,
-                _localizationService,
-                _dispatcherService,
-                _themeService) { AuthorsIntent = AuthorsIntent };
-            viewModel.PropertyChanged += Item_PropertyChanged;
-            Items.Add(viewModel);
-            added.Add(viewModel);
-        }
-        return added;
-    }
+    protected override Task RecheckCoreAsync() => RefreshInstalledAppsAsync();
 
-    // A ticked row gaining or losing its update or its install changes what Install and Uninstall will do, like a tick
-    // does. A row that changes status or stops being selectable moves between the boxes even while unticked.
-    private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (_changingSelection)
-            return;
-        if (e.PropertyName == nameof(AppItemViewModel.IsSelected)
-            || (e.PropertyName is nameof(AppItemViewModel.HasUpdate) or nameof(AppItemViewModel.IsInstalled)
-                && sender is AppItemViewModel { IsSelected: true }))
-        {
-            NotifySelectionStateChanged();
-        }
-        else if (e.PropertyName is nameof(AppItemViewModel.HasUpdate) or nameof(AppItemViewModel.IsInstalled)
-                 or nameof(AppItemViewModel.IsSelectable))
-        {
-            NotifyVisibleRowsChanged();
-        }
-    }
+    protected override Task<bool> RefreshAfterUpdateAsync() => RefreshInstalledAppsAsync();
 
-    // No-op when no resolver was injected. Started with FireAndForget, which logs a failure: icon resolution must
-    // never block the load flow.
-    private async Task ResolveIconsAsync(IReadOnlyList<AppItemViewModel> items)
-    {
-        if (_iconResolver is null) return;
+    public override Task InstallOrUpdateSelectedFromTabAsync() => InstallOrUpdateSelectedAsync();
 
-        var definitions = items.Select(item => item.Definition).ToList();
-        // External Apps are vendor brand logos — cache them exactly as
-        // shipped (no backplate crop, no light/dark variant synthesis).
-        await _iconResolver.ResolveBatchAsync(definitions, applyThemeAdaptation: false);
-
-        foreach (var item in items)
-            item.NotifyIconChanged();
-    }
-
-    // False before the first load finishes. The updates come from AppUpdateMonitor, which scans once for both tabs.
-    public async Task<bool> RecheckInstallationStatusAsync()
-    {
-        if (!IsInitialized)
-        {
-            StatusKey = "Progress_WaitForInitialLoad";
-            return false;
-        }
-
-        StatusKey = "Progress_LoadingExternalApps";
-        IsLoading = true;
-        try
-        {
-            _installedAppsService.Invalidate();
-            await RefreshInstalledAppsAsync();
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-
-        return true;
-    }
+    public override Task RemoveSelectedFromTabAsync() => UninstallAppsAsync();
 
     public async Task InstallApps(bool skipConfirmation = false)
     {
@@ -764,70 +476,9 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         await InstallAppsInternalAsync(selectedItems);
     }
 
-    [RelayCommand]
-    public async Task InstallAppsAsync()
-    {
-        var selectedItems = Items.Where(a => a.IsSelected).ToList();
-        if (selectedItems.Count == 0)
-        {
-            await _dialogService.ShowWarningAsync(
-                _localizationService.GetString("ExternalApps_NoSelection_Install"),
-                _localizationService.GetString("ExternalApps_NoSelection_Title"));
-            return;
-        }
-
-        if (!await ConfirmInstallAsync(selectedItems))
-            return;
-
-        await InstallAppsInternalAsync(selectedItems);
-    }
-
-    // What the Install button runs: ticked apps with an update are updated, the rest go through install. Updates run
-    // first so the install's own refresh is the last word on which rows stay ticked. Only installs are confirmed.
-    // Cancelling the updates cancels the installs too.
-    public async Task InstallOrUpdateSelectedAsync()
-    {
-        var selectedItems = Items.Where(a => a.IsSelected).ToList();
-        if (selectedItems.Count == 0)
-        {
-            await _dialogService.ShowWarningAsync(
-                _localizationService.GetString("ExternalApps_NoSelection_Install"),
-                _localizationService.GetString("ExternalApps_NoSelection_Title"));
-            return;
-        }
-
-        var toUpdate = selectedItems.Where(a => a.HasUpdate).ToList();
-        var toInstall = selectedItems.Except(toUpdate).ToList();
-        if (toUpdate.Count > 0 && IsBusy)
-        {
-            await _dialogService.ShowWarningAsync(_localizationService.GetString("ExternalApps_UpdateBusy_Message"));
-            return;
-        }
-
-        if (toInstall.Count > 0 && !await ConfirmInstallAsync(toInstall))
-            return;
-
-        var run = await UpdateAppsAsync(toUpdate, askToCloseOpenApps: true);
-        if (run.UpdatesKnown)
-        {
-            // An app the fresh scan still shows an update for did not update, and stays ticked for another try.
-            foreach (var app in toUpdate)
-                app.IsSelected = app.HasUpdate;
-        }
-
-        if (run.Cancelled)
-            return;
-
-        if (toInstall.Count > 0)
-            await InstallAppsInternalAsync(toInstall);
-    }
-
-    private async Task<bool> ConfirmInstallAsync(List<AppItemViewModel> apps)
-    {
-        var response = await _dialogService.ShowConfirmationAsync(
-            AppOperationConfirmation.Build(AppOperation.Install, apps.Select(a => a.Name), null, _localizationService));
-        return response.Confirmed;
-    }
+    // Ticked apps with an update update first; only non-update installs prompt. Cancelling updates cancels installs.
+    public Task InstallOrUpdateSelectedAsync() =>
+        InstallOrUpdateSelectedCoreAsync("ExternalApps_NoSelection_Install", InstallAppsInternalAsync);
 
     private async Task InstallAppsInternalAsync(List<AppItemViewModel> selectedItems)
     {
@@ -860,11 +511,13 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
             await LoadItemsAsync();
 
         AddSearchItems(filteredIds);
+        // An installed package already satisfied the request, so AddSearchItems did not create a search row for it.
+        var unknownIds = filteredIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        unknownIds.ExceptWith(Items.Select(item => item.PackageId).OfType<string>());
         foreach (var item in Items)
-            item.IsSelected = filteredIds.Contains(item.Id);
+            item.IsSelected = unknownIds.Remove(item.Id);
 
         var apps = Items.Where(a => a.IsSelected).ToList();
-        var unknownIds = filteredIds.Where(id => Items.All(item => item.Id != id)).ToList();
         IReadOnlyList<StagedInstaller> ownInstallers = ownInstallersFolder is null
             ? []
             : _stagedAppInstaller.FindAll(ownInstallersFolder);
@@ -919,30 +572,17 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         var failedInstallers = new List<StagedInstaller>(ownInstallers);
         var triedAndFailed = new List<string>();
         var failureReasons = new Dictionary<string, string>(StringComparer.Ordinal);
-        var current = string.Empty;
 
-        IsTaskRunning = true;
-
-        try
-        {
-            var finished = await _dialogService.RunOrShowErrorAsync(_logService, async () =>
+        await RunTaskQueueAsync(
+            "Progress_Task_InstallingExternalApps",
+            "Installing External Apps",
+            async (progress, token, setCurrent) =>
             {
-                var cancellation = _progressService.StartTask(_localizationService.GetStringOrDefault("Progress_Task_InstallingExternalApps", "Installing External Apps"), false);
-                var progress = _progressService.CreateDetailedProgress();
-
                 for (int i = 0; i < names.Count; i++)
                 {
-                    if (_progressService.ConsumeSkipNextRequest())
-                        continue;
-
-                    current = names[i];
-                    progress.Report(new TaskProgressDetail
-                    {
-                        StatusText = _localizationService.GetString("Progress_Installing", names[i]),
-                        QueueTotal = names.Count,
-                        QueueCurrent = i + 1,
-                        QueueNextItemName = i + 1 < names.Count ? names[i + 1] : null
-                    });
+                    setCurrent(names[i]);
+                    ReportQueueProgress(progress, "Progress_Installing", names[i], i, names.Count,
+                        i + 1 < names.Count ? names[i + 1] : null);
 
                     if (i < apps.Count)
                     {
@@ -952,7 +592,7 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
                             apps[i].IsInstalled = true;
                             failedApps.Remove(apps[i]);
                         }
-                        else if (!cancellation.IsCancellationRequested)
+                        else if (!token.IsCancellationRequested)
                         {
                             var reason = result.ErrorMessage?.Trim();
                             if (!string.IsNullOrEmpty(reason))
@@ -969,92 +609,48 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
                     else
                     {
                         var installer = ownInstallers[i - apps.Count];
-                        if (await _stagedAppInstaller.InstallAsync(installer, progress, cancellation.Token))
+                        if (await _stagedAppInstaller.InstallAsync(installer, progress, token))
                             failedInstallers.Remove(installer);
-                        else if (!cancellation.IsCancellationRequested)
+                        else if (!token.IsCancellationRequested)
                             triedAndFailed.Add(names[i]);
                     }
                 }
-            }, ex => _localizationService.GetString("Progress_WinGet_InstallationError", current, ex.Message));
-            if (!finished)
-                _progressService.FailTask();
-        }
-        finally
-        {
-            if (_progressService.IsTaskRunning)
-            {
-                _progressService.CompleteTask();
-            }
-            IsTaskRunning = false;
-        }
+            },
+            "Progress_WinGet_InstallationError");
 
         return (failedApps, failedInstallers, triedAndFailed, failureReasons);
     }
 
-    [RelayCommand]
     public async Task UninstallAppsAsync()
     {
-        var selectedItems = Items.Where(a => a.IsSelected).ToList();
-        if (selectedItems.Count == 0)
-        {
-            await _dialogService.ShowWarningAsync(
-                _localizationService.GetString("ExternalApps_NoSelection_Uninstall"),
-                _localizationService.GetString("ExternalApps_NoSelection_Title"));
-            return;
-        }
+        if (await RequireSelectionAsync("ExternalApps_NoSelection_Uninstall") is not { } selectedItems) return;
 
         var itemNames = selectedItems.Select(a => a.Name).ToList();
         var r = await _dialogService.ShowConfirmationAsync(
             AppOperationConfirmation.Build(AppOperation.Remove, itemNames, null, _localizationService));
-        bool confirmed = r.Confirmed;
-        if (!confirmed) return;
+        if (!r.Confirmed) return;
 
-        IsTaskRunning = true;
-        string current = string.Empty;
         var failed = new List<AppItemViewModel>();
-        var finished = false;
-
-        try
-        {
-            finished = await _dialogService.RunOrShowErrorAsync(_logService, async () =>
+        var finished = await RunTaskQueueAsync(
+            "Progress_Task_UninstallingExternalApps",
+            "Uninstalling External Apps",
+            async (progress, token, setCurrent) =>
             {
-                var cancellation = _progressService.StartTask(_localizationService.GetStringOrDefault("Progress_Task_UninstallingExternalApps", "Uninstalling External Apps"), false);
-                var progress = _progressService.CreateDetailedProgress();
-
                 for (int i = 0; i < selectedItems.Count; i++)
                 {
-                    if (_progressService.ConsumeSkipNextRequest())
-                        continue;
-
                     var app = selectedItems[i];
-                    current = app.Name;
-                    var nextName = i + 1 < selectedItems.Count ? selectedItems[i + 1].Name : null;
-                    progress.Report(new TaskProgressDetail
-                    {
-                        StatusText = _localizationService.GetString("Progress_Uninstalling", app.Name),
-                        QueueTotal = selectedItems.Count,
-                        QueueCurrent = i + 1,
-                        QueueNextItemName = nextName
-                    });
+                    setCurrent(app.Name);
+                    ReportQueueProgress(progress, "Progress_Uninstalling", app.Name, i, selectedItems.Count,
+                        i + 1 < selectedItems.Count ? selectedItems[i + 1].Name : null);
 
                     var result = await _externalAppsService.UninstallAppAsync(app.Definition, progress);
                     if (result.Success && result.Result)
                         app.IsInstalled = false;
-                    else if (!cancellation.IsCancellationRequested)
+                    else if (!token.IsCancellationRequested)
                         failed.Add(app);
                 }
-            }, ex => _localizationService.GetString("Progress_WinGet_UninstallationError", current, ex.Message));
-            if (!finished)
-                _progressService.FailTask();
-        }
-        finally
-        {
-            if (_progressService.IsTaskRunning)
-            {
-                _progressService.CompleteTask();
-            }
-            IsTaskRunning = false;
-        }
+            },
+            "Progress_WinGet_UninstallationError");
 
         await RefreshAfterOperationAsync();
 
@@ -1081,30 +677,6 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         _installedAppsService.Invalidate();
         await RefreshInstalledAppsAsync();
         ClearSelections();
-    }
-
-    private bool IsBusy => IsTaskRunning || _progressService.IsTaskRunning;
-
-    // No confirmation: an update keeps the app and its settings, the way Store's Update all works. Not started when
-    // there was nothing to update or another task holds the progress bar. Ticks are the caller's to change.
-    public async Task<AppUpdateRun> UpdateAppsAsync(IReadOnlyList<AppItemViewModel> apps, bool askToCloseOpenApps = false)
-    {
-        if (apps.Count == 0 || IsBusy)
-            return default;
-
-        IsTaskRunning = true;
-        bool cancelled;
-        try
-        {
-            cancelled = await AppUpdateRunner.RunAsync(apps, _installedAppsService, _progressService, _localizationService, _logService,
-                askToCloseOpenApps ? _dialogService : null);
-        }
-        finally
-        {
-            IsTaskRunning = false;
-        }
-
-        return new AppUpdateRun(Started: true, cancelled, await RefreshInstalledAppsAsync());
     }
 
     [RelayCommand]
@@ -1134,40 +706,10 @@ public partial class ExternalAppsViewModel : BaseViewModel, IExternalAppsItemsPr
         app?.Definition is { } definition
         && (definition.WinGetPackageId is { Length: > 0 } || !string.IsNullOrEmpty(definition.ChocoPackageId));
 
-    [RelayCommand]
-    public void ClearSelections() => ChangeSelection(() =>
+    protected override void OnDisposeManaged()
     {
-        foreach (var item in Items)
-            item.IsSelected = false;
-    });
-
-    private void NotifyVisibleRowsChanged()
-    {
-        foreach (var name in VisibleRowProperties)
-            OnPropertyChanged(name);
-    }
-
-    private void OnLanguageChanged(object? sender, EventArgs e)
-    {
-        foreach (var name in LocalizedProperties)
-            OnPropertyChanged(name);
-        RebuildCategories();
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _localizationService.LanguageChanged -= OnLanguageChanged;
-            var search = Interlocked.Exchange(ref _packageSearchCts, null);
-            search?.Cancel();
-            search?.Dispose();
-            foreach (var item in Items)
-            {
-                item.PropertyChanged -= Item_PropertyChanged;
-                item.Dispose();
-            }
-        }
-        base.Dispose(disposing);
+        var search = Interlocked.Exchange(ref _packageSearchCts, null);
+        search?.Cancel();
+        search?.Dispose();
     }
 }

@@ -133,7 +133,7 @@ internal sealed class ApplyOpScriptEmitter
                 continue;
             }
 
-            EmitOps(ops, setting, choice.Value, text, systemIndent, userIndent, rows, warnings);
+            EmitOps(ops, setting, text, systemIndent, userIndent, rows, warnings);
         }
 
         // Every answer-file setting, chosen or not: the XML writers fall back to the seed state for an
@@ -147,6 +147,10 @@ internal sealed class ApplyOpScriptEmitter
         var externalAppIds = string.Join(",", externalApps.Select(a => a.Id));
         var installOptions = set.InstallOptions?.For(externalApps.Select(a => a.Id))?.ToArgument() ?? string.Empty;
         var apps = externalApps.Count > 0 || OwnInstaller.From(set).Count > 0 ? AppsToInstall.Some : AppsToInstall.None;
+        // Only the explicit Windows 11 Show all choice may request a second pass after app setup.
+        var refreshTray = BuildRange.Windows11.Contains(build)
+            && set.Value("taskbar-system-tray-icons-11") is ChoiceValue.Option { Index: 0 }
+            && byId.ContainsKey("taskbar-system-tray-icons-11");
         var signIn = new StringBuilder();
         foreach (var (featureId, settings) in byFeature)
         {
@@ -159,7 +163,7 @@ internal sealed class ApplyOpScriptEmitter
                     continue;
 
                 EmitAnswerFileScripts(
-                    setting, chosenById.GetValueOrDefault(setting.Id), externalAppIds, installOptions, apps, featureId, TextFor, signIn, systemIndent, userIndent, signInIndent);
+                    setting, chosenById.GetValueOrDefault(setting.Id), externalAppIds, installOptions, refreshTray, apps, featureId, TextFor, signIn, systemIndent, userIndent, signInIndent);
             }
         }
 
@@ -191,7 +195,6 @@ internal sealed class ApplyOpScriptEmitter
     private void EmitOps(
         IReadOnlyList<ApplyOp> ops,
         Setting setting,
-        ChoiceValue choice,
         FeatureText text,
         string systemIndent,
         string userIndent,
@@ -219,7 +222,7 @@ internal sealed class ApplyOpScriptEmitter
                     break;
 
                 case TaskSetOp t:
-                    text.Tasks.Add((t.Target.TaskPath, t.Enabled ? "/Enable" : "/Disable", Describe(setting)));
+                    text.Tasks.Add((t.Target.TaskPath, t.Enabled ? "/Enable" : "/Disable", described));
                     break;
 
                 case SlideshowSetOp s when !LocalPath.IsLocal(s.Folder):
@@ -312,17 +315,7 @@ internal sealed class ApplyOpScriptEmitter
             if (!acValues.TryGetValue(target, out var ac))
                 continue;
             int dc = dcValues.TryGetValue(target, out var dcValue) ? dcValue : ac;
-
-            // The resolver takes display units, so a slider value went system -> display (integer division) -> system
-            // on the way here; a machine-read 90 s would come back as 60. The choice still holds the exact system
-            // value, and powercfg wants system units, so the row takes it from the choice.
-            switch (choice)
-            {
-                case ChoiceValue.Number n: ac = n.Value; dc = n.Value; break;
-                case ChoiceValue.AcDcNumber acdc: ac = acdc.Ac; dc = acdc.Dc; break;
-            }
-
-            rows.Add(new PowerCfgRow(target.SubgroupGuid, target.SettingGuid, ac, dc, Describe(setting)));
+            rows.Add(new PowerCfgRow(target.SubgroupGuid, target.SettingGuid, ac, dc, described));
         }
     }
 
@@ -354,6 +347,7 @@ internal sealed class ApplyOpScriptEmitter
         ChoiceValue? value,
         string externalAppIds,
         string installOptions,
+        bool refreshTray,
         AppsToInstall apps,
         string featureId,
         Func<string, FeatureText> textFor,
@@ -394,7 +388,12 @@ internal sealed class ApplyOpScriptEmitter
         var typedText = EscapePowerShellString(entered) ?? string.Empty;
         foreach (var script in scripts)
         {
-            var filled = script with { Script = script.Script.Replace("{{external-app-ids}}", ids).Replace("{{install-options}}", installOptions).Replace("{{value}}", typedText) };
+            var filled = script with
+            {
+                Script = script.Script
+                    .Replace("{{tray-after-install}}", refreshTray ? "if ($arguments) { $arguments += '--refresh-tray-icons' }" : "")
+                    .Replace("{{external-app-ids}}", ids).Replace("{{install-options}}", installOptions).Replace("{{value}}", typedText),
+            };
             if (filled.Run == RunContext.SignInAfterSetup)
                 AppendScript(signIn, signInIndent, setting, filled.Script, logDesc, filled.LogsOwnOutcome);
             else
@@ -649,30 +648,18 @@ internal sealed class ApplyOpScriptEmitter
             ?? DetectorStateOps(setting, value, build);
     }
 
-    internal static (bool Enable, object? Value) ResolverArguments(ChoiceValue value)
+    internal static (bool Enable, object? Value) ResolverArguments(ChoiceValue value) => value switch
     {
-        switch (value)
-        {
-            case ChoiceValue.Toggle t:
-                return (t.On, null);
-            case ChoiceValue.CheckBox c:
-                return (c.Checked, null);
-            case ChoiceValue.Option o:
-                return (true, o.Index);
-            case ChoiceValue.Keyed k:
-                return (true, k.Key);
-            case ChoiceValue.AcDcOption a:
-                return (true, (a.AcIndex, a.DcIndex));
-            case ChoiceValue.CustomValues c:
-                return (true, new Dictionary<string, object>(c.Values));
-            case ChoiceValue.Number or ChoiceValue.AcDcNumber:
-                return (true, value);
-            case ChoiceValue.Text text:
-                return (true, text.Value);
-            default:
-                return (true, null);
-        }
-    }
+        ChoiceValue.Toggle t => (t.On, null),
+        ChoiceValue.CheckBox c => (c.Checked, null),
+        ChoiceValue.Option o => (true, o.Index),
+        ChoiceValue.Keyed k => (true, k.Key),
+        ChoiceValue.AcDcOption a => (true, (a.AcIndex, a.DcIndex)),
+        ChoiceValue.CustomValues c => (true, new Dictionary<string, object>(c.Values)),
+        ChoiceValue.Number or ChoiceValue.AcDcNumber => (true, value),
+        ChoiceValue.Text text => (true, text.Value),
+        _ => (true, null),
+    };
 
     // A custom-detector setting with bare states (updates-policy-mode) is special-handled in the live app, so the
     // resolver declines it; that handler's registry half is ApplyPlanBuilder.Build on the chosen state, which is

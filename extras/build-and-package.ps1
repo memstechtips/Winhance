@@ -15,11 +15,13 @@
 # 2. .NET 10 SDK (net10.0-windows10.0.19041.0 target)
 #    Download: https://dotnet.microsoft.com/download/dotnet/10.0
 #
-# 3. Inno Setup 6
+# 3. Network access to GitHub for the checksum-pinned YamlDotNet source archive.
+#
+# 4. Inno Setup 6
 #    Download: https://jrsoftware.org/isdl.php
 #    Expected at: "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 #
-# 4. Windows SDK (only required for code signing)
+# 5. Windows SDK (only required for code signing)
 #    Provides signtool.exe. Install via VS Installer or standalone SDK installer.
 #
 # EXAMPLES:
@@ -56,50 +58,13 @@ $solutionDir = Resolve-Path "$scriptRoot\.."
 $projectPath = "$solutionDir\src\Winhance.UI\Winhance.UI.csproj"
 $tfm = "net10.0-windows10.0.19041.0"
 
-# --- Network-share (SMB) repo handling -----------------------------------
-# When the repo lives on an SMB-mapped drive, MSBuild cannot reliably build
-# into the in-tree src\<proj>\bin and obj\ folders: its MakeDir-then-write
-# task ordering races the SMB redirector's namespace cache and breaks the
-# build (DirectoryNotFoundException / MSB3191 / CS2012). `dotnet test` is
-# worse - Windows flatly refuses to launch testhost.exe from a network
-# share (Win32Exception 5). The cure, identical to dev-build-and-run.ps1,
-# is to redirect every project's bin\ and obj\ to a local path under
-# %LOCALAPPDATA% via the WINHANCE_LOCAL_BUILD_ROOT env var, which both
-# src\Directory.Build.props and tests\Directory.Build.props read. The env
-# var is process-wide, so the child run-winhance-tests.ps1 inherits it too.
-$repoRoot = "$solutionDir"
-$repoIsRemote = ($repoRoot -match '^[A-Z]:\\') -and `
-                ((Get-PSDrive ($repoRoot.Substring(0, 1)) -ErrorAction SilentlyContinue).DisplayRoot -like '\\*')
+. "$scriptRoot\Use-LocalBuildOutputs.ps1" -RepoRoot "$solutionDir"
 
-if ($repoIsRemote) {
-    $localBuildRoot = Join-Path $env:LOCALAPPDATA 'Winhance-dev\build'
-    $null = New-Item -ItemType Directory -Path $localBuildRoot -Force
-    $env:WINHANCE_LOCAL_BUILD_ROOT = $localBuildRoot
-    Write-Host "Repo on network share - redirecting build outputs to $localBuildRoot" -ForegroundColor Cyan
-
-    # Strip any leaked in-tree obj\ / bin\ on the share. If a build ever ran
-    # without the env var (Visual Studio, a bare `dotnet build`), it
-    # populated src\<proj>\obj and bin on the share. A later redirected
-    # build's default Compile glob then pulls those stale generated files
-    # in alongside the fresh ones - thousands of CS0579/CS0101/CS0111
-    # duplicate-definition errors. Empty in-tree dirs cost nothing to
-    # remove; populated ones are the bug.
-    $leakedCount = 0
-    foreach ($area in @('src', 'tests')) {
-        Get-ChildItem -Path (Join-Path $repoRoot $area) -Directory -ErrorAction SilentlyContinue | ForEach-Object {
-            foreach ($sub in @('obj', 'bin')) {
-                $stale = Join-Path $_.FullName $sub
-                if (Test-Path $stale) {
-                    if ($leakedCount -eq 0) {
-                        Write-Host "Stripping leaked in-tree obj\ / bin\ (network-share repo expects outputs under $localBuildRoot):" -ForegroundColor Cyan
-                    }
-                    Write-Host "  Removing $stale" -ForegroundColor DarkGray
-                    Remove-Item -Recurse -Force $stale
-                    $leakedCount++
-                }
-            }
-        }
-    }
+function Find-Signtool {
+    $preferred = "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe"
+    if (Test-Path $preferred) { return $preferred }
+    return (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+        Select-Object -First 1).FullName
 }
 
 # Function to find and select a code signing certificate
@@ -149,7 +114,7 @@ function Get-SigningCertificate {
 
     # If no certificate found yet, list all certificates and let user select
     $certs = Get-ChildItem -Path Cert:\CurrentUser\My | Where-Object { $_.HasPrivateKey -and ($_.EnhancedKeyUsageList -and $_.EnhancedKeyUsageList.ObjectId -contains "1.3.6.1.5.5.7.3.3") }
-    
+
     if ($certs -and $certs.Count -gt 0) {
         Write-Host "Available code signing certificates:" -ForegroundColor Green
         for ($i = 0; $i -lt $certs.Count; $i++) {
@@ -192,53 +157,36 @@ function Set-FileSignature {
         return $false
     }
 
-    $signtoolPath = "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe"
-    if (-not (Test-Path $signtoolPath)) {
-        # Try to find signtool in other Windows Kit directories
-        $possiblePaths = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue
-        if ($possiblePaths.Count -gt 0) {
-            $signtoolPath = $possiblePaths[0].FullName
-        }
-        else {
-            Write-Host "signtool.exe not found. Please ensure Windows SDK is installed." -ForegroundColor Red
-            return $false
-        }
+    $signtoolPath = Find-Signtool
+    if (-not $signtoolPath) {
+        Write-Host "signtool.exe not found. Please ensure Windows SDK is installed." -ForegroundColor Red
+        return $false
     }
 
     Write-Host ("Signing {0}..." -f $FilePath) -ForegroundColor Cyan
     $thumbprint = $Certificate.Thumbprint
-    
-    # Sign the file using the certificate from the store
-    $signCommand = "& '$signtoolPath' sign /tr '$TimestampServer' /td sha256 /fd sha256 /sha1 $thumbprint '$FilePath'"
-    
-    try {
-        $result = Invoke-Expression $signCommand
-        if ($LASTEXITCODE -eq 0) {
-            Write-Host ("Successfully signed {0}" -f $FilePath) -ForegroundColor Green
+
+    $result = & $signtoolPath sign /tr $TimestampServer /td sha256 /fd sha256 /sha1 $thumbprint $FilePath 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        $signature = Get-AuthenticodeSignature -LiteralPath $FilePath -ErrorAction Stop
+        if ($signature.Status -eq 'Valid' -and $signature.SignerCertificate.Thumbprint -eq $thumbprint) {
+            Write-Host ("Signed and verified {0}" -f $FilePath) -ForegroundColor Green
             return $true
         }
-        else {
-            Write-Host ("Failed to sign {0}. Error code: {1}" -f $FilePath, $LASTEXITCODE) -ForegroundColor Red
-            Write-Host $result -ForegroundColor Red
-            return $false
-        }
-    }
-    catch {
-        Write-Host ("Error signing {0}: {1}" -f $FilePath, $_.Exception.Message) -ForegroundColor Red
+        Write-Host ("Signature verification failed for {0}: {1}" -f $FilePath, $signature.StatusMessage) -ForegroundColor Red
         return $false
     }
+    Write-Host ("Failed to sign {0}. Error code: {1}" -f $FilePath, $LASTEXITCODE) -ForegroundColor Red
+    Write-Host $result -ForegroundColor Red
+    return $false
 }
 
 # Publish output path. When the repo is on a network share the build was
 # redirected to $localBuildRoot (see "Network-share repo handling" above),
 # so Winhance.UI's publish output lands under <root>\Winhance.UI\bin\...
 # instead of in-tree. Match whichever location the build actually used.
-if ($repoIsRemote) {
-    $publishOutputPath = "$localBuildRoot\Winhance.UI\bin\x64\Release\$tfm\win-x64\publish"
-}
-else {
-    $publishOutputPath = "$solutionDir\src\Winhance.UI\bin\x64\Release\$tfm\win-x64\publish"
-}
+$publishRoot = if ($env:WINHANCE_LOCAL_BUILD_ROOT) { $env:WINHANCE_LOCAL_BUILD_ROOT } else { "$solutionDir\src" }
+$publishOutputPath = "$publishRoot\Winhance.UI\bin\x64\Release\$tfm\win-x64\publish"
 $innoSetupScript = "$scriptRoot\Winhance.Installer.iss"
 $tempInnoScript = "$env:TEMP\Winhance.Installer.temp.iss"
 
@@ -257,7 +205,7 @@ if (-not (Test-Path $OutputDir)) {
 # inside Get-SigningCertificate to return empty input instantly if we do it
 # later in the script. Resolving the cert here also fails fast on cert problems
 # before spending several minutes on a build we'd throw away. The cert and
-# shouldSign state are reused by Step 4 (exe signing), Step 5/6 (Inno Setup
+# shouldSign state are reused by Step 4 (application signing), Step 5/6 (Inno Setup
 # uninstaller signing), and Step 7 (installer signing) below.
 if ($SignApplication -or (Read-Host "Do you want to sign the application? (y/n)").ToLower() -eq 'y') {
     $certificate = Get-SigningCertificate -Subject $CertificateSubject -Thumbprint $CertificateThumbprint
@@ -267,53 +215,41 @@ if ($SignApplication -or (Read-Host "Do you want to sign the application? (y/n)"
         $shouldSign = $true
     }
     else {
-        Write-Host "No certificate selected. Continuing with unsigned build..." -ForegroundColor Yellow
+        throw "Signing was requested but no certificate was selected."
     }
 }
 else {
     Write-Host "Skipping signing for this build..." -ForegroundColor Yellow
 }
 
-# Check for newer .NET SDK and Windows App SDK versions
-Write-Host "Checking for dependency updates..." -ForegroundColor Green
-try {
-    # Check installed .NET SDK version
-    $dotnetVersion = (& dotnet --version 2>$null)
-    if ($dotnetVersion) {
-        Write-Host "  Installed .NET SDK: $dotnetVersion" -ForegroundColor DarkGray
-        $releaseInfo = Invoke-RestMethod -Uri "https://api.github.com/repos/dotnet/sdk/releases" -Headers @{ 'User-Agent' = 'Winhance-Build' } -ErrorAction Stop |
-            Where-Object { -not $_.prerelease -and $_.tag_name -match '^v10\.' } | Select-Object -First 1
-        if ($releaseInfo) {
-            $latestSdkTag = $releaseInfo.tag_name.TrimStart('v')
-            if ([version]$latestSdkTag -gt [version]$dotnetVersion) {
-                Write-Host "  WARNING: Newer .NET SDK available: $latestSdkTag (installed: $dotnetVersion)" -ForegroundColor Yellow
-                Write-Host "  Download from: https://dotnet.microsoft.com/download/dotnet/10.0" -ForegroundColor Yellow
-            } else {
-                Write-Host "  .NET SDK is up to date." -ForegroundColor DarkGray
-            }
-        }
-    }
-} catch {
-    Write-Host "  Could not check for .NET SDK updates: $($_.Exception.Message)" -ForegroundColor DarkGray
-}
-try {
-    # Check Windows App SDK version from csproj
-    $csprojXml = [xml](Get-Content -Path "$solutionDir\src\Winhance.UI\Winhance.UI.csproj")
-    $wasdk = $csprojXml.Project.ItemGroup.PackageReference | Where-Object { $_.Include -eq 'Microsoft.WindowsAppSDK' }
-    if ($wasdk) {
-        $currentWasdkVersion = $wasdk.Version
-        Write-Host "  Installed Windows App SDK: $currentWasdkVersion" -ForegroundColor DarkGray
-        $nugetInfo = Invoke-RestMethod -Uri "https://api.nuget.org/v3-flatcontainer/microsoft.windowsappsdk/index.json" -ErrorAction Stop
-        $stableVersions = $nugetInfo.versions | Where-Object { $_ -notmatch '-' } | Select-Object -Last 1
-        if ($stableVersions -and [version]$stableVersions -gt [version]$currentWasdkVersion) {
-            Write-Host "  WARNING: Newer Windows App SDK available: $stableVersions (installed: $currentWasdkVersion)" -ForegroundColor Yellow
-            Write-Host "  Update the PackageReference in Winhance.UI.csproj" -ForegroundColor Yellow
+function Test-SdkUpdate {
+    param([string]$Label, [string]$Installed, [scriptblock]$FetchLatest, [string]$UpdateHint)
+    try {
+        if (-not $Installed) { return }
+        Write-Host "  Installed $Label`: $Installed" -ForegroundColor DarkGray
+        $latest = & $FetchLatest
+        if ($latest -and [version]$latest -gt [version]$Installed) {
+            Write-Host "  WARNING: Newer $Label available: $latest (installed: $Installed)" -ForegroundColor Yellow
+            Write-Host "  $UpdateHint" -ForegroundColor Yellow
         } else {
-            Write-Host "  Windows App SDK is up to date." -ForegroundColor DarkGray
+            Write-Host "  $Label is up to date." -ForegroundColor DarkGray
         }
+    } catch {
+        Write-Host "  Could not check for $Label updates: $($_.Exception.Message)" -ForegroundColor DarkGray
     }
-} catch {
-    Write-Host "  Could not check for Windows App SDK updates: $($_.Exception.Message)" -ForegroundColor DarkGray
+}
+
+Write-Host "Checking for dependency updates..." -ForegroundColor Green
+Test-SdkUpdate -Label '.NET SDK' -Installed (& dotnet --version 2>$null) -UpdateHint 'Download from: https://dotnet.microsoft.com/download/dotnet/10.0' -FetchLatest {
+    $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/dotnet/sdk/releases' -Headers @{ 'User-Agent' = 'Winhance-Build' } -ErrorAction Stop |
+        Where-Object { -not $_.prerelease -and $_.tag_name -match '^v10\.' } | Select-Object -First 1
+    if ($rel) { $rel.tag_name.TrimStart('v') }
+}
+$wasdkRef = ([xml](Get-Content -Path "$solutionDir\src\Winhance.UI\Winhance.UI.csproj")).Project.ItemGroup.PackageReference |
+    Where-Object { $_.Include -eq 'Microsoft.WindowsAppSDK' }
+Test-SdkUpdate -Label 'Windows App SDK' -Installed ($wasdkRef.Version) -UpdateHint 'Update the PackageReference in Winhance.UI.csproj' -FetchLatest {
+    (Invoke-RestMethod -Uri 'https://api.nuget.org/v3-flatcontainer/microsoft.windowsappsdk/index.json' -ErrorAction Stop).versions |
+        Where-Object { $_ -notmatch '-' } | Select-Object -Last 1
 }
 
 Write-Host "Building Winhance v$Version..." -ForegroundColor Cyan
@@ -351,34 +287,10 @@ $csprojContent = $csprojContent -replace '<InformationalVersion>.*?</Information
 # Write updated csproj content (verbatim - no appended newline, no BOM)
 [System.IO.File]::WriteAllText($csprojPath, $csprojContent, $utf8NoBom)
 
-# Find MSBuild.exe (required for WinUI3/WindowsAppSDK projects)
 Write-Host "Locating MSBuild..." -ForegroundColor Green
-$msbuildPath = $null
-
-# Try vswhere.exe first (ships with VS2022+ installer)
-# Require both MSBuild and MSVC C++ tools - the WindowsAppSDK XAML compiler needs MSVC
-$vswherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-if (Test-Path $vswherePath) {
-    $msbuildPath = & $vswherePath -latest -requires Microsoft.Component.MSBuild -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
-}
-
-# Fallback to well-known VS2022 paths
-if (-not $msbuildPath -or -not (Test-Path $msbuildPath)) {
-    $fallbackPaths = @(
-        "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe"
-    )
-    foreach ($path in $fallbackPaths) {
-        if (Test-Path $path) {
-            $msbuildPath = $path
-            break
-        }
-    }
-}
-
-if (-not $msbuildPath -or -not (Test-Path $msbuildPath)) {
-    Write-Host "MSBuild.exe not found. Please install Visual Studio 2022 with the '.NET desktop development' workload." -ForegroundColor Red
+$msbuildPath = Find-MSBuild
+if (-not $msbuildPath) {
+    Write-Host "MSBuild.exe not found. Please install Visual Studio with the '.NET desktop development' and C++ workloads." -ForegroundColor Red
     exit 1
 }
 
@@ -403,39 +315,50 @@ if ($LASTEXITCODE -ne 0) {
 # Step 2: Build and publish (self-contained, ReadyToRun: precompiled code ships in publish\)
 # Clean does not empty publish\, and the installer packages that folder alone, so a file left by an older publish would ship.
 if (Test-Path $publishOutputPath) { Remove-Item -Path $publishOutputPath -Recurse -Force }
-Write-Host "Building solution..." -ForegroundColor Green
-& $msbuildPath "$projectPath" /t:Publish /p:Configuration=Release /p:Platform=x64 -restore
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Failed to build solution" -ForegroundColor Red
-    exit 1
-}
-
-# Publish copies only what MSBuild marks for publish; a file missing there (the .pri, a page's .xbf, an image) installs
-# an app that dies on its first window. The build folder beside it is the full set, so every file in it must be in publish\.
-$buildOutputPath = Split-Path -Parent $publishOutputPath
-$publishedFiles = @{}
-Get-ChildItem -Path $publishOutputPath -Recurse -File | ForEach-Object { $publishedFiles[$_.FullName.Substring($publishOutputPath.Length)] = $true }
-$notPublished = @(Get-ChildItem -Path $buildOutputPath -Recurse -File |
-    Where-Object { -not $_.FullName.StartsWith($publishOutputPath + "\") } |
-    ForEach-Object { $_.FullName.Substring($buildOutputPath.Length) } |
-    Where-Object { -not $publishedFiles.ContainsKey($_) })
-if ($notPublished.Count -gt 0) {
-    Write-Host "These build files are missing from the publish folder:" -ForegroundColor Red
-    $notPublished | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
-    exit 1
-}
-
-# Step 3: Run tests
-if (-not $SkipTests) {
-    Write-Host "Running tests..." -ForegroundColor Green
-    & "$scriptRoot\run-winhance-tests.ps1"
+# Use the same source build for publishing and tests. Restore the caller's development
+# environment even if a test, restore or publish fails.
+$previousYaml = $env:WINHANCE_YAMLDOTNET_ASSEMBLY
+$yamlOutput = Join-Path ([IO.Path]::GetTempPath()) ("wh-yaml-output-" + [guid]::NewGuid().ToString('N'))
+try {
+    $env:WINHANCE_YAMLDOTNET_ASSEMBLY = & "$scriptRoot\Build-YamlDotNet.ps1" -OutputDirectory $yamlOutput
+    $yamlHash = (Get-FileHash -LiteralPath $env:WINHANCE_YAMLDOTNET_ASSEMBLY -Algorithm SHA256).Hash
+    Write-Host "Building solution..." -ForegroundColor Green
+    & $msbuildPath "$projectPath" /t:Publish /p:Configuration=Release /p:Platform=x64 -restore
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "Tests failed. Fix the failing tests before building the installer." -ForegroundColor Red
+        Write-Host "Failed to build solution" -ForegroundColor Red
         exit 1
     }
-}
-else {
-    Write-Host "Skipping tests (-SkipTests)..." -ForegroundColor Yellow
+
+    # Publish copies only what MSBuild marks for publish; a file missing there (the .pri, a page's .xbf, an image) installs
+    # an app that dies on its first window. The build folder beside it is the full set, so every file in it must be in publish\.
+    $buildOutputPath = Split-Path -Parent $publishOutputPath
+    $publishedFiles = @{}
+    Get-ChildItem -Path $publishOutputPath -Recurse -File | ForEach-Object { $publishedFiles[$_.FullName.Substring($publishOutputPath.Length)] = $true }
+    $notPublished = @(Get-ChildItem -Path $buildOutputPath -Recurse -File |
+        Where-Object { -not $_.FullName.StartsWith($publishOutputPath + "\") } |
+        ForEach-Object { $_.FullName.Substring($buildOutputPath.Length) } |
+        Where-Object { -not $publishedFiles.ContainsKey($_) })
+    if ($notPublished.Count -gt 0) {
+        Write-Host "These build files are missing from the publish folder:" -ForegroundColor Red
+        $notPublished | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+        exit 1
+    }
+
+    # Step 3: Run tests
+    if (-not $SkipTests) {
+        Write-Host "Running tests..." -ForegroundColor Green
+        & "$scriptRoot\run-winhance-tests.ps1"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "Tests failed. Fix the failing tests before building the installer." -ForegroundColor Red
+            exit 1
+        }
+    }
+    else {
+        Write-Host "Skipping tests (-SkipTests)..." -ForegroundColor Yellow
+    }
+} finally {
+    $env:WINHANCE_YAMLDOTNET_ASSEMBLY = $previousYaml
+    if (Test-Path -LiteralPath $yamlOutput) { Remove-Item -LiteralPath $yamlOutput -Recurse -Force }
 }
 
 # Step 3b: Check the External Apps' winget ids. A warning only: winget being down must not block a release.
@@ -445,22 +368,28 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "Some apps have no live winget id. Winhance hides them until their ids are fixed." -ForegroundColor Yellow
 }
 
-# Step 4: Sign the application executable using the cert resolved at script start
-$mainExecutable = "$publishOutputPath\Winhance.exe"
-if ($shouldSign -and $certificate) {
-    Write-Host "Signing application executable..." -ForegroundColor Cyan
-    $signResult = Set-FileSignature -FilePath $mainExecutable -Certificate $certificate
-    if ($signResult) {
-        Write-Host "Application executable signed successfully." -ForegroundColor Green
-    }
-    else {
-        Write-Host "Warning: Failed to sign the application. Continuing with unsigned application..." -ForegroundColor Yellow
-        # Failed exe signing disables downstream installer signing too (matches previous behavior)
-        $shouldSign = $false
-    }
+# Step 4: Refuse a stale or NuGet-supplied DLL even on unsigned packages.
+$publishedYaml = Join-Path $publishOutputPath 'YamlDotNet.dll'
+if ((Get-FileHash -LiteralPath $publishedYaml -Algorithm SHA256).Hash -ne $yamlHash) {
+    throw "Published YamlDotNet.dll differs from the verified source build. Packaging stopped."
 }
-else {
-    Write-Host "Skipping application signing..." -ForegroundColor Yellow
+if (-not (Test-Path -LiteralPath (Join-Path $publishOutputPath 'THIRD-PARTY-NOTICES.txt'))) {
+    throw "Third-party licence notices missing from publish."
+}
+# Only assemblies built here are signed. Preserve original signatures on vendor dependencies.
+if ($shouldSign) {
+    $applicationBinaries = @('Winhance.exe', 'Winhance.dll', 'Winhance.Core.dll', 'Winhance.Infrastructure.dll', 'WindowsPackageManager.Interop.dll', 'YamlDotNet.dll')
+    # A signed installer cannot restore a dependency signature lost during publishing.
+    $winUI = Get-AuthenticodeSignature -LiteralPath (Join-Path $publishOutputPath 'Microsoft.WinUI.dll') -ErrorAction Stop
+    if ($winUI.Status -ne 'Valid' -or $winUI.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') {
+        throw "Microsoft.WinUI.dll did not retain a valid Microsoft signature."
+    }
+    foreach ($binary in $applicationBinaries) {
+        $path = Join-Path $publishOutputPath $binary
+        if (-not (Set-FileSignature -FilePath $path -Certificate $certificate)) {
+            throw "Could not sign and verify $binary. Packaging stopped."
+        }
+    }
 }
 
 # Step 5: Update the InnoSetup script with correct paths
@@ -513,13 +442,7 @@ if ($shouldSign -and $certificate) {
     # Create a temporary batch file for the sign tool command
     # This avoids quoting issues when passing the signtool path (which contains spaces) to ISCC
     $signBatPath = "$env:TEMP\winhance-sign.bat"
-    $signtoolExe = "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe"
-    if (-not (Test-Path $signtoolExe)) {
-        $possiblePaths = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue
-        if ($possiblePaths.Count -gt 0) {
-            $signtoolExe = $possiblePaths[0].FullName
-        }
-    }
+    $signtoolExe = Find-Signtool
     Set-Content -Path $signBatPath -Value "@`"$signtoolExe`" sign /tr http://timestamp.digicert.com /td sha256 /fd sha256 /sha1 $($certificate.Thumbprint) %1"
 
     Write-Host "Creating installer with signed uninstaller..." -ForegroundColor Green
@@ -541,19 +464,8 @@ if ($signBatPath -and (Test-Path $signBatPath)) {
 # Sign the installer if the executable was signed
 $installerFilename = if ($Beta) { "Winhance.Installer.Beta.exe" } else { "Winhance.Installer.exe" }
 $installerPath = "$OutputDir\$installerFilename"
-if ($shouldSign -and $certificate -and (Test-Path $installerPath)) {
-    Write-Host "Signing the installer..." -ForegroundColor Cyan
-    $installerSignResult = Set-FileSignature -FilePath $installerPath -Certificate $certificate
-
-    if ($installerSignResult) {
-        Write-Host "Installer successfully signed." -ForegroundColor Green
-    }
-    else {
-        Write-Host "Warning: Failed to sign the installer." -ForegroundColor Yellow
-    }
-}
-elseif (-not $shouldSign) {
-    Write-Host "Skipping installer signing (executable was not signed)." -ForegroundColor Yellow
+if ($shouldSign -and -not (Set-FileSignature -FilePath $installerPath -Certificate $certificate)) {
+    throw "Could not sign and verify the installer."
 }
 
 Write-Host "Build and packaging completed successfully!" -ForegroundColor Cyan
@@ -563,15 +475,10 @@ Write-Host "Installer created at: $installerPath" -ForegroundColor Green
 if ($shouldSign) {
     Write-Host "`nSigning Summary:" -ForegroundColor Cyan
     Write-Host "  Certificate: $($certificate.Subject)" -ForegroundColor Green
-    Write-Host "  Executable: Signed" -ForegroundColor Green
+    Write-Host "  Executable, Winhance DLLs and source-built YamlDotNet: Signed and verified" -ForegroundColor Green
     Write-Host "  Uninstaller: Signed (embedded in installer)" -ForegroundColor Green
-    if ($installerSignResult) {
-        Write-Host "  Installer: Signed" -ForegroundColor Green
-    }
-    else {
-        Write-Host "  Installer: Failed to sign" -ForegroundColor Red
-    }
+    Write-Host "  Installer: Signed and verified" -ForegroundColor Green
 }
 else {
     Write-Host "`nSigning Summary: No files were signed" -ForegroundColor Yellow
-}
+}

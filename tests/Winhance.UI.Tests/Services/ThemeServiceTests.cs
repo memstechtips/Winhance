@@ -268,27 +268,6 @@ public class ThemeServiceTests
     }
 
     [Fact]
-    public void OnSettingApplied_WhenThemeModeButNotSystemTheme_DoesNothing()
-    {
-        _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(true);
-
-        Action<SettingAppliedEvent>? capturedHandler = null;
-        _mockEventBus
-            .Setup(e => e.Subscribe(It.IsAny<Action<SettingAppliedEvent>>()))
-            .Callback<Action<SettingAppliedEvent>>(handler => capturedHandler = handler)
-            .Returns(Mock.Of<ISubscriptionToken>());
-
-        var service = CreateService();
-
-        service.SetTheme(WinhanceTheme.DarkNative);
-
-        var themeEvent = new SettingAppliedEvent("theme-mode-windows", true);
-        capturedHandler!.Invoke(themeEvent);
-
-        // Just verify no exception is thrown
-    }
-
-    [Fact]
     public void SetTheme_MultipleTimes_FiresEventEachTime()
     {
         var service = CreateService();

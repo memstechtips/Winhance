@@ -60,7 +60,7 @@ public class ChipClippingConventionTests
     [Fact]
     public void AppCard_ChipsWrapInAnAutoRowAndTheDescriptionAbsorbsAnyShortage()
     {
-        var card = XDocument.Parse(Text(Ui + "Features/SoftwareApps/SoftwareAppsPage.xaml")).Root!.Descendants()
+        var card = XDocument.Parse(Text(Ui + "Features/SoftwareApps/Controls/AppTabView.xaml")).Root!.Descendants()
             .Single(e => (string?)e.Attribute(Xaml + "Key") == "AppCardTemplate");
         var description = card.Descendants().Single(e => (string?)e.Attribute(Xaml + "Name") == "DescriptionText");
         var rows = description.Parent!;

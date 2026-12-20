@@ -147,18 +147,20 @@ public class LogServiceTests
     }
 
     [Fact]
-    public void StartLog_LinesLoggedWhileTheHeaderIsCollected_FollowTheHeader()
+    public async Task StartLog_LinesLoggedWhileTheHeaderIsCollected_FollowTheHeader()
     {
         var service = new LogService(TempLogs);
         var mockProvider = new Mock<ISystemInfoProvider>();
+        var logged = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         mockProvider.Setup(p => p.Collect()).Returns(() =>
         {
-            Thread.Sleep(300);
+            service.LogInformation("logged during the header");
+            logged.SetResult();
             return new SystemInfo { AppVersion = "26.02.20" };
         });
         service.SetSystemInfoProvider(mockProvider.Object);
         service.StartLog();
-        service.LogInformation("logged during the header");
+        await logged.Task.WaitAsync(TimeSpan.FromSeconds(30));
         var logPath = service.GetLogPath();
         service.Dispose();
 

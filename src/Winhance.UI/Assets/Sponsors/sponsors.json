@@ -1,6 +1,6 @@
 {
   "$schemaNote": "See sponsors/README.md. This file is the single source of truth for Winhance sponsor & supporter recognition. Every surface fetches it live from the `sponsors` branch (the app via SponsorsService.LiveUrl, the store wall via theme JS), and a snapshot ships with every release as the offline fallback. The copy on `main` is docs-only and is NOT what anything reads.",
-  "updated": "2026-12-05",
+  "updated": "2026-12-19",
   "sponsors": [
     {
       "id": "imperium-sns",
@@ -30,6 +30,58 @@
   ],
   "supporters": [
     {
+      "name": "Michel Stoquart",
+      "since": "2026-12"
+    },
+    {
+      "name": "Michael Taylor",
+      "since": "2026-12"
+    },
+    {
+      "name": "TommyLax",
+      "since": "2026-12",
+      "src": "Thomas Löffelmann"
+    },
+    {
+      "name": "Joffrey Bion",
+      "since": "2026-12",
+      "gh": "joffrey-bion"
+    },
+    {
+      "name": "Dave Spang",
+      "since": "2026-12"
+    },
+    {
+      "name": "John Kolesnikowicz",
+      "since": "2026-12"
+    },
+    {
+      "name": "Martin Becker",
+      "since": "2026-12"
+    },
+    {
+      "name": "GLaDOS",
+      "since": "2026-12",
+      "src": "Bonnie Sparks"
+    },
+    {
+      "name": "Donald Templeton",
+      "since": "2026-12"
+    },
+    {
+      "name": "Timothy Bereman",
+      "since": "2026-12"
+    },
+    {
+      "name": "Renato",
+      "since": "2026-12",
+      "src": "Renato Lugarini"
+    },
+    {
+      "name": "Laurens Vanderhoven",
+      "since": "2026-12"
+    },
+    {
       "name": "J Carlin",
       "since": "2026-12"
     },
@@ -39,7 +91,7 @@
       "src": "mark brumfield"
     },
     {
-      "name": "Jay T&ampT",
+      "name": "Jay T&T",
       "since": "2026-12",
       "src": "Jerome Fox"
     },

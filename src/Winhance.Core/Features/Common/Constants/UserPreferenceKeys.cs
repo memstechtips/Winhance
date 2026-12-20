@@ -26,6 +26,7 @@ public static class UserPreferenceKeys
     public const string TrayHintShown = "TrayHintShown";
     public const string AppUpdateCheckFrequency = "AppUpdateCheckFrequency";
     public const string AppUpdateAction = "AppUpdateAction";
+    public const string IgnoredAppUpdates = "IgnoredAppUpdates";
     public const string LastAppUpdateCheck = "LastAppUpdateCheck";
     public const string LastNotifiedAppUpdates = "LastNotifiedAppUpdates";
     public const string TrayAppUpdates = "TrayAppUpdates";

@@ -23,6 +23,19 @@ public class UsbTargetSelectionTests
     }
 
     [Fact]
+    public void GetCandidateTargets_IdenticalSticks_ShowsDiskNumbersAndMountedLetters()
+    {
+        _operations.Setup(o => o.GetDisks()).Returns([Stick, Stick with { DiskNumber = 4, UniqueId = "usb-b" }]);
+        _operations.Setup(o => o.GetDriveLetters(2)).Returns(['E', 'F']);
+        _operations.Setup(o => o.GetDriveLetters(4)).Returns([]);
+
+        var targets = BuildWriter().GetCandidateTargets(includeUsbHardDrives: false);
+
+        targets[0].DisplayName.Should().StartWith("#2 E: F: SanDisk Ultra");
+        targets[1].DisplayName.Should().StartWith("#4 SanDisk Ultra");
+    }
+
+    [Fact]
     public void GetCandidateTargets_FixedDisk_IsNotOffered()
     {
         _operations.Setup(o => o.GetDisks()).Returns(new[]

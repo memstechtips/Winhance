@@ -20,11 +20,12 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     [
         nameof(PageTitle), nameof(PageDescription), nameof(SearchPlaceholder), nameof(WindowsAppsTabText), nameof(ExternalAppsTabText),
         nameof(PackageSearchPlaceholder), nameof(BuilderWindowsAppsBannerText), nameof(BuilderExternalAppsBannerText),
-        nameof(InstallButtonText), nameof(PrimaryActionText), nameof(RemoveButtonText), nameof(RefreshButtonText),
+        nameof(PrimaryActionText), nameof(RemoveButtonText), nameof(RefreshButtonText),
         nameof(InstallOptionsButtonText), nameof(ViewModeTableTooltip), nameof(ViewModeCardTooltip), nameof(ViewModeCompactTooltip),
         nameof(ViewMenuText), nameof(SortInstalledFirstText), nameof(SortNameAscText), nameof(SortNameDescText),
         nameof(SortTableHintText), nameof(FilterAllText), nameof(FilterInstalledText), nameof(FilterUpdatesText),
-        nameof(ExportListText), nameof(ColumnHeaderUpdate), nameof(ColumnHeaderName), nameof(ColumnHeaderDescription),
+        nameof(FilterIgnoredUpdatesText),
+        nameof(ExportListText), nameof(ExportSelectedListText), nameof(ColumnHeaderUpdate), nameof(ColumnHeaderName), nameof(ColumnHeaderDescription),
         nameof(ColumnHeaderType), nameof(ColumnHeaderStatus), nameof(ColumnHeaderInstallable), nameof(ColumnHeaderGroup),
         nameof(ColumnHeaderVersion), nameof(ColumnHeaderInstalledOn), nameof(ColumnHeaderSize),
         nameof(ReviewWindowsAppsBannerText), nameof(ReviewExternalAppsBannerText),
@@ -33,7 +34,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     private static readonly string[] ModeProperties =
     [
         nameof(IsBuilderModeActive), nameof(IsInstallAccent), nameof(IsRemoveAccent), nameof(BuilderWindowsAppsBannerText),
-        nameof(BuilderExternalAppsBannerText),
+        nameof(BuilderExternalAppsBannerText), nameof(CanFilterUpdates),
     ];
 
     private readonly ILocalizationService _localizationService;
@@ -48,6 +49,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     private readonly AppUpdateMonitor _updateMonitor;
     private bool _isSubscribed;
     private WinhanceMode _lastMode;
+    private AppFilter _savedFilter;
 
     public SoftwareAppsViewModel(
         WindowsAppsViewModel windowsAppsViewModel,
@@ -84,18 +86,22 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     public WindowsAppsViewModel WindowsAppsViewModel { get; }
     public ExternalAppsViewModel ExternalAppsViewModel { get; }
 
+    public AppListViewModelBase ActiveTab => IsWindowsAppsTabSelected ? WindowsAppsViewModel : ExternalAppsViewModel;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RemoveButtonText), nameof(IsLoading), nameof(CurrentInstallAction), nameof(CurrentRemoveAction),
+    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(CurrentInstallAction), nameof(CurrentRemoveAction),
         nameof(IsInstallAccent), nameof(IsRemoveAccent))]
     public partial bool IsWindowsAppsTabSelected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RemoveButtonText), nameof(IsLoading), nameof(CurrentInstallAction), nameof(CurrentRemoveAction),
+    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(CurrentInstallAction), nameof(CurrentRemoveAction),
         nameof(IsInstallAccent), nameof(IsRemoveAccent))]
     public partial bool IsExternalAppsTabSelected { get; set; }
 
     // A config review chooses an action for the ticked apps instead of running one.
     public bool IsActionButtonVisible => !IsInReviewMode;
+
+    public bool CanFilterUpdates => _applicationModeService.Capabilities().AppliesToSystem;
 
     [ObservableProperty]
     public partial string SearchText { get; set; }
@@ -153,6 +159,10 @@ public partial class SoftwareAppsViewModel : BaseViewModel
 
     [ObservableProperty]
     public partial bool CanRemoveItems { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExportSelectedListCommand))]
+    public partial bool CanExportSelected { get; set; }
 
     public bool IsWindowsAppsActionChosen => IsWindowsAppsInstallAction || IsWindowsAppsRemoveAction;
     public bool IsExternalAppsActionChosen => IsExternalAppsInstallAction || IsExternalAppsRemoveAction;
@@ -235,25 +245,22 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     public string WindowsAppsTabText => _localizationService.GetString("SoftwareApps_Tab_WindowsApps");
     public string ExternalAppsTabText => _localizationService.GetString("SoftwareApps_Tab_ExternalApps");
     public string PackageSearchPlaceholder => _localizationService.GetString("ExternalApps_PackageSearch_Placeholder");
-    public string InstallButtonText => _localizationService.GetString("SoftwareApps_Button_InstallSelected");
 
-    // On both app tabs the Install button also updates, so its label names what it will do with the ticked rows.
-    // Builder and a config review only choose apps to install, whatever this PC has an update for.
-    public string PrimaryActionText
+    private static readonly string[] ActionLabels = [nameof(PrimaryActionText), nameof(RemoveButtonText)];
+    private (int InstallOrUpdate, int Updates, int Remove) _actionCounts;
+
+    public string PrimaryActionText => ActionText(
+        _actionCounts.Updates == 0 ? "SoftwareApps_Button_InstallSelected"
+            : _actionCounts.Updates == _actionCounts.InstallOrUpdate ? "SoftwareApps_Button_UpdateSelected"
+            : "SoftwareApps_Button_InstallOrUpdateSelected",
+        _actionCounts.InstallOrUpdate);
+
+    public string RemoveButtonText => ActionText("SoftwareApps_Button_UninstallSelected", _actionCounts.Remove);
+
+    private string ActionText(string key, int count)
     {
-        get
-        {
-            if (!_applicationModeService.Capabilities().AppliesToSystem || !(IsExternalAppsTabSelected || IsWindowsAppsTabSelected))
-                return InstallButtonText;
-
-            var items = IsWindowsAppsTabSelected ? WindowsAppsViewModel.Items : ExternalAppsViewModel.Items;
-            var selected = items.Where(a => a.IsSelected).ToList();
-            var updates = selected.Count(a => a.HasUpdate);
-            var key = updates == 0 ? "SoftwareApps_Button_InstallSelected"
-                : updates == selected.Count ? "SoftwareApps_Button_UpdateSelected"
-                : "SoftwareApps_Button_InstallOrUpdateSelected";
-            return _localizationService.GetString(key);
-        }
+        var label = _localizationService.GetString(key);
+        return count == 0 ? label : $"{label} ({count})";
     }
 
     public string RefreshButtonText => _localizationService.GetString("Button_Refresh");
@@ -273,8 +280,10 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     public string FilterAllText => _localizationService.GetString("SoftwareApps_Filter_All");
     public string FilterInstalledText => _localizationService.GetString("SoftwareApps_ShowInstalledOnly");
     public string FilterUpdatesText => _localizationService.GetString("SoftwareApps_ShowUpdatesOnly");
+    public string FilterIgnoredUpdatesText => _localizationService.GetString("SoftwareApps_ShowIgnoredUpdates");
 
     public string ExportListText => _localizationService.GetString("SoftwareApps_ExportList");
+    public string ExportSelectedListText => _localizationService.GetString("SoftwareApps_ExportSelected");
 
     public string SortTableHintText => _localizationService.GetStringOrDefault("SoftwareApps_Sort_TableHint", "Sort with the column headers");
 
@@ -297,33 +306,14 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     private string ColumnHeaderPublisher => _localizationService.GetStringOrDefault("SoftwareApps_Column_Publisher", "Publisher");
     private string ColumnHeaderPackageId => _localizationService.GetStringOrDefault("SoftwareApps_Column_PackageId", "Package ID");
 
-    public string ReviewWindowsAppsBannerText
-    {
-        get
-        {
-            if (IsWindowsAppsInstallAction)
-                return _localizationService.GetString("Review_Mode_Action_Install");
-            if (IsWindowsAppsRemoveAction)
-                return _localizationService.GetString("Review_Mode_Action_Remove");
-            return _localizationService.GetString("Review_Mode_Select_Action");
-        }
-    }
+    public string ReviewWindowsAppsBannerText => ReviewTabBannerText(IsWindowsAppsInstallAction, IsWindowsAppsRemoveAction);
+    public string ReviewExternalAppsBannerText => ReviewTabBannerText(IsExternalAppsInstallAction, IsExternalAppsRemoveAction);
 
-    public string ReviewExternalAppsBannerText
-    {
-        get
-        {
-            if (IsExternalAppsInstallAction)
-                return _localizationService.GetString("Review_Mode_Action_Install");
-            if (IsExternalAppsRemoveAction)
-                return _localizationService.GetString("Review_Mode_Action_Remove");
-            return _localizationService.GetString("Review_Mode_Select_Action");
-        }
-    }
+    private string ReviewTabBannerText(bool install, bool remove) => _localizationService.GetString(
+        install ? "Review_Mode_Action_Install" : remove ? "Review_Mode_Action_Remove" : "Review_Mode_Select_Action");
 
-    public string RemoveButtonText => _localizationService.GetString("SoftwareApps_Button_UninstallSelected");
 
-    public bool IsLoading => IsWindowsAppsTabSelected ? WindowsAppsViewModel.IsLoading : ExternalAppsViewModel.IsLoading;
+    public bool IsLoading => ActiveTab.IsLoading;
 
     partial void OnViewModeChanged(SoftwareAppsViewMode value)
     {
@@ -338,63 +328,58 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFilterAll), nameof(IsFilterInstalled), nameof(IsFilterUpdates))]
+    [NotifyPropertyChangedFor(nameof(IsFilterAll), nameof(IsFilterInstalled), nameof(IsFilterUpdates), nameof(IsFilterIgnoredUpdates))]
     public partial AppFilter CurrentFilter { get; private set; }
 
     public bool IsFilterAll => CurrentFilter == AppFilter.All;
     public bool IsFilterInstalled => CurrentFilter == AppFilter.Installed;
     public bool IsFilterUpdates => CurrentFilter == AppFilter.UpdatesAvailable;
+    public bool IsFilterIgnoredUpdates => CurrentFilter == AppFilter.IgnoredUpdates;
 
-    // All and Installed apply to both tabs and are remembered. Updates available exists on External Software only and
-    // lasts for the session, so Windows Apps keeps the filter it had.
-    // The saved filter is restored first, so a later first load of either tab cannot overwrite this choice with it.
+    // All and Installed apply to both tabs and are remembered. Session-only update views apply to both tabs without
+    // overwriting _savedFilter for mode switches.
     public void SetFilter(AppFilter value)
     {
         EnsureSubscriptions();
+        WindowsAppsViewModel.Filter = value;
         ExternalAppsViewModel.Filter = value;
-        if (value != AppFilter.UpdatesAvailable)
+        if (value is not (AppFilter.UpdatesAvailable or AppFilter.IgnoredUpdates))
         {
-            WindowsAppsViewModel.Filter = value;
+            _savedFilter = value;
             _userPreferencesService.SetPreferenceAsync(UserPreferenceKeys.SoftwareAppsFilter, value.ToString()).FireAndForget(_logService);
         }
         NotifyFilterChanged();
     }
 
-    private void NotifyFilterChanged() =>
-        CurrentFilter = IsWindowsAppsTabSelected ? WindowsAppsViewModel.Filter : ExternalAppsViewModel.Filter;
+    private void NotifyFilterChanged() => CurrentFilter = ActiveTab.Filter;
 
     partial void OnSearchTextChanged(string value)
     {
-        if (IsWindowsAppsTabSelected)
-        {
-            WindowsAppsViewModel.SearchText = value;
-        }
-        else
-        {
-            ExternalAppsViewModel.SearchText = value;
-        }
+        ActiveTab.SearchText = value;
     }
 
-    partial void OnIsWindowsAppsTabSelectedChanged(bool value)
-    {
-        if (value)
-        {
-            IsExternalAppsTabSelected = false;
-            WindowsAppsViewModel.SearchText = SearchText;
-            ExternalAppsViewModel.SearchText = string.Empty;
-        }
-        NotifyFilterChanged();
-        UpdateButtonStates();
-    }
+    private bool _switchingTab;
 
-    partial void OnIsExternalAppsTabSelectedChanged(bool value)
+    partial void OnIsWindowsAppsTabSelectedChanged(bool value) => OnTabSelectedChanged(isWindows: true, value);
+    partial void OnIsExternalAppsTabSelectedChanged(bool value) => OnTabSelectedChanged(isWindows: false, value);
+
+    private void OnTabSelectedChanged(bool isWindows, bool value)
     {
+        if (_switchingTab) return;
         if (value)
         {
-            IsWindowsAppsTabSelected = false;
-            ExternalAppsViewModel.SearchText = SearchText;
-            WindowsAppsViewModel.SearchText = string.Empty;
-            InitializeExternalAppsAsync().FireAndForget(_logService);
+            _switchingTab = true;
+            try
+            {
+                if (isWindows) IsExternalAppsTabSelected = false;
+                else IsWindowsAppsTabSelected = false;
+            }
+            finally { _switchingTab = false; }
+
+            ActiveTab.SearchText = SearchText;
+            (isWindows ? (AppListViewModelBase)ExternalAppsViewModel : WindowsAppsViewModel).SearchText = string.Empty;
+            if (!isWindows)
+                InitializeExternalAppsAsync().FireAndForget(_logService);
         }
         NotifyFilterChanged();
         UpdateButtonStates();
@@ -469,15 +454,18 @@ public partial class SoftwareAppsViewModel : BaseViewModel
 
     public bool IsRemoveAccent => IsAutounattendTarget && IsWindowsAppsTabSelected;
 
-    public string BuilderWindowsAppsBannerText =>
-        _applicationModeService.CurrentBuilderTarget == BuilderTarget.Autounattend
-            ? (_localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Autounattend_WindowsApps", "Checked apps will be removed from the Windows image during installation."))
-            : (_localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Config", "These selections are saved to the config. You choose whether to install or uninstall them when you import."));
+    public string BuilderWindowsAppsBannerText => BuilderTabBannerText(
+        "SoftwareApps_Builder_Banner_Autounattend_WindowsApps",
+        "Checked apps will be removed from the Windows image during installation.");
 
-    public string BuilderExternalAppsBannerText =>
+    public string BuilderExternalAppsBannerText => BuilderTabBannerText(
+        "SoftwareApps_Builder_Banner_Autounattend_ExternalApps",
+        "Checked apps will be installed for everyone on the new PC after setup.");
+
+    private string BuilderTabBannerText(string autounattendKey, string autounattendFallback) =>
         _applicationModeService.CurrentBuilderTarget == BuilderTarget.Autounattend
-            ? (_localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Autounattend_ExternalApps", "Checked apps will be installed for everyone on the new PC after setup."))
-            : (_localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Config", "These selections are saved to the config. You choose whether to install or uninstall them when you import."));
+            ? _localizationService.GetStringOrDefault(autounattendKey, autounattendFallback)
+            : _localizationService.GetStringOrDefault("SoftwareApps_Builder_Banner_Config", "These selections are saved to the config. You choose whether to install or uninstall them when you import.");
 
     private void OnApplicationModeChanged(object? sender, EventArgs e)
     {
@@ -499,13 +487,15 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         }
         _lastMode = mode;
 
-        ExternalAppsViewModel.AuthorsIntent = capabilities.AuthorsIntent;
+        WindowsAppsViewModel.AuthorsIntent = capabilities.AuthorsIntent;
+        ExternalAppsViewModel.SetModeCapabilities(capabilities);
 
-        // Updates are this PC's, so a mode that picks apps for a file goes back to the remembered filter, which Windows
-        // Apps still holds.
-        if (!capabilities.AppliesToSystem && ExternalAppsViewModel.Filter == AppFilter.UpdatesAvailable)
+        // Updates are this PC's, so a mode that picks apps for a file goes back to the remembered filter.
+        if (!capabilities.AppliesToSystem && (WindowsAppsViewModel.Filter is AppFilter.UpdatesAvailable or AppFilter.IgnoredUpdates
+            || ExternalAppsViewModel.Filter is AppFilter.UpdatesAvailable or AppFilter.IgnoredUpdates))
         {
-            ExternalAppsViewModel.Filter = WindowsAppsViewModel.Filter;
+            WindowsAppsViewModel.Filter = _savedFilter;
+            ExternalAppsViewModel.Filter = _savedFilter;
             NotifyFilterChanged();
         }
 
@@ -518,35 +508,37 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     {
         bool isAnyTaskRunning = WindowsAppsViewModel.IsTaskRunning || ExternalAppsViewModel.IsTaskRunning;
 
-        // Install/remove touch this PC, so they are gated on the capability rather than on a list of
-        // modes — a fourth mode that also must not write is then covered without editing this line.
-        // Read from the mode service, which is the source the local IsInReviewMode flag is derived
-        // from, so the gate cannot lag behind a transition that has already happened.
-        if (!_applicationModeService.Capabilities().AppliesToSystem)
+        // The commands operate on every tick, including those hidden by a filter or search.
+        // A mixed external uninstall also confirms every tick, but needs at least one installed app.
+        var live = _applicationModeService.Capabilities().AppliesToSystem;
+        int selected = 0, updates = 0;
+        if (IsWindowsAppsTabSelected || IsExternalAppsTabSelected)
         {
-            // A button bound to a command that cannot execute draws disabled, so the accent one must stay executable.
-            CanInstallItems = IsInstallAccent;
-            CanRemoveItems = IsRemoveAccent;
-        }
-        else if (IsWindowsAppsTabSelected)
-        {
-            // Removing an app that is not installed still registers it for continuous removal, so it never comes back.
-            var hasSelected = WindowsAppsViewModel.HasSelectedItems;
-            CanInstallItems = hasSelected && !isAnyTaskRunning;
-            CanRemoveItems = hasSelected && !isAnyTaskRunning;
-        }
-        else if (IsExternalAppsTabSelected)
-        {
-            CanInstallItems = ExternalAppsViewModel.HasSelectedItems && !isAnyTaskRunning;
-            CanRemoveItems = ExternalAppsViewModel.HasSelectedInstalledItems && !isAnyTaskRunning;
-        }
-        else
-        {
-            CanInstallItems = false;
-            CanRemoveItems = false;
+            foreach (var app in ActiveTab.Items)
+            {
+                if (!app.IsSelected) continue;
+                selected++;
+                if (live && app.HasUpdate) updates++;
+            }
         }
 
-        OnPropertyChanged(nameof(PrimaryActionText));
+        // Windows also registers missing apps for continuous removal. Review lets the user choose
+        // either action. An unattended file only removes Windows apps and installs external apps.
+        bool canRemove = live ? IsWindowsAppsTabSelected || ExternalAppsViewModel.HasSelectedInstalledItems
+                              : IsInReviewMode || IsRemoveAccent;
+        var counts = (live || IsInReviewMode || IsInstallAccent ? selected : 0, updates, canRemove ? selected : 0);
+        if (_actionCounts != counts)
+        {
+            _actionCounts = counts;
+            foreach (var name in ActionLabels)
+                OnPropertyChanged(name);
+        }
+
+        // Accent buttons in Builder are indicators. They must draw enabled, but the commands never run there.
+        CanInstallItems = live ? selected > 0 && !isAnyTaskRunning : IsInstallAccent;
+        CanRemoveItems = live ? _actionCounts.Remove > 0 && !isAnyTaskRunning : IsRemoveAccent;
+        CanExportSelected = selected > 0;
+
         InstallSelectedItemsCommand.NotifyCanExecuteChanged();
         RemoveSelectedItemsCommand.NotifyCanExecuteChanged();
     }
@@ -558,30 +550,24 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         if (_isSubscribed) return;
         _isSubscribed = true;
 
-        var savedViewMode = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsViewMode, "Card");
-        ViewMode = savedViewMode switch
-        {
-            "Compact" => SoftwareAppsViewMode.Compact,
-            "Table" => SoftwareAppsViewMode.Table,
-            _ => SoftwareAppsViewMode.Card,
-        };
+        var savedViewMode = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsViewMode, nameof(SoftwareAppsViewMode.Card));
+        ViewMode = Enum.TryParse<SoftwareAppsViewMode>(savedViewMode, out var viewMode) && Enum.IsDefined(viewMode)
+            ? viewMode
+            : SoftwareAppsViewMode.Card;
 
-        var savedSortMode = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsSortMode, "NameAscInstalledFirst");
-        SortMode = savedSortMode switch
-        {
-            "NameAsc" => AppSortMode.NameAsc,
-            "NameDesc" => AppSortMode.NameDesc,
-            _ => AppSortMode.NameAscInstalledFirst,
-        };
+        var savedSortMode = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsSortMode, nameof(AppSortMode.NameAscInstalledFirst));
+        SortMode = Enum.TryParse<AppSortMode>(savedSortMode, out var sortMode) && Enum.IsDefined(sortMode)
+            ? sortMode
+            : AppSortMode.NameAscInstalledFirst;
 
         // A preferences file written before SoftwareAppsFilter existed holds the choice as this bool.
         var legacyFilter = _userPreferencesService.GetPreference("SoftwareAppsShowInstalledOnly", false)
             ? nameof(AppFilter.Installed)
             : nameof(AppFilter.All);
         var savedFilter = _userPreferencesService.GetPreference(UserPreferenceKeys.SoftwareAppsFilter, legacyFilter);
-        var filter = savedFilter == nameof(AppFilter.Installed) ? AppFilter.Installed : AppFilter.All;
-        WindowsAppsViewModel.Filter = filter;
-        ExternalAppsViewModel.Filter = filter;
+        _savedFilter = savedFilter == nameof(AppFilter.Installed) ? AppFilter.Installed : AppFilter.All;
+        WindowsAppsViewModel.Filter = _savedFilter;
+        ExternalAppsViewModel.Filter = _savedFilter;
         NotifyFilterChanged();
 
         WindowsAppsViewModel.PropertyChanged += ChildViewModel_PropertyChanged;
@@ -593,7 +579,9 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         _applicationModeService.ModeChanged += OnApplicationModeChanged;
         _lastMode = _applicationModeService.CurrentMode;
 
-        ExternalAppsViewModel.AuthorsIntent = _applicationModeService.Capabilities().AuthorsIntent;
+        var capabilities = _applicationModeService.Capabilities();
+        WindowsAppsViewModel.AuthorsIntent = capabilities.AuthorsIntent;
+        ExternalAppsViewModel.SetModeCapabilities(capabilities);
         UpdateButtonStates();
     }
 
@@ -643,14 +631,8 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         if (!_applicationModeService.Capabilities().AppliesToSystem)
             return;
 
-        if (IsWindowsAppsTabSelected)
-        {
-            await WindowsAppsViewModel.InstallAppsAsync();
-        }
-        else if (IsExternalAppsTabSelected)
-        {
-            await ExternalAppsViewModel.InstallOrUpdateSelectedAsync();
-        }
+        if (IsWindowsAppsTabSelected || IsExternalAppsTabSelected)
+            await ActiveTab.InstallOrUpdateSelectedFromTabAsync();
         UpdateButtonStates();
     }
 
@@ -660,14 +642,7 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         if (!_applicationModeService.Capabilities().AppliesToSystem)
             return;
 
-        if (IsWindowsAppsTabSelected)
-        {
-            await WindowsAppsViewModel.RemoveAppsAsync();
-        }
-        else
-        {
-            await ExternalAppsViewModel.UninstallAppsAsync();
-        }
+        await ActiveTab.RemoveSelectedFromTabAsync();
         UpdateButtonStates();
     }
 
@@ -685,10 +660,9 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         // The tab's recheck drops the cached read and starts a new one, which the monitor's refresh of both tabs shares.
         await _dialogService.RunOrShowErrorAsync(_logService, () =>
         {
-            var recheck = IsWindowsAppsTabSelected
-                ? WindowsAppsViewModel.RecheckInstallationStatusAsync()
-                : ExternalAppsViewModel.RecheckInstallationStatusAsync();
-            var refresh = (IsWindowsAppsTabSelected ? WindowsAppsViewModel.IsInitialized : ExternalAppsViewModel.IsInitialized)
+            var active = ActiveTab;
+            var recheck = active.RecheckInstallationStatusAsync();
+            var refresh = active.IsInitialized
                 ? RefreshBothTabsAsync()
                 : Task.CompletedTask;
             return Task.WhenAll(recheck, refresh);
@@ -718,21 +692,35 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     // month apart compare line by line. A package search result lives only as long as its search, so it is left out
     // unless the PC has it.
     [RelayCommand]
-    private async Task ExportListAsync()
+    private Task ExportListAsync() => ExportCsvAsync(selectedOnly: false);
+
+    [RelayCommand(CanExecute = nameof(CanExportSelected))]
+    private Task ExportSelectedListAsync() => ExportCsvAsync(selectedOnly: true);
+
+    private async Task ExportCsvAsync(bool selectedOnly)
     {
+        var active = ActiveTab;
+        var rows = selectedOnly
+            ? active.Items.Where(a => a.IsSelected).ToList()
+            : active.Items.Where(a => IsWindowsAppsTabSelected || IsExported(a)).ToList();
+        if (selectedOnly && rows.Count == 0)
+            return;
+
         var tab = IsWindowsAppsTabSelected ? "WindowsApps" : "ExternalApps";
+        var defaultFileName = selectedOnly
+            ? $"Winhance_{tab}_Selected_{DateTime.Now:yyyyMMdd}.csv"
+            : $"Winhance_{tab}_{DateTime.Now:yyyyMMdd}.csv";
         var path = _filePicker.PickSavePath(
-            _localizationService.GetString("SoftwareApps_ExportList_DialogTitle"),
+            _localizationService.GetString(selectedOnly ? "SoftwareApps_ExportSelected_DialogTitle" : "SoftwareApps_ExportList_DialogTitle"),
             "CSV Files",
             "*.csv",
-            $"Winhance_{tab}_{DateTime.Now:yyyyMMdd}.csv",
+            defaultFileName,
             "csv");
         if (path is null)
             return;
 
-        var csv = IsWindowsAppsTabSelected
-            ? AppListCsv.Build(WindowsAppsColumns(), WindowsAppsViewModel.Items)
-            : AppListCsv.Build(ExternalAppsColumns(), ExternalAppsViewModel.Items.Where(IsExported));
+        var columns = IsWindowsAppsTabSelected ? WindowsAppsColumns() : ExternalAppsColumns();
+        var csv = AppListCsv.Build(columns, rows);
         try
         {
             // Without the byte-order mark Excel reads the file in the ANSI code page and garbles non-English names.
@@ -752,8 +740,13 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         (ColumnHeaderDescription, app => app.Description),
         (ColumnHeaderType, app => app.ItemTypeDescription),
         (ColumnHeaderGroup, app => app.CategoryDisplayName),
+        (ColumnHeaderVersion, app => app.Version),
+        (ColumnHeaderUpdate, app => app.AvailableVersion),
+        (ColumnHeaderInstalledOn, app => app.InstalledOnText),
+        (ColumnHeaderSize, app => app.SizeText),
         (ColumnHeaderStatus, app => app.InstalledStatusText),
         (ColumnHeaderInstallable, app => app.ReinstallableStatusText),
+        (ColumnHeaderPublisher, app => app.Installed?.Publisher ?? string.Empty),
         (ColumnHeaderPackageId, app => app.Definition.AppxPackageName?.FirstOrDefault()
             ?? app.Definition.CapabilityName ?? app.Definition.OptionalFeatureName ?? string.Empty),
     ];
@@ -780,7 +773,8 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     // replace the one set here.
     public void ShowAppUpdates()
     {
-        EnsureSubscriptions();
+        SearchText = string.Empty;
+        SetFilter(AppFilter.UpdatesAvailable);
         var externalLoaded = ExternalAppsViewModel.IsInitialized;
         if (externalLoaded && !ExternalAppsViewModel.HasUpdates && WindowsAppsViewModel.HasUpdates)
         {
@@ -789,7 +783,6 @@ public partial class SoftwareAppsViewModel : BaseViewModel
         }
 
         IsExternalAppsTabSelected = true;
-        SetFilter(AppFilter.UpdatesAvailable);
         // Its updates are unknown until it loads, so it opens on External Software and moves only when the updates
         // turn out to be on Windows Apps alone.
         if (!externalLoaded)
@@ -803,9 +796,6 @@ public partial class SoftwareAppsViewModel : BaseViewModel
             || ExternalAppsViewModel.HasUpdates || !WindowsAppsViewModel.HasUpdates)
             return;
 
-        // Windows Apps holds the remembered filter, which External Software gets back when it is left.
-        ExternalAppsViewModel.Filter = WindowsAppsViewModel.Filter;
-        NotifyFilterChanged();
         IsWindowsAppsTabSelected = true;
     }
 

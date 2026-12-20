@@ -30,6 +30,7 @@ public sealed class AppSelectionSource(
                 && !(i.IsOtherInstalled && i.PackageId is null)
                 && !WinhancePackageIdentity.IsSelf(i.Definition)
                 && !WinhancePackageIdentity.IsSelf(i.PackageId))
+            .DistinctBy(i => i.PackageId ?? i.Id, StringComparer.OrdinalIgnoreCase)
             .Select(i => new AppChoice(i.PackageId ?? i.Id, i.Name, null, null, null, i.Definition.WinGetPackageId is { Length: > 0 } ids ? ids[0] : null))
             .ToList();
     }

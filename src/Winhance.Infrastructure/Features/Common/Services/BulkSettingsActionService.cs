@@ -57,6 +57,8 @@ internal class BulkSettingsActionService(
                     });
 
                     bool wroteNothing = false;
+                    ApplySettingRequest? request = null;
+
                     if (TwoState.Is(setting.Control))
                     {
                         // The build-aware reset engine (ApplyRequestResolver) resolves the per-OS default from its
@@ -69,45 +71,41 @@ internal class BulkSettingsActionService(
                         }
 
                         // The build-aware apply pipeline derives the per-OS registry write from the WindowsDefault state.
-                        await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
+                        request = new ApplySettingRequest
                         {
                             SettingId = setting.Id,
                             Enable = enableValue,
                             ResetToDefault = true,
                             SkipValuePrerequisites = true
-                        }).ConfigureAwait(false);
+                        };
                     }
                     else if (setting.Control == ControlKind.Selection)
                     {
                         var powerCfgValue = RecommendedSettingsResolver.BuildPowerCfgApplyValue(setting, useRecommended: false);
                         if (powerCfgValue != null)
                         {
-                            await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
+                            request = new ApplySettingRequest
                             {
                                 SettingId = setting.Id,
                                 Enable = true,
                                 Value = powerCfgValue,
                                 ResetToDefault = true,
                                 SkipValuePrerequisites = true
-                            }).ConfigureAwait(false);
+                            };
                         }
-                        else
+                        else if (RecommendedSettingsResolver.GetDefaultIndex(setting, currentBuild) is int idx)
                         {
-                            var defaultIndex = RecommendedSettingsResolver.GetDefaultIndex(setting, currentBuild);
-                            if (defaultIndex is int idx)
-                            {
-                                wroteNothing = idx >= 0 && idx < setting.States.Count && setting.States[idx].WritesNothing && setting.States.Any(s => !s.WritesNothing);
-                                await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
-                                {
-                                    SettingId = setting.Id,
-                                    Enable = true,
-                                    Value = idx,
-                                    ResetToDefault = true,
-                                    SkipValuePrerequisites = true
-                                }).ConfigureAwait(false);
-                            }
                             // No else: catalog validator guarantees every registry-backed Selection has
                             // exactly one IsDefault option.
+                            wroteNothing = RecommendedSettingsResolver.IsNoOpSelection(setting, idx);
+                            request = new ApplySettingRequest
+                            {
+                                SettingId = setting.Id,
+                                Enable = true,
+                                Value = idx,
+                                ResetToDefault = true,
+                                SkipValuePrerequisites = true
+                            };
                         }
                     }
                     else if (setting.Control == ControlKind.Slider)
@@ -117,15 +115,18 @@ internal class BulkSettingsActionService(
                         // KeyedSelection (Options) - is NOT reset here (no static default), and is likewise
                         // left out of the affected list (HasDefaultValue is false for it).
                         var valueToApply = RecommendedSettingsResolver.BuildNumericApplyValue(setting, useRecommended: false);
-                        await settingApplicationService.ApplySettingAsync(new ApplySettingRequest
+                        request = new ApplySettingRequest
                         {
                             SettingId = setting.Id,
                             Enable = valueToApply != null,
                             Value = valueToApply,
                             ResetToDefault = true,
                             SkipValuePrerequisites = true
-                        }).ConfigureAwait(false);
+                        };
                     }
+
+                    if (request != null)
+                        await settingApplicationService.ApplySettingAsync(request).ConfigureAwait(false);
 
                     applied++;
                     if (!wroteNothing)

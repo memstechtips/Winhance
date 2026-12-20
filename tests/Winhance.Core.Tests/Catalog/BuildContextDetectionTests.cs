@@ -1,6 +1,5 @@
 using Microsoft.Win32;
 using Winhance.Core.Features.Common.Catalog;
-using Winhance.Core.Features.Common.Interfaces;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -29,35 +28,23 @@ public class BuildContextDetectionTests
         },
     };
 
-    private sealed class Ctx : IDetectionContext
-    {
-        public WinBuild CurrentBuild { get; init; }
-        public object? Value;
-        public bool KeyPresent;
-        public object? GetValue(string keyPath, string? valueName) => Value;
-        public string[] GetSubKeyNames(string keyPath) => Array.Empty<string>();
-        public bool KeyExists(string keyPath) => KeyPresent;
-        public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => Array.Empty<DnsServer>();
-        public bool IsSystemRestoreEnabled() => false;
-        public bool? ScheduledTaskEnabled(string taskPath) => null;
-        public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) => null;
-        public string? ActivePowerPlanGuid() => null;
-    }
+    private static FakeDetectionContext Ctx(int build, object? value, bool keyPresent) =>
+        new() { CurrentBuild = new(build), OnGetValue = (_, _) => value, OnKeyExists = _ => keyPresent };
 
     [Fact]
     public void Detect_OnWindows11_UsesTheValueTarget()
     {
         var s = TwoMechanismSetting();
-        Assert.Equal(LocKey.Common.Enabled.Value,CatalogDiscovery.Detect(s, new Ctx { CurrentBuild = new(22631), Value = 0, KeyPresent = false }).Label);
-        Assert.Equal(LocKey.Common.Disabled.Value,CatalogDiscovery.Detect(s, new Ctx { CurrentBuild = new(22631), Value = 1, KeyPresent = false }).Label);
+        Assert.Equal(LocKey.Common.Enabled.Value,CatalogDiscovery.Detect(s, Ctx(22631, 0, false)).Label);
+        Assert.Equal(LocKey.Common.Disabled.Value,CatalogDiscovery.Detect(s, Ctx(22631, 1, false)).Label);
     }
 
     [Fact]
     public void Detect_OnWindows10_UsesTheKeyExistenceTarget()
     {
         var s = TwoMechanismSetting();
-        Assert.Equal(LocKey.Common.Enabled.Value,CatalogDiscovery.Detect(s, new Ctx { CurrentBuild = new(19045), Value = null, KeyPresent = true }).Label);
-        Assert.Equal(LocKey.Common.Disabled.Value,CatalogDiscovery.Detect(s, new Ctx { CurrentBuild = new(19045), Value = null, KeyPresent = false }).Label);
+        Assert.Equal(LocKey.Common.Enabled.Value,CatalogDiscovery.Detect(s, Ctx(19045, null, true)).Label);
+        Assert.Equal(LocKey.Common.Disabled.Value,CatalogDiscovery.Detect(s, Ctx(19045, null, false)).Label);
     }
 
     [Fact]

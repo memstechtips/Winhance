@@ -4,12 +4,15 @@ using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
+using Winhance.Core.Features.SoftwareApps.Enums;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
+using Winhance.TestSupport;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.SoftwareApps.Models;
 using Winhance.UI.Features.SoftwareApps.Services;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 
 namespace Winhance.UI.Tests.ViewModels;
@@ -47,30 +50,12 @@ public class SoftwareAppsViewModelTests
 
     public SoftwareAppsViewModelTests()
     {
-        _dispatcherService.Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(a => a());
-        _dispatcherService.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-        _dispatcherService.Setup(d => d.RunOnUIThreadWithContextAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
+        _dispatcherService.Inline(runWithContext: true, withEnqueue: false, syncAsync: true);
+        _extDispatcherService.Inline(runWithContext: true, withEnqueue: false, syncAsync: true);
 
-        _extDispatcherService.Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(a => a());
-        _extDispatcherService.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-        _extDispatcherService.Setup(d => d.RunOnUIThreadWithContextAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-
-        _parentLocalizationService.Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns<string>(k => k);
-        _localizationService.Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns<string>(k => k);
-        _extLocalizationService.Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns<string>(k => k);
+        _parentLocalizationService.PassThrough(mirrorTryGet: false);
+        _localizationService.PassThrough(mirrorTryGet: false);
+        _extLocalizationService.PassThrough(mirrorTryGet: false);
 
         _userPreferencesService.Setup(u => u.GetPreference(It.IsAny<string>(), It.IsAny<string>()))
             .Returns("Table");
@@ -231,6 +216,48 @@ public class SoftwareAppsViewModelTests
 
         values["Publisher"].Should().Be("Mozilla");
         values["Package ID"].Should().Be("Mozilla.Firefox");
+    }
+
+    [Fact]
+    public void ExportList_WindowsColumns_IncludeTypeAndMetadataAndLeaveCapabilityBlank()
+    {
+        var sut = CreateSut();
+        var storeApp = new AppItemViewModel(
+            new ItemDefinition { Id = "calc", Name = "Calculator", Description = "", Kind = WindowsAppKind.AppxPackage, AppxPackageName = ["Microsoft.WindowsCalculator"] },
+            _localizationService.Object, _dispatcherService.Object, _themeService.Object)
+        {
+            Installed = new InstalledApp("calc", "Calculator", InstalledAppKind.StoreApp)
+            {
+                Version = "11.2502.2.0",
+                AvailableVersion = "11.2504.1.0",
+                UpdateVia = PackageSources.MsStore,
+                InstalledOn = new DateTime(2026, 1, 15),
+                SizeBytes = 2048,
+                Publisher = "Microsoft Corporation",
+            },
+        };
+        var capability = new AppItemViewModel(
+            new ItemDefinition { Id = "cap", Name = "OpenSSH", Description = "", Kind = WindowsAppKind.Capability, CapabilityName = "OpenSSH.Client~~~~0.0.1.0", IsInstalled = true },
+            _localizationService.Object, _dispatcherService.Object, _themeService.Object);
+
+        var storeValues = sut.WindowsAppsColumns().ToDictionary(c => c.Header, c => c.Value(storeApp));
+        var capValues = sut.WindowsAppsColumns().ToDictionary(c => c.Header, c => c.Value(capability));
+
+        storeValues[sut.ColumnHeaderType].Should().Be("SoftwareApps_Type_AppxPackage");
+        storeValues[sut.ColumnHeaderVersion].Should().Be("11.2502.2.0");
+        storeValues[sut.ColumnHeaderUpdate].Should().Be("11.2504.1.0");
+        storeValues[sut.ColumnHeaderInstalledOn].Should().Be(new DateTime(2026, 1, 15).ToString("d", System.Globalization.CultureInfo.CurrentCulture));
+        storeValues[sut.ColumnHeaderSize].Should().NotBeEmpty();
+        storeValues["Publisher"].Should().Be("Microsoft Corporation");
+        storeValues["Package ID"].Should().Be("Microsoft.WindowsCalculator");
+
+        capValues[sut.ColumnHeaderType].Should().Be("SoftwareApps_Type_LegacyCapability");
+
+        capValues[sut.ColumnHeaderVersion].Should().BeEmpty();
+        capValues[sut.ColumnHeaderUpdate].Should().BeEmpty();
+        capValues[sut.ColumnHeaderInstalledOn].Should().BeEmpty();
+        capValues[sut.ColumnHeaderSize].Should().BeEmpty();
+        capValues["Publisher"].Should().BeEmpty();
     }
 
     [Theory]
@@ -975,6 +1002,66 @@ public class SoftwareAppsViewModelTests
     }
 
     [Fact]
+    public async Task ShowAppUpdates_WhenOnlyWindowsAppsHasUpdates_OpensWindowsAppsWithTheUpdatesFilterOn()
+    {
+        var sut = CreateSut();
+        var winApp = WindowsAppRow(sut);
+        winApp.IsInstalled = true;
+        winApp.Installed = new InstalledApp("key:clipchamp", "Clipchamp", InstalledAppKind.StoreApp)
+        {
+            Version = "1.0", AvailableVersion = "2.0", UpdateVia = PackageSources.MsStore, CatalogId = "clipchamp",
+        };
+
+        sut.ShowAppUpdates();
+        await sut.InitializeExternalAppsAsync();
+
+        sut.IsWindowsAppsTabSelected.Should().BeTrue();
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
+        sut.IsFilterUpdates.Should().BeTrue();
+
+        sut.SetFilter(AppFilter.IgnoredUpdates);
+        sut.SearchText = "no matches";
+        sut.ShowAppUpdates();
+
+        sut.SearchText.Should().BeEmpty();
+        sut.WindowsAppsViewModel.HasUpdates.Should().BeTrue();
+        sut.IsWindowsAppsTabSelected.Should().BeTrue();
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
+        sut.IsFilterUpdates.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(WinhanceMode.Builder)]
+    [InlineData(WinhanceMode.ConfigReview)]
+    public async Task ModeChanged_MultipleRegistrationsOfOnePackage_GivesOneConfigChoiceAndRestoresLiveRows(WinhanceMode mode)
+    {
+        var machine = UpToDate("FFmpeg") with { WinGetId = "Gyan.FFmpeg" };
+        var user = machine with { Key = "reg:user:ff", WinGetId = "gyan.ffmpeg" };
+        var other = machine with { Key = "reg:machine:other", WinGetId = "Gyan.FFmpeg.Shared" };
+        var sut = await CreateSutWithApps(machine, user, other);
+        var external = sut.ExternalAppsViewModel;
+        external.Items.Single(i => i.Id == user.Key).IsSelected = true;
+
+        _applicationModeService.Setup(m => m.CurrentMode).Returns(mode);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        external.Items.Where(i => i.IsOtherInstalled).Select(i => i.Id).Should().BeEquivalentTo(machine.Key, other.Key);
+        external.Items.Single(i => i.IsSelected).Id.Should().Be(machine.Key);
+        GivenScan(user, other);
+        (await external.RefreshInstalledAppsAsync()).Should().BeTrue();
+        external.Items.Single(i => i.IsSelected).Id.Should().Be(user.Key);
+        GivenScan(machine, user, other);
+        (await external.RefreshInstalledAppsAsync()).Should().BeTrue();
+        external.Items.Single(i => i.IsSelected).Id.Should().Be(machine.Key);
+
+        _applicationModeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.Normal);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        external.Items.Where(i => i.IsOtherInstalled).Select(i => i.Id).Should().BeEquivalentTo(machine.Key, user.Key, other.Key);
+        external.Items.Single(i => i.Id == user.Key).IsSelected.Should().BeFalse();
+    }
+
+    [Fact]
     public void ModeChanged_WhenEnteringBuilder_SwapsTheUpdatesFilterForTheSavedOne()
     {
         _userPreferencesService.Setup(u => u.GetPreference(UserPreferenceKeys.SoftwareAppsFilter, It.IsAny<string>()))
@@ -985,9 +1072,31 @@ public class SoftwareAppsViewModelTests
         GivenBuilder(BuilderTarget.Config);
         _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
 
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.Installed);
         sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.Installed);
         sut.IsFilterUpdates.Should().BeFalse();
         sut.IsFilterInstalled.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CanFilterUpdates_ApplicationMode_TracksWhetherChangesApplyToSystem()
+    {
+        var sut = CreateSut();
+        sut.SetFilter(AppFilter.All);
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        sut.CanFilterUpdates.Should().BeTrue();
+
+        GivenBuilder(BuilderTarget.Config);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        sut.CanFilterUpdates.Should().BeFalse();
+        changed.Should().Contain(nameof(sut.CanFilterUpdates));
+
+        _applicationModeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.ConfigReview);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        sut.CanFilterUpdates.Should().BeFalse();
     }
 
     [Fact]
@@ -1113,23 +1222,53 @@ public class SoftwareAppsViewModelTests
     }
 
     [Fact]
-    public void SetFilter_WithUpdatesAvailable_FiltersExternalSoftwareOnlyAndDoesNotSaveIt()
+    public void SetFilter_WithUpdatesAvailable_FiltersBothTabsAndDoesNotSaveIt()
     {
         var sut = CreateSut();
         sut.SetFilter(AppFilter.Installed);
-        sut.SelectExternalAppsTab();
+        sut.SelectWindowsAppsTab();
 
         sut.SetFilter(AppFilter.UpdatesAvailable);
 
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
         sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
-        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.Installed);
         sut.IsFilterUpdates.Should().BeTrue();
         _userPreferencesService.Verify(u => u.SetPreferenceAsync(UserPreferenceKeys.SoftwareAppsFilter, "UpdatesAvailable"), Times.Never);
 
+        sut.SelectExternalAppsTab();
+        sut.IsFilterUpdates.Should().BeTrue();
+
+        GivenBuilder(BuilderTarget.Config);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.Installed);
+        sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.Installed);
+        sut.IsFilterInstalled.Should().BeTrue();
+    }
+
+    [Fact]
+    public void SetFilter_WithIgnoredUpdates_FiltersBothTabsDoesNotSaveAndResetsInBuilderMode()
+    {
+        var sut = CreateSut();
+        sut.SetFilter(AppFilter.Installed);
         sut.SelectWindowsAppsTab();
 
+        sut.SetFilter(AppFilter.IgnoredUpdates);
+
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.IgnoredUpdates);
+        sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.IgnoredUpdates);
+        sut.IsFilterIgnoredUpdates.Should().BeTrue();
+        _userPreferencesService.Verify(u => u.SetPreferenceAsync(UserPreferenceKeys.SoftwareAppsFilter, "IgnoredUpdates"), Times.Never);
+
+        sut.SelectExternalAppsTab();
+        sut.IsFilterIgnoredUpdates.Should().BeTrue();
+
+        GivenBuilder(BuilderTarget.Config);
+        _applicationModeService.Raise(m => m.ModeChanged += null, EventArgs.Empty);
+
+        sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.Installed);
+        sut.ExternalAppsViewModel.Filter.Should().Be(AppFilter.Installed);
         sut.IsFilterInstalled.Should().BeTrue();
-        sut.IsFilterUpdates.Should().BeFalse();
     }
 
     [Fact]
@@ -1203,9 +1342,11 @@ public class SoftwareAppsViewModelTests
 
         Row(sut, "7-Zip").IsInstalled = true;
         sut.CanRemoveItems.Should().BeTrue();
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
 
         Row(sut, "7-Zip").IsInstalled = false;
         sut.CanRemoveItems.Should().BeFalse();
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected");
     }
 
     private async Task<SoftwareAppsViewModel> CreateSutWithCatalogApp(string name, params InstalledApp[] apps)
@@ -1226,14 +1367,17 @@ public class SoftwareAppsViewModelTests
         sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
 
         Row(sut, "VLC").IsSelected = true;
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
         changed.Should().Contain(nameof(sut.PrimaryActionText));
+        changed.Should().Contain(nameof(sut.RemoveButtonText));
 
         Row(sut, "Git").IsSelected = true;
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallOrUpdateSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallOrUpdateSelected (2)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (2)");
 
         Row(sut, "VLC").IsSelected = false;
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_UpdateSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_UpdateSelected (1)");
         sut.CanInstallItems.Should().BeTrue();
     }
 
@@ -1242,15 +1386,69 @@ public class SoftwareAppsViewModelTests
     {
         var sut = await CreateSutWithApps(WithUpdate("Git"));
         Row(sut, "Git").IsSelected = true;
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_UpdateSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_UpdateSelected (1)");
         var changed = new List<string?>();
         sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
         GivenScan(UpToDate("Git"));
         await sut.ExternalAppsViewModel.RefreshInstalledAppsAsync();
 
-        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
         changed.Should().Contain(nameof(sut.PrimaryActionText));
+    }
+
+    [Fact]
+    public async Task ActionLabels_FilterAndTabChanges_CountAllCheckedRowsOnTheActiveTab()
+    {
+        var sut = await CreateSutWithApps(WithUpdate("Git"), UpToDate("VLC"));
+        sut.ExternalAppsViewModel.ChangeSelection(() =>
+        {
+            Row(sut, "Git").IsSelected = true;
+            Row(sut, "VLC").IsSelected = true;
+        });
+        sut.SearchText = "Git";
+
+        sut.PrimaryActionText.Should().EndWith(" (2)");
+        sut.RemoveButtonText.Should().EndWith(" (2)");
+        sut.SelectWindowsAppsTab();
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected");
+        var app = WindowsAppRow(sut);
+        sut.WindowsAppsViewModel.ChangeSelection(() => app.IsSelected = true);
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
+
+        sut.SelectExternalAppsTab();
+        sut.ExternalAppsViewModel.ClearSelections();
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected");
+    }
+
+    [Fact]
+    public async Task ActionLabels_ReviewOfAnAvailableUpdate_CountsInstallAndRemoveChoices()
+    {
+        _applicationModeService.Setup(m => m.CurrentMode).Returns(WinhanceMode.ConfigReview);
+        var sut = await CreateSutWithApps(WithUpdate("Git"));
+        sut.IsInReviewMode = true;
+        Row(sut, "Git").IsSelected = true;
+
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
+    }
+
+    [Fact]
+    public async Task ActionLabels_UnattendedBuilder_CountsOnlyTheAnswerFileAction()
+    {
+        GivenBuilder(BuilderTarget.Autounattend);
+        var sut = await CreateSutWithCatalogApp("7-Zip");
+        Row(sut, "7-Zip").IsSelected = true;
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected (1)");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected");
+
+        sut.SelectWindowsAppsTab();
+        var app = WindowsAppRow(sut);
+        sut.WindowsAppsViewModel.ChangeSelection(() => app.IsSelected = true);
+        sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
+        sut.RemoveButtonText.Should().Be("SoftwareApps_Button_UninstallSelected (1)");
     }
 
     [Fact]
@@ -1294,5 +1492,139 @@ public class SoftwareAppsViewModelTests
         sut.PrimaryActionText.Should().Be("SoftwareApps_Button_InstallSelected");
         sut.CanInstallItems.Should().BeFalse();
         _installedAppsService.Verify(s => s.UpdateAsync(It.IsAny<InstalledApp>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CanExportSelected_ActiveTabSelection_RemainsEnabledInBuilderMode()
+    {
+        GivenBuilder(BuilderTarget.Config);
+        var sut = await CreateSutWithApps(UpToDate("Git"));
+        var winApp = WindowsAppRow(sut);
+        sut.CanExportSelected.Should().BeFalse();
+        sut.ExportSelectedListCommand.CanExecute(null).Should().BeFalse();
+
+        Row(sut, "Git").IsSelected = true;
+        sut.CanExportSelected.Should().BeTrue();
+        sut.ExportSelectedListCommand.CanExecute(null).Should().BeTrue();
+
+        sut.SelectWindowsAppsTab();
+        sut.CanExportSelected.Should().BeFalse();
+
+        sut.WindowsAppsViewModel.ChangeSelection(() => winApp.IsSelected = true);
+        sut.CanExportSelected.Should().BeTrue();
+
+        sut.SelectExternalAppsTab();
+        sut.CanExportSelected.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ExportSelectedList_OnWindowsApps_ExportsOnlyCheckedRowsWithSelectedFilenameAndTitle()
+    {
+        var sut = await CreateSutWithApps();
+        sut.SelectWindowsAppsTab();
+        var alpha = new AppItemViewModel(
+            new ItemDefinition { Id = "win-a", Name = "AlphaApp", Description = "", GroupName = "System", AppxPackageName = ["Alpha.App"] },
+            _localizationService.Object, _dispatcherService.Object, _themeService.Object);
+        var beta = new AppItemViewModel(
+            new ItemDefinition { Id = "win-b", Name = "BetaApp", Description = "", GroupName = "System", AppxPackageName = ["Beta.App"] },
+            _localizationService.Object, _dispatcherService.Object, _themeService.Object);
+        sut.WindowsAppsViewModel.Items.Add(alpha);
+        sut.WindowsAppsViewModel.Items.Add(beta);
+        sut.WindowsAppsViewModel.ChangeSelection(() => alpha.IsSelected = true);
+
+        string? pickerTitle = null;
+        string? defaultFileName = null;
+        _filePicker.Setup(p => p.PickSavePath(It.IsAny<string>(), "CSV Files", "*.csv", It.IsAny<string>(), "csv"))
+            .Callback((string title, string _, string _, string fileName, string _) =>
+            {
+                pickerTitle = title;
+                defaultFileName = fileName;
+            })
+            .Returns(@"C:\selected-win.csv");
+        string? written = null;
+        _fileSystemService.Setup(f => f.WriteAllTextAsync(@"C:\selected-win.csv", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, string contents, CancellationToken _) => written = contents)
+            .Returns(Task.CompletedTask);
+
+        await sut.ExportSelectedListCommand.ExecuteAsync(null);
+
+        pickerTitle.Should().Be("SoftwareApps_ExportSelected_DialogTitle");
+        defaultFileName.Should().StartWith("Winhance_WindowsApps_Selected_").And.EndWith(".csv");
+        written.Should().StartWith("\uFEFF" + string.Join(',', sut.WindowsAppsColumns().Select(c => c.Header)) + "\r\n");
+        written.Should().Contain("AlphaApp");
+        written.Should().NotContain("BetaApp");
+    }
+
+    [Fact]
+    public async Task ExportSelectedList_OnExternalApps_ExportsOnlyCheckedRowsIncludingUninstalledPackageSearchItem()
+    {
+        var sut = await CreateSutWithCatalogApp("7-Zip", UpToDate("Git"));
+        var searchItem = new AppItemViewModel(
+            new ItemDefinition
+            {
+                Id = WinGetPackageItem.IdPrefix + "Mozilla.Firefox",
+                Name = "Firefox",
+                Description = "",
+                GroupName = "WinGet",
+                WinGetPackageId = ["Mozilla.Firefox"],
+                IsInstalled = false,
+            },
+            _extLocalizationService.Object,
+            _extDispatcherService.Object,
+            _themeService.Object);
+        sut.ExternalAppsViewModel.Items.Add(searchItem);
+
+        Row(sut, "7-Zip").IsSelected = false;
+        Row(sut, "Git").IsSelected = true;
+        searchItem.IsSelected = true;
+
+        string? pickerTitle = null;
+        string? defaultFileName = null;
+        _filePicker.Setup(p => p.PickSavePath(It.IsAny<string>(), "CSV Files", "*.csv", It.IsAny<string>(), "csv"))
+            .Callback((string title, string _, string _, string fileName, string _) =>
+            {
+                pickerTitle = title;
+                defaultFileName = fileName;
+            })
+            .Returns(@"C:\selected-ext.csv");
+        string? written = null;
+        _fileSystemService.Setup(f => f.WriteAllTextAsync(@"C:\selected-ext.csv", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, string contents, CancellationToken _) => written = contents)
+            .Returns(Task.CompletedTask);
+
+        await sut.ExportSelectedListCommand.ExecuteAsync(null);
+
+        pickerTitle.Should().Be("SoftwareApps_ExportSelected_DialogTitle");
+        defaultFileName.Should().StartWith("Winhance_ExternalApps_Selected_").And.EndWith(".csv");
+        written.Should().StartWith("\uFEFF" + string.Join(',', sut.ExternalAppsColumns().Select(c => c.Header)) + "\r\n");
+        written.Should().Contain("Git");
+        written.Should().Contain("Firefox").And.Contain("Mozilla.Firefox");
+        written.Should().NotContain("7-Zip");
+    }
+
+    [Fact]
+    public async Task ExportSelectedList_WhenNoneSelectedOrPickerCancelled_DoesNothing()
+    {
+        var sut = await CreateSutWithApps(UpToDate("Git"));
+
+        await sut.ExportSelectedListCommand.ExecuteAsync(null);
+        _filePicker.Verify(p => p.PickSavePath(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+
+        Row(sut, "Git").IsSelected = true;
+        await sut.ExportSelectedListCommand.ExecuteAsync(null);
+        _filePicker.Verify(p => p.PickSavePath(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        _fileSystemService.Verify(f => f.WriteAllTextAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task LanguageChanged_ExportSelectedListText_RaisesPropertyChanged()
+    {
+        var sut = await CreateSutWithApps();
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        _parentLocalizationService.Raise(l => l.LanguageChanged += null, EventArgs.Empty);
+
+        changed.Should().Contain(nameof(sut.ExportSelectedListText));
     }
 }

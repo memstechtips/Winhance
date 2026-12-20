@@ -136,13 +136,13 @@ public class AutounattendCatalogTests
         ("Windows 11 Enterprise N", "WGGHN-J84D6-QYCPR-T7PJ7-X766F"),
     ];
 
-    // A file with nothing to install keeps the shortcut that downloads Winhance, line for line.
-    private const string DownloadShortcutScript = @"$shortcutPath = ""C:\Users\Default\Desktop\Install Winhance.lnk""
+    // A file with nothing to install keeps the shortcut that downloads Winhance, with the embedded Winhance icon.
+    private const string DownloadShortcutSuffix = @"$shortcutPath = ""C:\Users\Default\Desktop\Install Winhance.lnk""
 $WshShell = New-Object -ComObject WScript.Shell
 $shortcut = $WshShell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = ""C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe""
 $shortcut.Arguments = ""-ExecutionPolicy Bypass -NoProfile -Command `""irm 'https://get.winhance.net' | iex`""""
-$shortcut.IconLocation = ""C:\Windows\System32\appwiz.cpl,0""
+$shortcut.IconLocation = ""$iconPath,0""
 $shortcut.WorkingDirectory = ""C:\Windows\System32""
 $shortcut.Description = ""Download and install Winhance from GitHub""
 $shortcut.Save()
@@ -703,7 +703,9 @@ $bytes[21] = 34
         shortcut.Select(s => (s.Run, s.When)).Should().Equal(
             (RunContext.System, AppsToInstall.None),
             (RunContext.System, AppsToInstall.Some));
-        shortcut[0].Script.ReplaceLineEndings("\n").Should().Be(DownloadShortcutScript.ReplaceLineEndings("\n"));
+        shortcut[0].Script.Should().Contain("$iconPath = \"C:\\ProgramData\\Winhance\\Unattend\\winhance.ico\"")
+            .And.Contain("[System.Convert]::FromBase64String('")
+            .And.EndWith(DownloadShortcutSuffix);
         shortcut[1].Script.Should().Contain("Install Winhance.lnk")
             .And.Contain("{{external-app-ids}}")
             .And.Contain($"-File `\"{InstallWinhanceScript}`\"")

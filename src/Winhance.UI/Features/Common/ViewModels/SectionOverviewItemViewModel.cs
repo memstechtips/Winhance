@@ -99,6 +99,12 @@ public sealed partial class SectionOverviewItemViewModel : ObservableObject, IDi
     public partial bool ArePillsVisible { get; set; }
 
     [ObservableProperty]
+    public partial bool IsRecommendedPillVisible { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDefaultPillVisible { get; set; }
+
+    [ObservableProperty]
     public partial string RecommendedText { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -122,7 +128,7 @@ public sealed partial class SectionOverviewItemViewModel : ObservableObject, IDi
 
     public bool IsIncluded => IncludeState is not false;
 
-    public FluentIcons.Common.Icon IncludeIcon => IsIncluded ? FluentIcons.Common.Icon.Link : FluentIcons.Common.Icon.LinkOff;
+    public Winhance.UI.Glyphs.Icon IncludeIcon => IsIncluded ? Winhance.UI.Glyphs.Icon.Link : Winhance.UI.Glyphs.Icon.LinkOff;
 
     // A 20px checkbox, 8px, a 16px glyph, then 12px to the header icon.
     private const double IncludeBoxGutter = 56;
@@ -211,16 +217,16 @@ public sealed partial class SectionOverviewItemViewModel : ObservableObject, IDi
         UpdateReviewBadge();
 
         var summary = FeatureBadgeAggregator.Aggregate(Feature);
-        int total = summary.TotalWithBadgeData;
-
-        ArePillsVisible = AreInfoBadgesVisible && total > 0;
+        IsRecommendedPillVisible = AreInfoBadgesVisible && summary.RecommendedTotal > 0;
+        IsDefaultPillVisible = AreInfoBadgesVisible && summary.DefaultTotal > 0;
+        ArePillsVisible = IsRecommendedPillVisible || IsDefaultPillVisible;
         if (ArePillsVisible)
         {
             RecommendedText =
-                $"{_localizationService.GetStringOrDefault("InfoBadge_Recommended", "Recommended")} {summary.RecommendedCount}/{total}";
+                $"{_localizationService.GetStringOrDefault("InfoBadge_Recommended", "Recommended")} {summary.RecommendedCount}/{summary.RecommendedTotal}";
             RecommendedOpacity = summary.RecommendedCount > 0 ? 1.0 : 0.4;
 
-            DefaultText = $"{_localizationService.GetStringOrDefault("InfoBadge_Default", "Default")} {summary.DefaultCount}/{total}";
+            DefaultText = $"{_localizationService.GetStringOrDefault("InfoBadge_Default", "Default")} {summary.DefaultCount}/{summary.DefaultTotal}";
             DefaultOpacity = summary.DefaultCount > 0 ? 1.0 : 0.4;
         }
 

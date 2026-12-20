@@ -428,6 +428,29 @@ public class ConfigAppSelectionServiceTests
     }
 
     [Fact]
+    public async Task SelectExternalAppsFromConfigAsync_RepeatedPackage_PicksOneRegistration()
+    {
+        var machine = new InstalledApp("reg:machine:ff", "FFmpeg", InstalledAppKind.Program) { WinGetId = "gyan.ffmpeg" };
+        var rows = new ObservableCollection<AppItemViewModel>
+        {
+            OtherInstalledApp(machine), OtherInstalledApp(machine with { Key = "reg:user:ff" }),
+        };
+        _mockExternalAppsVM.Setup(v => v.IsInitialized).Returns(true);
+        _mockExternalAppsVM.Setup(v => v.Items).Returns(rows);
+
+        await CreateService().SelectExternalAppsFromConfigAsync(new ConfigSection
+        {
+            Items =
+            [
+                new ConfigurationItem { Id = "winget-Gyan.FFmpeg", Name = "FFmpeg", WinGetPackageId = "Gyan.FFmpeg" },
+                new ConfigurationItem { Id = "winget-Gyan.FFmpeg", Name = "FFmpeg", WinGetPackageId = "Gyan.FFmpeg" },
+            ],
+        });
+
+        rows.Single(i => i.IsSelected).Id.Should().Be(machine.Key);
+    }
+
+    [Fact]
     public async Task SelectExternalAppsFromConfigAsync_MatchesByWinGetPackageId()
     {
         var app = CreateAppItemViewModel("ext1", "External App 1",
@@ -575,6 +598,22 @@ public class ConfigAppSelectionServiceTests
         await service.ProcessExternalAppsRemovalAsync(configSection);
 
         _mockExternalAppsVM.Verify(v => v.UninstallAppsAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessExternalAppsFromUserSelectionAsync_SinglePackage_DoesNotSelectTwoUninstallTargets()
+    {
+        var machine = new InstalledApp("reg:machine:ff", "FFmpeg", InstalledAppKind.Program) { WinGetId = "Gyan.FFmpeg" };
+        var rows = new ObservableCollection<AppItemViewModel>
+        {
+            OtherInstalledApp(machine), OtherInstalledApp(machine with { Key = "reg:user:ff" }),
+        };
+        _mockExternalAppsVM.Setup(v => v.IsInitialized).Returns(true);
+        _mockExternalAppsVM.Setup(v => v.Items).Returns(rows);
+
+        await CreateService().ProcessExternalAppsFromUserSelectionAsync(["winget-Gyan.FFmpeg"], remove: true);
+
+        rows.Single(i => i.IsSelected).Id.Should().Be(machine.Key);
     }
 
     [Fact]

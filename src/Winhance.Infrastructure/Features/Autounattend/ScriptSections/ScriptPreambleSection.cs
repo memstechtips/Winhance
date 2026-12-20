@@ -235,22 +235,7 @@ Write-Log ""====================================================================
     )
 
     try {
-        if (-not (Test-Path $Path)) {
-            New-Item -Path $Path -Force | Out-Null
-        }
-
-        $currentValue = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
-        if ($null -eq $currentValue -or $null -eq $currentValue.$Name) {
-            $bytes = New-Object byte[] ([Math]::Max(12, $ByteIndex + 1))
-        } else {
-            $bytes = $currentValue.$Name
-            if ($bytes.Length -le $ByteIndex) {
-                $newBytes = New-Object byte[] ($ByteIndex + 1)
-                [Array]::Copy($bytes, $newBytes, $bytes.Length)
-                $bytes = $newBytes
-            }
-        }
-
+" + ReadBinaryBytesPrologue + @"
         if ($SetBit) {
             $bytes[$ByteIndex] = $bytes[$ByteIndex] -bor $BitMask
         } else {
@@ -274,22 +259,7 @@ Write-Log ""====================================================================
     )
 
     try {
-        if (-not (Test-Path $Path)) {
-            New-Item -Path $Path -Force | Out-Null
-        }
-
-        $currentValue = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
-        if ($null -eq $currentValue -or $null -eq $currentValue.$Name) {
-            $bytes = New-Object byte[] ([Math]::Max(12, $ByteIndex + 1))
-        } else {
-            $bytes = $currentValue.$Name
-            if ($bytes.Length -le $ByteIndex) {
-                $newBytes = New-Object byte[] ($ByteIndex + 1)
-                [Array]::Copy($bytes, $newBytes, $bytes.Length)
-                $bytes = $newBytes
-            }
-        }
-
+" + ReadBinaryBytesPrologue + @"
         $bytes[$ByteIndex] = $ByteValue
         Set-ItemProperty -Path $Path -Name $Name -Value $bytes -Type Binary -Force
         Write-Log ""$Description | $Path\$Name byte $ByteIndex = 0x$($ByteValue.ToString('X2'))"" ""SUCCESS""
@@ -453,76 +423,26 @@ Write-Log ""====================================================================
     $rights = [System.Security.AccessControl.RegistryRights]::ChangePermissions -bor [System.Security.AccessControl.RegistryRights]::ReadKey -bor [System.Security.AccessControl.RegistryRights]::TakeOwnership
     return $root.OpenSubKey($subKey, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, $rights)
 }"),
-        ("Unlock-RegistryKey", @"function Unlock-RegistryKey {
-    param(
-        [string]$Path,
-        [string]$Description
-    )
-
-    try {
-        $key = Open-RegistryKeyForAcl -Path $Path
-        if ($null -eq $key) {
-            Write-Log ""Cannot unlock $Path : key not found"" ""WARNING""
-            return
-        }
-        try {
-            $security = $key.GetAccessControl()
-            $admins = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid, $null)
-            $system = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::LocalSystemSid, $null)
-            $inherit = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit
-            $security.SetOwner($admins)
-            foreach ($rule in $security.GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier])) {
+        ("Unlock-RegistryKey", AclRegistryKeyFunction(
+            "Unlock-RegistryKey",
+            "unlock",
+            @"            foreach ($rule in $security.GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier])) {
                 $security.RemoveAccessRule($rule) | Out-Null
             }
             $security.SetAccessRuleProtection($false, $false)
             $security.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($system, [System.Security.AccessControl.RegistryRights]::FullControl, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)))
-            $security.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($admins, [System.Security.AccessControl.RegistryRights]::FullControl, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)))
-            $key.SetAccessControl($security)
-            Write-Log ""$Description | unlocked $Path"" ""SUCCESS""
-        }
-        finally {
-            $key.Close()
-        }
-    }
-    catch {
-        Write-Log ""Failed to unlock $Path : $($_.Exception.Message)"" ""ERROR""
-    }
-}"),
-        ("Lock-RegistryKey", @"function Lock-RegistryKey {
-    param(
-        [string]$Path,
-        [string]$Description
-    )
-
-    try {
-        $key = Open-RegistryKeyForAcl -Path $Path
-        if ($null -eq $key) {
-            Write-Log ""Cannot lock $Path : key not found"" ""WARNING""
-            return
-        }
-        try {
-            $security = $key.GetAccessControl()
-            $admins = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid, $null)
-            $system = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::LocalSystemSid, $null)
-            $inherit = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit
-            $security.SetOwner($admins)
-            $security.SetAccessRuleProtection($true, $false)
+            $security.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($admins, [System.Security.AccessControl.RegistryRights]::FullControl, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)))",
+            "unlocked $Path")),
+        ("Lock-RegistryKey", AclRegistryKeyFunction(
+            "Lock-RegistryKey",
+            "lock",
+            @"            $security.SetAccessRuleProtection($true, $false)
             foreach ($rule in $security.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])) {
                 $security.RemoveAccessRule($rule) | Out-Null
             }
             $security.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($admins, [System.Security.AccessControl.RegistryRights]::FullControl, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)))
-            $security.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($system, [System.Security.AccessControl.RegistryRights]::ReadKey, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)))
-            $key.SetAccessControl($security)
-            Write-Log ""$Description | locked $Path to read-only for SYSTEM"" ""SUCCESS""
-        }
-        finally {
-            $key.Close()
-        }
-    }
-    catch {
-        Write-Log ""Failed to lock $Path : $($_.Exception.Message)"" ""ERROR""
-    }
-}"),
+            $security.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($system, [System.Security.AccessControl.RegistryRights]::ReadKey, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)))",
+            "locked $Path to read-only for SYSTEM")),
         ("Start-ProcessAsUser", @"function Start-ProcessAsUser {
     param([string]$CommandLine)
 
@@ -622,4 +542,51 @@ Write-Log ""====================================================================
 " + AutounattendScripts.DesktopBackgroundInterop + @"'@
 }"),
     ];
+
+    private const string ReadBinaryBytesPrologue = @"        if (-not (Test-Path $Path)) {
+            New-Item -Path $Path -Force | Out-Null
+        }
+
+        $currentValue = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+        if ($null -eq $currentValue -or $null -eq $currentValue.$Name) {
+            $bytes = New-Object byte[] ([Math]::Max(12, $ByteIndex + 1))
+        } else {
+            $bytes = $currentValue.$Name
+            if ($bytes.Length -le $ByteIndex) {
+                $newBytes = New-Object byte[] ($ByteIndex + 1)
+                [Array]::Copy($bytes, $newBytes, $bytes.Length)
+                $bytes = $newBytes
+            }
+        }";
+
+    private static string AclRegistryKeyFunction(string name, string verb, string rules, string successSuffix) => @"function " + name + @" {
+    param(
+        [string]$Path,
+        [string]$Description
+    )
+
+    try {
+        $key = Open-RegistryKeyForAcl -Path $Path
+        if ($null -eq $key) {
+            Write-Log ""Cannot " + verb + @" $Path : key not found"" ""WARNING""
+            return
+        }
+        try {
+            $security = $key.GetAccessControl()
+            $admins = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid, $null)
+            $system = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::LocalSystemSid, $null)
+            $inherit = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit
+            $security.SetOwner($admins)
+" + rules + @"
+            $key.SetAccessControl($security)
+            Write-Log ""$Description | " + successSuffix + @""" ""SUCCESS""
+        }
+        finally {
+            $key.Close()
+        }
+    }
+    catch {
+        Write-Log ""Failed to " + verb + @" $Path : $($_.Exception.Message)"" ""ERROR""
+    }
+}";
 }

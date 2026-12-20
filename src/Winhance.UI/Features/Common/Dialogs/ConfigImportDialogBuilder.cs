@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
+using Winhance.UI.Features.Common.Converters;
 using Winhance.UI.Helpers;
 using Winhance.Core.Features.Common.Extensions;
 using static Winhance.UI.Features.Common.Helpers.CodeBuiltStyle;
@@ -23,14 +24,7 @@ internal class ConfigImportDialogBuilder
 
     private ContentDialog _dialog = null!;
     private CheckBox _skipReviewCheckbox = null!;
-    private RadioButton _winAppsInstallRadio = null!;
-    private RadioButton _winAppsUninstallRadio = null!;
-    private RadioButton _winAppsSelectOnlyRadio = null!;
-    private RadioButton _extAppsInstallRadio = null!;
-    private RadioButton _extAppsUninstallRadio = null!;
-    private RadioButton _extAppsSelectOnlyRadio = null!;
-    private CheckBox _cleanTaskbarCheckbox = null!;
-    private CheckBox _cleanStartMenuCheckbox = null!;
+    private ImportOptionControls? _importControls;
 
     public ConfigImportDialogBuilder(ILocalizationService localization, ModeEntryNotes notes)
     {
@@ -53,11 +47,11 @@ internal class ConfigImportDialogBuilder
             MinWidth = 500
         };
 
-        var ownIcon = new FluentIcons.WinUI.FluentIcon { Icon = FluentIcons.Common.Icon.FolderOpen, IconVariant = FluentIcons.Common.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
+        var ownIcon = new Winhance.UI.Glyphs.Controls.FluentIcon { Icon = Winhance.UI.Glyphs.Icon.FolderOpen, IconVariant = Winhance.UI.Glyphs.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
         var ownCard = CreateOptionCard(ownIcon,
             "Dialog_ImportConfig_Option_Own_Title",
             "Dialog_ImportConfig_Option_Own_Description",
-            ImportOption.ImportOwn, isDark);
+            ImportOption.ImportOwn);
 
         var logoUri = isDark
             ? "ms-appx:///Assets/AppIcons/winhance-rocket-white-transparent-bg.png"
@@ -76,19 +70,28 @@ internal class ConfigImportDialogBuilder
         var recCard = CreateOptionCard(recIcon,
             "Dialog_ImportConfig_Option_Recommended_Title",
             "Dialog_ImportConfig_Option_Recommended_Description",
-            ImportOption.ImportRecommended, isDark);
+            ImportOption.ImportRecommended);
 
-        var backupIcon = new FluentIcons.WinUI.FluentIcon { Icon = FluentIcons.Common.Icon.History, IconVariant = FluentIcons.Common.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
+        var personalIcon = IconConverter.Build("memory.png", "AppAsset")!;
+        personalIcon.Width = 24;
+        personalIcon.Height = 24;
+        personalIcon.VerticalAlignment = VerticalAlignment.Center;
+        var personalCard = CreateOptionCard(personalIcon,
+            "Dialog_ImportConfig_Option_Personal_Title",
+            "Dialog_ImportConfig_Option_Personal_Description",
+            ImportOption.ImportPersonal);
+
+        var backupIcon = new Winhance.UI.Glyphs.Controls.FluentIcon { Icon = Winhance.UI.Glyphs.Icon.History, IconVariant = Winhance.UI.Glyphs.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
         var backupCard = CreateOptionCard(backupIcon,
             "Dialog_ImportConfig_Option_Backup_Title",
             "Dialog_ImportConfig_Option_Backup_Description",
-            ImportOption.ImportBackup, isDark);
+            ImportOption.ImportBackup);
 
-        var defaultsIcon = new FluentIcons.WinUI.FluentIcon { Icon = FluentIcons.Common.Icon.ArrowReset, IconVariant = FluentIcons.Common.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
+        var defaultsIcon = new Winhance.UI.Glyphs.Controls.FluentIcon { Icon = Winhance.UI.Glyphs.Icon.ArrowReset, IconVariant = Winhance.UI.Glyphs.IconVariant.Regular, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
         var defaultsCard = CreateOptionCard(defaultsIcon,
             "Dialog_ImportConfig_Option_Defaults_Title",
             "Dialog_ImportConfig_Option_Defaults_Description",
-            ImportOption.ImportWindowsDefaults, isDark, isLast: true);
+            ImportOption.ImportWindowsDefaults, isLast: true);
 
         var skipReviewText = _localization.GetStringOrDefault("Review_Mode_Skip_Checkbox", "Skip review and apply immediately");
         _skipReviewCheckbox = new CheckBox
@@ -98,54 +101,51 @@ internal class ConfigImportDialogBuilder
             Margin = new Thickness(0, 12, 0, 0)
         };
 
-        var (optionsPanel, importControls) = BuildImportOptionsGrid();
-        _winAppsInstallRadio = importControls.WinAppsInstall;
-        _winAppsUninstallRadio = importControls.WinAppsUninstall;
-        _winAppsSelectOnlyRadio = importControls.WinAppsSelectOnly;
-        _extAppsInstallRadio = importControls.ExtAppsInstall;
-        _extAppsUninstallRadio = importControls.ExtAppsUninstall;
-        _extAppsSelectOnlyRadio = importControls.ExtAppsSelectOnly;
-        _cleanTaskbarCheckbox = importControls.CleanTaskbar;
-        _cleanStartMenuCheckbox = importControls.CleanStartMenu;
-
-        _skipReviewCheckbox.Checked += (_, _) =>
-        {
-            optionsPanel.Opacity = 1.0;
-            SetImportControlsEnabled(true);
-            DialogAccessibilityHelper.AnnounceToNarrator(_skipReviewCheckbox, $"{skipReviewText}: {_localization.GetStringOrDefault("Common_Checked", "Checked")}");
-        };
-        _skipReviewCheckbox.Unchecked += (_, _) =>
-        {
-            optionsPanel.Opacity = 0.4;
-            SetImportControlsEnabled(false);
-            DialogAccessibilityHelper.AnnounceToNarrator(_skipReviewCheckbox, $"{skipReviewText}: {_localization.GetStringOrDefault("Common_Unchecked", "Unchecked")}");
-        };
-
-        var contentPanel = new StackPanel { Spacing = 0, Margin = new Thickness(0, 0, 14, 0) };
-        if (_sections.Build() is { } sections)
-        {
-            sections.Margin = new Thickness(0, 0, 0, 12);
-            contentPanel.Children.Add(sections);
-        }
-        contentPanel.Children.Add(new TextBlock
-        {
-            Text = _localization.GetString("Dialog_ImportOptions_Message"),
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 12)
-        });
-        contentPanel.Children.Add(ownCard);
-        contentPanel.Children.Add(recCard);
-        contentPanel.Children.Add(backupCard);
-        contentPanel.Children.Add(defaultsCard);
-        contentPanel.Children.Add(_skipReviewCheckbox);
-        contentPanel.Children.Add(optionsPanel);
-
+        var contentPanel = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
         var scrollViewer = new ScrollViewer
         {
             Content = contentPanel,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             MaxHeight = 480
         };
+
+        StackPanel? optionsPanel = null;
+        _skipReviewCheckbox.Checked += (_, _) =>
+        {
+            if (optionsPanel is null)
+                (optionsPanel, _importControls) = BuildImportOptionsGrid();
+            contentPanel.Children.Add(optionsPanel);
+            scrollViewer.UpdateLayout();
+            scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight, null, disableAnimation: true);
+            DialogAccessibilityHelper.AnnounceToNarrator(_skipReviewCheckbox, $"{skipReviewText}: {_localization.GetStringOrDefault("Common_Checked", "Checked")}");
+        };
+        _skipReviewCheckbox.Unchecked += (_, _) =>
+        {
+            if (optionsPanel is not null)
+                contentPanel.Children.Remove(optionsPanel);
+            DialogAccessibilityHelper.AnnounceToNarrator(_skipReviewCheckbox, $"{skipReviewText}: {_localization.GetStringOrDefault("Common_Unchecked", "Unchecked")}");
+        };
+
+        if (_sections.Build() is { } sections)
+        {
+            sections.Margin = new Thickness(0, 0, 0, 12);
+            contentPanel.Children.Add(sections);
+        }
+        else
+        {
+            contentPanel.Children.Add(new TextBlock
+            {
+                Text = _localization.GetString("Dialog_ImportOptions_Message"),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            });
+        }
+        contentPanel.Children.Add(ownCard);
+        contentPanel.Children.Add(recCard);
+        contentPanel.Children.Add(personalCard);
+        contentPanel.Children.Add(backupCard);
+        contentPanel.Children.Add(defaultsCard);
+        contentPanel.Children.Add(_skipReviewCheckbox);
 
         _dialog.Content = scrollViewer;
         return _dialog;
@@ -163,30 +163,18 @@ internal class ConfigImportDialogBuilder
         var importOptions = new ImportOptions
         {
             ReviewBeforeApplying = !skipReview,
-            ProcessWindowsAppsInstallation = skipReview && _winAppsInstallRadio.IsChecked == true,
-            ProcessWindowsAppsRemoval = skipReview && _winAppsUninstallRadio.IsChecked == true,
+            ProcessWindowsAppsInstallation = skipReview && _importControls?.WinAppsInstall.IsChecked == true,
+            ProcessWindowsAppsRemoval = skipReview && _importControls?.WinAppsUninstall.IsChecked == true,
             // Select Only: neither Install nor Uninstall flag is set -- apps get pre-selected only
-            ProcessExternalAppsInstallation = skipReview && _extAppsInstallRadio.IsChecked == true,
-            ProcessExternalAppsRemoval = skipReview && _extAppsUninstallRadio.IsChecked == true,
-            ApplyCleanTaskbar = skipReview && _cleanTaskbarCheckbox.IsChecked == true,
-            ApplyCleanStartMenu = skipReview && _cleanStartMenuCheckbox.IsChecked == true,
+            ProcessExternalAppsInstallation = skipReview && _importControls?.ExtAppsInstall.IsChecked == true,
+            ProcessExternalAppsRemoval = skipReview && _importControls?.ExtAppsUninstall.IsChecked == true,
+            ApplyCleanTaskbar = skipReview && _importControls?.CleanTaskbar.IsChecked == true,
+            ApplyCleanStartMenu = skipReview && _importControls?.CleanStartMenu.IsChecked == true,
         };
         return (_selectedOption, importOptions, _selectedOption is not null && _sections.HideExplanation);
     }
 
-    private void SetImportControlsEnabled(bool enabled)
-    {
-        _winAppsInstallRadio.IsEnabled = enabled;
-        _winAppsUninstallRadio.IsEnabled = enabled;
-        _winAppsSelectOnlyRadio.IsEnabled = enabled;
-        _extAppsInstallRadio.IsEnabled = enabled;
-        _extAppsUninstallRadio.IsEnabled = enabled;
-        _extAppsSelectOnlyRadio.IsEnabled = enabled;
-        _cleanTaskbarCheckbox.IsEnabled = enabled;
-        _cleanStartMenuCheckbox.IsEnabled = enabled;
-    }
-
-    private Button CreateOptionCard(UIElement icon, string titleKey, string descKey, ImportOption option, bool isDark, bool isLast = false)
+    private Button CreateOptionCard(UIElement icon, string titleKey, string descKey, ImportOption option, bool isLast = false)
     {
         var titleText = _localization.GetString(titleKey);
         var descText = _localization.GetString(descKey);
@@ -195,6 +183,7 @@ internal class ConfigImportDialogBuilder
         textPanel.Children.Add(new TextBlock
         {
             Text = titleText,
+            TextWrapping = TextWrapping.Wrap,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             FontSize = 14
         });
@@ -206,15 +195,16 @@ internal class ConfigImportDialogBuilder
             TextWrapping = TextWrapping.Wrap
         });
 
-        var contentPanel2 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(12, 8, 12, 8) };
-        contentPanel2.Children.Add(icon);
-        contentPanel2.Children.Add(textPanel);
+        var content = new Grid { ColumnSpacing = 14, Margin = new Thickness(14, 10, 14, 10) };
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(textPanel, 1);
+        content.Children.Add(icon);
+        content.Children.Add(textPanel);
 
         var bgBorder = new Border
         {
             Style = Named("CodeBuilt.OptionFillRest"),
-            BorderBrush = new SolidColorBrush(isDark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black),
-            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4)
         };
 
@@ -228,7 +218,7 @@ internal class ConfigImportDialogBuilder
         var cardVisual = new Grid();
         cardVisual.Children.Add(bgBorder);
         cardVisual.Children.Add(accentBorder);
-        cardVisual.Children.Add(contentPanel2);
+        cardVisual.Children.Add(content);
 
         var cardButton = new Button
         {
@@ -240,6 +230,7 @@ internal class ConfigImportDialogBuilder
             Padding = new Thickness(0),
             Margin = new Thickness(0, 0, 0, isLast ? 0 : 6)
         };
+        AutomationProperties.SetAutomationId(cardButton, option.ToString());
         AutomationProperties.SetName(cardButton, $"{titleText}. {descText}");
 
         // Override Button's built-in hover/press visual states so only our custom bgBorder shows
@@ -264,6 +255,9 @@ internal class ConfigImportDialogBuilder
             _selectedBgBorder = bgBorder;
             _selectedAccentBorder = accentBorder;
             _selectedOption = option;
+            _skipReviewCheckbox.IsEnabled = option != ImportOption.ImportPersonal;
+            if (!_skipReviewCheckbox.IsEnabled)
+                _skipReviewCheckbox.IsChecked = false;
             _dialog.IsPrimaryButtonEnabled = true;
 
             DialogAccessibilityHelper.AnnounceToNarrator(
@@ -302,10 +296,8 @@ internal class ConfigImportDialogBuilder
     private record ImportOptionControls(
         RadioButton WinAppsInstall,
         RadioButton WinAppsUninstall,
-        RadioButton WinAppsSelectOnly,
         RadioButton ExtAppsInstall,
         RadioButton ExtAppsUninstall,
-        RadioButton ExtAppsSelectOnly,
         CheckBox CleanTaskbar,
         CheckBox CleanStartMenu);
 
@@ -376,18 +368,14 @@ internal class ConfigImportDialogBuilder
             _localization.GetStringOrDefault("Config_Import_Options_CleanStartMenu", "Clean Start Menu"),
             isChecked: true);
 
-        var optionsPanel = new StackPanel
-        {
-            Spacing = 0,
-            Opacity = 0.4
-        };
+        var optionsPanel = new StackPanel();
         optionsPanel.Children.Add(appsGrid);
         optionsPanel.Children.Add(cleanTaskbarCheckbox);
         optionsPanel.Children.Add(cleanStartMenuCheckbox);
 
         var controls = new ImportOptionControls(
-            winAppsInstallRadio, winAppsUninstallRadio, winAppsSelectOnlyRadio,
-            extAppsInstallRadio, extAppsUninstallRadio, extAppsSelectOnlyRadio,
+            winAppsInstallRadio, winAppsUninstallRadio,
+            extAppsInstallRadio, extAppsUninstallRadio,
             cleanTaskbarCheckbox, cleanStartMenuCheckbox);
 
         return (optionsPanel, controls);
@@ -401,7 +389,6 @@ internal class ConfigImportDialogBuilder
             GroupName = groupName,
             VerticalContentAlignment = VerticalAlignment.Center,
             IsChecked = isChecked,
-            IsEnabled = false,
             MinWidth = 0, MinHeight = 0,
             Padding = new Thickness(4, 0, 4, 0)
         };
@@ -418,7 +405,6 @@ internal class ConfigImportDialogBuilder
         {
             Content = text,
             IsChecked = isChecked,
-            IsEnabled = false,
             MinHeight = 0,
             Padding = new Thickness(4, 2, 4, 2)
         };

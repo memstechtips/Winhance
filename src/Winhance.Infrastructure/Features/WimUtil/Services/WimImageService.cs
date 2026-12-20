@@ -41,17 +41,11 @@ internal class WimImageService : IWimImageService
                 return null;
             }
 
-            var wimPath = _fileSystemService.CombinePath(sourcesPath, "install.wim");
-            if (_fileSystemService.FileExists(wimPath))
-            {
-                return await GetImageInfoAsync(wimPath, ImageFormat.Wim).ConfigureAwait(false);
-            }
+            if (await TryReadSourcesImageAsync(sourcesPath, ImageFormat.Wim).ConfigureAwait(false) is { } wim)
+                return wim;
 
-            var esdPath = _fileSystemService.CombinePath(sourcesPath, "install.esd");
-            if (_fileSystemService.FileExists(esdPath))
-            {
-                return await GetImageInfoAsync(esdPath, ImageFormat.Esd).ConfigureAwait(false);
-            }
+            if (await TryReadSourcesImageAsync(sourcesPath, ImageFormat.Esd).ConfigureAwait(false) is { } esd)
+                return esd;
 
             _logService.LogWarning("No install.wim or install.esd found");
             return null;
@@ -77,17 +71,8 @@ internal class WimImageService : IWimImageService
                 return new ImageDetectionResult();
             }
 
-            var wimPath = _fileSystemService.CombinePath(sourcesPath, "install.wim");
-            if (_fileSystemService.FileExists(wimPath))
-            {
-                wimInfo = await GetImageInfoAsync(wimPath, ImageFormat.Wim).ConfigureAwait(false);
-            }
-
-            var esdPath = _fileSystemService.CombinePath(sourcesPath, "install.esd");
-            if (_fileSystemService.FileExists(esdPath))
-            {
-                esdInfo = await GetImageInfoAsync(esdPath, ImageFormat.Esd).ConfigureAwait(false);
-            }
+            wimInfo = await TryReadSourcesImageAsync(sourcesPath, ImageFormat.Wim).ConfigureAwait(false);
+            esdInfo = await TryReadSourcesImageAsync(sourcesPath, ImageFormat.Esd).ConfigureAwait(false);
 
             var result = new ImageDetectionResult { WimInfo = wimInfo, EsdInfo = esdInfo };
 
@@ -140,9 +125,7 @@ internal class WimImageService : IWimImageService
 
             var sourcesPath = _fileSystemService.CombinePath(workingDirectory, "sources");
             var sourceFile = currentInfo.FilePath;
-            targetFile = targetFormat == ImageFormat.Wim
-                ? _fileSystemService.CombinePath(sourcesPath, "install.wim")
-                : _fileSystemService.CombinePath(sourcesPath, "install.esd");
+            targetFile = _fileSystemService.CombinePath(sourcesPath, $"install.{ExtensionOf(targetFormat)}");
 
             var requiredSpace = currentInfo.FileSizeBytes * 2;
             await _dismProcessRunner.CheckDiskSpaceAsync(workingDirectory, requiredSpace, "Image conversion").ConfigureAwait(false);
@@ -219,11 +202,7 @@ internal class WimImageService : IWimImageService
 
             throw;
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             _logService.LogError($"Error converting image: {ex.Message}", ex);
 
@@ -245,12 +224,105 @@ internal class WimImageService : IWimImageService
         CancellationToken cancellationToken = default) =>
         RewriteKeepingAsync(workingDirectory, editionNames, null, false, progress, cancellationToken);
 
-    public Task<EditionRemovalResult> KeepEditionAsWimAsync(
+    public async Task<bool> ExportEditionToWimAsync(
         string workingDirectory,
         string editionName,
+        string destinationPath,
         IProgress<TaskProgressDetail>? progress = null,
-        CancellationToken cancellationToken = default) =>
-        RewriteKeepingAsync(workingDirectory, [editionName], ImageFormat.Wim, false, progress, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var currentInfo = await DetectImageFormatAsync(workingDirectory).ConfigureAwait(false);
+            if (currentInfo == null)
+            {
+                _logService.LogError("Could not detect the image to export an edition from");
+                return false;
+            }
+
+            var edition = currentInfo.Editions.FirstOrDefault(e => e.Name == editionName);
+            if (edition == null)
+            {
+                _logService.LogError($"Edition '{editionName}' not found in {currentInfo.FilePath}");
+                return false;
+            }
+
+            var requiredSpace = currentInfo.Format == ImageFormat.Wim
+                ? currentInfo.FileSizeBytes
+                : currentInfo.FileSizeBytes * 2;
+            await _dismProcessRunner.CheckDiskSpaceAsync(destinationPath, requiredSpace, "Image preparation").ConfigureAwait(false);
+
+            // /Export-Image appends to an existing destination, so any leftover staging WIM must be removed first.
+            if (!await DeleteWithRetryAsync(destinationPath, cancellationToken).ConfigureAwait(false))
+            {
+                _logService.LogError($"Could not delete existing staged image at {destinationPath}");
+                return false;
+            }
+
+            var status = _localization.GetString("Progress_KeepingEdition", "1", "1");
+            await ExportAsync(currentInfo.FilePath, edition, destinationPath, CompressionFor(ImageFormat.Wim), status, progress, cancellationToken).ConfigureAwait(false);
+
+            if (!_fileSystemService.FileExists(destinationPath))
+            {
+                _logService.LogError($"Export finished but {destinationPath} is missing");
+                return false;
+            }
+
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            DeleteIncompleteFile(destinationPath);
+            throw;
+        }
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
+        {
+            _logService.LogError($"Error exporting edition to staging WIM: {ex.Message}", ex);
+            DeleteIncompleteFile(destinationPath);
+            return false;
+        }
+    }
+
+    public Task<EditionRemovalResult> ReplaceFromWimAsync(
+        string workingDirectory,
+        string sourceWimPath,
+        ImageFormat targetFormat,
+        IProgress<TaskProgressDetail>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        return ExportAndSwapAsync(
+            workingDirectory,
+            async () =>
+            {
+                var currentInfo = await DetectImageFormatAsync(workingDirectory).ConfigureAwait(false);
+                if (currentInfo == null)
+                {
+                    _logService.LogError("Could not detect the image to replace");
+                    return (EditionRemovalResult.Failed, null);
+                }
+
+                if (!_fileSystemService.FileExists(sourceWimPath))
+                {
+                    _logService.LogError($"Staged image not found: {sourceWimPath}");
+                    return (EditionRemovalResult.Failed, null);
+                }
+
+                var edition = new ImageEdition(1, _fileSystemService.GetFileName(sourceWimPath), string.Empty);
+                return (null, new ExportPlan(
+                    currentInfo,
+                    sourceWimPath,
+                    targetFormat,
+                    [edition],
+                    _fileSystemService.GetFileSize(sourceWimPath),
+                    "Image export",
+                    "Image replaced from serviced WIM",
+                    "A file left by an earlier image export could not be deleted"));
+            },
+            "replacing image from staged WIM",
+            null,
+            progress,
+            cancellationToken);
+    }
 
     public Task<EditionRemovalResult> RewriteAsync(
         string workingDirectory,
@@ -261,7 +333,7 @@ internal class WimImageService : IWimImageService
 
     // A null targetFormat keeps the image in the format it is in, and null editionNames keeps every edition. A forced
     // rewrite exports even when nothing is removed.
-    private async Task<EditionRemovalResult> RewriteKeepingAsync(
+    private Task<EditionRemovalResult> RewriteKeepingAsync(
         string workingDirectory,
         IReadOnlyCollection<string>? editionNames,
         ImageFormat? targetFormat,
@@ -269,109 +341,107 @@ internal class WimImageService : IWimImageService
         IProgress<TaskProgressDetail>? progress,
         CancellationToken cancellationToken)
     {
-        string tempFile = string.Empty;
+        return ExportAndSwapAsync(
+            workingDirectory,
+            async () =>
+            {
+                var currentInfo = await DetectImageFormatAsync(workingDirectory).ConfigureAwait(false);
+                if (currentInfo == null)
+                {
+                    _logService.LogError("Could not detect the image to remove editions from");
+                    return (EditionRemovalResult.Failed, null);
+                }
 
+                var kept = currentInfo.Editions.Where(e => editionNames?.Contains(e.Name) ?? true).ToList();
+                if (kept.Count == 0)
+                {
+                    _logService.LogError("No edition was chosen to keep");
+                    return (EditionRemovalResult.Failed, null);
+                }
+
+                var format = targetFormat ?? currentInfo.Format;
+                if (!force && kept.Count == currentInfo.Editions.Count && format == currentInfo.Format)
+                {
+                    _logService.LogInformation("Every edition is kept, nothing to remove");
+                    return (new EditionRemovalResult(true), null);
+                }
+
+                _logService.LogInformation($"Keeping {kept.Count} of {currentInfo.Editions.Count} editions: {string.Join(", ", kept.Select(e => e.Name))}");
+                // An ESD exported to a WIM roughly doubles in size, the same factor ConvertImageAsync reserves.
+                var requiredSpace = format == currentInfo.Format ? currentInfo.FileSizeBytes : currentInfo.FileSizeBytes * 2;
+                return (null, new ExportPlan(
+                    currentInfo,
+                    currentInfo.FilePath,
+                    format,
+                    kept,
+                    requiredSpace,
+                    "Edition removal",
+                    $"Image now holds {kept.Count} edition(s)",
+                    "A file left by an earlier edition removal could not be deleted"));
+            },
+            "removing editions",
+            "Edition removal was cancelled",
+            progress,
+            cancellationToken);
+    }
+
+    private sealed record ExportPlan(
+        ImageFormatInfo CurrentInfo,
+        string SourceFile,
+        ImageFormat Format,
+        IReadOnlyList<ImageEdition> Editions,
+        long RequiredSpace,
+        string SpaceLabel,
+        string SwapSummary,
+        string StaleDeleteError);
+
+    private async Task<EditionRemovalResult> ExportAndSwapAsync(
+        string workingDirectory,
+        Func<Task<(EditionRemovalResult? EarlyReturn, ExportPlan? Plan)>> prepare,
+        string errorContext,
+        string? cancelLog,
+        IProgress<TaskProgressDetail>? progress,
+        CancellationToken cancellationToken)
+    {
+        var tempFile = string.Empty;
         try
         {
-            var currentInfo = await DetectImageFormatAsync(workingDirectory).ConfigureAwait(false);
-            if (currentInfo == null)
-            {
-                _logService.LogError("Could not detect the image to remove editions from");
-                return EditionRemovalResult.Failed;
-            }
+            var (earlyReturn, plan) = await prepare().ConfigureAwait(false);
+            if (plan is null)
+                return earlyReturn ?? EditionRemovalResult.Failed;
 
-            var kept = currentInfo.Editions.Where(e => editionNames?.Contains(e.Name) ?? true).ToList();
-            if (kept.Count == 0)
-            {
-                _logService.LogError("No edition was chosen to keep");
-                return EditionRemovalResult.Failed;
-            }
+            await _dismProcessRunner.CheckDiskSpaceAsync(workingDirectory, plan.RequiredSpace, plan.SpaceLabel).ConfigureAwait(false);
 
-            var format = targetFormat ?? currentInfo.Format;
-            if (!force && kept.Count == currentInfo.Editions.Count && format == currentInfo.Format)
-            {
-                _logService.LogInformation("Every edition is kept, nothing to remove");
-                return new EditionRemovalResult(true);
-            }
-
-            var sourceFile = currentInfo.FilePath;
             var sourcesPath = _fileSystemService.CombinePath(workingDirectory, "sources");
-            var targetFile = _fileSystemService.CombinePath(sourcesPath, $"install.{ExtensionOf(format)}");
-            tempFile = _fileSystemService.CombinePath(sourcesPath, $"install.keep.{ExtensionOf(format)}");
-            var backupFile = _fileSystemService.CombinePath(sourcesPath, $"install.old.{ExtensionOf(currentInfo.Format)}");
+            var targetFile = _fileSystemService.CombinePath(sourcesPath, $"install.{ExtensionOf(plan.Format)}");
+            tempFile = _fileSystemService.CombinePath(sourcesPath, $"install.keep.{ExtensionOf(plan.Format)}");
+            var backupFile = _fileSystemService.CombinePath(sourcesPath, $"install.old.{ExtensionOf(plan.CurrentInfo.Format)}");
 
-            // An ESD exported to a WIM roughly doubles in size, the same factor ConvertImageAsync reserves.
-            var requiredSpace = format == currentInfo.Format ? currentInfo.FileSizeBytes : currentInfo.FileSizeBytes * 2;
-            await _dismProcessRunner.CheckDiskSpaceAsync(workingDirectory, requiredSpace, "Edition removal").ConfigureAwait(false);
-
-            // /Export-Image appends to an existing destination, so a file left by an interrupted run would carry its editions in.
             if (!await DeleteWithRetryAsync(tempFile, cancellationToken).ConfigureAwait(false)
                 || !await DeleteWithRetryAsync(backupFile, cancellationToken).ConfigureAwait(false))
             {
-                _logService.LogError("A file left by an earlier edition removal could not be deleted");
+                _logService.LogError(plan.StaleDeleteError);
                 return EditionRemovalResult.Failed;
             }
 
-            _logService.LogInformation($"Keeping {kept.Count} of {currentInfo.Editions.Count} editions: {string.Join(", ", kept.Select(e => e.Name))}");
-
-            for (var i = 0; i < kept.Count; i++)
+            for (var i = 0; i < plan.Editions.Count; i++)
             {
-                var status = _localization.GetString("Progress_KeepingEdition", (i + 1).ToString(), kept.Count.ToString());
-                await ExportAsync(sourceFile, kept[i], tempFile, CompressionFor(format), status, progress, cancellationToken).ConfigureAwait(false);
+                var status = _localization.GetString("Progress_KeepingEdition", (i + 1).ToString(), plan.Editions.Count.ToString());
+                await ExportAsync(plan.SourceFile, plan.Editions[i], tempFile, CompressionFor(plan.Format), status, progress, cancellationToken).ConfigureAwait(false);
             }
 
-            if (!_fileSystemService.FileExists(tempFile))
-            {
-                _logService.LogError($"Export finished but {tempFile} is missing");
-                return EditionRemovalResult.Failed;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            progress?.Report(new TaskProgressDetail
-            {
-                StatusText = _localization.GetString("Progress_RemovingOldFile"),
-                TerminalOutput = $"Replacing {_fileSystemService.GetFileName(sourceFile)}"
-            });
-
-            // The original steps aside before the new file takes its name, so no failure point leaves the media without an image.
-            if (!await RetryAsync($"move {sourceFile} aside", () => _fileSystemService.MoveFile(sourceFile, backupFile), cancellationToken).ConfigureAwait(false))
-            {
-                DeleteIncompleteFile(tempFile);
-                return EditionRemovalResult.Failed;
-            }
-
-            try
-            {
-                _fileSystemService.MoveFile(tempFile, targetFile);
-            }
-            catch
-            {
-                _fileSystemService.MoveFile(backupFile, sourceFile);
-                throw;
-            }
-
-            // The new image has the name by now, so a cancel has nothing left to undo and must not skip the clean-up.
-            var oldImageDeleted = await DeleteWithRetryAsync(backupFile, CancellationToken.None).ConfigureAwait(false);
-            if (!oldImageDeleted)
-                _logService.LogWarning($"Could not delete {backupFile}; it would go onto the ISO");
-
-            _logService.LogInformation($"Image now holds {kept.Count} edition(s), {_fileSystemService.GetFileSize(targetFile):N0} bytes");
-            return new EditionRemovalResult(true, oldImageDeleted ? null : backupFile);
+            return await SwapImageFileAsync(plan.CurrentInfo.FilePath, tempFile, targetFile, backupFile, plan.SwapSummary, progress, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            _logService.LogInformation("Edition removal was cancelled");
+            if (cancelLog is not null)
+                _logService.LogInformation(cancelLog);
             DeleteIncompleteFile(tempFile);
             throw;
         }
-        catch (InsufficientDiskSpaceException)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError($"Error removing editions: {ex.Message}", ex);
+            _logService.LogError($"Error {errorContext}: {ex.Message}", ex);
             DeleteIncompleteFile(tempFile);
             return EditionRemovalResult.Failed;
         }
@@ -386,7 +456,7 @@ internal class WimImageService : IWimImageService
         try
         {
             var sourcesPath = _fileSystemService.CombinePath(workingDirectory, "sources");
-            var fileName = format == ImageFormat.Wim ? "install.wim" : "install.esd";
+            var fileName = $"install.{ExtensionOf(format)}";
             var filePath = _fileSystemService.CombinePath(sourcesPath, fileName);
 
             if (!_fileSystemService.FileExists(filePath))
@@ -435,6 +505,55 @@ internal class WimImageService : IWimImageService
             });
             return false;
         }
+    }
+
+    private async Task<EditionRemovalResult> SwapImageFileAsync(
+        string sourceFile,
+        string tempFile,
+        string targetFile,
+        string backupFile,
+        string logSummary,
+        IProgress<TaskProgressDetail>? progress,
+        CancellationToken cancellationToken)
+    {
+        if (!_fileSystemService.FileExists(tempFile))
+        {
+            _logService.LogError($"Export finished but {tempFile} is missing");
+            return EditionRemovalResult.Failed;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        progress?.Report(new TaskProgressDetail
+        {
+            StatusText = _localization.GetString("Progress_RemovingOldFile"),
+            TerminalOutput = $"Replacing {_fileSystemService.GetFileName(sourceFile)}"
+        });
+
+        // The original steps aside before the new file takes its name, so no failure point leaves the media without an image.
+        if (!await RetryAsync($"move {sourceFile} aside", () => _fileSystemService.MoveFile(sourceFile, backupFile), cancellationToken).ConfigureAwait(false))
+        {
+            DeleteIncompleteFile(tempFile);
+            return EditionRemovalResult.Failed;
+        }
+
+        try
+        {
+            _fileSystemService.MoveFile(tempFile, targetFile);
+        }
+        catch
+        {
+            _fileSystemService.MoveFile(backupFile, sourceFile);
+            throw;
+        }
+
+        // The new image has the name by now, so a cancel has nothing left to undo and must not skip the clean-up.
+        var oldImageDeleted = await DeleteWithRetryAsync(backupFile, CancellationToken.None).ConfigureAwait(false);
+        if (!oldImageDeleted)
+            _logService.LogWarning($"Could not delete {backupFile}; it would go onto the ISO");
+
+        _logService.LogInformation($"{logSummary}, {_fileSystemService.GetFileSize(targetFile):N0} bytes");
+        return new EditionRemovalResult(true, oldImageDeleted ? null : backupFile);
     }
 
     private static string CompressionFor(ImageFormat format) => format == ImageFormat.Esd ? "recovery" : "max";
@@ -513,6 +632,12 @@ internal class WimImageService : IWimImageService
         {
             _logService.LogWarning($"Could not delete incomplete file {path}: {ex.Message}");
         }
+    }
+
+    private async Task<ImageFormatInfo?> TryReadSourcesImageAsync(string sourcesPath, ImageFormat format)
+    {
+        var path = _fileSystemService.CombinePath(sourcesPath, $"install.{ExtensionOf(format)}");
+        return _fileSystemService.FileExists(path) ? await GetImageInfoAsync(path, format).ConfigureAwait(false) : null;
     }
 
     private async Task<ImageFormatInfo?> GetImageInfoAsync(string imagePath, ImageFormat format)

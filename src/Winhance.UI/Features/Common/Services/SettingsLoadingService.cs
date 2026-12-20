@@ -12,7 +12,6 @@ public class SettingsLoadingService : ISettingsLoadingService
 {
     private readonly ICatalogSettingStateProvider _settingStateProvider;
     private readonly ILogService _logService;
-    private readonly IInitializationService _initializationService;
     private readonly ICatalogSettingsRegistry _catalogSettingsRegistry;
     private readonly ICatalogScopeProvider _scopeProvider;
     private readonly IWindowsVersionService _windowsVersionService;
@@ -25,7 +24,6 @@ public class SettingsLoadingService : ISettingsLoadingService
     public SettingsLoadingService(
         ICatalogSettingStateProvider settingStateProvider,
         ILogService logService,
-        IInitializationService initializationService,
         ICatalogSettingsRegistry catalogSettingsRegistry,
         ICatalogScopeProvider scopeProvider,
         IWindowsVersionService windowsVersionService,
@@ -37,7 +35,6 @@ public class SettingsLoadingService : ISettingsLoadingService
     {
         _settingStateProvider = settingStateProvider;
         _logService = logService;
-        _initializationService = initializationService;
         _catalogSettingsRegistry = catalogSettingsRegistry;
         _scopeProvider = scopeProvider;
         _windowsVersionService = windowsVersionService;
@@ -53,28 +50,16 @@ public class SettingsLoadingService : ISettingsLoadingService
         string progressMessage,
         ISettingsFeatureViewModel? parentViewModel = null)
     {
-        try
-        {
-            _logService.Log(LogLevel.Info, $"Starting to load settings for '{featureModuleId}'");
-            _initializationService.StartFeatureInitialization(featureModuleId);
-
-            var settingsList = _catalogSettingsRegistry.GetByFeature(featureModuleId, _scopeProvider.Current);
-            var settingViewModels = await BuildViewModelsAsync(featureModuleId, settingsList, parentViewModel);
-
-            _logService.Log(LogLevel.Info, $"Finished loading {settingViewModels.Count} settings for '{featureModuleId}'");
-            return settingViewModels;
-        }
-        finally
-        {
-            _initializationService.CompleteFeatureInitialization(featureModuleId);
-        }
+        _logService.Log(LogLevel.Info, $"Starting to load settings for '{featureModuleId}'");
+        var settingsList = _catalogSettingsRegistry.GetByFeature(featureModuleId, _scopeProvider.Current);
+        var settingViewModels = await BuildViewModelsAsync(featureModuleId, settingsList, parentViewModel);
+        _logService.Log(LogLevel.Info, $"Finished loading {settingViewModels.Count} settings for '{featureModuleId}'");
+        return settingViewModels;
     }
 
     public IReadOnlyList<string> GetFeatureSettingIds(string featureModuleId) =>
         _catalogSettingsRegistry.GetByFeature(featureModuleId, _scopeProvider.Current).Select(s => s.Id).ToList();
 
-    // No Start/CompleteFeatureInitialization here: the feature is already initialized, and completing it a
-    // second time would re-fire the startup handshake for a handful of cards.
     public async Task<IReadOnlyList<SettingItemViewModel>> LoadSettingsSubsetAsync(
         string featureModuleId,
         IReadOnlyCollection<string> settingIds,
@@ -92,18 +77,16 @@ public class SettingsLoadingService : ISettingsLoadingService
         return await BuildViewModelsAsync(featureModuleId, settingsList, parentViewModel);
     }
 
-    // Three card fields are read off the catalog SCOPE rather than off the setting, so a scope change leaves
-    // them stale on every card that survived it: HasBattery (authoring for other hardware shows the DC half
-    // on a machine that has none), the cross-group info message (its child list is scope-filtered, and two
-    // of those children are Windows-10-only) and the Windows-version label (only views showing every version
-    // carry one). Everything else on a card derives from the setting or from live system state, and a scope
-    // change moves neither.
+    // Card fields read off the catalog SCOPE go stale on survivors when the scope moves: HasBattery (DC half
+    // for other hardware), CrossGroupInfoMessage (scope-filtered children), CompatibilityMessage (version
+    // badge), DependencyWarning, and TechnicalDetails option links.
     public async Task RefreshScopeDerivedStateAsync(IEnumerable<SettingItemViewModel> settings)
     {
         var liveBuild = LiveBuild();
         var scope = _scopeProvider.Current;
         foreach (var viewModel in settings)
         {
+            bool refreshDetails = false;
             if (viewModel.SupportsSeparateACDC)
             {
                 bool hadBattery = viewModel.HasBattery;
@@ -111,24 +94,36 @@ public class SettingsLoadingService : ISettingsLoadingService
                 if (viewModel.HasBattery != hadBattery)
                 {
                     viewModel.ComputeBadgeState();
-                    viewModel.RefreshTechnicalDetails();
+                    refreshDetails = true;
                 }
             }
 
-            if (viewModel.Setting is not { } setting)
-                continue;
-
-            var crossGroupInfoMessage = _settingLocalizationService.BuildCrossGroupInfoMessage(setting);
-            if (crossGroupInfoMessage != viewModel.CrossGroupInfoMessage)
+            if (viewModel.Setting is { } setting)
             {
-                viewModel.CrossGroupInfoMessage = crossGroupInfoMessage;
-                viewModel.UpdateStatusBanner(viewModel.SelectedValue);
+                var crossGroupInfoMessage = _settingLocalizationService.BuildCrossGroupInfoMessage(setting);
+                if (crossGroupInfoMessage != viewModel.CrossGroupInfoMessage)
+                {
+                    viewModel.CrossGroupInfoMessage = crossGroupInfoMessage;
+                    viewModel.UpdateStatusBanner(viewModel.SelectedValue);
+                }
+
+                viewModel.SetCompatibilityMessage(
+                    LocalizeCompatibilityMessage(AvailabilityCompatibility.ForScope(setting.Availability, scope, liveBuild)));
+
+                if (refreshDetails || HasSettingRelations(setting))
+                    viewModel.RefreshTechnicalDetails();
+            }
+            else if (refreshDetails)
+            {
+                viewModel.RefreshTechnicalDetails();
             }
 
-            viewModel.SetCompatibilityMessage(
-                LocalizeCompatibilityMessage(AvailabilityCompatibility.ForScope(setting.Availability, scope, liveBuild)));
+            await viewModel.RefreshDependencyWarningAsync();
         }
     }
+
+    private static bool HasSettingRelations(Setting setting) =>
+        setting.States.Any(state => state.Links.Count > 0 || state.Controls is { Count: > 0 });
 
     // The card build shared by the full feature load and the incremental subset load.
     private async Task<ObservableCollection<SettingItemViewModel>> BuildViewModelsAsync(

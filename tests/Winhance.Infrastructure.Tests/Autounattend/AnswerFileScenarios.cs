@@ -2,7 +2,10 @@ using Winhance.Core.Features.Common.Selections;
 
 namespace Winhance.Infrastructure.Tests.Autounattend;
 
-internal sealed record AnswerFileScenario(string Name, SelectionSet Selections);
+internal sealed record AnswerFileScenario(string Name, SelectionSet Selections, string? Fixture = null)
+{
+    public string FixtureName => Fixture ?? Name;
+}
 
 internal static class AnswerFileScenarios
 {
@@ -88,9 +91,10 @@ internal static class AnswerFileScenarios
             "own-key-empty",
             Set(
                 Choice("autounattend-edition", new ChoiceValue.Option(14)),
-                Choice("autounattend-product-key", new ChoiceValue.Text(string.Empty)))),
+                Choice("autounattend-product-key", new ChoiceValue.Text(string.Empty))),
+            Fixture: "defaults"),
 
-        new("shortcut-off", Set(Choice("autounattend-desktop-shortcut", new ChoiceValue.Option(0)))),
+        new("shortcut-off", Set(Choice("autounattend-desktop-shortcut", new ChoiceValue.Option(0))), Fixture: "defaults"),
 
         // The only scenario that writes DiskConfiguration, so this fixture is where the partition layout, the
         // ids it hands ImageInstall and the whole file around them can be read at once.

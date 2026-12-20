@@ -1,5 +1,4 @@
 using Winhance.Core.Features.Common.Enums;
-using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Enums;
@@ -11,186 +10,34 @@ namespace Winhance.Infrastructure.Features.SoftwareApps.Services;
 
 internal class WindowsAppUninstallService(
     ILogService logService,
-    IWindowsAppsService windowsAppsService,
     IBloatRemovalService bloatRemovalService,
     IBackgroundTaskService backgroundTaskService,
-    ITaskProgressService taskProgressService,
     IMultiScriptProgressService multiScriptProgressService,
     IChangeHistoryService changeHistory,
     ISettingApplicationService settingApplicationService,
     IPendingRestartService pendingRestartService) : IWindowsAppUninstallService
 {
-    public async Task<OperationResult<bool>> UninstallAppAsync(string appId, IProgress<TaskProgressDetail>? progress = null)
-    {
-        var cancellationToken = taskProgressService.GetCurrentCancellationToken();
-
-        try
-        {
-            logService.LogInformation($"START: appId='{appId}'");
-            var app = await windowsAppsService.GetAppByIdAsync(appId).ConfigureAwait(false);
-            if (app == null)
-            {
-                logService.LogInformation($"App '{appId}' not found in definitions");
-                return OperationResult<bool>.Failed("App not found");
-            }
-
-            logService.LogInformation($"Found: '{app.Name}' AppX={( app.AppxPackageName != null ? string.Join(", ", app.AppxPackageName) : "null")} Cap={app.CapabilityName ?? "null"} Feat={app.OptionalFeatureName ?? "null"}");
-
-            RemovalOutcome outcome;
-
-            if (app.RemovalScript != null)
-            {
-                logService.LogInformation($"Routing to ExecuteDedicatedScriptAsync for '{app.Name}'");
-                outcome = await bloatRemovalService.ExecuteDedicatedScriptAsync(app, progress, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                logService.LogInformation($"Routing to ExecuteBloatRemovalAsync for '{app.Name}'");
-                outcome = await bloatRemovalService.ExecuteBloatRemovalAsync([app], progress, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (outcome is RemovalOutcome.Success or RemovalOutcome.DeferredToScheduledTask)
-            {
-                changeHistory.LogAppChange(app.Name, AppChangeKind.Removed);
-                await TurnOffGameDvrIfGameBarRemovedAsync([app]).ConfigureAwait(false);
-            }
-            if (outcome == RemovalOutcome.Success)
-                RaiseExplorerRestartIfNeeded([app]);
-
-            return outcome switch
-            {
-                RemovalOutcome.Success => OperationResult<bool>.Succeeded(true),
-                RemovalOutcome.DeferredToScheduledTask => OperationResult<bool>.DeferredSuccess(true, "Items will be removed at next startup"),
-                _ => OperationResult<bool>.Failed("Removal failed")
-            };
-        }
-        catch (OperationCanceledException)
-        {
-            logService.Log(LogLevel.Info, $"Removal of '{appId}' was cancelled");
-            return OperationResult<bool>.Cancelled("Operation was cancelled");
-        }
-        catch (Exception ex)
-        {
-            logService.LogError($"Failed to remove app '{appId}': {ex.Message}");
-            return OperationResult<bool>.Failed(ex.Message);
-        }
-    }
-
-    public async Task<OperationResult<int>> UninstallAppsAsync(List<ItemDefinition> apps, IProgress<TaskProgressDetail>? progress = null, bool saveRemovalScripts = true)
-    {
-        var cancellationToken = taskProgressService.GetCurrentCancellationToken();
-
-        try
-        {
-            if (apps == null || apps.Count == 0)
-                return OperationResult<int>.Failed("No apps provided");
-
-            logService.LogInformation($"START: {apps.Count} total apps to process");
-            var installedCount = apps.Count(a => a.IsInstalled);
-
-            var scriptApps = DedicatedRemovalScripts.OnePerScript(apps);
-            var regularApps = apps.Where(a => a.RemovalScript == null).ToList();
-
-            logService.LogInformation($"Categorization: ScriptApps={scriptApps.Count}, RegularApps={regularApps.Count}");
-            foreach (var a in apps)
-                logService.LogInformation($"  Item: '{a.Name}' Id={a.Id} AppX={(a.AppxPackageName != null ? string.Join(", ", a.AppxPackageName) : "null")} Cap={a.CapabilityName ?? "null"} Feat={a.OptionalFeatureName ?? "null"} IsInstalled={a.IsInstalled}");
-
-            var anyDeferred = false;
-            var anyFailed = false;
-
-            if (scriptApps.Count > 0)
-            {
-                logService.LogInformation($"Step 2: Executing {scriptApps.Count} dedicated scripts...");
-                foreach (var app in scriptApps)
-                {
-                    var outcome = await bloatRemovalService.ExecuteDedicatedScriptAsync(app, progress, cancellationToken).ConfigureAwait(false);
-                    var removed = RemovedByScript(app, apps);
-                    if (outcome is RemovalOutcome.Success or RemovalOutcome.DeferredToScheduledTask)
-                    {
-                        foreach (var item in removed)
-                            changeHistory.LogAppChange(item.Name, AppChangeKind.Removed);
-                    }
-                    if (outcome == RemovalOutcome.Success)
-                        RaiseExplorerRestartIfNeeded(removed);
-                    if (outcome == RemovalOutcome.DeferredToScheduledTask) anyDeferred = true;
-                    if (outcome == RemovalOutcome.Failed) anyFailed = true;
-                }
-                logService.LogInformation("Step 2 DONE");
-            }
-
-            if (regularApps.Count > 0)
-            {
-                logService.LogInformation($"Step 3: Executing BloatRemoval for {regularApps.Count} regular apps...");
-                var regularOutcome = await bloatRemovalService.ExecuteBloatRemovalAsync(regularApps, progress, cancellationToken).ConfigureAwait(false);
-                if (regularOutcome is RemovalOutcome.Success or RemovalOutcome.DeferredToScheduledTask)
-                {
-                    foreach (var app in regularApps)
-                        changeHistory.LogAppChange(app.Name, AppChangeKind.Removed);
-                    await TurnOffGameDvrIfGameBarRemovedAsync(regularApps).ConfigureAwait(false);
-                }
-                if (regularOutcome == RemovalOutcome.Success)
-                    RaiseExplorerRestartIfNeeded(regularApps);
-                if (regularOutcome == RemovalOutcome.DeferredToScheduledTask) anyDeferred = true;
-                if (regularOutcome == RemovalOutcome.Failed) anyFailed = true;
-                logService.LogInformation("Step 3 DONE");
-            }
-
-            if (saveRemovalScripts)
-            {
-                logService.LogInformation("Step 4: Keeping the apps removed...");
-                await KeepRemovedAsync(apps).ConfigureAwait(false);
-            }
-            else
-            {
-                logService.LogInformation("Step 4: Cleaning up all removal artifacts...");
-                await StopKeepingRemovedAsync(apps).ConfigureAwait(false);
-            }
-            logService.LogInformation("Step 4 DONE");
-
-            if (anyFailed)
-                return OperationResult<int>.Failed("Some apps could not be removed. Check the removal logs for details.");
-
-            if (anyDeferred)
-            {
-                logService.LogWarning($"DONE: {apps.Count} apps deferred to scheduled task");
-                return OperationResult<int>.DeferredSuccess(apps.Count, "Items will be removed at next startup");
-            }
-
-            return Done(apps, installedCount);
-        }
-        catch (OperationCanceledException)
-        {
-            logService.Log(LogLevel.Info, "Bulk removal was cancelled");
-            return OperationResult<int>.Cancelled("Operation was cancelled");
-        }
-        catch (Exception ex)
-        {
-            logService.LogError($"Failed to remove apps: {ex.Message}");
-            return OperationResult<int>.Failed(ex.Message);
-        }
-    }
-
     public async Task<OperationResult<int>> UninstallAppsInParallelAsync(List<ItemDefinition> apps, bool saveRemovalScripts = true)
     {
+        if (apps == null || apps.Count == 0)
+            return OperationResult<int>.Failed("No apps provided");
+
+        logService.LogInformation($"START: {apps.Count} total apps to process");
+        var installedCount = apps.Count(a => a.IsInstalled);
+
+        var scriptApps = DedicatedRemovalScripts.OnePerScript(apps);
+        var regularApps = apps.Where(a => a.RemovalScript == null).ToList();
+
+        logService.LogInformation($"ScriptApps={scriptApps.Count}, RegularApps={regularApps.Count}");
+
+        var slotNames = new List<string>();
+        foreach (var app in scriptApps)
+            slotNames.Add(app.RemovalScriptName!);
+        if (regularApps.Count > 0)
+            slotNames.Add(BloatRemovalScriptGenerator.ScriptName);
+
         try
         {
-            if (apps == null || apps.Count == 0)
-                return OperationResult<int>.Failed("No apps provided");
-
-            logService.LogInformation($"START: {apps.Count} total apps to process");
-            var installedCount = apps.Count(a => a.IsInstalled);
-
-            var scriptApps = DedicatedRemovalScripts.OnePerScript(apps);
-            var regularApps = apps.Where(a => a.RemovalScript == null).ToList();
-
-            logService.LogInformation($"ScriptApps={scriptApps.Count}, RegularApps={regularApps.Count}");
-
-            var slotNames = new List<string>();
-            foreach (var app in scriptApps)
-                slotNames.Add(app.RemovalScriptName!);
-            if (regularApps.Count > 0)
-                slotNames.Add(BloatRemovalScriptGenerator.ScriptName);
-
             var cts = multiScriptProgressService.StartMultiScriptTask(slotNames.ToArray());
             var cancellationToken = cts.Token;
 
@@ -231,69 +78,23 @@ internal class WindowsAppUninstallService(
 
                 var results = await Task.WhenAll(tasks).ConfigureAwait(false);
 
-                // Log history: first scriptApps.Count results are per-dedicated-script outcomes;
-                // the last result (if regularApps.Count > 0) is the batch outcome for regular apps.
                 for (int i = 0; i < scriptApps.Count; i++)
-                {
-                    var removed = RemovedByScript(scriptApps[i], apps);
-                    if (results[i] is RemovalOutcome.Success or RemovalOutcome.DeferredToScheduledTask)
-                    {
-                        foreach (var item in removed)
-                            changeHistory.LogAppChange(item.Name, AppChangeKind.Removed);
-                    }
-                    if (results[i] == RemovalOutcome.Success)
-                        RaiseExplorerRestartIfNeeded(removed);
-                }
+                    RecordOutcome(RemovedByScript(scriptApps[i], apps), results[i]);
                 if (regularApps.Count > 0)
-                {
-                    var regularOutcome = results[scriptApps.Count];
-                    if (regularOutcome is RemovalOutcome.Success or RemovalOutcome.DeferredToScheduledTask)
-                    {
-                        foreach (var app in regularApps)
-                            changeHistory.LogAppChange(app.Name, AppChangeKind.Removed);
-                        await TurnOffGameDvrIfGameBarRemovedAsync(regularApps).ConfigureAwait(false);
-                    }
-                    if (regularOutcome == RemovalOutcome.Success)
-                        RaiseExplorerRestartIfNeeded(regularApps);
-                }
+                    await RecordRegularOutcomeAsync(regularApps, results[scriptApps.Count]).ConfigureAwait(false);
 
-                if (saveRemovalScripts)
-                {
-                    logService.LogInformation("Keeping the apps removed...");
-                    await KeepRemovedAsync(apps).ConfigureAwait(false);
-                }
-                else
-                {
-                    logService.LogInformation("Cleaning up all removal artifacts...");
-                    await StopKeepingRemovedAsync(apps).ConfigureAwait(false);
-                }
-
-                if (results.Any(r => r == RemovalOutcome.Failed))
-                    return OperationResult<int>.Failed("Some apps could not be removed. Check the removal logs for details.");
-
-                var anyDeferred = results.Any(r => r == RemovalOutcome.DeferredToScheduledTask);
-                if (anyDeferred)
-                {
-                    logService.LogWarning($"DONE: {apps.Count} apps deferred to scheduled task");
-                    return OperationResult<int>.DeferredSuccess(apps.Count, "Items will be removed at next startup");
-                }
-
-                return Done(apps, installedCount);
-            }
-            catch (OperationCanceledException)
-            {
-                logService.Log(LogLevel.Info, "Parallel removal was cancelled");
-                return OperationResult<int>.Cancelled("Operation was cancelled");
-            }
-            catch (Exception ex)
-            {
-                logService.LogError($"Failed to remove apps in parallel: {ex.Message}");
-                return OperationResult<int>.Failed(ex.Message);
+                await UpdateKeepRemovedStateAsync(apps, saveRemovalScripts).ConfigureAwait(false);
+                return ResolveBulkOutcome(results, apps, installedCount);
             }
             finally
             {
                 multiScriptProgressService.CompleteMultiScriptTask();
             }
+        }
+        catch (OperationCanceledException)
+        {
+            logService.Log(LogLevel.Info, "Parallel removal was cancelled");
+            return OperationResult<int>.Cancelled("Operation was cancelled");
         }
         catch (Exception ex)
         {
@@ -379,6 +180,52 @@ internal class WindowsAppUninstallService(
         else
             logService.Log(LogLevel.Success, $"DONE: removed {installedCount} apps");
         return OperationResult<int>.Succeeded(apps.Count);
+    }
+
+    private void RecordOutcome(IEnumerable<ItemDefinition> removed, RemovalOutcome outcome)
+    {
+        if (outcome is RemovalOutcome.Success or RemovalOutcome.DeferredToScheduledTask)
+        {
+            foreach (var item in removed)
+                changeHistory.LogAppChange(item.Name, AppChangeKind.Removed);
+        }
+        if (outcome == RemovalOutcome.Success)
+            RaiseExplorerRestartIfNeeded(removed);
+    }
+
+    private async Task RecordRegularOutcomeAsync(IReadOnlyList<ItemDefinition> regularApps, RemovalOutcome outcome)
+    {
+        RecordOutcome(regularApps, outcome);
+        if (outcome is RemovalOutcome.Success or RemovalOutcome.DeferredToScheduledTask)
+            await TurnOffGameDvrIfGameBarRemovedAsync(regularApps).ConfigureAwait(false);
+    }
+
+    private async Task UpdateKeepRemovedStateAsync(List<ItemDefinition> apps, bool saveRemovalScripts)
+    {
+        if (saveRemovalScripts)
+        {
+            logService.LogInformation("Keeping the apps removed...");
+            await KeepRemovedAsync(apps).ConfigureAwait(false);
+        }
+        else
+        {
+            logService.LogInformation("Cleaning up all removal artifacts...");
+            await StopKeepingRemovedAsync(apps).ConfigureAwait(false);
+        }
+    }
+
+    private OperationResult<int> ResolveBulkOutcome(IReadOnlyCollection<RemovalOutcome> outcomes, List<ItemDefinition> apps, int installedCount)
+    {
+        if (outcomes.Any(r => r == RemovalOutcome.Failed))
+            return OperationResult<int>.Failed("Some apps could not be removed. Check the removal logs for details.");
+
+        if (outcomes.Any(r => r == RemovalOutcome.DeferredToScheduledTask))
+        {
+            logService.LogWarning($"DONE: {apps.Count} apps deferred to scheduled task");
+            return OperationResult<int>.DeferredSuccess(apps.Count, "Items will be removed at next startup");
+        }
+
+        return Done(apps, installedCount);
     }
 
     private static List<ItemDefinition> RemovedByScript(ItemDefinition scriptApp, List<ItemDefinition> apps) =>

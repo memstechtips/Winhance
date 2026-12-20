@@ -3,33 +3,33 @@
     x:Class="Winhance.UI.Features.Common.Controls.SelectAllBar"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:fluentIcons="using:FluentIcons.WinUI"
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls"
     x:DefaultBindMode="OneWay"
     IsTabStop="False">
 
     <UserControl.Resources>
         <DataTemplate x:Key="SelectAllContentTemplate" x:DataType="x:String">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}">
-                <fluentIcons:FluentIcon Icon="Apps" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}" VerticalAlignment="Center"/>
+                <fluentIcons:FluentIcon Icon="Apps" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}" VerticalAlignment="Center"/>
                 <TextBlock Text="{x:Bind Mode=OneTime}" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="SelectInstalledContentTemplate" x:DataType="x:String">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}">
-                <fluentIcons:FluentIcon Icon="CheckmarkCircle" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}"
+                <fluentIcons:FluentIcon Icon="CheckmarkCircle" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}"
                                         VerticalAlignment="Center"/>
                 <TextBlock Text="{x:Bind Mode=OneTime}" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="SelectUpdatesContentTemplate" x:DataType="x:String">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}">
-                <fluentIcons:FluentIcon Icon="Clock" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}" VerticalAlignment="Center"/>
+                <fluentIcons:FluentIcon Icon="Clock" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}" VerticalAlignment="Center"/>
                 <TextBlock Text="{x:Bind Mode=OneTime}" VerticalAlignment="Center"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="SelectNotInstalledContentTemplate" x:DataType="x:String">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource IconLabelSpacing}">
-                <fluentIcons:FluentIcon Icon="DismissCircle" IconVariant="Color" FontSize="{StaticResource StatusIconFontSize}"
+                <fluentIcons:FluentIcon Icon="DismissCircle" IconVariant="Color" FontSize="{StaticResource AppStatusIconFontSize}"
                                         VerticalAlignment="Center"/>
                 <TextBlock Text="{x:Bind Mode=OneTime}" VerticalAlignment="Center"/>
             </StackPanel>

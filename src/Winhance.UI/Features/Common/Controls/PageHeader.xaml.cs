@@ -7,13 +7,13 @@ public sealed partial class PageHeader : UserControl
 {
     public static readonly DependencyProperty IconProperty = DependencyProperty.Register(
         nameof(Icon),
-        typeof(FluentIcons.Common.Icon),
+        typeof(Winhance.UI.Glyphs.Icon),
         typeof(PageHeader),
-        new PropertyMetadata(FluentIcons.Common.Icon.Settings));
+        new PropertyMetadata(Winhance.UI.Glyphs.Icon.Settings));
 
-    public FluentIcons.Common.Icon Icon
+    public Winhance.UI.Glyphs.Icon Icon
     {
-        get => (FluentIcons.Common.Icon)GetValue(IconProperty);
+        get => (Winhance.UI.Glyphs.Icon)GetValue(IconProperty);
         set => SetValue(IconProperty, value);
     }
 

@@ -2,11 +2,13 @@ using FluentAssertions;
 using Moq;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
+using Winhance.Core.Features.SoftwareApps.Enums;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.SoftwareApps.Models;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -27,14 +29,7 @@ public class WindowsAppsViewModelTests
 
     public WindowsAppsViewModelTests()
     {
-        _dispatcherService.Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(a => a());
-        _dispatcherService.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-        _dispatcherService.Setup(d => d.RunOnUIThreadWithContextAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
+        _dispatcherService.Inline(runWithContext: true, withEnqueue: false, syncAsync: true);
 
         _localizationService.Setup(l => l.GetString(It.IsAny<string>()))
             .Returns<string>(k => k);
@@ -43,7 +38,7 @@ public class WindowsAppsViewModelTests
             .ReturnsAsync(new InstalledAppsScan([], true, new Dictionary<string, bool>()));
     }
 
-    private WindowsAppsViewModel CreateSut(IAppIconResolver? iconResolver = null) => new(
+    private WindowsAppsViewModel CreateSut(IAppIconResolver? iconResolver = null, IIgnoredAppUpdatesService? ignoredAppUpdates = null) => new(
         _windowsAppsService.Object,
         _installedAppsService.Object,
         _appInstallationService.Object,
@@ -54,7 +49,8 @@ public class WindowsAppsViewModelTests
         _localizationService.Object,
         _dispatcherService.Object,
         _themeService.Object,
-        iconResolver);
+        iconResolver,
+        ignoredAppUpdates);
 
     private ItemDefinition CreateTestItem(string id, string name = "Test App",
         string[]? appxPackageName = null, bool isInstalled = false) => new()
@@ -67,10 +63,10 @@ public class WindowsAppsViewModelTests
     };
 
     private static IEnumerable<string> AppIds(WindowsAppsViewModel sut) =>
-        sut.Sections.SingleOrDefault(s => s.GroupName == "Apps")?.Apps.Select(a => a.Id) ?? [];
+        sut.Groups.SingleOrDefault(s => s.GroupName == "Apps")?.Apps.Select(a => a.Id) ?? [];
 
     [Fact]
-    public void Constructor_SetsDefaultValues()
+    public void Constructor_NewWindowsAppsTab_InitializesDefaultsCollectionsAndHeaders()
     {
         var sut = CreateSut();
 
@@ -79,63 +75,13 @@ public class WindowsAppsViewModelTests
         sut.IsLoading.Should().BeFalse();
         sut.IsInitialized.Should().BeFalse();
         sut.IsTaskRunning.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_InitializesCollections()
-    {
-        var sut = CreateSut();
-
-        sut.Items.Should().NotBeNull();
-        sut.Items.Should().BeEmpty();
+        sut.Items.Should().NotBeNull().And.BeEmpty();
         sut.ItemsView.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void HasSelectedItems_WhenNoItems_ReturnsFalse()
-    {
-        var sut = CreateSut();
-
         sut.HasSelectedItems.Should().BeFalse();
-    }
-
-    [Fact]
-    public void IsAllSelected_WhenNoItems_ReturnsFalse()
-    {
-        var sut = CreateSut();
-
         sut.IsAllSelected.Should().BeFalse();
-    }
-
-    [Fact]
-    public void SectionAppsHeader_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SectionAppsHeader.Should().Be("WindowsApps_Section_Apps");
-    }
-
-    [Fact]
-    public void SectionCapabilitiesHeader_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SectionCapabilitiesHeader.Should().Be("WindowsApps_Section_Capabilities");
-    }
-
-    [Fact]
-    public void SectionOptionalFeaturesHeader_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SectionOptionalFeaturesHeader.Should().Be("WindowsApps_Section_OptionalFeatures");
-    }
-
-    [Fact]
-    public void SelectAllLabel_ReturnsLocalizedString()
-    {
-        var sut = CreateSut();
-
         sut.SelectAllLabel.Should().Be("Common_SelectAll");
     }
 
@@ -767,6 +713,69 @@ public class WindowsAppsViewModelTests
     }
 
     [Fact]
+    public async Task Filter_UpdatesAvailable_ListsOnlyAppsWithUpdatesAndDropsEmptySections()
+    {
+        var items = new List<ItemDefinition>
+        {
+            CreateTestItem("store", "Microsoft Store"),
+            CreateTestItem("calc", "Calculator"),
+            CreateTestItem("cap", "Capability", appxPackageName: []) with { CapabilityName = "Cap~~~~" },
+            CreateTestItem("feature", "Feature", appxPackageName: []) with { OptionalFeatureName = "Feature" },
+        };
+        var sut = await LoadedWithScanAsync(items, Row("store", "1.0", "2.0"), Row("calc", "1.0", null));
+
+        sut.Filter = AppFilter.UpdatesAvailable;
+
+        AppIds(sut).Should().Equal("store");
+        sut.Groups.Select(s => s.GroupName).Should().Equal("Apps");
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("store");
+    }
+
+    [Fact]
+    public async Task RefreshUpdatesAsync_WithUpdatesAvailableFilter_DropsUpdatedAppFromItemsViewAndSections()
+    {
+        var store = CreateTestItem("store", "Microsoft Store");
+        var sut = await LoadedWithScanAsync([store], Row("store", "1.0", "2.0"));
+        sut.Filter = AppFilter.UpdatesAvailable;
+        AppIds(sut).Should().Equal("store");
+
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.Windows, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan([Row("store", "2.0", null)], true, new Dictionary<string, bool> { ["store"] = true }));
+
+        await sut.RefreshUpdatesAsync();
+
+        sut.Groups.Should().BeEmpty();
+        sut.ItemsView.Cast<AppItemViewModel>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task OnIgnoredAppUpdatesChanged_WithUpdatesAvailableFilter_RefreshesItemsViewAndSections()
+    {
+        var ignored = new Mock<IIgnoredAppUpdatesService>();
+        var isIgnored = false;
+        ignored.Setup(i => i.IsIgnored(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>())).Returns(() => isIgnored);
+        _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync(new List<ItemDefinition> { CreateTestItem("store", "Microsoft Store") });
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), It.IsAny<StatusRules>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan([Row("store", "1.0", "2.0")], true, new Dictionary<string, bool> { ["store"] = true }));
+        var sut = CreateSut(ignoredAppUpdates: ignored.Object);
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+        sut.Filter = AppFilter.UpdatesAvailable;
+        AppIds(sut).Should().Equal("store");
+
+        isIgnored = true;
+        ignored.Raise(i => i.Changed += null, EventArgs.Empty);
+
+        sut.Groups.Should().BeEmpty();
+        sut.ItemsView.Cast<AppItemViewModel>().Should().BeEmpty();
+
+        isIgnored = false;
+        ignored.Raise(i => i.Changed += null, EventArgs.Empty);
+
+        AppIds(sut).Should().Equal("store");
+        sut.ItemsView.Cast<AppItemViewModel>().Select(i => i.Id).Should().Equal("store");
+    }
+
+    [Fact]
     public async Task Sections_SplitAppsCapabilitiesAndOptionalFeatures_UnderLocalizedHeaders()
     {
         _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync(new List<ItemDefinition>
@@ -778,9 +787,34 @@ public class WindowsAppsViewModelTests
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
 
-        sut.Sections.Select(s => s.DisplayName).Should().Equal(
+        sut.Groups.Select(s => s.DisplayName).Should().Equal(
             "WindowsApps_Section_Apps", "WindowsApps_Section_Capabilities", "WindowsApps_Section_OptionalFeatures");
-        sut.Sections.Select(s => s.Apps.Single().Id).Should().Equal("app", "cap", "feature");
+        sut.Groups.Select(s => s.Apps.Single().Id).Should().Equal("app", "cap", "feature");
+    }
+
+    [Fact]
+    public async Task SelectionCounts_WindowsApps_KeepSectionsAndTableTypesSeparate()
+    {
+        _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync(new List<ItemDefinition>
+        {
+            CreateTestItem("app", "App") with { Kind = WindowsAppKind.AppxPackage },
+            CreateTestItem("cap", "Capability", appxPackageName: []) with
+            {
+                Kind = WindowsAppKind.Capability, CapabilityName = "Cap~~~~",
+            },
+        });
+        using var sut = CreateSut();
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+
+        sut.Groups[0].Apps.Single().IsSelected = true;
+
+        sut.Groups[0].Header.Text.Should().Be($"{sut.SectionAppsHeader} (1)");
+        sut.Groups[1].Header.Text.Should().Be(sut.SectionCapabilitiesHeader);
+        sut.Groups[0].Apps.Single().TableSelection.Text.Should().Be(" (1)");
+        sut.Groups[1].Apps.Single().TableSelection.Text.Should().BeEmpty();
+        _localizationService.Setup(l => l.GetString("WindowsApps_Section_Apps")).Returns("Apps (de)");
+        _localizationService.Raise(l => l.LanguageChanged += null, EventArgs.Empty);
+        sut.Groups[0].Header.Text.Should().Be("Apps (de) (1)");
     }
 
     [Fact]
@@ -790,15 +824,15 @@ public class WindowsAppsViewModelTests
             .ReturnsAsync(new List<ItemDefinition> { CreateTestItem("a", "Alpha"), CreateTestItem("z", "Zulu") });
         var sut = CreateSut();
         await sut.LoadAppsAndCheckInstallationStatusAsync();
-        var loaded = sut.Sections;
+        var loaded = sut.Groups;
 
-        sut.Filter = AppFilter.UpdatesAvailable;
+        sut.Filter = AppFilter.All;
         sut.SortMode = AppSortMode.NameAsc;
         await sut.RecheckInstallationStatusAsync();
 
-        sut.Sections.Should().BeSameAs(loaded);
+        sut.Groups.Should().BeSameAs(loaded);
         sut.SearchText = "Zulu";
-        sut.Sections.Should().NotBeSameAs(loaded);
+        sut.Groups.Should().NotBeSameAs(loaded);
         AppIds(sut).Should().Equal("z");
     }
 
@@ -813,7 +847,7 @@ public class WindowsAppsViewModelTests
 
         _localizationService.Raise(l => l.LanguageChanged += null, EventArgs.Empty);
 
-        sut.Sections[0].DisplayName.Should().Be("Apps (de)");
+        sut.Groups[0].DisplayName.Should().Be("Apps (de)");
     }
 
     [Fact]
@@ -1035,6 +1069,28 @@ public class WindowsAppsViewModelTests
     }
 
     [Fact]
+    public async Task RefreshUpdatesAsync_PartialScan_ShowsNewOffersAndKeepsUnconfirmedUpdates()
+    {
+        var sut = await LoadedWithScanAsync(
+            [CreateTestItem("store", "Alpha"), CreateTestItem("previous", "Beta"), CreateTestItem("stub", "Gamma")],
+            Row("store", "1.0", null), Row("previous", "2.0", "3.0"));
+        var lastComplete = sut.UpdatesReadUtc;
+        sut.Filter = AppFilter.UpdatesAvailable;
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.Windows, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan(
+                [Row("store", "1.0", "2.0", PackageSources.MsStore), Row("previous", "2.0", null), Row("stub", "1.0.0.1", "4.0")],
+                false, new Dictionary<string, bool> { ["store"] = true, ["previous"] = true, ["stub"] = true }));
+
+        var known = await sut.RefreshUpdatesAsync();
+
+        known.Should().BeFalse();
+        sut.UpdatesReadUtc.Should().Be(lastComplete);
+        AppIds(sut).Should().Equal("store", "previous");
+        sut.Items.Single(i => i.Id == "store").AvailableVersion.Should().Be("2.0");
+        sut.Items.Single(i => i.Id == "previous").AvailableVersion.Should().Be("3.0");
+    }
+
+    [Fact]
     public async Task RefreshUpdatesAsync_WhenScanCouldNotReadUpdates_KeepsTheRowsAsTheyWere()
     {
         var sut = await LoadedWithScanAsync([CreateTestItem("a")], Row("a", "1.0.0", "2.0.0"));
@@ -1130,5 +1186,65 @@ public class WindowsAppsViewModelTests
 
         _installedAppsService.Verify(s => s.FindOpenAppsAsync(It.IsAny<IReadOnlyList<InstalledApp>>(), It.IsAny<CancellationToken>()), Times.Never);
         _installedAppsService.Verify(s => s.CloseAsync(It.IsAny<IReadOnlyList<InstalledApp>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Apply_WhenStoreAppIsUpToDate_RetainsMetadataWhileCapabilitiesAndUninstalledStayBlank()
+    {
+        var store = CreateTestItem("store", "Microsoft Store");
+        var uninstalled = CreateTestItem("removed", "Removed App");
+        var capability = CreateTestItem("cap", "OpenSSH Client") with { CapabilityName = "OpenSSH.Client~~~~0.0.1.0", AppxPackageName = null };
+        var installedMeta = new InstalledApp("key:store", "Microsoft Store", InstalledAppKind.StoreApp)
+        {
+            CatalogId = "store",
+            Version = "22501.1401.1.0",
+            InstalledOn = new DateTime(2025, 11, 2),
+            SizeBytes = 10 * 1024 * 1024,
+            Publisher = "Microsoft Corporation",
+            UpdateVia = PackageSources.None,
+        };
+        var staleUninstalledMeta = new InstalledApp("key:removed", "Removed App", InstalledAppKind.StoreApp)
+        {
+            CatalogId = "removed",
+            Version = "1.0.0",
+            Publisher = "Stale",
+        };
+        var capabilityScanRow = new InstalledApp("key:cap", "OpenSSH Client", InstalledAppKind.StoreApp)
+        {
+            CatalogId = "cap",
+            Version = "9.9.9",
+            Publisher = "ShouldNotAttach",
+        };
+
+        _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync([store, uninstalled, capability]);
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), It.IsAny<StatusRules>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan(
+                [installedMeta, staleUninstalledMeta, capabilityScanRow],
+                true,
+                new Dictionary<string, bool> { ["store"] = true, ["removed"] = false, ["cap"] = true }));
+
+        var sut = CreateSut();
+        await sut.LoadAppsAndCheckInstallationStatusAsync();
+        await sut.RefreshUpdatesAsync();
+
+        var storeRow = sut.Items.Single(i => i.Id == "store");
+        storeRow.HasUpdate.Should().BeFalse();
+        storeRow.Version.Should().Be("22501.1401.1.0");
+        storeRow.InstalledOnText.Should().Be(new DateTime(2025, 11, 2).ToString("d", System.Globalization.CultureInfo.CurrentCulture));
+        storeRow.SizeBytes.Should().Be(10 * 1024 * 1024);
+        storeRow.SizeText.Should().NotBeEmpty();
+        storeRow.Installed?.Publisher.Should().Be("Microsoft Corporation");
+
+        var removedRow = sut.Items.Single(i => i.Id == "removed");
+        removedRow.IsInstalled.Should().BeFalse();
+        removedRow.Installed.Should().BeNull();
+        removedRow.Version.Should().BeEmpty();
+
+        var capRow = sut.Items.Single(i => i.Id == "cap");
+        capRow.IsInstalled.Should().BeTrue();
+        capRow.Installed.Should().BeNull();
+        capRow.Version.Should().BeEmpty();
+        capRow.InstalledOnText.Should().BeEmpty();
+        capRow.SizeText.Should().BeEmpty();
     }
 }

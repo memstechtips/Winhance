@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Winhance.TestSupport;
 using Xunit;
@@ -12,14 +13,30 @@ public class TestRunnerHangGuardTests
         Path.Combine(RepoPaths.SolutionDir(), "extras", "run-winhance-tests.ps1"));
 
     [Fact]
-    public void DotnetTestRuns_HaveAHangTimeout()
+    public void DotnetTestRuns_ExecutedArguments_SetFiveMinuteHangTimeout()
     {
-        Runner.Should().Contain("dotnet test").And.Contain("--blame-hang-timeout");
+        HasDotnetTimeout(Runner).Should().BeTrue();
     }
 
     [Fact]
-    public void VstestRuns_HaveAHangTimeout()
+    public void DotnetTestRuns_TimeoutOnlyInComment_FailsGuard()
     {
-        Runner.Should().Contain("vstest.console").And.Contain("/Blame:CollectHangDump;TestTimeout=");
+        var withoutTimeout = Runner.Replace("\"--blame-hang-timeout\", \"5m\"", "");
+        HasDotnetTimeout(withoutTimeout + "\n# dotnet test --blame-hang-timeout 5m").Should().BeFalse();
+    }
+
+    private static bool HasDotnetTimeout(string runner)
+    {
+        var code = Regex.Replace(runner, @"(?m)#.*$", "");
+        var args = Regex.Match(code, @"(?ms)^\s*\$dotnetArgs\s*=\s*@\(\s*""test"",(?<args>.*?)^\s*\)");
+        return args.Success
+            && Regex.IsMatch(args.Groups["args"].Value, @"""--blame-hang-timeout"",\s*""5m""")
+            && Regex.IsMatch(code[args.Index..], @"&\s+dotnet\s+@dotnetArgs\b");
+    }
+
+    [Fact]
+    public void VstestRuns_ExecutedCommand_SetsFiveMinuteHangTimeout()
+    {
+        Runner.Should().MatchRegex(@"(?m)^\s*\$runOutput\s*=\s*&\s+\$vstestConsolePath\s+[^#\r\n]*""/Blame:CollectHangDump;TestTimeout=5m;");
     }
 }

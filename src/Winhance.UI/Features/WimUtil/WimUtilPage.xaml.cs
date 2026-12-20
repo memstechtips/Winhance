@@ -2,7 +2,6 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
@@ -13,6 +12,7 @@ using Winhance.UI.Features.WimUtil.Models;
 using Winhance.UI.Features.WimUtil.ViewModels;
 using Winhance.UI.Features.Common.Helpers;
 using Winhance.Core.Features.Common.Extensions;
+using Winhance.UI.Helpers;
 
 namespace Winhance.UI.Features.WimUtil;
 
@@ -245,18 +245,6 @@ public sealed partial class WimUtilPage : Page
                 => $"{card.Title}: {_localizationService.GetStringOrDefault("Accessibility_Failed", "failed")}",
             _ => null,
         };
-        if (message != null) Announce(message);
-    }
-
-    private void Announce(string message)
-    {
-        var peer = FrameworkElementAutomationPeer.FromElement(this)
-                   ?? FrameworkElementAutomationPeer.CreatePeerForElement(this);
-
-        peer?.RaiseNotificationEvent(
-            AutomationNotificationKind.ActionCompleted,
-            AutomationNotificationProcessing.ImportantMostRecent,
-            message,
-            "WimUtil");
+        if (message != null) DialogAccessibilityHelper.AnnounceToNarrator(this, message, "WimUtil");
     }
 }

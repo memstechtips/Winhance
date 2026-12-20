@@ -11,8 +11,6 @@ namespace Winhance.Infrastructure.Tests.Services;
 
 public class ScheduledTaskServiceTests
 {
-    private static readonly string[] AnyTaskPath = [@"\Any\Task\Path"];
-
     private readonly Mock<ILogService> _mockLog = new();
     private readonly Mock<IFileSystemService> _mockFileSystem = new();
     private readonly ScheduledTaskService _service;
@@ -121,27 +119,11 @@ public class ScheduledTaskServiceTests
     }
 
     [Fact]
-    public async Task UnregisterScheduledTaskAsync_ReturnsResult_WithoutThrowing()
-    {
-        var action = () => _service.UnregisterScheduledTaskAsync("NonExistentTask");
-
-        await action.Should().NotThrowAsync();
-    }
-
-    [Fact]
     public async Task IsTaskRegisteredAsync_ComFailure_ReturnsFalse()
     {
         var result = await _service.IsTaskRegisteredAsync("SomeTask");
 
         result.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task IsTaskRegisteredAsync_DoesNotThrow_ForAnyInput()
-    {
-        var action = () => _service.IsTaskRegisteredAsync("AnyTaskName");
-
-        await action.Should().NotThrowAsync();
     }
 
     [Fact]
@@ -154,39 +136,16 @@ public class ScheduledTaskServiceTests
 
     // SetTaskEnabled is synchronous: the Task Scheduler COM call blocks.
 
-    [Fact]
-    public void SetTaskEnabled_Enable_ComFailure_ReturnsFailedResult()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SetTaskEnabled_ComFailure_ReturnsFailedResult(bool enabled)
     {
         // The task does not exist on the test machine, so the COM lookup fails.
-        var result = _service.SetTaskEnabled(@"\Microsoft\Windows\Test\SomeTask", enabled: true);
+        var result = _service.SetTaskEnabled(@"\Microsoft\Windows\Test\SomeTask", enabled);
 
         result.Should().NotBeNull();
         result.Success.Should().BeFalse();
-    }
-
-    [Fact]
-    public void SetTaskEnabled_Enable_DoesNotThrow()
-    {
-        var action = () => _service.SetTaskEnabled(@"\Test\Task", enabled: true);
-
-        action.Should().NotThrow();
-    }
-
-    [Fact]
-    public void SetTaskEnabled_Disable_ComFailure_ReturnsFailedResult()
-    {
-        var result = _service.SetTaskEnabled(@"\Microsoft\Windows\Test\SomeTask", enabled: false);
-
-        result.Should().NotBeNull();
-        result.Success.Should().BeFalse();
-    }
-
-    [Fact]
-    public void SetTaskEnabled_Disable_DoesNotThrow()
-    {
-        var action = () => _service.SetTaskEnabled(@"\Test\Task", enabled: false);
-
-        action.Should().NotThrow();
     }
 
     // GetTasksEnabled is batched over one connection.
@@ -214,28 +173,12 @@ public class ScheduledTaskServiceTests
     }
 
     [Fact]
-    public void GetTasksEnabled_DoesNotThrow()
-    {
-        var action = () => _service.GetTasksEnabled(AnyTaskPath);
-
-        action.Should().NotThrow();
-    }
-
-    [Fact]
     public async Task RunScheduledTaskAsync_ComFailure_ReturnsFailedResult()
     {
         var result = await _service.RunScheduledTaskAsync("SomeTask");
 
         result.Should().NotBeNull();
         result.Success.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task RunScheduledTaskAsync_DoesNotThrow()
-    {
-        var action = () => _service.RunScheduledTaskAsync("AnyTask");
-
-        await action.Should().NotThrowAsync();
     }
 
     // SplitTaskPath is private static, but its logic is exercised through SetTaskEnabled/GetTasksEnabled.

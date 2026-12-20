@@ -150,15 +150,8 @@ internal sealed class DiskConfigurationWriter : IAutounattendElementWriter
             : trimmed;
     }
 
-    private static string PartitionSize(string? typed, string fallback)
-    {
-        if (TextRule.IsVariable(typed))
-            return typed!.Trim();
-
-        return int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0
-            ? value.ToString(CultureInfo.InvariantCulture)
-            : fallback;
-    }
+    private static string PartitionSize(string? typed, string fallback) =>
+        OptionalPartitionSize(typed) ?? fallback;
 
     private static string? OptionalPartitionSize(string? typed)
     {

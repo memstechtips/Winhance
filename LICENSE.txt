@@ -32,7 +32,7 @@ from you also gets a copy of these terms or the URL for them above, as
 well as copies of any plain-text lines beginning with `Required Notice:`
 that the licensor provided with the software.
 
-Required Notice: Copyright (c) 2025 Marco du Plessis (https://github.com/Jeyloh/Winhance)
+Required Notice: Copyright (c) 2025 Marco du Plessis (https://github.com/memstechtips/Winhance)
 
 ## Changes and New Works License
 

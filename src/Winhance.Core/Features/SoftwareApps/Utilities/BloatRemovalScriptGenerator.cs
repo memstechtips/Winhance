@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.RegularExpressions;
-using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Helpers;
 using Winhance.Core.Features.SoftwareApps.Models;
 
@@ -118,28 +117,7 @@ public static class BloatRemovalScriptGenerator
 param([string]$Image = '',
       [string]$SoftwareRoot = 'HKEY_LOCAL_MACHINE\SOFTWARE')
 
-If (-not $Image -and !([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]""Administrator"")) {
-    Try { Start-Process PowerShell.exe -ArgumentList (""-NoProfile -ExecutionPolicy Bypass -File `""{0}`"""" -f $PSCommandPath) -Verb RunAs }
-    Catch { Write-Host ""Failed to run as Administrator. Please rerun with elevated privileges."" }
-    Exit
-}
-
-$Offline = $Image -ne ''
-$logFolder = """ + ScriptPaths.LogsDirectoryLiteral + @"""
-$logFile = ""$logFolder\BloatRemovalLog.txt""
-if (-not $Offline) { New-Item -ItemType Directory -Path $logFolder -Force | Out-Null }
-
-function Write-Log([string]$Message) {
-    if ($Offline) { Write-Host $Message; return }
-    $timestamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-    if ((Test-Path $logFile) -and (Get-Item $logFile).Length -gt 512000) {
-        Remove-Item $logFile -Force -ErrorAction SilentlyContinue
-        ""$timestamp - Log rotated - previous log exceeded 500KB"" | Out-File -FilePath $logFile
-    }
-    ""$timestamp - $Message"" | Out-File -FilePath $logFile -Append
-    Write-Host $Message
-}
-
+" + RemovalScriptPreamble.ElevationAndLogging("BloatRemovalLog.txt") + @"
 # Runs $Action ($i = the item) per item on a runspace pool, falling back to a sequential loop
 function Invoke-RunspacePool([array]$Items, [scriptblock]$Action, [int]$MaxThreads, [string]$Label, [string]$SuccessFormat, [string]$FailFormat) {
     if ($Items.Count -eq 0) { return }
@@ -184,7 +162,7 @@ function Invoke-RunspacePool([array]$Items, [scriptblock]$Action, [int]$MaxThrea
 " : "";
 
         var xboxRegistryFix = includeXboxRegistryFix ? @"
-$xboxPackages = @('Microsoft.GamingApp', 'Microsoft.XboxGamingOverlay', 'Microsoft.XboxGameOverlay')
+$xboxPackages = @(" + string.Join(", ", GameBarRemoval.Packages.Select(p => $"'{p}'")) + @")
 
 if ($packages | Where-Object { $xboxPackages -contains $_ }) {
     Write-Log ""Applying registry settings to prevent post-removal issues...""

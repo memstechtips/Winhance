@@ -162,24 +162,14 @@ internal class SystemInfoProvider : ISystemInfoProvider
         }
     }
 
-    private static string CollectArchitecture()
+    private static string CollectArchitecture() => RuntimeInformation.OSArchitecture switch
     {
-        try
-        {
-            return RuntimeInformation.OSArchitecture switch
-            {
-                Architecture.X64 => "x64",
-                Architecture.X86 => "x86",
-                Architecture.Arm64 => "arm64",
-                Architecture.Arm => "arm",
-                _ => RuntimeInformation.OSArchitecture.ToString()
-            };
-        }
-        catch
-        {
-            return "Unknown";
-        }
-    }
+        Architecture.X64 => "x64",
+        Architecture.X86 => "x86",
+        Architecture.Arm64 => "arm64",
+        Architecture.Arm => "arm",
+        var other => other.ToString()
+    };
 
     private void CollectComputerSystemInfo(
         ref string deviceType, ref string ram, ref string domainJoined)
@@ -250,13 +240,9 @@ internal class SystemInfoProvider : ISystemInfoProvider
 
             if (deviceType == "Unknown" || deviceType.StartsWith("Other"))
             {
-                try
-                {
-                    string chassisResult = CollectDeviceTypeFromChassis();
-                    if (chassisResult != "Unknown")
-                        deviceType = chassisResult;
-                }
-                catch { }
+                string chassisResult = CollectDeviceTypeFromChassis();
+                if (chassisResult != "Unknown")
+                    deviceType = chassisResult;
             }
         }
         catch
@@ -373,17 +359,7 @@ internal class SystemInfoProvider : ISystemInfoProvider
         return "Dedicated";
     }
 
-    private static string CollectDotNetRuntime()
-    {
-        try
-        {
-            return RuntimeInformation.FrameworkDescription;
-        }
-        catch
-        {
-            return "Unknown";
-        }
-    }
+    private static string CollectDotNetRuntime() => RuntimeInformation.FrameworkDescription;
 
     private string CollectElevation()
     {

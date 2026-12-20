@@ -1,6 +1,6 @@
 ﻿using System.Windows.Input;
-using FluentIcons.Common;
-using FluentIcons.WinUI;
+using Winhance.UI.Glyphs;
+using Winhance.UI.Glyphs.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -333,8 +333,6 @@ public sealed partial class OptionMatrixView : UserControl
             // caption stuck under the table rather than part of it.
             var name = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
             name.Children.Add(new TextBlock { Text = note.Label, Style = Named("TechDetail.Table.OptionLabel") });
-            if (note.HasScope)
-                name.Children.Add(new TextBlock { Text = note.Scope, Style = Named("TechDetail.Table.HeaderCaption") });
             Place(new Border { Style = Named("TechDetail.Table.Cell"), Child = name }, 0, row, labelSpan);
 
             Place(new Border

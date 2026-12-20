@@ -8,6 +8,7 @@ using Winhance.Core.Features.Common.Localization;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.Common.Services;
 using Winhance.Core.Features.Common.TechnicalDetails;
 
 namespace Winhance.UI.Features.Common.Services;
@@ -22,17 +23,24 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     private readonly ICatalogSettingStateProvider _settingStateProvider;
     private readonly ILocalizationService _localizationService;
     private readonly IWindowsVersionService _windowsVersionService;
+    private readonly IHardwareDetectionService _hardware;
     private readonly IOptionProviderRegistry _optionProviders;
     private readonly IFileStore _fileStore;
     private readonly ConcurrentDictionary<string, ConfigReviewDiff> _diffs = new();
     private readonly ConcurrentDictionary<string, int> _configItemCounts = new();
     private readonly ConcurrentDictionary<string, byte> _featuresInConfig = new();
-    private readonly ConcurrentDictionary<string, byte> _visitedFeatures = new();
     private readonly Dictionary<string, SettingChoice> _builderEdits = new();
     private readonly HashSet<string> _excluded = new();
 
     // Includes input types that produce no serializable ChoiceValue; gates the discard prompt.
     private bool _builderDirty;
+
+    public event EventHandler<string>? BuilderStateChanged;
+    public event EventHandler<ConfigReviewDiff>? ReviewDecisionChanged;
+
+    public ConfigurationItem? PendingReviewItem(string settingId) =>
+        IsInReviewMode && _diffs.TryGetValue(settingId, out var diff) && (!diff.IsReviewed || diff.IsApproved)
+            ? diff.ConfigItem : null;
 
     // Action settings that always need confirmation, even when current matches config
     private static readonly HashSet<string> ActionSettingIds = new()
@@ -49,7 +57,8 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         ILocalizationService localizationService,
         IWindowsVersionService windowsVersionService,
         IOptionProviderRegistry optionProviders,
-        IFileStore fileStore)
+        IFileStore fileStore,
+        IHardwareDetectionService hardware)
     {
         _logService = logService;
         _catalogSettingsRegistry = catalogSettingsRegistry;
@@ -58,6 +67,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         _windowsVersionService = windowsVersionService;
         _optionProviders = optionProviders;
         _fileStore = fileStore;
+        _hardware = hardware;
 
         _localizationService.LanguageChanged += OnLanguageChanged;
     }
@@ -96,29 +106,15 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         // drives the teardown itself rather than routing through SetMode.
         LeaveCurrentMode();
 
+        ClearReviewArtifacts();
         ActiveConfig = config;
         IsWindowsDefaults = isWindowsDefaults;
         SetAside = setAside ?? [];
-        _diffs.Clear();
-        _configItemCounts.Clear();
-        _featuresInConfig.Clear();
-        _visitedFeatures.Clear();
         CurrentMode = WinhanceMode.ConfigReview;
 
         ComputeConfigItemCounts(config);
 
         await ComputeEagerDiffsAsync(config);
-
-        foreach (var featureId in _featuresInConfig.Keys)
-        {
-            if (FeatureDefinitions.IsSettingsFeature(featureId))
-            {
-                if (GetFeatureDiffCount(featureId) == 0)
-                {
-                    _visitedFeatures.TryAdd(featureId, 0);
-                }
-            }
-        }
 
         _logService.Log(LogLevel.Info,
             $"Entered review mode with {TotalConfigItems} total config items, {TotalChanges} actual diffs");
@@ -185,7 +181,6 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         _diffs.Clear();
         _configItemCounts.Clear();
         _featuresInConfig.Clear();
-        _visitedFeatures.Clear();
         TotalConfigItems = 0;
         IsWindowsDefaults = false;
     }
@@ -199,6 +194,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
 
         _builderEdits[edit.SettingId] = edit;
         _builderDirty = true;
+        BuilderStateChanged?.Invoke(this, edit.SettingId);
     }
 
     public IReadOnlyCollection<SettingChoice> GetBuilderEdits()
@@ -244,6 +240,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         if (changed)
         {
             _builderDirty = true;
+            BuilderStateChanged?.Invoke(this, settingId);
         }
     }
 
@@ -286,13 +283,82 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
         return _diffs.TryGetValue(settingId, out var diff) ? diff : null;
     }
 
-    public void SetSettingApproval(string settingId, bool approved)
+    public void SetSettingApproval(string settingId, bool approved) => SetSettingApprovals([settingId], approved);
+
+    public IReadOnlyDictionary<string, bool> PlanSettingApprovals(IReadOnlyCollection<string> settingIds, bool approved)
     {
-        if (_diffs.TryGetValue(settingId, out var diff))
+        // A page decision counts as one vote. An earlier rejection blocks a dependent unless
+        // its prerequisite is explicitly being approved in this same batch.
+        var roots = settingIds.Where(_diffs.ContainsKey).ToHashSet(StringComparer.Ordinal);
+        var decisions = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var edges = ReviewRequirements().ToLookup(pair => approved ? pair.Dependent : pair.Prerequisite,
+            pair => approved ? pair.Prerequisite : pair.Dependent);
+        foreach (var root in roots)
         {
-            _diffs[settingId] = diff with { IsReviewed = true, IsApproved = approved };
-            ApprovalCountChanged?.Invoke(this, EventArgs.Empty);
-            BadgeStateChanged?.Invoke(this, EventArgs.Empty);
+            var related = new HashSet<string>(StringComparer.Ordinal) { root };
+            var pending = new Queue<string>();
+            pending.Enqueue(root);
+            while (pending.TryDequeue(out var id))
+                foreach (var other in edges[id])
+                    if (related.Add(other))
+                        pending.Enqueue(other);
+
+            if (approved && related.Any(id => !roots.Contains(id) && _diffs[id] is { IsReviewed: true, IsApproved: false }))
+            {
+                decisions[root] = false;
+                continue;
+            }
+            foreach (var id in related)
+                decisions[id] = approved;
+        }
+        return decisions;
+    }
+
+    public void SetSettingApprovals(IReadOnlyCollection<string> settingIds, bool approved)
+    {
+        var decisions = PlanSettingApprovals(settingIds, approved);
+        if (decisions.Count == 0)
+            return;
+        foreach (var (id, accept) in decisions)
+            _diffs[id] = _diffs[id] with { IsReviewed = true, IsApproved = accept };
+        foreach (var id in decisions.Keys)
+            ReviewDecisionChanged?.Invoke(this, _diffs[id]);
+
+        ApprovalCountChanged?.Invoke(this, EventArgs.Empty);
+        BadgeStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private IEnumerable<(string Dependent, string Prerequisite)> ReviewRequirements()
+    {
+        bool hasBattery = _hardware.HasBattery() == true;
+        foreach (var (id, diff) in _diffs)
+        {
+            if (diff.ConfigItem is not { } item || SettingCatalog.Find(id) is not { } setting
+                || !setting.States.Any(st => st.Links.Count > 0)
+                || ConfigRequirements.LabelOf(setting, item, hasBattery) is not { } label
+                || setting.States.FirstOrDefault(st => st.Label == label) is not { } state)
+                continue;
+
+            foreach (var action in RelationshipResolver.ResolveRequirements(state, _ => null))
+            {
+                if (_diffs.TryGetValue(action.SettingId, out var other) && other.ConfigItem is { } requested
+                    && SettingCatalog.Find(action.SettingId) is { } prerequisite
+                    && ConfigRequirements.LabelOf(prerequisite, requested, hasBattery) == action.StateLabel)
+                    yield return (id, action.SettingId);
+            }
+
+            // The opposite direction matters too. If diagnostics and inking are both on,
+            // approving diagnostics off requires permission to turn inking off first.
+            if (diff.CurrentStateLabel is not { } live || live == label
+                || setting.States.FirstOrDefault(st => st.Label == live) is not { } previous)
+                continue;
+            foreach (var link in previous.Links.Where(l => l.Kind == LinkKind.Requires && l.ReverseCascade))
+            {
+                if (_diffs.TryGetValue(link.OtherId, out var other) && other.ConfigItem is { } requested
+                    && SettingCatalog.Find(link.OtherId) is { } prerequisite
+                    && ConfigRequirements.LabelOf(prerequisite, requested, hasBattery) is { } target && target != link.RequiredState)
+                    yield return (link.OtherId, id);
+            }
         }
     }
 
@@ -354,16 +420,6 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     {
         BadgeStateChanged?.Invoke(this, EventArgs.Empty);
         ApprovalCountChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    public void MarkFeatureVisited(string featureId)
-    {
-        if (_visitedFeatures.TryAdd(featureId, 0))
-        {
-            _logService.Log(LogLevel.Debug,
-                $"Feature '{featureId}' marked as visited");
-            BadgeStateChanged?.Invoke(this, EventArgs.Empty);
-        }
     }
 
     public int GetNavBadgeCount(string sectionTag)
@@ -443,40 +499,19 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     private void ComputeConfigItemCounts(WinhanceConfigFile config)
     {
         int total = 0;
-
-        if (config.WindowsApps.IsIncluded && config.WindowsApps.Items.Count > 0)
+        void Count(string id, ConfigSection section)
         {
-            _configItemCounts[FeatureIds.WindowsApps] = config.WindowsApps.Items.Count;
-            _featuresInConfig.TryAdd(FeatureIds.WindowsApps, 0);
-            total += config.WindowsApps.Items.Count;
+            if (!section.IsIncluded || section.Items.Count == 0)
+                return;
+            _configItemCounts[id] = section.Items.Count;
+            _featuresInConfig.TryAdd(id, 0);
+            total += section.Items.Count;
         }
 
-        if (config.ExternalApps.IsIncluded && config.ExternalApps.Items.Count > 0)
-        {
-            _configItemCounts[FeatureIds.ExternalApps] = config.ExternalApps.Items.Count;
-            _featuresInConfig.TryAdd(FeatureIds.ExternalApps, 0);
-            total += config.ExternalApps.Items.Count;
-        }
-
-        foreach (var kvp in config.Optimize.Features)
-        {
-            if (kvp.Value.IsIncluded && kvp.Value.Items.Count > 0)
-            {
-                _configItemCounts[kvp.Key] = kvp.Value.Items.Count;
-                _featuresInConfig.TryAdd(kvp.Key, 0);
-                total += kvp.Value.Items.Count;
-            }
-        }
-
-        foreach (var kvp in config.Customize.Features)
-        {
-            if (kvp.Value.IsIncluded && kvp.Value.Items.Count > 0)
-            {
-                _configItemCounts[kvp.Key] = kvp.Value.Items.Count;
-                _featuresInConfig.TryAdd(kvp.Key, 0);
-                total += kvp.Value.Items.Count;
-            }
-        }
+        Count(FeatureIds.WindowsApps, config.WindowsApps);
+        Count(FeatureIds.ExternalApps, config.ExternalApps);
+        foreach (var kvp in config.Optimize.Features) Count(kvp.Key, kvp.Value);
+        foreach (var kvp in config.Customize.Features) Count(kvp.Key, kvp.Value);
 
         TotalConfigItems = total;
     }
@@ -585,6 +620,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                         SettingId = setting.Id,
                         SettingName = _localizationService.GetString(setting.Display.Name),
                         FeatureModuleId = featureId,
+                        CurrentStateLabel = SettingDependencyService.ResolveDetectedLabel(setting, currentState, _hardware.HasBattery() == true),
                         CurrentValueDisplay = currentDisplay,
                         ConfigValueDisplay = configDisplay,
                         CurrentDisplayKey = currentKey,
@@ -603,8 +639,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                     _diffs[setting.Id] = diff;
 
                     _logService.Log(LogLevel.Debug,
-                        $"Eager diff for '{setting.Id}' in '{featureId}': " +
-                        $"{(isActionSetting ? "" : "")}{currentDisplay} -> {configDisplay}");
+                        $"Eager diff for '{setting.Id}' in '{featureId}': {currentDisplay} -> {configDisplay}");
                 }
             }
         }
@@ -625,6 +660,8 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
             _ => string.Empty
         };
     }
+
+    private static readonly (bool, string, string, string?, string?) NoDiff = (false, string.Empty, string.Empty, null, null);
 
     private async Task<(bool hasDiff, string currentDisplay, string configDisplay, string? currentKey, string? configKey)> ComputeEagerDiffAsync(
         Setting setting,
@@ -651,14 +688,14 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                     return (true, currentBool ? on : off, configBool ? on : off,
                         currentBool ? onKey : offKey, configBool ? onKey : offKey);
                 }
-                return (false, string.Empty, string.Empty, null, null);
+                return NoDiff;
             }
 
             case ControlKind.KeyedSelection:
             {
                 // Through the mapper: a file written before 26.09.10 spells the power plan as PowerPlanGuid/PowerPlanName.
                 if (ConfigFileMapper.DecodeValue(setting, configItem) is not ChoiceValue.Keyed saved)
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 // Empty means unread; taken raw it counts as a diff and then beats the unknown text in the fallback below.
                 var liveKey = currentState.DynamicSelection is { Length: > 0 } read ? read : null;
@@ -666,7 +703,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
 
                 if (live is not null
                     && await KeyedChoiceMatch.IsSameAsync(_optionProviders, _fileStore, setting, saved, live, configItem.File?.Base64).ConfigureAwait(false))
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 // Neither side may be empty: the card's banner and approve control need both, and a blank side leaves
                 // a counted change nobody can approve, with Apply disabled for the whole config.
@@ -679,11 +716,11 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
             case ControlKind.TextBox:
             {
                 if (ConfigFileMapper.DecodeValue(setting, configItem) is not ChoiceValue.Text saved)
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 var seeded = currentState.CurrentValue as string ?? string.Empty;
                 if (string.Equals(seeded, saved.Value, StringComparison.Ordinal))
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 return (true,
                     seeded.Length > 0 ? seeded : UnknownValueText,
@@ -694,38 +731,64 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
 
             case ControlKind.Selection:
             {
-                var comboResult = BuildComboBoxOptions(setting, currentState.CurrentValue);
-                var currentIndex = comboResult.SelectedValue is int resolvedIdx ? resolvedIdx
-                    : (currentState.CurrentValue is int idx ? idx : -1);
+                (string Display, string? RawKey) StateDisplay(int index, string? negativeFallback = null)
+                {
+                    var rawKey = DisplayKeyForStateIndex(setting, index);
+                    var display = rawKey != null
+                        ? LocalizeComboBoxDisplayText(rawKey)
+                        : (negativeFallback is not null && index < 0 ? negativeFallback : index.ToString());
+                    return (display, rawKey);
+                }
+
+                // A power selection stores indices per power source. The machine reports raw
+                // powercfg codes, which are not necessarily the corresponding option indices.
+                if (setting.Contexts.Contains(PowerContext.DC)
+                    && ConfigFileMapper.DecodeValue(setting, configItem) is ChoiceValue.AcDcOption pair)
+                {
+                    var acIndex = PowerCfgValues.OptionIndex(setting, currentState.AcValue) ?? -1;
+                    var dcIndex = PowerCfgValues.OptionIndex(setting, currentState.DcValue) ?? -1;
+                    bool battery = _hardware.HasBattery() == true;
+                    if (acIndex == pair.AcIndex && (!battery || dcIndex == pair.DcIndex))
+                        return NoDiff;
+
+                    string Format(int ac, int dc)
+                    {
+                        var plugged = StateDisplay(ac, UnknownValueText).Display;
+                        if (!battery)
+                            return plugged;
+                        var pluggedLabel = _localizationService.GetStringOrDefault("PowerStatus_PluggedIn", "Plugged In");
+                        var batteryLabel = _localizationService.GetStringOrDefault("PowerStatus_OnBattery", "On Battery");
+                        return $"{pluggedLabel}: {plugged}, {batteryLabel}: {StateDisplay(dc, UnknownValueText).Display}";
+                    }
+
+                    return (true, Format(acIndex, dcIndex), Format(pair.AcIndex, pair.DcIndex), null, null);
+                }
+
+                var currentIndex = currentState.CurrentValue is int idx
+                    ? idx
+                    : (setting.States.Count > 0 ? 0 : -1);
                 if (configItem.CustomStateValues != null)
                 {
                     if (ConfigFileMapper.CustomValuesMatch(configItem, currentState.Readings))
-                        return (false, string.Empty, string.Empty, null, null);
-                    var currentRawKey = DisplayKeyForStateIndex(setting, comboResult, currentIndex);
-                    var currentDisplayName = currentRawKey != null
-                        ? LocalizeComboBoxDisplayText(currentRawKey)
-                        : await GetComboBoxDisplayNameFromCatalogAsync(setting, currentIndex, currentState).ConfigureAwait(false);
+                        return NoDiff;
+                    var current = StateDisplay(currentIndex, UnknownValueText);
                     var configDisplayName = _localizationService.GetStringOrDefault(LocKey.Common.CustomState.Value, "Custom");
-                    if (!string.Equals(currentDisplayName, configDisplayName, StringComparison.OrdinalIgnoreCase))
-                        return (true, currentDisplayName, configDisplayName, currentRawKey, LocKey.Common.CustomState.Value);
-                    return (false, string.Empty, string.Empty, null, null);
+                    if (!string.Equals(current.Display, configDisplayName, StringComparison.OrdinalIgnoreCase))
+                        return (true, current.Display, configDisplayName, current.RawKey, LocKey.Common.CustomState.Value);
+                    return NoDiff;
                 }
 
                 if (configItem.SelectedIndex == null)
-                    return (false, string.Empty, string.Empty, null, null);
+                    return NoDiff;
 
                 var configIndex = configItem.SelectedIndex.Value;
                 if (currentIndex != configIndex)
                 {
-                    var rawCurrentKey = DisplayKeyForStateIndex(setting, comboResult, currentIndex);
-                    var rawConfigKey = DisplayKeyForStateIndex(setting, comboResult, configIndex);
-                    var currentDisplayName = rawCurrentKey != null
-                        ? LocalizeComboBoxDisplayText(rawCurrentKey) : currentIndex.ToString();
-                    var configDisplayName = rawConfigKey != null
-                        ? LocalizeComboBoxDisplayText(rawConfigKey) : configIndex.ToString();
-                    return (true, currentDisplayName, configDisplayName, rawCurrentKey, rawConfigKey);
+                    var current = StateDisplay(currentIndex);
+                    var configState = StateDisplay(configIndex);
+                    return (true, current.Display, configState.Display, current.RawKey, configState.RawKey);
                 }
-                return (false, string.Empty, string.Empty, null, null);
+                return NoDiff;
             }
 
             case ControlKind.Slider:
@@ -739,11 +802,11 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                 };
                 if (targetVal is int tv && currentVal != tv)
                     return (true, currentVal.ToString(), tv.ToString(), null, null);
-                return (false, string.Empty, string.Empty, null, null);
+                return NoDiff;
             }
 
             default:
-                return (false, string.Empty, string.Empty, null, null);
+                return NoDiff;
         }
     }
 
@@ -751,89 +814,10 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
     private static string? LabelOn(SettingStateResult state, string? key) =>
         state.DynamicOptions?.FirstOrDefault(o => string.Equals(o.Value, key, StringComparison.OrdinalIgnoreCase))?.Label;
 
-    private ComboBoxSetupResult BuildComboBoxOptions(Setting setting, object? currentValue)
-    {
-        var result = new ComboBoxSetupResult();
-
-        // Only DisplayText (from State.Label) and SelectedValue are read by the review diff (ComputeEagerDiffAsync /
-        // GetComboBoxDisplayNameFromCatalogAsync); Tooltip/IsRecommended/IsDefault/IsSubjectivePreference are
-        // populated for the option object but are NOT read in this flow.
-        if (setting.States.Count == 0)
-            return result;
-
-        int currentIndex = currentValue is int idx ? idx : 0;
-        var isCustomState = currentIndex == ComboBoxConstants.CustomStateIndex;
-        var states = setting.States;
-
-        for (int i = 0; i < states.Count; i++)
-        {
-            // Twin of SettingViewModelFactory.BuildCatalogSelectionOptions: a detect-only state is not a
-            // choice, so it is not an option. SKIP, NEVER RENUMBER - each surviving option keeps its own
-            // STATE index as its Value, which is what a saved config's SelectedIndex means. Read the list
-            // back through OptionForStateIndex, never by position.
-            if (states[i].IsDetectOnly)
-                continue;
-            result.Options.Add(new ComboBoxDisplayOption(
-                _localizationService.GetString(states[i].Label),
-                i,
-                states[i].Tooltip is { } tip ? _localizationService.GetString(tip) : null)
-            {
-                IsRecommended = states[i].HasRole(RoleKind.Recommended),
-                IsDefault = states[i].HasRole(RoleKind.WindowsDefault),
-                IsSubjectivePreference = setting.Display.IsSubjectivePreference,
-            });
-        }
-
-        // No synthetic "Custom" entry: every read of Options is guarded by `index >= 0` and the sentinel is
-        // -1, so such an entry would be unreachable - and a hardcoded English "Custom" is not translatable.
-        // SelectedValue carries the sentinel, which is what callers read.
-        result.SelectedValue = isCustomState ? ComboBoxConstants.CustomStateIndex : currentIndex;
-        result.Success = true;
-        return result;
-    }
-
-    // Options are keyed by STATE index, not list position: BuildComboBoxOptions skips detect-only states without
-    // renumbering, so a positional read would return the wrong option as soon as a skipped state is not the last one.
-    private static ComboBoxDisplayOption? OptionForStateIndex(ComboBoxSetupResult result, int stateIndex) =>
-        stateIndex < 0 ? null : result.Options.FirstOrDefault(o => o.Value is int v && v == stateIndex);
-
-    // A DETECT-ONLY state has no option but is a real, named state; rendering its bare index would print "2" where
-    // the card shows "Mixed".
-    private static string? DisplayKeyForStateIndex(Setting setting, ComboBoxSetupResult result, int stateIndex)
-    {
-        if (OptionForStateIndex(result, stateIndex) is { } option)
-            return option.DisplayText;
-        return stateIndex >= 0 && stateIndex < setting.States.Count && setting.States[stateIndex].IsDetectOnly
+    private static string? DisplayKeyForStateIndex(Setting setting, int stateIndex) =>
+        stateIndex >= 0 && stateIndex < setting.States.Count
             ? setting.States[stateIndex].Label.Value
             : null;
-    }
-
-    private async Task<string> GetComboBoxDisplayNameFromCatalogAsync(
-        Setting setting,
-        int index,
-        SettingStateResult currentState)
-    {
-        try
-        {
-            var result = BuildComboBoxOptions(setting, currentState.CurrentValue);
-            if (DisplayKeyForStateIndex(setting, result, index) is { } key)
-            {
-                return LocalizeComboBoxDisplayText(key);
-            }
-
-            if (index < 0 && result.SelectedValue is int resolvedIndex
-                && DisplayKeyForStateIndex(setting, result, resolvedIndex) is { } resolvedKey)
-            {
-                return LocalizeComboBoxDisplayText(resolvedKey);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logService.Log(LogLevel.Warning,
-                $"Failed to get combo box display name for '{setting.Id}' index {index}: {ex.Message}");
-        }
-        return index >= 0 ? index.ToString() : UnknownValueText;
-    }
 
     private const string UnknownValueKey = "ConfigReview_UnknownValue";
 

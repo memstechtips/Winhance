@@ -276,4 +276,33 @@ internal static class MediaPayloads
             file.ReplaceWith(Entry(destination, bytes, (string?)file.Attribute("encoding") == "base64"));
         }
     }
+
+    internal static async Task PublishWithScratchAsync(
+        IFileSystemService files,
+        string outputPath,
+        string mediaFolder,
+        Func<string, string, Task> prepareAsync,
+        CancellationToken ct)
+    {
+        var scratch = Path.Combine(mediaFolder, ".winhance-media-" + Guid.NewGuid().ToString("N"));
+        var stagedXml = Path.Combine(scratch, "autounattend.xml");
+        CheckNotRedirected(files, scratch);
+        files.CreateDirectory(scratch);
+        var keepRecovery = false;
+        try
+        {
+            await prepareAsync(scratch, stagedXml).ConfigureAwait(false);
+            await PublishAsync(files, stagedXml, outputPath, mediaFolder, scratch, ct).ConfigureAwait(false);
+        }
+        catch (MediaRollbackException)
+        {
+            keepRecovery = true;
+            throw;
+        }
+        finally
+        {
+            if (!keepRecovery)
+                files.DeleteDirectory(scratch, recursive: true);
+        }
+    }
 }

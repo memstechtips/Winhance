@@ -20,26 +20,9 @@ public sealed record ModeCapabilities
     // False in ConfigReview: the pending decision is accept/reject, not edit.
     public bool SettingsEditable { get; init; }
 
-    private static readonly ModeCapabilities NormalCapabilities = new()
-    {
-        AppliesToSystem = true,
-        AuthorsIntent = false,
-        SettingsEditable = true,
-    };
-
-    private static readonly ModeCapabilities BuilderCapabilities = new()
-    {
-        AppliesToSystem = false,
-        AuthorsIntent = true,
-        SettingsEditable = true,
-    };
-
-    private static readonly ModeCapabilities ConfigReviewCapabilities = new()
-    {
-        AppliesToSystem = false,
-        AuthorsIntent = false,
-        SettingsEditable = false,
-    };
+    private static readonly ModeCapabilities NormalCapabilities = new() { AppliesToSystem = true, AuthorsIntent = false, SettingsEditable = true };
+    private static readonly ModeCapabilities BuilderCapabilities = new() { AppliesToSystem = false, AuthorsIntent = true, SettingsEditable = true };
+    private static readonly ModeCapabilities ConfigReviewCapabilities = new() { AppliesToSystem = false, AuthorsIntent = false, SettingsEditable = false };
 
     // Total over the enum on purpose - a new member must declare what it permits rather than inherit Normal's
     // answers. The throwing arm is a RUNTIME prompt (CS8509 is only a warning here);

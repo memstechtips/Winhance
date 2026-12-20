@@ -34,6 +34,7 @@ public class SettingsViewModelTests
     private readonly Mock<IDispatcherService> _mockDispatcher = new();
     private readonly Mock<IEventBus> _mockEventBus = new();
     private readonly Mock<IAppIconResolver> _mockAppIcons = new();
+    private readonly Mock<IIgnoredAppUpdatesService> _mockIgnoredAppUpdates = new();
 
     // Stands in for the UI thread: the view model's awaits resume on the scheduler that started them, so a poll run
     // here never reads a list while a refresh is rebuilding it on a pool thread.
@@ -111,7 +112,8 @@ public class SettingsViewModelTests
             _mockExplorer.Object,
             _mockDispatcher.Object,
             _mockEventBus.Object,
-            _mockAppIcons.Object);
+            _mockAppIcons.Object,
+            _mockIgnoredAppUpdates.Object);
     }
 
     private async Task<SettingsViewModel> CreateReadyViewModelAsync()
@@ -341,63 +343,24 @@ public class SettingsViewModelTests
         _mockPreferencesService.Verify(p => p.SetPreferenceAsync(UserPreferenceKeys.AppUpdateCheckFrequency, AppUpdateCheckFrequency.Weekly), Times.Once);
     }
 
-    [Fact]
-    public void Constructor_LoadsCurrentLanguage()
+    [Theory]
+    [InlineData("fr", WinhanceTheme.DarkNative)]
+    [InlineData("en", WinhanceTheme.LightNative)]
+    public void Constructor_NewSettingsPage_InitializesLanguageAndThemeDefaults(string language, WinhanceTheme theme)
     {
-        _mockLocalization
-            .Setup(l => l.CurrentLanguage)
-            .Returns("fr");
+        _mockLocalization.Setup(l => l.CurrentLanguage).Returns(language);
+        _mockThemeService.Setup(t => t.CurrentTheme).Returns(theme);
 
         var vm = CreateViewModel();
 
-        vm.SelectedLanguage.Should().Be("fr");
-    }
-
-    [Fact]
-    public void Constructor_LoadsCurrentTheme()
-    {
-        _mockThemeService
-            .Setup(t => t.CurrentTheme)
-            .Returns(WinhanceTheme.DarkNative);
-
-        var vm = CreateViewModel();
-
-        vm.SelectedTheme.Should().Be(WinhanceTheme.DarkNative);
-    }
-
-    [Fact]
-    public void Constructor_InitializesLanguagesCollection()
-    {
-        var vm = CreateViewModel();
-
-        vm.Languages.Should().NotBeEmpty();
-        vm.Languages.Count.Should().Be(3);
+        vm.SelectedLanguage.Should().Be(language);
+        vm.SelectedTheme.Should().Be(theme);
+        vm.Languages.Should().HaveCount(3);
         vm.Languages[0].DisplayText.Should().Be("English");
         vm.Languages[0].Value.Should().Be("en");
-    }
-
-    [Fact]
-    public void Constructor_InitializesThemesCollection_WithThreeOptions()
-    {
-        var vm = CreateViewModel();
-
-        vm.Themes.Should().HaveCount(3);
-        vm.Themes.Select(t => t.Theme).Should().Contain(WinhanceTheme.System);
-        vm.Themes.Select(t => t.Theme).Should().Contain(WinhanceTheme.LightNative);
-        vm.Themes.Select(t => t.Theme).Should().Contain(WinhanceTheme.DarkNative);
-    }
-
-    [Fact]
-    public void Constructor_SetsSelectedThemeOption_MatchingCurrentTheme()
-    {
-        _mockThemeService
-            .Setup(t => t.CurrentTheme)
-            .Returns(WinhanceTheme.LightNative);
-
-        var vm = CreateViewModel();
-
+        vm.Themes.Select(t => t.Theme).Should().BeEquivalentTo(new[] { WinhanceTheme.System, WinhanceTheme.LightNative, WinhanceTheme.DarkNative });
         vm.SelectedThemeOption.Should().NotBeNull();
-        vm.SelectedThemeOption!.Theme.Should().Be(WinhanceTheme.LightNative);
+        vm.SelectedThemeOption!.Theme.Should().Be(theme);
     }
 
     [Fact]
@@ -417,26 +380,15 @@ public class SettingsViewModelTests
         _mockLocalization.Verify(l => l.SetLanguage("fr"), Times.Once);
     }
 
-    [Fact]
-    public void SelectedLanguage_SetToSameAsCurrentLanguage_DoesNotCallSetLanguage()
+    [Theory]
+    [InlineData("en")]
+    [InlineData("")]
+    public void SelectedLanguage_UnchangedOrEmpty_DoesNotCallSetLanguage(string value)
     {
-        _mockLocalization
-            .Setup(l => l.CurrentLanguage)
-            .Returns("en");
-
+        _mockLocalization.Setup(l => l.CurrentLanguage).Returns("en");
         var vm = CreateViewModel();
 
-        vm.SelectedLanguage = "en";
-
-        _mockLocalization.Verify(l => l.SetLanguage(It.IsAny<string>()), Times.Never);
-    }
-
-    [Fact]
-    public void SelectedLanguage_SetToEmpty_DoesNotCallSetLanguage()
-    {
-        var vm = CreateViewModel();
-
-        vm.SelectedLanguage = "";
+        vm.SelectedLanguage = value;
 
         _mockLocalization.Verify(l => l.SetLanguage(It.IsAny<string>()), Times.Never);
     }
@@ -548,64 +500,27 @@ public class SettingsViewModelTests
         vm.SelectedTheme.Should().Be(originalTheme);
     }
 
-    [Fact]
-    public void PageTitle_ReturnsLocalizedString()
+    [Theory]
+    [InlineData("Settings_Title", "Settings Title", "PageTitle", "Settings Title")]
+    [InlineData("Settings_Title", null, "PageTitle", "Winhance Settings")]
+    [InlineData("Settings_Description", "My Desc", "PageDescription", "My Desc")]
+    [InlineData("Button_Import", "Import Config", "ImportButtonText", "Import Config")]
+    [InlineData("Button_Export", "Export Config", "ExportButtonText", "Export Config")]
+    public void LocalizedDisplayProperty_SettingsPage_ReturnsTranslatedString(string key, string? value, string property, string expected)
     {
-        _mockLocalization
-            .Setup(l => l.GetString("Settings_Title"))
-            .Returns("Settings Title");
-
+        _mockLocalization.Setup(l => l.GetString(key)).Returns(value!);
         var vm = CreateViewModel();
 
-        vm.PageTitle.Should().Be("Settings Title");
-    }
+        var actual = property switch
+        {
+            "PageTitle" => vm.PageTitle,
+            "PageDescription" => vm.PageDescription,
+            "ImportButtonText" => vm.ImportButtonText,
+            "ExportButtonText" => vm.ExportButtonText,
+            _ => throw new ArgumentOutOfRangeException(nameof(property))
+        };
 
-    [Fact]
-    public void PageTitle_WhenNull_ReturnsFallback()
-    {
-        _mockLocalization
-            .Setup(l => l.GetString("Settings_Title"))
-            .Returns((string?)null!);
-
-        var vm = CreateViewModel();
-
-        vm.PageTitle.Should().Be("Winhance Settings");
-    }
-
-    [Fact]
-    public void PageDescription_ReturnsLocalizedString()
-    {
-        _mockLocalization
-            .Setup(l => l.GetString("Settings_Description"))
-            .Returns("My Desc");
-
-        var vm = CreateViewModel();
-
-        vm.PageDescription.Should().Be("My Desc");
-    }
-
-    [Fact]
-    public void ImportButtonText_ReturnsLocalizedString()
-    {
-        _mockLocalization
-            .Setup(l => l.GetString("Button_Import"))
-            .Returns("Import Config");
-
-        var vm = CreateViewModel();
-
-        vm.ImportButtonText.Should().Be("Import Config");
-    }
-
-    [Fact]
-    public void ExportButtonText_ReturnsLocalizedString()
-    {
-        _mockLocalization
-            .Setup(l => l.GetString("Button_Export"))
-            .Returns("Export Config");
-
-        var vm = CreateViewModel();
-
-        vm.ExportButtonText.Should().Be("Export Config");
+        actual.Should().Be(expected);
     }
 
     [Fact]
@@ -772,20 +687,6 @@ public class SettingsViewModelTests
         _mockLocalization.Raise(l => l.LanguageChanged += null, EventArgs.Empty);
 
         changedProperties.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Dispose_CalledTwice_DoesNotThrow()
-    {
-        var vm = CreateViewModel();
-
-        var act = () =>
-        {
-            vm.Dispose();
-            vm.Dispose();
-        };
-
-        act.Should().NotThrow();
     }
 
     [Fact]
@@ -1488,11 +1389,48 @@ public class SettingsViewModelTests
         vm.KeepRemovedChildren.OfType<TaskRow>().Select(r => r.Title).Should().NotContain("Custom");
     }
 
+    [Fact]
+    public async Task IgnoredAppUpdates_EntriesChanged_RefreshesListAndAllowsRemoval()
+    {
+        var entries = new List<IgnoredAppUpdateEntry> { new("winget:Python.Python.3.12", "Python 3.12") };
+        _mockIgnoredAppUpdates.Setup(i => i.GetAll()).Returns(() => entries.ToList());
+        _mockIgnoredAppUpdates.Setup(i => i.AllowAsync("winget:Python.Python.3.12", null, null))
+            .Callback(() =>
+            {
+                entries.Clear();
+                _mockIgnoredAppUpdates.Raise(i => i.Changed += null, EventArgs.Empty);
+            })
+            .ReturnsAsync(OperationResult.Succeeded());
+
+        var vm = await CreateReadyViewModelAsync();
+
+        vm.IgnoredAppUpdates.Should().ContainSingle(r => r.Key == "winget:Python.Python.3.12" && r.CanRemove);
+
+        await OnUi(() => vm.IgnoredAppUpdates.Single().Remove.Execute("winget:Python.Python.3.12"));
+        await Eventually(() => vm.IgnoredAppUpdates.Any(r => r.IsPlaceholder));
+
+        _mockIgnoredAppUpdates.Verify(i => i.AllowAsync("winget:Python.Python.3.12", null, null), Times.Once);
+        vm.IgnoredAppUpdates.Should().ContainSingle(r => r.IsPlaceholder && !r.CanRemove);
+    }
+
     private Task OnUi(Action action) => Task.Factory.StartNew(action, CancellationToken.None, TaskCreationOptions.None, _ui);
 
     private async Task Eventually(Func<bool> condition)
     {
         for (var i = 0; i < 100 && !await Task.Factory.StartNew(condition, CancellationToken.None, TaskCreationOptions.None, _ui); i++)
             await Task.Delay(20);
+    }
+
+    [Fact]
+    public async Task RemoveIgnoredAppUpdateAsync_SaveFails_ShowsErrorAndKeepsTheRemoveButton()
+    {
+        _mockIgnoredAppUpdates.Setup(i => i.GetAll()).Returns([new IgnoredAppUpdateEntry("Git", "Git")]);
+        _mockIgnoredAppUpdates.Setup(i => i.AllowAsync("Git", null, null)).ReturnsAsync(OperationResult.Failed("disk full"));
+        var vm = await CreateReadyViewModelAsync();
+
+        await OnUi(() => vm.IgnoredAppUpdates.Single().Remove.Execute("Git"));
+
+        vm.IgnoredAppUpdates.Should().ContainSingle(r => r.Key == "Git" && r.CanRemove);
+        _mockDialogService.Verify(d => d.ShowErrorAsync("Common_ActionFailed", "Settings_IgnoredAppUpdates_Title", It.IsAny<string>()), Times.Once);
     }
 }

@@ -20,5 +20,7 @@ public sealed record RemovableDrive(
 
     // What the device picker shows. GB is the unit symbol in every shipped language, so this needs
     // no localization pass of its own. BusType is left out: every row in the picker is a USB drive.
-    public string DisplayName => $"{Model} - {SizeGigabytes:F1} GB";
+    public string DriveLetters { get; init; } = string.Empty;
+
+    public string DisplayName => $"#{DiskNumber} {DriveLetters}{Model} - {SizeGigabytes:F1} GB";
 }

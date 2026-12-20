@@ -1,7 +1,7 @@
 using Microsoft.Win32;
 using Winhance.Core.Features.Common.Catalog;
-using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Localization;
+using Winhance.TestSupport;
 using Xunit;
 
 namespace Winhance.Core.Tests.Catalog;
@@ -16,27 +16,11 @@ public class RegTargetReaderTests
     private static readonly string[] LongHklmA = [@"HKEY_LOCAL_MACHINE\A"];
     private static readonly string[] LongHklmAAndB = [@"HKEY_LOCAL_MACHINE\A", @"HKEY_LOCAL_MACHINE\B"];
 
-    private sealed class Ctx : IDetectionContext
-    {
-        public WinBuild CurrentBuild => new(int.MaxValue);
-        private readonly Func<string, string?, object?> _get;
-        private readonly Func<string, bool> _keyExists;
-        private readonly Func<string, string[]> _subKeys;
-        public Ctx(Func<string, string?, object?> get, Func<string, bool>? keyExists = null, Func<string, string[]>? subKeys = null)
-        {
-            _get = get;
-            _keyExists = keyExists ?? (_ => false);
-            _subKeys = subKeys ?? (_ => Array.Empty<string>());
-        }
-        public object? GetValue(string keyPath, string? valueName) => _get(keyPath, valueName);
-        public bool KeyExists(string keyPath) => _keyExists(keyPath);
-        public string[] GetSubKeyNames(string keyPath) => _subKeys(keyPath);
-        public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => Array.Empty<DnsServer>();
-        public bool IsSystemRestoreEnabled() => false;
-        public bool? ScheduledTaskEnabled(string taskPath) => null;
-        public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) => null;
-        public string? ActivePowerPlanGuid() => null;
-    }
+    private static FakeDetectionContext Ctx(
+        Func<string, string?, object?> get,
+        Func<string, bool>? keyExists = null,
+        Func<string, string[]>? subKeys = null) =>
+        new() { CurrentBuild = new(int.MaxValue), OnGetValue = get, OnKeyExists = keyExists, OnGetSubKeyNames = subKeys };
 
     private static RegTarget Reg(string[] paths, string? valueName = "V") =>
         new("K", paths, valueName, RegistryValueKind.DWord);
@@ -45,7 +29,7 @@ public class RegTargetReaderTests
     public void Read_SinglePath_ReturnsTheValueAsPresent()
     {
         var t = Reg(HklmA);
-        var (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => p == @"HKLM\A" ? 1 : null));
+        var (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => p == @"HKLM\A" ? 1 : null));
         Assert.True(present);
         Assert.Equal(1, val);
     }
@@ -56,15 +40,15 @@ public class RegTargetReaderTests
         var t = new RegTarget("K", HkcuA, "Flags", RegistryValueKind.String)
         { StringFlagMask = 0x04, StringFlagAbsentBase = 62 };
 
-        var (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => "62"));
+        var (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => "62"));
         Assert.True(present);
         Assert.Equal(true, val);      // default 62 has MKF_HOTKEYACTIVE set
 
-        (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => "130"));
+        (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => "130"));
         Assert.True(present);
         Assert.Equal(false, val);     // 130 lacks the bit
 
-        (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => "not-a-number"));
+        (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => "not-a-number"));
         Assert.False(present);        // unparseable reads as absent, never as a guess
     }
 
@@ -83,7 +67,7 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("K", HklmA, "SettingsPageVisibility", RegistryValueKind.String) { ListItem = "home", ListPrefix = "hide:" };
 
-        var (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => value));
+        var (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => value));
 
         Assert.True(present);
         Assert.Equal(expected, val);
@@ -93,7 +77,7 @@ public class RegTargetReaderTests
     public void Read_AbsentEverywhere_IsNotPresent()
     {
         var t = Reg(HklmAThenHkcuB);
-        var (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => null));
+        var (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => null));
         Assert.False(present);
         Assert.Null(val);
     }
@@ -103,7 +87,7 @@ public class RegTargetReaderTests
     {
         // value only in the HKCU path; HKLM is ordered first but null, so HKCU wins as first non-null
         var t = Reg(HkcuBThenLongHklmA);
-        var (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => p == @"HKCU\B" ? 7 : null));
+        var (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => p == @"HKCU\B" ? 7 : null));
         Assert.True(present);
         Assert.Equal(7, val);
     }
@@ -112,7 +96,7 @@ public class RegTargetReaderTests
     public void Read_MirrorWithBothPresent_PrefersHklm()
     {
         var t = Reg(LongHkcuBThenLongHklmA);
-        var (val, _, _) = RegTargetReader.Read(t, new Ctx((p, v) => p.StartsWith("HKEY_LOCAL_MACHINE") ? 9 : 1));
+        var (val, _, _) = RegTargetReader.Read(t, Ctx((p, v) => p.StartsWith("HKEY_LOCAL_MACHINE") ? 9 : 1));
         Assert.Equal(9, val); // HKLM ordered first, its non-null wins
     }
 
@@ -121,7 +105,7 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("K", HklmA, "V", RegistryValueKind.Binary)
         { ByteIndex = 1, BitMask = 0x04 };
-        var (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => new byte[] { 0x00, 0x04 }));
+        var (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => new byte[] { 0x00, 0x04 }));
         Assert.True(present);
         Assert.Equal(true, val);
     }
@@ -131,7 +115,7 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("K", HklmA, "V", RegistryValueKind.Binary)
         { ByteIndex = 1, BitMask = 0x04 };
-        var (val, _, _) = RegTargetReader.Read(t, new Ctx((p, v) => new byte[] { 0x00, 0x00 }));
+        var (val, _, _) = RegTargetReader.Read(t, Ctx((p, v) => new byte[] { 0x00, 0x00 }));
         Assert.Equal(false, val);
     }
 
@@ -140,7 +124,7 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("K", HklmA, "V", RegistryValueKind.Binary)
         { ByteIndex = 2, ByteOnly = true };
-        var (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => new byte[] { 0, 0, 42 }));
+        var (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => new byte[] { 0, 0, 42 }));
         Assert.True(present);
         Assert.Equal((byte)42, val);
     }
@@ -150,7 +134,7 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("K", HklmA, "V", RegistryValueKind.Binary)
         { ByteIndex = 5, BitMask = 0x01 };
-        var (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => new byte[] { 0x01 }));
+        var (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => new byte[] { 0x01 }));
         Assert.False(present);
         Assert.Null(val);
     }
@@ -161,7 +145,7 @@ public class RegTargetReaderTests
         var t = new RegTarget("K", HkcuA, "DirectXUserGlobalSettings", RegistryValueKind.String)
         { CompositeStringKey = "SwapEffectUpgradeEnable" };
         var (val, present, _) = RegTargetReader.Read(t,
-            new Ctx((p, v) => "VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;AutoHDREnable=0"));
+            Ctx((p, v) => "VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;AutoHDREnable=0"));
         Assert.True(present);
         Assert.Equal("1", val);
     }
@@ -171,7 +155,7 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("K", HkcuA, "V", RegistryValueKind.String)
         { CompositeStringKey = "swapeffectupgradeenable" };
-        var (val, _, _) = RegTargetReader.Read(t, new Ctx((p, v) => "SwapEffectUpgradeEnable=1"));
+        var (val, _, _) = RegTargetReader.Read(t, Ctx((p, v) => "SwapEffectUpgradeEnable=1"));
         Assert.Equal("1", val);
     }
 
@@ -180,7 +164,7 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("K", HkcuA, "V", RegistryValueKind.String)
         { CompositeStringKey = "NotThere" };
-        var (val, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => "SwapEffectUpgradeEnable=1"));
+        var (val, present, _) = RegTargetReader.Read(t, Ctx((p, v) => "SwapEffectUpgradeEnable=1"));
         Assert.False(present);
         Assert.Null(val);
     }
@@ -190,7 +174,7 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("K", HkcuA, "V", RegistryValueKind.String)
         { CompositeStringKey = "X" };
-        var (_, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => null));
+        var (_, present, _) = RegTargetReader.Read(t, Ctx((p, v) => null));
         Assert.False(present);
     }
 
@@ -200,7 +184,7 @@ public class RegTargetReaderTests
         // ValueName == null -> the reading is (null, key-exists). The value reader is never consulted.
         var t = new RegTarget("KeyExists", LongHklmA, null, RegistryValueKind.None);
         var (val, present, _) = RegTargetReader.Read(t,
-            new Ctx((p, v) => "should-be-ignored", keyExists: p => p == @"HKEY_LOCAL_MACHINE\A"));
+            Ctx((p, v) => "should-be-ignored", keyExists: p => p == @"HKEY_LOCAL_MACHINE\A"));
         Assert.True(present);
         Assert.Null(val);
     }
@@ -210,14 +194,14 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("KeyExists",
             LongHklmAAndB, null, RegistryValueKind.None);
-        var (_, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => null, keyExists: _ => false));
+        var (_, present, _) = RegTargetReader.Read(t, Ctx((p, v) => null, keyExists: _ => false));
         Assert.False(present);
     }
 
     private static readonly string[] Interfaces = [@"HKEY_LOCAL_MACHINE\Interfaces"];
 
-    private static Ctx InterfaceCtx(params (string Sub, object? Value)[] subKeys) =>
-        new((p, v) => subKeys.Where(s => p.EndsWith($@"\Interfaces\{s.Sub}")).Select(s => s.Value).FirstOrDefault(),
+    private static FakeDetectionContext InterfaceCtx(params (string Sub, object? Value)[] subKeys) =>
+        Ctx((p, v) => subKeys.Where(s => p.EndsWith($@"\Interfaces\{s.Sub}")).Select(s => s.Value).FirstOrDefault(),
             subKeys: p => p.EndsWith(@"\Interfaces") ? subKeys.Select(s => s.Sub).ToArray() : Array.Empty<string>());
 
     [Fact]
@@ -278,7 +262,7 @@ public class RegTargetReaderTests
     {
         var t = new RegTarget("KeyExists",
             LongHklmAAndB, null, RegistryValueKind.None);
-        var (_, present, _) = RegTargetReader.Read(t, new Ctx((p, v) => null, keyExists: p => p == @"HKEY_LOCAL_MACHINE\B"));
+        var (_, present, _) = RegTargetReader.Read(t, Ctx((p, v) => null, keyExists: p => p == @"HKEY_LOCAL_MACHINE\B"));
         Assert.True(present);
     }
 }

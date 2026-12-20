@@ -9,58 +9,19 @@ namespace Winhance.Infrastructure.Features.SoftwareApps.Services;
 // faded against either card. Mid-grey or coloured: nothing.
 internal static class LightVariantSynthesizer
 {
-    // Target colors for the synthesized variants. Light-variant: sampled from
-    // Win11's own `lightunplated` AppX renders in Settings → Apps (typical
-    // range #1A1A1A to #2A2A2A). Dark-variant: pure white, matching how Win11
-    // renders the corresponding `unplated` variant in dark mode.
-    // If either changes meaningfully, manually wipe %ProgramData%\Winhance\IconCache.
+    // Recolor targets matching Win11 Settings->Apps unplated variants; wipe IconCache if tuned.
     private static readonly (byte R, byte G, byte B) LightVariantTargetColor = (0x1F, 0x1F, 0x1F);
     private static readonly (byte R, byte G, byte B) DarkVariantTargetColor = (0xFF, 0xFF, 0xFF);
 
-    // Same threshold the trim step uses — measure the visible silhouette,
-    // ignore antialiasing halo so a soft-edge mono icon isn't misclassified
-    // by the halo dragging mean saturation around.
     private const byte AlphaDetectionThreshold = 32;
 
-    // Detection thresholds. An icon is "monochrome" only if essentially none
-    // of its opaque pixels carry real color. We measure this per-pixel rather
-    // than via the mean: an icon like Sticky Notes is a vivid yellow shape on
-    // a mostly-grey background, and its mean saturation is well below 0.15
-    // (the grey area dilutes it), but the yellow region is unambiguously
-    // colored and must NOT be recolored to monochrome.
-    //
-    // A pixel is "colored" if its HSL saturation exceeds
-    // ColoredPixelSaturationThreshold. If more than ColoredPixelMaxFraction
-    // of opaque pixels are colored, the icon is treated as colored (no
-    // variants generated). The 5% fraction is generous toward JPEG-style
-    // color cast on otherwise-mono icons while still catching Sticky-Notes-
-    // shaped cases where ~20%+ of the icon is vividly colored.
-    //
-    // For monochrome icons, classification falls back to mean lightness:
-    //   - mono-light if > MonochromeMinLightness (e.g. white vendor mark)
-    //   - mono-dark  if < MonochromeMaxLightness (e.g. Xbox Game Bar #333)
-    //   - mid-grey   otherwise (no variants; either background works)
+    // Per-pixel saturation prevents vivid small accents (e.g. Sticky Notes) from reading as monochrome via mean saturation.
     private const double MonochromeMinLightness = 0.85;
     private const double MonochromeMaxLightness = 0.40;
     private const double ColoredPixelSaturationThreshold = 0.20;
     private const double ColoredPixelMaxFraction = 0.05;
 
-    // Two-tone guard. Some monochrome icons must NOT be flattened to a single
-    // tone — e.g. Windows Terminal is a dark window CONTAINING a light `>_`
-    // glyph; recoloring every opaque pixel to one tone erases the glyph.
-    //
-    // But "has both dark and light pixels" alone is too broad: Xbox Game Bar
-    // is a shaded isometric box (light top face, dark side faces) and SHOULD
-    // be flattened — that's the desired theme adaptation, the box shape
-    // survives. The distinguisher is shape:
-    //   - A composed icon you must not flatten is a filled CONTAINER — it
-    //     occupies its whole canvas as a near-solid opaque block (Terminal
-    //     is 100% opaque).
-    //   - A shaded single object floats on transparency (Xbox Game Bar is
-    //     ~21% transparent).
-    // So the guard fires only when the icon has meaningful mass in BOTH
-    // lightness bands AND is a near-solid block (transparent fraction below
-    // TwoToneMaxTransparentFraction).
+    // Skip flattening near-solid two-tone containers (e.g. Terminal window + >_ glyph) while still flattening shaded floating objects (Xbox Game Bar).
     private const double TwoToneDarkLightness = 0.30;
     private const double TwoToneLightLightness = 0.70;
     private const double TwoToneMinBandFraction = 0.10;
@@ -166,12 +127,7 @@ internal static class LightVariantSynthesizer
         if (coloredCount > opaqueCount * ColoredPixelMaxFraction)
             return MonochromeClass.NotMonochrome;
 
-        // Bail on composed two-tone icons (e.g. Windows Terminal: a dark
-        // window CONTAINING a light `>_` glyph) — flattening every opaque
-        // pixel to one tone collapses the design into a solid square. The
-        // near-solid-block requirement keeps this from also catching shaded
-        // single objects like Xbox Game Bar (an isometric box on
-        // transparency), which SHOULD be flattened.
+        // Skip composed two-tone containers (both dark/light bands on near-solid opaque canvas).
         double transparentFraction = totalPixels > 0
             ? (double)transparentCount / totalPixels
             : 0;

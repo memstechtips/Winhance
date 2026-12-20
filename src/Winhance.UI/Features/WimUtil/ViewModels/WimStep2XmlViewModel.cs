@@ -63,7 +63,6 @@ public partial class WimStep2XmlViewModel : ObservableObject, IMediaChoice, IDis
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBuilderChosen))]
     [NotifyPropertyChangedFor(nameof(IsOwnXmlChosen))]
-    [NotifyPropertyChangedFor(nameof(UsesOwnAnswerFile))]
     [NotifyPropertyChangedFor(nameof(OwnAnswerFileName))]
     [NotifyPropertyChangedFor(nameof(HasAnswerFileChoice))]
     public partial AnswerFileChoice Choice { get; set; }
@@ -95,9 +94,6 @@ public partial class WimStep2XmlViewModel : ObservableObject, IMediaChoice, IDis
     [ObservableProperty]
     public partial string XmlStatus { get; set; }
 
-    // True when the answer file comes from outside Winhance's builder.
-    public bool UsesOwnAnswerFile => Choice == AnswerFileChoice.OwnXml;
-
     public string OwnAnswerFileName => Path.GetFileName(SelectedXmlPath);
 
     public bool IsAutounattendSession =>
@@ -106,7 +102,7 @@ public partial class WimStep2XmlViewModel : ObservableObject, IMediaChoice, IDis
 
     public string ApplyTitleKey => "WIMUtil_Build_AddAnswerFile";
 
-    public FluentIcons.Common.Icon ApplyIcon => FluentIcons.Common.Icon.DocumentAdd;
+    public Winhance.UI.Glyphs.Icon ApplyIcon => Winhance.UI.Glyphs.Icon.DocumentAdd;
 
     public ServicingPhase? ServicedIn => null;
 
@@ -278,11 +274,7 @@ public partial class WimStep2XmlViewModel : ObservableObject, IMediaChoice, IDis
     }
 
     [RelayCommand]
-    private Task OpenAutounattendAsync()
-    {
-        _eventBus.Publish(new PageRequestedEvent { PageTag = "Autounattend" });
-        return Task.CompletedTask;
-    }
+    private void OpenAutounattend() => _eventBus.Publish(new PageRequestedEvent { PageTag = "Autounattend" });
 
     private async Task<ImageFormatInfo?> MediaImageAsync() =>
         string.IsNullOrEmpty(WorkingDirectory) ? null : await _wimImageService.DetectImageFormatAsync(WorkingDirectory);

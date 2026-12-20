@@ -90,43 +90,26 @@ internal class IsoService : IIsoService
             {
                 _logService.LogInformation($"Clearing existing working directory: {workingDirectory}");
 
+                string? errorOutput = null;
                 try
                 {
-                    string? errorOutput = null;
-                    try
-                    {
-                        await Task.Run(() => WorkingFolder.Delete(_fileSystemService, workingDirectory), cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        errorOutput = ex.Message;
-                    }
+                    await Task.Run(() => WorkingFolder.Delete(_fileSystemService, workingDirectory), cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    errorOutput = ex.Message;
+                }
 
-                    if (_fileSystemService.DirectoryExists(workingDirectory))
-                    {
-                        _logService.LogError($"Failed to delete working directory. It may be in use by another process: {errorOutput}");
-                        throw new InvalidOperationException(
-                            $"Could not delete the existing working directory '{workingDirectory}'. " +
-                            "It may be open in Windows Explorer or being used by another process. " +
-                            "Please close it or delete it manually and try again."
-                        );
-                    }
+                if (_fileSystemService.DirectoryExists(workingDirectory))
+                {
+                    throw new InvalidOperationException(
+                        $"Could not delete the existing working directory '{workingDirectory}' ({errorOutput}). " +
+                        "It may be open in Windows Explorer or being used by another process. " +
+                        "Please close it or delete it manually and try again."
+                    );
+                }
 
-                    _logService.LogInformation("Working directory cleared successfully");
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (InvalidOperationException)
-                {
-                    throw;
-                }
-                catch (Exception cleanupEx)
-                {
-                    _logService.LogError($"Failed to clear working directory: {cleanupEx.Message}", cleanupEx);
-                    throw new InvalidOperationException($"Could not clear existing working directory: {cleanupEx.Message}", cleanupEx);
-                }
+                _logService.LogInformation("Working directory cleared successfully");
             }
 
             _fileSystemService.CreateDirectory(workingDirectory);
@@ -162,10 +145,8 @@ internal class IsoService : IIsoService
             var dirNames = extractedDirs.Select(d => _fileSystemService.GetFileName(d)).ToList();
             _logService.LogInformation($"Found {extractedDirs.Length} directories: {string.Join(", ", dirNames)}");
 
-            var hasSourcesDir = extractedDirs.Any(d =>
-                _fileSystemService.GetFileName(d).Equals("sources", StringComparison.OrdinalIgnoreCase));
-            var hasBootDir = extractedDirs.Any(d =>
-                _fileSystemService.GetFileName(d).Equals("boot", StringComparison.OrdinalIgnoreCase));
+            var hasSourcesDir = dirNames.Contains("sources", StringComparer.OrdinalIgnoreCase);
+            var hasBootDir = dirNames.Contains("boot", StringComparer.OrdinalIgnoreCase);
 
             if (!hasSourcesDir || !hasBootDir)
             {
@@ -188,11 +169,7 @@ internal class IsoService : IIsoService
             _logService.LogInformation("ISO extraction was cancelled");
             throw;
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             _logService.LogError($"Error extracting ISO: {ex.Message}", ex);
 
@@ -265,11 +242,7 @@ internal class IsoService : IIsoService
             _logService.LogInformation("ISO creation was cancelled");
             throw;
         }
-        catch (InsufficientDiskSpaceException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not InsufficientDiskSpaceException)
         {
             progress?.Report(new TaskProgressDetail
             {

@@ -58,6 +58,9 @@ public static class PowerOptions
     public static readonly (LocKey Label, int Value)[] Slideshow =
         new (LocKey Label, int Value)[] { (LocKey.Template.SlideshowOption0, 0), (LocKey.Template.SlideshowOption1, 1) };
 
+    public static readonly (LocKey Label, int Value)[] StandbyNetworkConnectivity =
+        new (LocKey Label, int Value)[] { (LocKey.Template.StandbyNetworkConnectivityOption0, 0), (LocKey.Template.StandbyNetworkConnectivityOption1, 1), (LocKey.Template.StandbyNetworkConnectivityOption2, 2) };
+
     public static readonly (LocKey Label, int Value)[] SwitchableGraphics =
         new (LocKey Label, int Value)[] { (LocKey.Template.SwitchableGraphicsOption0, 0), (LocKey.Template.SwitchableGraphicsOption1, 1), (LocKey.Template.SwitchableGraphicsOption2, 2) };
 
@@ -81,7 +84,7 @@ public static class PowerOptions
 
     public static IReadOnlyList<SettingState> SelectionStates(
         (LocKey Label, int Value)[] options, int? recAC, int? recDC, int? defAC, int? defDC,
-        IReadOnlyList<Link>? links = null)
+        IReadOnlyList<Link>? links = null, int? linksForValue = null)
     {
         var states = new List<SettingState>(options.Length);
         foreach (var (label, value) in options)
@@ -97,10 +100,10 @@ public static class PowerOptions
                 Set = new Dictionary<string, StateValue> { ["Power"] = StateValue.Of(value) },
                 Roles = roles,
             };
-            // Forward Links ride on every non-WindowsDefault state (HasRole defaults to PowerContext.Always,
-            // so a context-scoped WindowsDefault role does not suppress the link).
-            if (links is { Count: > 0 } && !state.HasRole(RoleKind.WindowsDefault))
-                state = state with { Links = links };
+            bool attachLinks = links is { Count: > 0 }
+                && (linksForValue.HasValue ? value == linksForValue.Value : !state.HasRole(RoleKind.WindowsDefault));
+            if (attachLinks)
+                state = state with { Links = links! };
             states.Add(state);
         }
         return states;

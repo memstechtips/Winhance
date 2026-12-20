@@ -19,15 +19,20 @@ internal sealed class OfflineServicingService(
     IOfflineAppRemover appRemover,
     IOfflineSettingsApplier settingsApplier) : IOfflineServicingService
 {
-    // Outside the working directory, so writing the ISO or USB never picks the mounted image up.
-    internal static string MountDirFor(string workingDirectory, IFileSystemService files)
+    internal TimeSpan UnmountRetryDelay { get; init; } = TimeSpan.FromSeconds(2);
+
+    private static string MountRootFor(string workingDirectory, IFileSystemService files)
     {
         var parent = files.GetDirectoryName(workingDirectory.TrimEnd('\\'));
-        return files.CombinePath(string.IsNullOrEmpty(parent) ? files.GetTempPath() : parent, "WinhanceMount");
+        return string.IsNullOrEmpty(parent) ? files.GetTempPath() : parent;
     }
 
-    public bool HasStagedItems(string workingDirectory) =>
-        DriverStaging.IsStaged(files, workingDirectory) || UpdateStaging.IsStaged(files, workingDirectory);
+    // Outside the working directory, so writing the ISO or USB never picks the mounted image up.
+    internal static string MountDirFor(string workingDirectory, IFileSystemService files) =>
+        files.CombinePath(MountRootFor(workingDirectory, files), "WinhanceMount");
+
+    internal static string StagingWimFor(string workingDirectory, IFileSystemService files) =>
+        files.CombinePath(MountRootFor(workingDirectory, files), "WinhanceMount.wim");
 
     // DISM refuses a mount folder off a fixed drive ("mount to a volume on a fixed drive", for a share and a mapped
     // letter alike) and on FAT32 ("does not support reparse points"), measured on 26H2. A root it cannot read gets
@@ -107,47 +112,12 @@ internal sealed class OfflineServicingService(
             return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
         }
 
-        try
-        {
-            if (!await PrepareImageAsync(request, phases, progress, cancellationToken).ConfigureAwait(false))
-            {
-                return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            log.LogWarning($"Could not prepare the image, everything installs during setup: {ex.Message}");
-            phases.Set(ServicingPhase.PrepareImage, ServicingPhaseState.Failed);
-            return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
-        }
-
         var mountDir = MountDirFor(workingDirectory, files);
-
-        // The final export writes a second copy of the image beside the first, hence the extra wim size.
-        var requiredBytes = (long)(files.GetFileSize(wim) * 3.5) + work.Updates.Sum(f => files.GetFileSize(f)) * 2;
-        try
+        var cleanedStaleMount = false;
+        if (files.DirectoryExists(mountDir))
         {
-            await dism.CheckDiskSpaceAsync(mountDir, requiredBytes, "Offline servicing").ConfigureAwait(false);
-        }
-        catch (InsufficientDiskSpaceException ex)
-        {
-            log.LogWarning($"No room to mount the image, everything installs during setup: {ex.Message}");
-            return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
-        }
-
-        var drivers = work.HasDrivers ? ServicedItemOutcome.FellBackToSetup : ServicedItemOutcome.NotStaged;
-        var update = hasUpdate ? ServicedItemOutcome.FellBackToSetup : ServicedItemOutcome.NotStaged;
-        var appsRemoved = false;
-        var appsApplied = 0;
-        var settingsOk = false;
-        var settingsApplied = 0;
-        try
-        {
-            // A mount left by a crashed run blocks a new one on the same folder. With no folder there is no mount, and DISM would log exit 50 as a failure.
-            if (files.DirectoryExists(mountDir))
-            {
-                await RunDismAsync($"/Unmount-Image /MountDir:\"{mountDir}\" /Discard", null, cancellationToken).ConfigureAwait(false);
-            }
+            cleanedStaleMount = true;
+            await UnmountDiscardingAsync(mountDir).ConfigureAwait(false);
             await RunDismAsync("/Cleanup-Mountpoints", null, cancellationToken).ConfigureAwait(false);
             DeleteIfEmpty(mountDir);
             if (files.DirectoryExists(mountDir))
@@ -155,122 +125,219 @@ internal sealed class OfflineServicingService(
                 log.LogWarning($"{mountDir} still holds files after the cleanup, so the image cannot be mounted there");
                 return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
             }
+        }
 
-            if (!files.CreatePrivateDirectory(mountDir))
+        string? stagedWim = null;
+        try
+        {
+            bool prepared;
+            try
             {
-                log.LogWarning($"{mountDir} could not be made private to administrators, so the image cannot be mounted there");
+                (prepared, stagedWim) = await PrepareImageAsync(request, phases, progress, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogWarning($"Could not prepare the image, everything installs during setup: {ex.Message}");
+                phases.Set(ServicingPhase.PrepareImage, ServicingPhaseState.Failed);
                 return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
             }
 
-            // Files copied off ISO media are read-only, and a read-write mount refuses a read-only image.
-            files.SetFileAttributes(wim, FileAttributes.Normal);
-
-            phases.Set(ServicingPhase.Mount, ServicingPhaseState.Running);
-            Report(progress, "WIMUtil_Progress_Mounting");
-            if (await RunDismAsync($"/Mount-Image /ImageFile:\"{wim}\" /Index:1 /MountDir:\"{mountDir}\"", progress, cancellationToken).ConfigureAwait(false) != 0)
+            if (!prepared)
             {
-                phases.Set(ServicingPhase.Mount, ServicingPhaseState.Failed);
-                return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
+                return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
             }
-            phases.Set(ServicingPhase.Mount, ServicingPhaseState.Done);
 
-            if (hasUpdate)
+            var targetWim = stagedWim ?? wim;
+
+            // The final export writes a second copy of the image beside the first, hence the extra wim size.
+            var requiredBytes = (long)(files.GetFileSize(targetWim) * 3.5) + work.Updates.Sum(f => files.GetFileSize(f)) * 2;
+            try
             {
-                phases.Set(ServicingPhase.Update, ServicingPhaseState.Running);
-                Report(progress, "WIMUtil_Progress_AddingUpdate");
-                var exit = await RunDismAsync($"/Image:\"{mountDir}\" /Add-Package /PackagePath:\"{work.Target}\"", progress, cancellationToken).ConfigureAwait(false);
+                await dism.CheckDiskSpaceAsync(mountDir, requiredBytes, "Offline servicing").ConfigureAwait(false);
+            }
+            catch (InsufficientDiskSpaceException ex)
+            {
+                log.LogWarning($"No room to mount the image, everything installs during setup: {ex.Message}");
+                return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
+            }
 
-                // One commit must not carry half a package, so a failed update takes everything else back out with it.
-                if (!InstallerExitCode.IsSuccess(exit))
+            var drivers = work.HasDrivers ? ServicedItemOutcome.FellBackToSetup : ServicedItemOutcome.NotStaged;
+            var update = hasUpdate ? ServicedItemOutcome.FellBackToSetup : ServicedItemOutcome.NotStaged;
+            var appsRemoved = false;
+            var appsApplied = 0;
+            var settingsOk = false;
+            var settingsApplied = 0;
+            var mountAttempted = false;
+            try
+            {
+                if (!cleanedStaleMount)
                 {
-                    phases.Set(ServicingPhase.Update, ServicingPhaseState.Failed);
-                    return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, true, phases).ConfigureAwait(false);
+                    await RunDismAsync("/Cleanup-Mountpoints", null, cancellationToken).ConfigureAwait(false);
                 }
-                update = ServicedItemOutcome.Added;
-                phases.Set(ServicingPhase.Update, ServicingPhaseState.Done);
-            }
 
-            if (work.HasDrivers)
+                if (!files.CreatePrivateDirectory(mountDir))
+                {
+                    log.LogWarning($"{mountDir} could not be made private to administrators, so the image cannot be mounted there");
+                    return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
+                }
+
+                // Files copied off ISO media are read-only, and a read-write mount refuses a read-only image.
+                files.SetFileAttributes(targetWim, FileAttributes.Normal);
+
+                mountAttempted = true;
+                phases.Set(ServicingPhase.Mount, ServicingPhaseState.Running);
+                Report(progress, "WIMUtil_Progress_Mounting");
+                if (await RunDismAsync($"/Mount-Image /ImageFile:\"{targetWim}\" /Index:1 /MountDir:\"{mountDir}\"", progress, cancellationToken).ConfigureAwait(false) != 0)
+                {
+                    phases.Set(ServicingPhase.Mount, ServicingPhaseState.Failed);
+                    return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
+                }
+                phases.Set(ServicingPhase.Mount, ServicingPhaseState.Done);
+
+                if (hasUpdate)
+                {
+                    phases.Set(ServicingPhase.Update, ServicingPhaseState.Running);
+                    Report(progress, "WIMUtil_Progress_AddingUpdate");
+                    var exit = await RunDismAsync($"/Image:\"{mountDir}\" /Add-Package /PackagePath:\"{work.Target}\"", progress, cancellationToken).ConfigureAwait(false);
+
+                    // One commit must not carry half a package, so a failed update takes everything else back out with it.
+                    if (!InstallerExitCode.IsSuccess(exit))
+                    {
+                        phases.Set(ServicingPhase.Update, ServicingPhaseState.Failed);
+                        return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, true, phases).ConfigureAwait(false);
+                    }
+                    update = ServicedItemOutcome.Added;
+                    phases.Set(ServicingPhase.Update, ServicingPhaseState.Done);
+                }
+
+                if (work.HasDrivers)
+                {
+                    phases.Set(ServicingPhase.Drivers, ServicingPhaseState.Running);
+                    Report(progress, "WIMUtil_Progress_AddingDrivers");
+                    var oem = DriverStaging.FolderOf(files, workingDirectory);
+                    var exit = await RunDismAsync($"/Image:\"{mountDir}\" /Add-Driver /Driver:\"{oem}\" /Recurse", progress, cancellationToken).ConfigureAwait(false);
+                    var added = InstallerExitCode.IsSuccess(exit);
+                    drivers = added ? ServicedItemOutcome.Added : ServicedItemOutcome.FellBackToSetup;
+                    phases.Set(ServicingPhase.Drivers, added ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
+                }
+
+                // A failed app or settings step leaves the answer file to do the same work during setup, so the build goes on.
+                if (HasApps(request))
+                {
+                    phases.Set(ServicingPhase.RemoveApps, ServicingPhaseState.Running);
+                    Report(progress, "WIMUtil_Progress_RemovingApps");
+                    (appsRemoved, appsApplied) = await RunStepAsync("Removing apps", () => appRemover.RemoveAsync(mountDir, request.Selections!, progress, cancellationToken)).ConfigureAwait(false);
+                    phases.Set(ServicingPhase.RemoveApps, appsRemoved ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
+                }
+
+                if (HasSettings(request))
+                {
+                    phases.Set(ServicingPhase.ApplySettings, ServicingPhaseState.Running);
+                    Report(progress, "WIMUtil_Progress_ApplyingSettings");
+                    (settingsOk, settingsApplied) = await RunStepAsync("Applying settings", () => settingsApplier.ApplyAsync(mountDir, request.Selections!, progress, cancellationToken)).ConfigureAwait(false);
+                    phases.Set(ServicingPhase.ApplySettings, settingsOk ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
+                }
+
+                var changed = drivers == ServicedItemOutcome.Added || update == ServicedItemOutcome.Added
+                    || appsApplied > 0 || settingsApplied > 0 || request.Cleanup.Any || request.EnableDotNet35;
+                if (!changed)
+                {
+                    return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, false, phases).ConfigureAwait(false);
+                }
+
+                await CleanUpAsync(request, mountDir, phases, progress, cancellationToken).ConfigureAwait(false);
+
+                if (request.EnableDotNet35)
+                {
+                    await EnableDotNetAsync(request, mountDir, phases, progress, cancellationToken).ConfigureAwait(false);
+                }
+
+                phases.Set(ServicingPhase.Save, ServicingPhaseState.Running);
+                Report(progress, "WIMUtil_Progress_Saving");
+
+                // Cancelling kills dism.exe, and a commit killed halfway leaves the mounted image half-written.
+                cancellationToken.ThrowIfCancellationRequested();
+                if (await RunDismAsync($"/Unmount-Image /MountDir:\"{mountDir}\" /Commit", progress, CancellationToken.None).ConfigureAwait(false) != 0)
+                {
+                    phases.Set(ServicingPhase.Save, ServicingPhaseState.Failed);
+                    return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
+                }
+                phases.Set(ServicingPhase.Save, ServicingPhaseState.Done);
+            }
+            catch (OperationCanceledException)
             {
-                phases.Set(ServicingPhase.Drivers, ServicingPhaseState.Running);
-                Report(progress, "WIMUtil_Progress_AddingDrivers");
-                var oem = DriverStaging.FolderOf(files, workingDirectory);
-                var exit = await RunDismAsync($"/Image:\"{mountDir}\" /Add-Driver /Driver:\"{oem}\" /Recurse", progress, cancellationToken).ConfigureAwait(false);
-                var added = InstallerExitCode.IsSuccess(exit);
-                drivers = added ? ServicedItemOutcome.Added : ServicedItemOutcome.FellBackToSetup;
-                phases.Set(ServicingPhase.Drivers, added ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
+                if (mountAttempted)
+                {
+                    await UnmountDiscardingAsync(mountDir).ConfigureAwait(false);
+                }
+                else
+                {
+                    DeleteIfEmpty(mountDir);
+                }
+                throw;
             }
-
-            // A failed app or settings step leaves the answer file to do the same work during setup, so the build goes on.
-            if (HasApps(request))
+            catch (Exception ex)
             {
-                phases.Set(ServicingPhase.RemoveApps, ServicingPhaseState.Running);
-                Report(progress, "WIMUtil_Progress_RemovingApps");
-                (appsRemoved, appsApplied) = await RunStepAsync("Removing apps", () => appRemover.RemoveAsync(mountDir, request.Selections!, progress, cancellationToken)).ConfigureAwait(false);
-                phases.Set(ServicingPhase.RemoveApps, appsRemoved ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
+                log.LogError($"Offline servicing failed: {ex.Message}", ex);
+                if (mountAttempted)
+                {
+                    return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
+                }
+                DeleteIfEmpty(mountDir);
+                return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
             }
 
-            if (HasSettings(request))
+            DeleteIfEmpty(mountDir);
+
+            if (stagedWim is null)
             {
-                phases.Set(ServicingPhase.ApplySettings, ServicingPhaseState.Running);
-                Report(progress, "WIMUtil_Progress_ApplyingSettings");
-                (settingsOk, settingsApplied) = await RunStepAsync("Applying settings", () => settingsApplier.ApplyAsync(mountDir, request.Selections!, progress, cancellationToken)).ConfigureAwait(false);
-                phases.Set(ServicingPhase.ApplySettings, settingsOk ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
+                // The image is committed by now, so a cancel here still has to bring the answer file in line with it.
+                try
+                {
+                    await ExportImageAsync(
+                        () => wimImages.RewriteAsync(workingDirectory, request.OutputFormat, progress, cancellationToken),
+                        "No room to export the image, so it keeps the space servicing left behind",
+                        phases, progress).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    await TidyAsync(workingDirectory, drivers, update).ConfigureAwait(false);
+                    throw;
+                }
             }
-
-            var changed = drivers == ServicedItemOutcome.Added || update == ServicedItemOutcome.Added
-                || appsApplied > 0 || settingsApplied > 0 || request.Cleanup.Any || request.EnableDotNet35;
-            if (!changed)
+            else
             {
-                return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, false, phases).ConfigureAwait(false);
+                bool replaced;
+                try
+                {
+                    replaced = await ExportImageAsync(
+                        () => wimImages.ReplaceFromWimAsync(workingDirectory, stagedWim, request.OutputFormat, progress, cancellationToken),
+                        "No room to export the serviced image, so the original image stays untouched",
+                        phases, progress).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    await TidyAsync(
+                        workingDirectory,
+                        work.HasDrivers ? ServicedItemOutcome.FellBackToSetup : ServicedItemOutcome.NotStaged,
+                        hasUpdate ? ServicedItemOutcome.FellBackToSetup : ServicedItemOutcome.NotStaged).ConfigureAwait(false);
+                    throw;
+                }
+
+                if (!replaced)
+                {
+                    return await FallBackToSetupAsync(workingDirectory, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
+                }
             }
 
-            await CleanUpAsync(request, mountDir, phases, progress, cancellationToken).ConfigureAwait(false);
-
-            if (request.EnableDotNet35)
-            {
-                await EnableDotNetAsync(request, mountDir, phases, progress, cancellationToken).ConfigureAwait(false);
-            }
-
-            phases.Set(ServicingPhase.Save, ServicingPhaseState.Running);
-            Report(progress, "WIMUtil_Progress_Saving");
-
-            // Cancelling kills dism.exe, and a commit killed halfway leaves install.wim half-written.
-            cancellationToken.ThrowIfCancellationRequested();
-            if (await RunDismAsync($"/Unmount-Image /MountDir:\"{mountDir}\" /Commit", progress, CancellationToken.None).ConfigureAwait(false) != 0)
-            {
-                phases.Set(ServicingPhase.Save, ServicingPhaseState.Failed);
-                return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
-            }
-            phases.Set(ServicingPhase.Save, ServicingPhaseState.Done);
-        }
-        catch (OperationCanceledException)
-        {
-            await UnmountDiscardingAsync(mountDir).ConfigureAwait(false);
-            throw;
-        }
-        catch (Exception ex)
-        {
-            log.LogError($"Offline servicing failed: {ex.Message}", ex);
-            return await DiscardAsync(workingDirectory, mountDir, work.HasDrivers, hasUpdate, phases).ConfigureAwait(false);
-        }
-
-        DeleteIfEmpty(mountDir);
-
-        // The image is committed by now, so a cancel here still has to bring the answer file in line with it.
-        try
-        {
-            await ExportImageAsync(workingDirectory, request.OutputFormat, phases, progress, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
             await TidyAsync(workingDirectory, drivers, update).ConfigureAwait(false);
-            throw;
+            log.LogInformation($"Serviced {targetWim}: drivers {drivers}, update {update}, apps removed {appsRemoved}, settings applied {settingsOk}");
+            return new OfflineServicingResult(drivers, update);
         }
-
-        await TidyAsync(workingDirectory, drivers, update).ConfigureAwait(false);
-        log.LogInformation($"Serviced {wim}: drivers {drivers}, update {update}, apps removed {appsRemoved}, settings applied {settingsOk}");
-        return new OfflineServicingResult(drivers, update);
+        finally
+        {
+            await DeleteStagedWimAsync(stagedWim).ConfigureAwait(false);
+        }
     }
 
     private StagedWork Inspect(string workingDirectory)
@@ -332,36 +399,27 @@ internal sealed class OfflineServicingService(
         return plan;
     }
 
-    // Mounting takes a WIM with one edition. Which edition of several to keep is the request's call, so without an
-    // index a multi-edition image stays as it is and its items install during setup.
-    private async Task<bool> PrepareImageAsync(
+    // Mounting takes a WIM with one edition. Multi-edition WIMs and ESDs are exported to a staging WIM so every
+    // edition in the working folder stays intact until servicing commits.
+    private async Task<(bool Succeeded, string? StagedWim)> PrepareImageAsync(
         OfflineBuildRequest request,
         PhaseTracker phases,
         IProgress<TaskProgressDetail>? progress,
         CancellationToken cancellationToken)
     {
         var workingDirectory = request.WorkingDirectory;
-        ImageFormatInfo? info;
-        try
-        {
-            info = await wimImages.DetectImageFormatAsync(workingDirectory).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            log.LogWarning($"Could not read the image in {workingDirectory}, so everything installs during setup: {ex.Message}");
-            info = null;
-        }
+        var info = await wimImages.DetectImageFormatAsync(workingDirectory).ConfigureAwait(false);
 
         if (info is null)
         {
             phases.Set(ServicingPhase.PrepareImage, ServicingPhaseState.Failed);
-            return false;
+            return (false, null);
         }
 
         if (info.Format == ImageFormat.Wim && info.Editions.Count == 1)
         {
             phases.Set(ServicingPhase.PrepareImage, ServicingPhaseState.Skipped);
-            return true;
+            return (true, null);
         }
 
         var keep = request.EditionIndex is { } index
@@ -371,24 +429,20 @@ internal sealed class OfflineServicingService(
         {
             log.LogWarning($"{info.FilePath} holds {info.Editions.Count} images and none was chosen to keep; everything installs during setup");
             phases.Set(ServicingPhase.PrepareImage, ServicingPhaseState.Failed);
-            return false;
+            return (false, null);
         }
 
+        var stagingWim = StagingWimFor(workingDirectory, files);
         phases.Set(ServicingPhase.PrepareImage, ServicingPhaseState.Running);
         Report(progress, "WIMUtil_Progress_PreparingImage");
-        var result = await wimImages.KeepEditionAsWimAsync(workingDirectory, keep.Name, progress, cancellationToken).ConfigureAwait(false);
-        if (!result.Removed)
+        if (!await wimImages.ExportEditionToWimAsync(workingDirectory, keep.Name, stagingWim, progress, cancellationToken).ConfigureAwait(false))
         {
             phases.Set(ServicingPhase.PrepareImage, ServicingPhaseState.Failed);
-            return false;
+            return (false, null);
         }
 
-        if (result.LeftoverImage is { } leftover)
-        {
-            log.LogWarning($"{leftover} could not be deleted after the export and would go onto the media");
-        }
         phases.Set(ServicingPhase.PrepareImage, ServicingPhaseState.Done);
-        return true;
+        return (true, stagingWim);
     }
 
     private async Task<(bool Succeeded, int Applied)> RunStepAsync(string what, Func<Task<OfflineStepOutcome>> step)
@@ -510,28 +564,29 @@ internal sealed class OfflineServicingService(
         phases.Set(ServicingPhase.DotNet, InstallerExitCode.IsSuccess(exit) ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
     }
 
-    private async Task ExportImageAsync(
-        string workingDirectory,
-        ImageFormat outputFormat,
+    private async Task<bool> ExportImageAsync(
+        Func<Task<EditionRemovalResult>> export,
+        string noRoomMessage,
         PhaseTracker phases,
-        IProgress<TaskProgressDetail>? progress,
-        CancellationToken cancellationToken)
+        IProgress<TaskProgressDetail>? progress)
     {
         phases.Set(ServicingPhase.Export, ServicingPhaseState.Running);
         Report(progress, "WIMUtil_Progress_Exporting");
         try
         {
-            var result = await wimImages.RewriteAsync(workingDirectory, outputFormat, progress, cancellationToken).ConfigureAwait(false);
+            var result = await export().ConfigureAwait(false);
             if (result.LeftoverImage is { } leftover)
             {
                 log.LogWarning($"{leftover} could not be deleted after the export and would go onto the media");
             }
             phases.Set(ServicingPhase.Export, result.Removed ? ServicingPhaseState.Done : ServicingPhaseState.Failed);
+            return result.Removed;
         }
         catch (InsufficientDiskSpaceException ex)
         {
-            log.LogWarning($"No room to export the image, so it keeps the space servicing left behind: {ex.Message}");
+            log.LogWarning($"{noRoomMessage}: {ex.Message}");
             phases.Set(ServicingPhase.Export, ServicingPhaseState.Failed);
+            return false;
         }
     }
 
@@ -590,16 +645,86 @@ internal sealed class OfflineServicingService(
 
     private async Task UnmountDiscardingAsync(string mountDir)
     {
-        try
+        var unmounted = false;
+        for (var attempt = 1; attempt <= 3; attempt++)
         {
-            await RunDismAsync($"/Unmount-Image /MountDir:\"{mountDir}\" /Discard", null, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            log.LogWarning($"Could not discard the mounted image at {mountDir}: {ex.Message}");
+            try
+            {
+                if (await RunDismAsync($"/Unmount-Image /MountDir:\"{mountDir}\" /Discard", null, CancellationToken.None).ConfigureAwait(false) == 0)
+                {
+                    unmounted = true;
+                    break;
+                }
+            }
+            catch (Exception ex)
+            {
+                log.LogWarning($"Attempt {attempt}/3 to discard the mounted image at {mountDir} failed: {ex.Message}");
+            }
+
+            try
+            {
+                await RunDismAsync("/Cleanup-Mountpoints", null, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                log.LogWarning($"Could not clean up mount points: {ex.Message}");
+            }
+
+            DeleteIfEmpty(mountDir);
+            if (!files.DirectoryExists(mountDir))
+            {
+                unmounted = true;
+                break;
+            }
+
+            if (attempt < 3)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                if (UnmountRetryDelay > TimeSpan.Zero)
+                {
+                    await Task.Delay(UnmountRetryDelay).ConfigureAwait(false);
+                }
+            }
         }
 
         DeleteIfEmpty(mountDir);
+        if (!unmounted && files.DirectoryExists(mountDir))
+        {
+            log.LogWarning($"Could not unmount and clean up {mountDir} after 3 attempts");
+        }
+    }
+
+    private async Task DeleteStagedWimAsync(string? stagedWim)
+    {
+        if (string.IsNullOrEmpty(stagedWim) || !files.FileExists(stagedWim))
+        {
+            return;
+        }
+
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            try
+            {
+                files.SetFileAttributes(stagedWim, FileAttributes.Normal);
+                files.DeleteFile(stagedWim);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt < 3)
+                {
+                    if (UnmountRetryDelay > TimeSpan.Zero)
+                    {
+                        await Task.Delay(UnmountRetryDelay).ConfigureAwait(false);
+                    }
+                }
+                else
+                {
+                    log.LogWarning($"Could not delete staged image {stagedWim}: {ex.Message}");
+                }
+            }
+        }
     }
 
     // No cancellation: the image is already committed or discarded, and the answer file has to match it.

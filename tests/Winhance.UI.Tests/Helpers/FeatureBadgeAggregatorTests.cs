@@ -19,7 +19,8 @@ public class FeatureBadgeAggregatorTests
 
         var result = FeatureBadgeAggregator.Aggregate(mockFeature.Object);
 
-        result.TotalWithBadgeData.Should().Be(0);
+        result.RecommendedTotal.Should().Be(0);
+        result.DefaultTotal.Should().Be(0);
         result.RecommendedCount.Should().Be(0);
         result.DefaultCount.Should().Be(0);
         result.NewCount.Should().Be(0);
@@ -34,7 +35,8 @@ public class FeatureBadgeAggregatorTests
 
         var result = FeatureBadgeAggregator.Aggregate(mockFeature.Object);
 
-        result.TotalWithBadgeData.Should().Be(0);
+        result.RecommendedTotal.Should().Be(0);
+        result.DefaultTotal.Should().Be(0);
         result.RecommendedCount.Should().Be(0);
         result.DefaultCount.Should().Be(0);
         result.NewCount.Should().Be(0);

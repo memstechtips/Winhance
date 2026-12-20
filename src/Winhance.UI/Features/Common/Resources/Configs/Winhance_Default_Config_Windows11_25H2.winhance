@@ -933,6 +933,12 @@
             "InputType": 0
           },
           {
+            "Id": "explorer-ntfs-8dot3-names",
+            "Name": "Setting_explorer-ntfs-8dot3-names_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
             "Id": "explorer-enable-photo-viewer",
             "Name": "Setting_explorer-enable-photo-viewer_Name",
             "IsSelected": false,
@@ -1061,6 +1067,12 @@
           {
             "Id": "explorer-customization-nav-show-libraries",
             "Name": "Setting_explorer-customization-nav-show-libraries_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-recycle-bin",
+            "Name": "Setting_explorer-customization-nav-recycle-bin_Name",
             "IsSelected": false,
             "InputType": 0
           },
@@ -1325,6 +1337,12 @@
             "InputType": 0
           },
           {
+            "Id": "theme-signin-acrylic-blur",
+            "Name": "Setting_theme-signin-acrylic-blur_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
             "Id": "theme-wallpaper",
             "Name": "Setting_theme-wallpaper_Name",
             "InputType": 1,
@@ -1456,6 +1474,18 @@
             "Id": "system-restore-protection",
             "Name": "Setting_system-restore-protection_Name",
             "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "system-detailed-bsod",
+            "Name": "Setting_system-detailed-bsod_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "system-verbose-logon-status",
+            "Name": "Setting_system-verbose-logon-status_Name",
+            "IsSelected": false,
             "InputType": 0
           },
           {
@@ -1833,6 +1863,18 @@
           {
             "Id": "gaming-ai-fabric-service",
             "Name": "Setting_gaming-ai-fabric-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 2
+          },
+          {
+            "Id": "gaming-ics-service",
+            "Name": "Setting_gaming-ics-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-storage-service",
+            "Name": "Setting_gaming-storage-service_Name",
             "InputType": 1,
             "SelectedIndex": 2
           },
@@ -2281,6 +2323,21 @@
             "Name": "Setting_power-fast-startup_Name",
             "IsSelected": true,
             "InputType": 0
+          },
+          {
+            "Id": "power-sleep-mode",
+            "Name": "Setting_power-sleep-mode_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "power-standby-network-connectivity",
+            "Name": "Setting_power-standby-network-connectivity_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 2
+            }
           },
           {
             "Id": "start-power-hibernate-option",
@@ -2767,6 +2824,12 @@
           {
             "Id": "privacy-lock-screen-overlay",
             "Name": "Setting_privacy-lock-screen-overlay_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-show-lock-screen",
+            "Name": "Setting_privacy-show-lock-screen_Name",
             "IsSelected": true,
             "InputType": 0
           },

@@ -13,20 +13,9 @@ public class OperationResult
         Exception = exception;
     }
 
-    public static OperationResult Succeeded()
-    {
-        return new OperationResult(success: true);
-    }
-
-    public static OperationResult Failed(string message)
-    {
-        return new OperationResult(success: false, errorMessage: message);
-    }
-
-    public static OperationResult Failed(string message, Exception exception)
-    {
-        return new OperationResult(success: false, errorMessage: message, exception: exception);
-    }
+    public static OperationResult Succeeded() => new(true);
+    public static OperationResult Failed(string message) => new(false, message);
+    public static OperationResult Failed(string message, Exception exception) => new(false, message, exception);
 }
 
 public class OperationResult<T>
@@ -51,28 +40,9 @@ public class OperationResult<T>
         InfoMessage = infoMessage;
     }
 
-    public static OperationResult<T> Succeeded(T result)
-    {
-        return new OperationResult<T>(success: true, result: result);
-    }
-
-    public static OperationResult<T> Failed(string message)
-    {
-        return new OperationResult<T>(success: false, errorMessage: message);
-    }
-
-    public static OperationResult<T> Failed(string message, Exception exception)
-    {
-        return new OperationResult<T>(success: false, errorMessage: message, exception: exception);
-    }
-
-    public static OperationResult<T> Cancelled(string message = "Operation was cancelled")
-    {
-        return new OperationResult<T>(success: false, errorMessage: message);
-    }
-
-    public static OperationResult<T> DeferredSuccess(T result, string infoMessage)
-    {
-        return new OperationResult<T>(success: true, result: result, infoMessage: infoMessage);
-    }
+    public static OperationResult<T> Succeeded(T result) => new(true, result);
+    public static OperationResult<T> Failed(string message) => new(false, errorMessage: message);
+    public static OperationResult<T> Failed(string message, Exception exception) => new(false, errorMessage: message, exception: exception);
+    public static OperationResult<T> Cancelled(string message = "Operation was cancelled") => new(false, errorMessage: message);
+    public static OperationResult<T> DeferredSuccess(T result, string infoMessage) => new(true, result, infoMessage: infoMessage);
 }

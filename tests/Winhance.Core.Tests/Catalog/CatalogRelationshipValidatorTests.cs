@@ -7,6 +7,15 @@ namespace Winhance.Core.Tests.Catalog;
 
 public class CatalogRelationshipValidatorTests
 {
+    [Fact]
+    public void SignInBlur_WhenEnabled_RequiresTransparencyOnlyInThatState()
+    {
+        var blur = SettingCatalog.ById["theme-signin-acrylic-blur"];
+        var on = blur.States.Single(s => s.Label == LocKey.Common.Enabled);
+        Assert.Contains(new Link("theme-transparency", LinkKind.Requires, LocKey.Common.Enabled), on.Links);
+        Assert.Empty(blur.States.Single(s => s.Label == LocKey.Common.Disabled).Links);
+    }
+
     private static readonly LocKey[] OnState = [TestKeys.Of("on")];
     private static readonly LocKey[] OnOffStates = [TestKeys.Of("on"), TestKeys.Of("off")];
     private static readonly LocKey[] OnAndGhostStates = [TestKeys.Of("on"), TestKeys.Of("ghost")];
@@ -244,5 +253,25 @@ public class CatalogRelationshipValidatorTests
             .ToList();
 
         Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void ShippedCatalog_OffStates_NeverDeclareRequiresLinks()
+    {
+        var offStatesWithRequires = SettingCatalog.All
+            .Where(s => TwoState.Is(s.Control))
+            .SelectMany(s => s.States
+                .Where(st => st.Label == TwoState.OffLabel(s.Control) && st.Links.Any(l => l.Kind == LinkKind.Requires))
+                .Select(st => $"{s.Id} ({st.Label.Value})"))
+            .ToList();
+
+        Assert.Empty(offStatesWithRequires);
+
+        var hybridSleep = SettingCatalog.Find("power-hybrid-sleep");
+        Assert.NotNull(hybridSleep);
+        var hybridOff = hybridSleep!.States.Single(s => s.Label == LocKey.Template.OnOffOption0);
+        var hybridOn = hybridSleep.States.Single(s => s.Label == LocKey.Template.OnOffOption1);
+        Assert.DoesNotContain(hybridOff.Links, l => l.Kind == LinkKind.Requires);
+        Assert.Contains(hybridOn.Links, l => l.Kind == LinkKind.Requires && l.OtherId == "power-hibernation-enable");
     }
 }

@@ -61,18 +61,7 @@ internal sealed class Imapi2FileSystemImage : IFileSystemImageWrapper
     public string VolumeName
     {
         get => _image.VolumeName.ToString();
-        set
-        {
-            var bstr = Marshal.StringToBSTR(value);
-            try
-            {
-                _image.VolumeName = (BSTR)bstr;
-            }
-            finally
-            {
-                Marshal.FreeBSTR(bstr);
-            }
-        }
+        set => WithBstr(value, bstr => _image.VolumeName = bstr);
     }
 
     public int BootImageEntryCount
@@ -108,28 +97,22 @@ internal sealed class Imapi2FileSystemImage : IFileSystemImageWrapper
             [options]);
     }
 
-    public void AddDirectory(string pathInImage)
-    {
-        var bstr = Marshal.StringToBSTR(pathInImage);
-        try
-        {
-            _image.Root.AddDirectory((BSTR)bstr);
-        }
-        finally
-        {
-            Marshal.FreeBSTR(bstr);
-        }
-    }
+    public void AddDirectory(string pathInImage) =>
+        WithBstr(pathInImage, bstr => _image.Root.AddDirectory(bstr));
 
     public void AddFile(string pathInImage, string sourceFile)
     {
         var stream = OpenStream(sourceFile);
         _streams.Add(stream);
+        WithBstr(pathInImage, bstr => _image.Root.AddFile(bstr, stream));
+    }
 
-        var bstr = Marshal.StringToBSTR(pathInImage);
+    private static void WithBstr(string value, Action<BSTR> action)
+    {
+        var bstr = Marshal.StringToBSTR(value);
         try
         {
-            _image.Root.AddFile((BSTR)bstr, stream);
+            action((BSTR)bstr);
         }
         finally
         {

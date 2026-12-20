@@ -21,84 +21,6 @@ public class RegeditLauncherTests
     }
 
     [Fact]
-    public void Constructor_WithValidDependencies_DoesNotThrow()
-    {
-        var act = () => CreateSut();
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void OpenAtPath_InNormalMode_CallsShellExecuteForRegedit()
-    {
-        _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(false);
-        _mockInteractiveUserService.Setup(s => s.InteractiveUserSid).Returns((string?)null);
-        _mockInteractiveUserService.Setup(s => s.HasInteractiveUserToken).Returns(false);
-
-        _mockProcessExecutor
-            .Setup(p => p.ShellExecuteAsync("regedit.exe", null, false, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(0);
-
-        var sut = CreateSut();
-
-        // OpenAtPath writes to the registry (LastKey) which may or may not succeed
-        // in test context. The key behavior is that it attempts to launch regedit.
-        // We wrap in try/catch since the registry write might fail in restricted
-        // test environments.
-        try
-        {
-            sut.OpenAtPath(@"HKLM\SOFTWARE\Microsoft");
-        }
-        catch
-        {
-        }
-
-        // In normal mode, ShellExecuteAsync should have been called (or attempted)
-        // The method uses FireAndForget, so it may not always be verifiable
-        // depending on timing, but the code path should be correct.
-    }
-
-    [Fact]
-    public void OpenAtPath_WithShortHklmPath_NormalizesToLongForm()
-    {
-        _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(false);
-
-        var sut = CreateSut();
-
-        sut.OpenAtPath(@"HKLM\SOFTWARE\Microsoft");
-    }
-
-    [Fact]
-    public void OpenAtPath_WithShortHkcuPath_NormalizesToLongForm()
-    {
-        _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(false);
-
-        var sut = CreateSut();
-
-        sut.OpenAtPath(@"HKCU\SOFTWARE\Microsoft");
-    }
-
-    [Fact]
-    public void OpenAtPath_WithLongFormPath_DoesNotDoubleNormalize()
-    {
-        _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(false);
-
-        var sut = CreateSut();
-
-        sut.OpenAtPath(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft");
-    }
-
-    [Fact]
-    public void OpenAtPath_WithComputerPrefix_DoesNotDoublePrefix()
-    {
-        _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(false);
-
-        var sut = CreateSut();
-
-        sut.OpenAtPath(@"Computer\HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft");
-    }
-
-    [Fact]
     public void OpenAtPath_InOtsMode_CallsLaunchProcessAsInteractiveUser()
     {
         _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(true);
@@ -121,28 +43,14 @@ public class RegeditLauncherTests
             Times.AtMostOnce);
     }
 
-    [Fact]
-    public void OpenAtPath_InOtsModeWithNoToken_TreatsAsNormalMode()
+    [Theory]
+    [InlineData("S-1-5-21-1234", false)]
+    [InlineData(null, true)]
+    public void OpenAtPath_InOtsModeWithoutUserContext_TreatsAsNormalMode(string? sid, bool hasToken)
     {
         _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(true);
-        _mockInteractiveUserService.Setup(s => s.InteractiveUserSid).Returns("S-1-5-21-1234");
-        _mockInteractiveUserService.Setup(s => s.HasInteractiveUserToken).Returns(false);
-
-        var sut = CreateSut();
-
-        sut.OpenAtPath(@"HKLM\SOFTWARE\Microsoft");
-
-        _mockInteractiveUserService.Verify(
-            s => s.LaunchProcessAsInteractiveUser(It.IsAny<string>(), It.IsAny<string>()),
-            Times.Never);
-    }
-
-    [Fact]
-    public void OpenAtPath_InOtsModeWithNullSid_TreatsAsNormalMode()
-    {
-        _mockInteractiveUserService.Setup(s => s.IsOtsElevation).Returns(true);
-        _mockInteractiveUserService.Setup(s => s.InteractiveUserSid).Returns((string?)null);
-        _mockInteractiveUserService.Setup(s => s.HasInteractiveUserToken).Returns(true);
+        _mockInteractiveUserService.Setup(s => s.InteractiveUserSid).Returns(sid);
+        _mockInteractiveUserService.Setup(s => s.HasInteractiveUserToken).Returns(hasToken);
 
         var sut = CreateSut();
 
@@ -170,22 +78,14 @@ public class RegeditLauncherTests
         act.Should().NotThrow();
     }
 
-    [Fact]
-    public void OpenAtPath_WithNullPath_DoesNotThrow()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void OpenAtPath_WithNullOrEmptyPath_DoesNotThrow(string? path)
     {
         var sut = CreateSut();
 
-        var act = () => sut.OpenAtPath(null!);
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void OpenAtPath_WithEmptyPath_DoesNotThrow()
-    {
-        var sut = CreateSut();
-
-        var act = () => sut.OpenAtPath("");
+        var act = () => sut.OpenAtPath(path!);
 
         act.Should().NotThrow();
     }

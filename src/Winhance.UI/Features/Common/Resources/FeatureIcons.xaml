@@ -3,7 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Each key names a FluentIcons.Common.Icon member. -->
+    <!-- Each key names a Winhance.UI.Glyphs.Icon member. -->
 
     <x:String x:Key="SoftwareAppsIconSymbol">Apps</x:String>
     <x:String x:Key="OptimizeIconSymbol">Gauge</x:String>

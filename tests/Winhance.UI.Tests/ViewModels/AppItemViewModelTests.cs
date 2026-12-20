@@ -1,5 +1,5 @@
 using FluentAssertions;
-using FluentIcons.Common;
+using Winhance.UI.Glyphs;
 using Microsoft.UI.Xaml;
 using Moq;
 using Winhance.Core.Features.Common.Interfaces;
@@ -77,6 +77,7 @@ public class AppItemViewModelTests
 
         changedProperties.Should().Contain(nameof(vm.InstalledStatusText));
         changedProperties.Should().Contain(nameof(vm.ReinstallableStatusText));
+        changedProperties.Should().Contain(nameof(vm.StatusTooltip));
     }
 
     [Fact]
@@ -174,7 +175,8 @@ public class AppItemViewModelTests
 
         changedProperties.Should().BeEquivalentTo(
             nameof(vm.IsInstalled), nameof(vm.InstalledStatusText), nameof(vm.InstalledStatusTooltip), nameof(vm.HasUpdate),
-            nameof(vm.IsInstalledUpToDate), nameof(vm.StatusColumnText), nameof(vm.StatusIcon), nameof(vm.StatusTooltip));
+            nameof(vm.IsInstalledUpToDate), nameof(vm.AvailableVersion), nameof(vm.ShowUpdateIgnoredBadge), nameof(vm.CanToggleIgnoreUpdates),
+            nameof(vm.StatusColumnText), nameof(vm.StatusIcon), nameof(vm.StatusIconVariant), nameof(vm.StatusTooltip));
     }
 
     [Fact]
@@ -610,6 +612,7 @@ public class AppItemViewModelTests
         vm.Installed = new InstalledApp("a", "A", InstalledAppKind.Program) { UpdateVia = PackageSources.WinGet };
 
         changed.Count(n => n == nameof(vm.StatusIcon)).Should().Be(2);
+        changed.Count(n => n == nameof(vm.StatusIconVariant)).Should().Be(2);
         changed.Count(n => n == nameof(vm.StatusTooltip)).Should().Be(2);
     }
 
@@ -832,6 +835,88 @@ public class AppItemViewModelTests
         _mockThemeService.Raise(t => t.ThemeChanged += null, this, WinhanceTheme.LightNative);
 
         raised.Should().NotContain(nameof(AppItemViewModel.IconSource));
+    }
+
+    [Fact]
+    public void IsUpdateIgnored_PendingUpdate_SuppressesUpdateAndShowsIgnoredBadge()
+    {
+        var def = new ItemDefinition { Id = "Python", Name = "Python", Description = "Python", IsInstalled = true };
+        var vm = CreateViewModel(def);
+        vm.Installed = new InstalledApp("winget:Python.Python.3.12", "Python", InstalledAppKind.Program)
+        {
+            Version = "3.12.0",
+            AvailableVersion = "3.12.1",
+            UpdateVia = PackageSources.WinGet,
+        };
+
+        vm.HasAvailableUpdate.Should().BeTrue();
+        vm.HasUpdate.Should().BeTrue();
+        vm.ShowUpdateIgnoredBadge.Should().BeFalse();
+        vm.IsInstalledUpToDate.Should().BeFalse();
+        vm.StatusColumnText.Should().Be("Card_Pill_UpdateAvailable");
+        vm.StatusIconVariant.Should().Be(IconVariant.Color);
+
+        vm.IsUpdateIgnored = true;
+
+        vm.HasAvailableUpdate.Should().BeTrue();
+        vm.HasUpdate.Should().BeFalse();
+        vm.ShowUpdateIgnoredBadge.Should().BeTrue();
+        vm.IsInstalledUpToDate.Should().BeFalse();
+        vm.StatusColumnText.Should().Be("Card_Pill_UpdatesIgnored");
+        vm.StatusIcon.Should().Be(Icon.Prohibited);
+        vm.StatusIconVariant.Should().Be(IconVariant.Regular);
+        vm.IgnoreUpdatesMenuText.Should().Be("SoftwareApps_Menu_AllowUpdates");
+        vm.CanToggleIgnoreUpdates.Should().BeTrue();
+
+        vm.AuthorsIntent = true;
+        vm.CanToggleIgnoreUpdates.Should().BeFalse();
+
+        vm.IsUpdateIgnored = false;
+        vm.StatusIcon.Should().Be(Icon.Clock);
+        vm.StatusIconVariant.Should().Be(IconVariant.Color);
+    }
+
+    [Fact]
+    public void CanToggleIgnoreUpdates_ForCapabilityAndOptionalFeature_IsFalse()
+    {
+        var capability = CreateViewModel(new ItemDefinition
+        {
+            Id = "cap",
+            Name = "OpenSSH Client",
+            Description = "",
+            CapabilityName = "OpenSSH.Client~~~~0.0.1.0",
+            IsInstalled = true,
+        });
+        var feature = CreateViewModel(new ItemDefinition
+        {
+            Id = "feature",
+            Name = "Hyper-V",
+            Description = "",
+            OptionalFeatureName = "Microsoft-Hyper-V",
+            IsInstalled = true,
+        });
+
+        capability.CanToggleIgnoreUpdates.Should().BeFalse();
+        feature.CanToggleIgnoreUpdates.Should().BeFalse();
+    }
+
+    [Fact]
+    public void StoreCliUpdate_WithoutAvailableVersion_UsesUnknownVersionLabelAndTooltip()
+    {
+        _mockLocalization
+            .Setup(l => l.GetString("Card_Pill_UpdateAvailable_UnknownVersion_Tooltip", "11.2610.25.0"))
+            .Returns("A newer version is available, but its version number could not be determined. You have 11.2610.25.0.");
+        var def = new ItemDefinition { Id = "snip", Name = "Snipping Tool", Description = "", IsInstalled = true };
+        var vm = CreateViewModel(def, new InstalledApp("appx:Microsoft.ScreenSketch_8wekyb3d8bbwe", "Snipping Tool", InstalledAppKind.StoreApp)
+        {
+            Version = "11.2610.25.0",
+            AvailableVersion = null,
+            UpdateVia = PackageSources.MsStore,
+        });
+
+        vm.HasUpdate.Should().BeTrue();
+        vm.AvailableVersion.Should().Be("AppUpdate_UnknownVersion");
+        vm.UpdateAvailableTooltip.Should().Be("A newer version is available, but its version number could not be determined. You have 11.2610.25.0.");
     }
 
     // PNG-ish junk: the tests only inspect BitmapImage.UriSource.LocalPath, so the decoder never runs over these bytes.

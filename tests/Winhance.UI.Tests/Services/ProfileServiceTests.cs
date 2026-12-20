@@ -170,6 +170,19 @@ public class ProfileServiceTests
     private IEnumerable<string> AppliedIds() => _applied!.Optimize.Features.Values.SelectMany(f => f.Items).Select(i => i.Id);
 
     [Fact]
+    public async Task SwitchAsync_ProfileRequiresAdditionalChanges_DoesNotApplyOrBackUp()
+    {
+        GivenTheMachineReads(("a", SettingMatch.Differs));
+        _configuration.Setup(c => c.PrepareRequirementsAsync(It.IsAny<WinhanceConfigFile>())).ReturnsAsync(true);
+
+        var result = await CreateService().SwitchAsync(Gaming);
+
+        result!.Success.Should().BeFalse();
+        _applied.Should().BeNull();
+        _configuration.Verify(c => c.CreateUserBackupConfigAsync(), Times.Never);
+    }
+
+    [Fact]
     public async Task SwitchAsync_SomeSettingsAlreadySet_SkipsOnlyThoseTheMachineReadsAsSet()
     {
         GivenTheMachineReads(("a", SettingMatch.Matches), ("b", SettingMatch.Differs), ("c", SettingMatch.Unknown));

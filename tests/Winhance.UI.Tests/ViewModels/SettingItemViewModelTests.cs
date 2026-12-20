@@ -13,6 +13,7 @@ using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Models;
 using Winhance.UI.Features.Common.ViewModels;
 using Winhance.UI.Features.Optimize.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -34,12 +35,7 @@ public class SettingItemViewModelTests
 
     public SettingItemViewModelTests()
     {
-        _mockDispatcherService
-            .Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(a => a());
-        _mockDispatcherService
-            .Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Returns<Func<Task>>(f => f());
+        _mockDispatcherService.Inline(withEnqueue: false);
 
         // Default localization returns null so fallbacks are used
         _mockLocalizationService
@@ -96,13 +92,6 @@ public class SettingItemViewModelTests
         sut.InputType.Should().Be(InputType.Toggle);
         sut.IsSelected.Should().BeFalse();
         sut.Setting.Should().BeSameAs(_defaultSetting);
-    }
-
-    [Fact]
-    public void Constructor_InitializesDefaults()
-    {
-        var sut = CreateSut();
-
         sut.Status.Should().BeEmpty();
         sut.ComboBoxOptions.Should().NotBeNull().And.BeEmpty();
         sut.MaxValue.Should().Be(100);
@@ -112,25 +101,11 @@ public class SettingItemViewModelTests
         sut.IsEnabled.Should().BeTrue();
         sut.ParentIsEnabled.Should().BeTrue();
         sut.IsApplying.Should().BeFalse();
-    }
 
-    [Fact]
-    public void Constructor_SetsOnOffTextFromConfig()
-    {
-        var config = _defaultConfig with { OnText = "Enable", OffText = "Disable" };
-        var sut = CreateSut(config);
-
-        sut.OnText.Should().Be("Enable");
-        sut.OffText.Should().Be("Disable");
-    }
-
-    [Fact]
-    public void Constructor_SetsActionButtonTextFromConfig()
-    {
-        var config = _defaultConfig with { ActionButtonText = "Run" };
-        var sut = CreateSut(config);
-
-        sut.ActionButtonText.Should().Be("Run");
+        var custom = CreateSut(_defaultConfig with { OnText = "Enable", OffText = "Disable", ActionButtonText = "Run" });
+        custom.OnText.Should().Be("Enable");
+        custom.OffText.Should().Be("Disable");
+        custom.ActionButtonText.Should().Be("Run");
     }
 
     [Fact]
@@ -176,23 +151,12 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
-    public void HasStatusBanner_ReturnsTrueWhenStatusBannerMessageIsSet()
+    public void HasStatusBanner_MessageChanges_TracksMessagePresence()
     {
         var sut = CreateSut();
-
         sut.HasStatusBanner.Should().BeFalse();
-
         sut.StatusBannerMessage = "Some warning";
         sut.HasStatusBanner.Should().BeTrue();
-    }
-
-    [Fact]
-    public void HasStatusBanner_ReturnsFalseWhenStatusBannerMessageIsCleared()
-    {
-        var sut = CreateSut();
-        sut.StatusBannerMessage = "Some warning";
-        sut.HasStatusBanner.Should().BeTrue();
-
         sut.StatusBannerMessage = null;
         sut.HasStatusBanner.Should().BeFalse();
     }
@@ -243,46 +207,17 @@ public class SettingItemViewModelTests
         sut.IsSubSetting.Should().BeFalse();
     }
 
-    [Fact]
-    public void MatchesSearch_EmptySearch_IsTrue()
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("   ", true)]
+    [InlineData("Test", true)]
+    [InlineData("description", true)]
+    [InlineData("Group", true)]
+    [InlineData("test setting", true)]
+    [InlineData("zzz_nonexistent", false)]
+    public void MatchesSearch_SearchTerms_ReturnsExpectedMatches(string query, bool expected)
     {
-        CreateSut().MatchesSearch("").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_WhitespaceSearch_IsTrue()
-    {
-        CreateSut().MatchesSearch("   ").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_MatchingName_IsTrue()
-    {
-        CreateSut().MatchesSearch("Test").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_MatchingDescription_IsTrue()
-    {
-        CreateSut().MatchesSearch("description").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_MatchingGroupName_IsTrue()
-    {
-        CreateSut().MatchesSearch("Group").Should().BeTrue();
-    }
-
-    [Fact]
-    public void MatchesSearch_NonMatchingSearch_IsFalse()
-    {
-        CreateSut().MatchesSearch("zzz_nonexistent").Should().BeFalse();
-    }
-
-    [Fact]
-    public void MatchesSearch_IsCaseInsensitive()
-    {
-        CreateSut().MatchesSearch("test setting").Should().BeTrue();
+        CreateSut().MatchesSearch(query).Should().Be(expected);
     }
 
     [Fact]
@@ -1284,6 +1219,27 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
+    public void QuickSetButtons_DefaultOnlySelection_HasNoRecommendationAction()
+    {
+        var sut = CreateSut(SelectionConfig(SelectionSetting("default-only",
+            new[] { ("First", false, true), ("Second", false, false) }, subjective: true)));
+
+        sut.HasQuickSetTargetForMode(SettingInputMode.Single, recommended: true).Should().BeFalse();
+        sut.HasQuickSetTargetForMode(SettingInputMode.Single, recommended: false).Should().BeTrue();
+    }
+
+    [Fact]
+    public void QuickSetButtons_SeparatePowerTargets_OnlyAppearInTheirOwnMode()
+    {
+        var sut = CreateSut(NumericConfig(PowerCfgSeparateNumericSetting("acdc-actions", recAc: 50, recDc: null, defAc: null, defDc: 20)));
+
+        sut.HasQuickSetTargetForMode(SettingInputMode.Ac, recommended: true).Should().BeTrue();
+        sut.HasQuickSetTargetForMode(SettingInputMode.Ac, recommended: false).Should().BeFalse();
+        sut.HasQuickSetTargetForMode(SettingInputMode.Dc, recommended: true).Should().BeFalse();
+        sut.HasQuickSetTargetForMode(SettingInputMode.Dc, recommended: false).Should().BeTrue();
+    }
+
+    [Fact]
     public void QuickSetChange_SeparateNumericWithBattery_KeepsModeWithoutTarget()
     {
         var sut = CreateSut(NumericConfig(PowerCfgSeparateNumericSetting("acdc-qs", recAc: 50, recDc: null, defAc: null, defDc: null)));
@@ -1395,7 +1351,39 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
-    public void BadgeRow_Selection_Subjective_OnRecommended_PreferenceAndRecommendedLit()
+    public void BadgeRow_PersonalChoiceWithoutTargets_IsInformationalOnly()
+    {
+        var item = CreateSut(SelectionConfig(SelectionSetting("locale",
+            new[] { ("Local", false, false), ("Other", false, false) }, subjective: true)));
+        item.IsInfoBadgeGloballyVisible = true;
+        item.ComputeBadgeState();
+
+        item.ShowInfoBadge.Should().BeTrue();
+        item.BadgeRow.Should().ContainSingle().Which.Kind.Should().Be(SettingBadgeKind.Preference);
+        item.HasBadgeData.Should().BeFalse();
+        item.WouldQuickSetChange(recommended: true).Should().BeFalse();
+        item.WouldQuickSetChange(recommended: false).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Overview_DefaultOnlySettings_DoNotCountAsRecommendations()
+    {
+        var item = CreateSut(SelectionConfig(SelectionSetting("regional",
+            new[] { ("Local", false, true), ("Other", false, false) }, subjective: true)));
+        item.SelectedValue = 0;
+        item.ComputeBadgeState();
+        var feature = new Mock<ISettingsFeatureViewModel>();
+        feature.Setup(f => f.Settings).Returns(new System.Collections.ObjectModel.ObservableCollection<SettingItemViewModel> { item });
+
+        var counts = Winhance.UI.Features.Common.Helpers.FeatureBadgeAggregator.Aggregate(feature.Object);
+
+        counts.RecommendedTotal.Should().Be(0);
+        counts.DefaultTotal.Should().Be(1);
+        counts.DefaultCount.Should().Be(1);
+    }
+
+    [Fact]
+    public void BadgeRow_SubjectiveSelectionAtRecommendation_HighlightsOnlyRecommended()
     {
         var sut = CreateSut(SelectionConfig(SelectionSetting("uac-like",
             new[] { ("DefOpt", false, true), ("RecOpt", true, false) }, subjective: true)));
@@ -1404,7 +1392,6 @@ public class SettingItemViewModelTests
 
         sut.BadgeRow.Select(p => (p.Kind, p.IsHighlighted)).Should().BeEquivalentTo(new[]
         {
-            (SettingBadgeKind.Preference,  true),
             (SettingBadgeKind.Recommended, true),
             (SettingBadgeKind.Default,     false),
         }, opts => opts.WithStrictOrdering());
@@ -1415,7 +1402,7 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
-    public void BadgeRow_Selection_Subjective_OnDefault_PreferenceAndDefaultLit()
+    public void BadgeRow_SubjectiveSelectionAtDefault_HighlightsOnlyDefault()
     {
         var sut = CreateSut(SelectionConfig(SelectionSetting("uac-like-2",
             new[] { ("DefOpt", false, true), ("RecOpt", true, false) }, subjective: true)));
@@ -1424,7 +1411,6 @@ public class SettingItemViewModelTests
 
         sut.BadgeRow.Select(p => (p.Kind, p.IsHighlighted)).Should().BeEquivalentTo(new[]
         {
-            (SettingBadgeKind.Preference,  true),
             (SettingBadgeKind.Recommended, false),
             (SettingBadgeKind.Default,     true),
         }, opts => opts.WithStrictOrdering());
@@ -2022,5 +2008,20 @@ public class SettingItemViewModelTests
             .Should().BeEquivalentTo(["35", "40"]);
 
         _mockSettingApplicationService.Verify(s => s.ApplySettingAsync(It.IsAny<ApplySettingRequest>()), Times.Never);
+    }
+
+    [Fact]
+    public void Apply_UnchangedOutcome_PreservesFeatureBanner()
+    {
+        var vm = CreateSut(_defaultConfig with
+        {
+            InputType = InputType.Selection,
+            Outcome = SettingDetectionOutcome.Custom,
+        });
+
+        vm.IsApplying = true;
+
+        vm.Outcome.Should().Be(SettingDetectionOutcome.Custom);
+        vm.OverlayVisibilityFor(vm.Outcome).Should().Be(Microsoft.UI.Xaml.Visibility.Visible);
     }
 }

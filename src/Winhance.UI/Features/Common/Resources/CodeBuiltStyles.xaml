@@ -6,7 +6,7 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:fluentIcons="using:FluentIcons.WinUI">
+    xmlns:fluentIcons="using:Winhance.UI.Glyphs.Controls">
 
     <ResourceDictionary.ThemeDictionaries>
         <!-- Tier colours. The dark values are the sponsor wall's own; on white they wash out, so the light
@@ -123,15 +123,13 @@
     </Style>
 
     <!-- An option card's fill and accent frame, swapped as it is hovered, focused or chosen. -->
-    <Style x:Key="CodeBuilt.OptionFillRest" TargetType="Border">
-        <Setter Property="Background" Value="Transparent"/>
-    </Style>
+    <Style x:Key="CodeBuilt.OptionFillRest" TargetType="Border" BasedOn="{StaticResource CodeBuilt.CardSurface}"/>
 
-    <Style x:Key="CodeBuilt.OptionFillHover" TargetType="Border">
+    <Style x:Key="CodeBuilt.OptionFillHover" TargetType="Border" BasedOn="{StaticResource CodeBuilt.CardSurface}">
         <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
     </Style>
 
-    <Style x:Key="CodeBuilt.OptionFillSelected" TargetType="Border">
+    <Style x:Key="CodeBuilt.OptionFillSelected" TargetType="Border" BasedOn="{StaticResource CodeBuilt.CardSurface}">
         <Setter Property="Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
     </Style>
 

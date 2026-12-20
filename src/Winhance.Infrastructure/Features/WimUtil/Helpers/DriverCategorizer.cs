@@ -95,8 +95,9 @@ internal class DriverCategorizer(ILogService logService, IFileSystemService file
 
         if (!string.IsNullOrEmpty(workingDirectoryToExclude))
         {
+            string workingFolder = workingDirectoryToExclude.TrimEnd('\\', '/');
             validInfFiles = infFiles
-                .Where(inf => !inf.StartsWith(workingDirectoryToExclude, StringComparison.OrdinalIgnoreCase))
+                .Where(inf => !IsUnder(inf, workingFolder))
                 .ToArray();
 
             int excludedCount = infFiles.Length - validInfFiles.Length;

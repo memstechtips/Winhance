@@ -10,9 +10,11 @@ public static class WindowsAppUpdate
     private static readonly string[] PlaceholderVersions = ["1.0.0.1", "0.0.0.0"];
 
     public static bool Applies(InstalledApp? app) =>
-        app is { UpdateVia: PackageSources.WinGet or PackageSources.MsStore, AvailableVersion: { } available, Version: { } installed }
+        app is { UpdateVia: PackageSources.WinGet or PackageSources.MsStore, Version: { } installed }
         && !PlaceholderVersions.Contains(installed.Trim())
-        && PackageVersion.Compare(available, installed) > 0;
+        && (app.AvailableVersion is { } available
+            ? PackageVersion.Compare(available, installed) > 0
+            : app.UpdateVia == PackageSources.MsStore && PackageVersion.Compare(installed, installed) is not null);
 
     // Edge has two entries under one catalog row: the legacy AppX stub and the Win32 build that carries the update.
     public static InstalledApp? Pick(IEnumerable<InstalledApp> candidates)

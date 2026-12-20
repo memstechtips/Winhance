@@ -67,8 +67,7 @@ public sealed record MatrixColumn
     public bool HasChips => Chips.Count > 0;
 }
 
-// Why the table is a custom panel: a data-driven number of columns grouped under a spanning header can't be
-// expressed as a DataTemplate.
+// Custom panel required because column count is data-driven under spanning headers.
 public sealed record MatrixColumnGroup
 {
     public required string Label { get; init; }
@@ -83,7 +82,7 @@ public sealed record MatrixColumnGroup
     public required int StartColumn { get; init; }
     public required int ColumnSpan { get; init; }
 
-    // The command that opens Paths lives on the control: a localized string is legitimate Core data, an ICommand is not.
+    // Commands live on the control: Core carries strings only, never ICommand.
     public string OpenRegeditTooltip { get; init; } = string.Empty;
 
     public bool HasPaths => Paths.Count > 0;
@@ -92,31 +91,21 @@ public sealed record MatrixColumnGroup
     public bool CanOpenRegedit => Kind == MatrixGroupKind.Registry && HasPaths;
 }
 
-// Which OTHER settings one option changes, and to what. Per-option, so it cannot live in the setting's own
-// chip strip beside the apply behaviour: privacy-ads-promotional-master carries 32 of these across two
-// options and visual-effects-mode 35 across three, and a strip that flattens them says nothing about which
-// option causes which. Rendered below the grid rather than inside it, so the chips wrap against the panel's
-// width instead of the table's - a table wider than the card would otherwise put half of them out of reach.
+// Rendered below the grid so per-option cross-setting chips wrap against the panel width.
 public sealed record MatrixOptionLinks(string Option, IReadOnlyList<MatrixChip> Chips)
 {
     public IReadOnlyList<MatrixChip> Chips { get; init => field = ValueList<MatrixChip>.From(value); } = ValueList<MatrixChip>.From(Chips);
 }
 
-// Not a Target - a Target holds a value per option and belongs in the grid; these fire whichever option you pick.
-public sealed record MatrixNote(string Label, string Detail)
-{
-    public string Scope { get; init; } = string.Empty;
-    public bool HasScope => Scope.Length > 0;
-}
+// Not a Target - fires whichever option you pick.
+public sealed record MatrixNote(string Label, string Detail);
 
-// Inside the table rather than a section under it: splitting it out made the panel a table plus a pile of blocks again.
+    // Rendered inside the table panel rather than a separate section below.
 public sealed record MatrixCodeBlock(
     string Heading,
     string Label,
     string Body,
     CodeKind Kind,
-    // One line under the heading saying what this section of blocks actually does to the machine.
-    // Repeated on every block of a section; the view draws it once, beside the heading.
     string Description = "");
 
 public sealed record MatrixCell(string Text, bool IsCheck = false)
@@ -136,10 +125,7 @@ public sealed record MatrixOption
     public bool IsRecommended { get; init; }
     public bool IsWindowsDefault { get; init; }
 
-    // Empty when the role applies whatever the power state - every non-power setting, and a power setting whose
-    // contexts agree. A power setting has one value per option but a separate choice per context, so two options
-    // can each be current; hence a qualifier on the badge rather than an AC and a DC column, which would repeat the
-    // same value in every row.
+    // Empty when the role is independent of power state or AC/DC agree.
     public string CurrentContext { get; init; } = string.Empty;
     public string RecommendedContext { get; init; } = string.Empty;
     public string DefaultContext { get; init; } = string.Empty;
@@ -156,7 +142,6 @@ public sealed record OptionMatrix
     public string RoleHeader { get; init; } = string.Empty;
 
     // The panel puts a path, a value name and a type on screen; without captions the reader has to infer which is which.
-    public string PathLabel { get; init; } = string.Empty;
     public string ValueNameLabel { get; init; } = string.Empty;
     public string ValueTypeLabel { get; init; } = string.Empty;
     public string TaskLabel { get; init; } = string.Empty;
@@ -164,8 +149,7 @@ public sealed record OptionMatrix
     public string SettingLabel { get; init; } = string.Empty;
     public string SettingDescription { get; init; } = string.Empty;
 
-    // Belong to the SETTING, not to any one option (ApplyBehavior hangs off Setting), so they sit in the setting's
-    // own cell rather than a column that would repeat on every row.
+    // Per-setting ApplyBehavior requirements sit in the setting cell rather than repeating per row.
     public IReadOnlyList<MatrixChip> Requirements { get; init => field = ValueList<MatrixChip>.From(value); } = ValueList<MatrixChip>.Empty;
 
     public IReadOnlyList<MatrixOptionLinks> OptionLinks { get; init => field = ValueList<MatrixOptionLinks>.From(value); } = ValueList<MatrixOptionLinks>.Empty;

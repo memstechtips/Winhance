@@ -14,6 +14,8 @@ internal class WindowsUIManagementService : IWindowsUIManagementService
     // The shell's taskbar window class. Its presence IS the definition of "a shell is running", and it is
     // the window the graceful-exit message is posted to.
     private const string ShellTrayWindowClass = "Shell_TrayWnd";
+    private const string TrayNotifyWindowClass = "TrayNotifyWnd";
+    private const string TaskbarRebarWindowClass = "ReBarWindow32";
     private const string ShellProcessName = "explorer";
 
     // UNDOCUMENTED. Posted to the taskbar window it asks Explorer to shut the shell down
@@ -129,6 +131,24 @@ internal class WindowsUIManagementService : IWindowsUIManagementService
         }
     }
 
+    public bool IsShellReady()
+    {
+        try
+        {
+            var taskbar = PInvoke.FindWindow(ShellTrayWindowClass, null);
+            if (taskbar.IsNull)
+                return false;
+
+            return !PInvoke.FindWindowEx(taskbar, HWND.Null, TrayNotifyWindowClass, null).IsNull
+                && !PInvoke.FindWindowEx(taskbar, HWND.Null, TaskbarRebarWindowClass, null).IsNull;
+        }
+        catch (Exception ex)
+        {
+            _logService.Log(LogLevel.Debug, $"Shell readiness probe failed: {ex.Message}");
+            return false;
+        }
+    }
+
     public bool TryGracefulShellExit(int timeoutMs)
     {
         var deadline = Environment.TickCount64 + timeoutMs;
@@ -206,40 +226,14 @@ internal class WindowsUIManagementService : IWindowsUIManagementService
         }
     }
 
-    public unsafe void BroadcastThemeRefresh()
+    public void BroadcastThemeRefresh()
     {
         try
         {
-            // These two carry NO POINTER PAYLOAD, so there is nothing a receiver can read after we return:
-            // SendNotifyMessage returns immediately and is Microsoft's own recommendation for HWND_BROADCAST.
+            // SendNotifyMessage is safe without a pointer payload; ImmersiveColorSet must stay synchronous because lParam is freed in finally.
             PInvoke.SendNotifyMessage(HWND.HWND_BROADCAST, PInvoke.WM_SYSCOLORCHANGE, default, default);
             PInvoke.SendNotifyMessage(HWND.HWND_BROADCAST, PInvoke.WM_THEMECHANGED, default, default);
-
-            string themeChanged = "ImmersiveColorSet";
-            IntPtr themeChangedPtr = Marshal.StringToHGlobalUni(themeChanged);
-
-            try
-            {
-                // MUST STAY SYNCHRONOUS. lParam is a pointer to the string above and the finally below frees
-                // it, so an asynchronous send would return before the receivers had read it and they would read
-                // freed memory.
-                //
-                // THIS CALL IS THE COST. SendMessageTimeout charges its timeout PER TOP-LEVEL WINDOW on a
-                // broadcast (Microsoft docs: "if you specify a five second time-out period and there are three
-                // top-level windows that fail to process the message, you could have up to a 15 second delay"),
-                // so 100ms x ~20 busy windows is the 2s stall a user saw with nothing in the log. Splitting the
-                // broadcast is what keeps the other ~43 Explorer-restart settings from paying it.
-                //
-                // unsafe only because lpdwResult is a raw pointer on the generated import; it is optional
-                // and no receiver's result is wanted, so it is left off.
-                PInvoke.SendMessageTimeout(
-                    HWND.HWND_BROADCAST, PInvoke.WM_SETTINGCHANGE,
-                    default, themeChangedPtr, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 100);
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(themeChangedPtr);
-            }
+            BroadcastSettingChange("ImmersiveColorSet", 100);
         }
         catch (Exception ex)
         {
@@ -282,14 +276,14 @@ internal class WindowsUIManagementService : IWindowsUIManagementService
 
     public void BroadcastEnvironmentChange() => BroadcastSettingChange("Environment");
 
-    private static unsafe void BroadcastSettingChange(string area)
+    private static unsafe void BroadcastSettingChange(string area, uint timeoutMs = 1000)
     {
         IntPtr areaPtr = Marshal.StringToHGlobalUni(area);
         try
         {
             PInvoke.SendMessageTimeout(
                 HWND.HWND_BROADCAST, PInvoke.WM_SETTINGCHANGE,
-                default, areaPtr, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, 1000);
+                default, areaPtr, SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, timeoutMs);
         }
         finally
         {

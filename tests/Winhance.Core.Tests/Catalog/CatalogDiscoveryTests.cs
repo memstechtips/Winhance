@@ -12,25 +12,8 @@ public class CatalogDiscoveryTests
 {
     private static readonly string[] TestPaths = [@"HKEY_LOCAL_MACHINE\TEST"];
 
-    private sealed class FakeCtx : IDetectionContext
-    {
-        public WinBuild CurrentBuild => new(int.MaxValue);
-        private readonly Func<string, string?, object?> _get;
-        private readonly bool? _taskEnabled;
-        public FakeCtx(Func<string, string?, object?>? get = null, bool? taskEnabled = null)
-        {
-            _get = get ?? ((_, _) => null);
-            _taskEnabled = taskEnabled;
-        }
-        public object? GetValue(string keyPath, string? valueName) => _get(keyPath, valueName);
-        public bool KeyExists(string keyPath) => false;
-        public string[] GetSubKeyNames(string keyPath) => Array.Empty<string>();
-        public IReadOnlyList<DnsServer> DnsServersOfActiveAdapter() => Array.Empty<DnsServer>();
-        public bool IsSystemRestoreEnabled() => false;
-        public bool? ScheduledTaskEnabled(string taskPath) => _taskEnabled;
-        public int? PowerCfgValue(string subgroupGuid, string settingGuid, PowerContext context) => null;
-        public string? ActivePowerPlanGuid() => null;
-    }
+    private static FakeDetectionContext FakeCtx(Func<string, string?, object?>? get = null, bool? taskEnabled = null) =>
+        new() { CurrentBuild = new(int.MaxValue), OnGetValue = get ?? ((_, _) => null), ScheduledTaskResult = taskEnabled };
 
     private sealed class FixedDetector : IStateDetector
     {
@@ -55,7 +38,7 @@ public class CatalogDiscoveryTests
                 new SettingState { Label = TestKeys.Of("Box"),  Set = new Dictionary<string, StateValue> { ["Mode"] = StateValue.Of(2) } },
             },
         };
-        var state = CatalogDiscovery.Detect(setting, new FakeCtx((p, v) => 2)).Label;
+        var state = CatalogDiscovery.Detect(setting, FakeCtx((p, v) => 2)).Label;
         Assert.Equal("Box", state);
     }
 
@@ -71,7 +54,7 @@ public class CatalogDiscoveryTests
                 new SettingState { Label = TestKeys.Of("Manual"), Set = new Dictionary<string, StateValue> { ["Start"] = StateValue.Of(3).OrAbsent() } },
             },
         };
-        var state = CatalogDiscovery.Detect(setting, new FakeCtx((p, v) => null)).Label;
+        var state = CatalogDiscovery.Detect(setting, FakeCtx((p, v) => null)).Label;
         Assert.Equal("Manual", state);
     }
 
@@ -87,7 +70,7 @@ public class CatalogDiscoveryTests
                 new SettingState { Label = TestKeys.Of("On"), Set = new Dictionary<string, StateValue> { ["K"] = StateValue.Of(1) } },
             },
         };
-        Assert.Null(CatalogDiscovery.Detect(setting, new FakeCtx((p, v) => 99)).Label);
+        Assert.Null(CatalogDiscovery.Detect(setting, FakeCtx((p, v) => 99)).Label);
     }
 
     [Fact]
@@ -104,11 +87,11 @@ public class CatalogDiscoveryTests
             },
         };
 
-        Assert.Equal(LocKey.Common.Enabled.Value, CatalogDiscovery.Detect(setting, new FakeCtx(taskEnabled: true)).Label);
-        Assert.Equal(LocKey.Common.Disabled.Value, CatalogDiscovery.Detect(setting, new FakeCtx(taskEnabled: false)).Label);
+        Assert.Equal(LocKey.Common.Enabled.Value, CatalogDiscovery.Detect(setting, FakeCtx(taskEnabled: true)).Label);
+        Assert.Equal(LocKey.Common.Disabled.Value, CatalogDiscovery.Detect(setting, FakeCtx(taskEnabled: false)).Label);
         // An absent task is not present, so nothing matches and the engine falls back to Disabled. (The
         // harness never reaches this path - it treats an absent task as Unavailable before calling the engine.)
-        Assert.Equal(LocKey.Common.Disabled.Value, CatalogDiscovery.Detect(setting, new FakeCtx(taskEnabled: null)).Label);
+        Assert.Equal(LocKey.Common.Disabled.Value, CatalogDiscovery.Detect(setting, FakeCtx(taskEnabled: null)).Label);
     }
 
     [Fact]
@@ -120,7 +103,7 @@ public class CatalogDiscoveryTests
             Detector = new FixedDetector("Show all"),
             // targets/states are ignored when a detector is present
         };
-        Assert.Equal("Show all", CatalogDiscovery.Detect(setting, new FakeCtx()).Label);
+        Assert.Equal("Show all", CatalogDiscovery.Detect(setting, FakeCtx()).Label);
     }
 
     [Fact]
@@ -136,7 +119,7 @@ public class CatalogDiscoveryTests
             Detector = new FixedDetector("Custom"),
         };
 
-        var detection = CatalogDiscovery.Detect(setting, new FakeCtx((_, _) => 1));
+        var detection = CatalogDiscovery.Detect(setting, FakeCtx((_, _) => 1));
 
         Assert.Equal(SettingDetectionOutcome.Malformed, detection.Outcome);
         Assert.Null(detection.Label);
@@ -149,7 +132,7 @@ public class CatalogDiscoveryTests
     public void DetectValue_AutostartDelayDWord_ReadsValueOrFallsBackToWindowsDefault(object? rawValue, int expected)
     {
         var setting = SettingCatalog.Find("gaming-performance-autostart-delay")!;
-        var value = CatalogDiscovery.DetectValue(setting, new FakeCtx((_, _) => rawValue));
+        var value = CatalogDiscovery.DetectValue(setting, FakeCtx((_, _) => rawValue));
         Assert.Equal(expected, value);
     }
 
@@ -160,7 +143,7 @@ public class CatalogDiscoveryTests
     public void DetectValue_MenuShowDelayString_ParsesIntegerReading(string rawValue, int expected)
     {
         var setting = SettingCatalog.Find("gaming-performance-explorer-menu-show-delay")!;
-        var value = CatalogDiscovery.DetectValue(setting, new FakeCtx((_, _) => rawValue));
+        var value = CatalogDiscovery.DetectValue(setting, FakeCtx((_, _) => rawValue));
         Assert.Equal(expected, value);
     }
 }

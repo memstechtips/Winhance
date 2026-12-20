@@ -130,11 +130,11 @@ public class FeatureOutcomeRowBuilderTests
     }
 
     [Theory]
-    [InlineData(SettingDetectionOutcome.Undetermined, FluentIcons.Common.Icon.DismissCircle)]
-    [InlineData(SettingDetectionOutcome.Malformed, FluentIcons.Common.Icon.ErrorCircle)]
-    [InlineData(SettingDetectionOutcome.Custom, FluentIcons.Common.Icon.QuestionCircle)]
+    [InlineData(SettingDetectionOutcome.Undetermined, Winhance.UI.Glyphs.Icon.DismissCircle)]
+    [InlineData(SettingDetectionOutcome.Malformed, Winhance.UI.Glyphs.Icon.ErrorCircle)]
+    [InlineData(SettingDetectionOutcome.Custom, Winhance.UI.Glyphs.Icon.QuestionCircle)]
     public void Build_TakesTheIconFromTheSettingItself(
-        SettingDetectionOutcome outcome, FluentIcons.Common.Icon expected)
+        SettingDetectionOutcome outcome, Winhance.UI.Glyphs.Icon expected)
     {
         var setting = Setting("x", "Xray", outcome);
         var row = FeatureOutcomeRowBuilder.Build(Feature(setting)).Single();

@@ -39,9 +39,31 @@ internal sealed class OfflineAppRemover(
         // No script can run inside an image, so a dedicated app's own packages are removed here as well.
         // OfficeHub can be the consumer Copilot wrapper; setup must inspect its live manifest before removing it.
         var packages = plan.Packages.Where(p => !p.Equals("Microsoft.MicrosoftOfficeHub", StringComparison.OrdinalIgnoreCase));
-        await RemoveProvisionedAsync(mountDir, [.. packages, .. plan.DedicatedPackages], tally, progress, cancellationToken).ConfigureAwait(false);
-        await RemoveCapabilitiesAsync(mountDir, plan.Capabilities, tally, progress, cancellationToken).ConfigureAwait(false);
-        await DisableFeaturesAsync(mountDir, plan.Features, tally, progress, cancellationToken).ConfigureAwait(false);
+        await RemoveMatchingAsync(mountDir, [.. packages, .. plan.DedicatedPackages],
+            "/Get-ProvisionedAppxPackages", "provisioned packages",
+            (output, names) =>
+            {
+                var present = DismListParser.ValuesIn(output);
+                return names.SelectMany(n => present.Where(p => DismListParser.IsPackageOf(p, n)));
+            },
+            full => $"/Remove-ProvisionedAppxPackage /PackageName:{full}",
+            tally, progress, cancellationToken).ConfigureAwait(false);
+        await RemoveMatchingAsync(mountDir, plan.Capabilities,
+            "/Get-Capabilities", "capabilities",
+            (output, names) =>
+            {
+                var installed = DismListParser.InstalledCapabilities(output);
+                return names.SelectMany(c => installed.Where(i => i.StartsWith(c, StringComparison.OrdinalIgnoreCase)));
+            },
+            full => $"/Remove-Capability /CapabilityName:{full}",
+            tally, progress, cancellationToken).ConfigureAwait(false);
+        // An edition that never shipped a feature fails /Disable-Feature, so only features the image has enabled are
+        // disabled; the rest are already in the state the user asked for.
+        await RemoveMatchingAsync(mountDir, plan.Features,
+            "/Get-Features", "optional features",
+            (output, names) => names.Where(DismListParser.EnabledFeatures(output).Contains),
+            feature => $"/Disable-Feature /FeatureName:{feature}",
+            tally, progress, cancellationToken).ConfigureAwait(false);
 
         var gameBar = GameBarRemoval.Includes(plan.Packages);
         if (plan.Dedicated.Count > 0 || gameBar)
@@ -74,113 +96,34 @@ internal sealed class OfflineAppRemover(
         }
     }
 
-    private async Task RemoveProvisionedAsync(
+    private async Task RemoveMatchingAsync(
         string mountDir,
-        IReadOnlyList<string> packages,
+        IReadOnlyList<string> items,
+        string listArg,
+        string listLabel,
+        Func<string, IEnumerable<string>, IEnumerable<string>> selectTargets,
+        Func<string, string> removeArg,
         Tally tally,
         IProgress<TaskProgressDetail>? progress,
         CancellationToken ct)
     {
-        if (packages.Count == 0)
-        {
+        if (items.Count == 0)
             return;
-        }
 
-        var (exit, output) = await dism.RunProcessWithProgressAsync("dism.exe", $"/Image:\"{mountDir}\" /English /Get-ProvisionedAppxPackages", progress, ct).ConfigureAwait(false);
+        var (exit, output) = await dism.RunProcessWithProgressAsync("dism.exe", $"/Image:\"{mountDir}\" /English {listArg}", progress, ct).ConfigureAwait(false);
         if (!InstallerExitCode.IsSuccess(exit))
         {
-            log.LogWarning($"Could not list the provisioned packages (exit {exit})");
-            tally.Failed.AddRange(packages);
+            log.LogWarning($"Could not list the {listLabel} (exit {exit})");
+            tally.Failed.AddRange(items);
             return;
         }
 
-        var present = DismListParser.ValuesIn(output);
-        foreach (var name in packages.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var target in selectTargets(output, items.Distinct(StringComparer.OrdinalIgnoreCase)))
         {
-            foreach (var full in present.Where(p => DismListParser.IsPackageOf(p, name)))
-            {
-                if (!await RunAsync($"/Image:\"{mountDir}\" /Remove-ProvisionedAppxPackage /PackageName:{full}", progress, ct).ConfigureAwait(false))
-                {
-                    tally.Failed.Add(full);
-                }
-                else
-                {
-                    tally.Applied++;
-                }
-            }
-        }
-    }
-
-    private async Task RemoveCapabilitiesAsync(
-        string mountDir,
-        IReadOnlyList<string> capabilities,
-        Tally tally,
-        IProgress<TaskProgressDetail>? progress,
-        CancellationToken ct)
-    {
-        if (capabilities.Count == 0)
-        {
-            return;
-        }
-
-        var (exit, output) = await dism.RunProcessWithProgressAsync("dism.exe", $"/Image:\"{mountDir}\" /English /Get-Capabilities", progress, ct).ConfigureAwait(false);
-        if (!InstallerExitCode.IsSuccess(exit))
-        {
-            log.LogWarning($"Could not list the capabilities (exit {exit})");
-            tally.Failed.AddRange(capabilities);
-            return;
-        }
-
-        var installed = DismListParser.InstalledCapabilities(output);
-        foreach (var capability in capabilities.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            foreach (var full in installed.Where(i => i.StartsWith(capability, StringComparison.OrdinalIgnoreCase)))
-            {
-                if (!await RunAsync($"/Image:\"{mountDir}\" /Remove-Capability /CapabilityName:{full}", progress, ct).ConfigureAwait(false))
-                {
-                    tally.Failed.Add(full);
-                }
-                else
-                {
-                    tally.Applied++;
-                }
-            }
-        }
-    }
-
-    // An edition that never shipped a feature fails /Disable-Feature, so only features the image has enabled are
-    // disabled; the rest are already in the state the user asked for.
-    private async Task DisableFeaturesAsync(
-        string mountDir,
-        IReadOnlyList<string> features,
-        Tally tally,
-        IProgress<TaskProgressDetail>? progress,
-        CancellationToken ct)
-    {
-        if (features.Count == 0)
-        {
-            return;
-        }
-
-        var (exit, output) = await dism.RunProcessWithProgressAsync("dism.exe", $"/Image:\"{mountDir}\" /English /Get-Features", progress, ct).ConfigureAwait(false);
-        if (!InstallerExitCode.IsSuccess(exit))
-        {
-            log.LogWarning($"Could not list the optional features (exit {exit})");
-            tally.Failed.AddRange(features);
-            return;
-        }
-
-        var enabled = DismListParser.EnabledFeatures(output);
-        foreach (var feature in features.Distinct(StringComparer.OrdinalIgnoreCase).Where(enabled.Contains))
-        {
-            if (!await RunAsync($"/Image:\"{mountDir}\" /Disable-Feature /FeatureName:{feature}", progress, ct).ConfigureAwait(false))
-            {
-                tally.Failed.Add(feature);
-            }
-            else
-            {
+            if (await RunAsync($"/Image:\"{mountDir}\" {removeArg(target)}", progress, ct).ConfigureAwait(false))
                 tally.Applied++;
-            }
+            else
+                tally.Failed.Add(target);
         }
     }
 

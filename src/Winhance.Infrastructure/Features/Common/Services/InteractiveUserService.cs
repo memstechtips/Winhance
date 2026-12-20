@@ -44,19 +44,9 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
         _wmiApi = wmiApi;
 
         var currentSid = WindowsIdentity.GetCurrent().User?.Value;
-        string? detectedSid = null;
-
-        detectedSid = TryGetSidFromExplorerToken();
-
-        if (detectedSid == null)
-        {
-            detectedSid = TryGetSidFromWmi();
-        }
-
-        if (detectedSid == null)
-        {
-            detectedSid = TryGetSidFromWtsSession();
-        }
+        var detectedSid = TryGetSidFromExplorerToken()
+            ?? TryGetSidFromWmi()
+            ?? TryGetSidFromWtsSession();
 
         if (detectedSid != null && !string.Equals(detectedSid, currentSid, StringComparison.OrdinalIgnoreCase))
         {
@@ -184,32 +174,21 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
         int timeoutMs,
         Action<string>? onProgressLine = null)
     {
-        if (!CreateInheritablePipe(out HANDLE stdoutReadHandle, out HANDLE stdoutWriteHandle))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Failed to create stdout pipe");
-
-        if (!CreateInheritablePipe(out HANDLE stderrReadHandle, out HANDLE stderrWriteHandle))
-        {
-            PInvoke.CloseHandle(stdoutReadHandle);
-            PInvoke.CloseHandle(stdoutWriteHandle);
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Failed to create stderr pipe");
-        }
-
-        // Create a pipe for stdin (process won't use it, but we need a handle)
-        if (!CreateInheritablePipe(out HANDLE stdinReadHandle, out HANDLE stdinWriteHandle))
-        {
-            PInvoke.CloseHandle(stdoutReadHandle);
-            PInvoke.CloseHandle(stdoutWriteHandle);
-            PInvoke.CloseHandle(stderrReadHandle);
-            PInvoke.CloseHandle(stderrWriteHandle);
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Failed to create stdin pipe");
-        }
-
-        PInvoke.SetHandleInformation(stdoutReadHandle, (uint)HANDLE_FLAGS.HANDLE_FLAG_INHERIT, 0);
-        PInvoke.SetHandleInformation(stderrReadHandle, (uint)HANDLE_FLAGS.HANDLE_FLAG_INHERIT, 0);
-        PInvoke.SetHandleInformation(stdinWriteHandle, (uint)HANDLE_FLAGS.HANDLE_FLAG_INHERIT, 0);
-
+        HANDLE stdoutReadHandle = HANDLE.Null, stdoutWriteHandle = HANDLE.Null;
+        HANDLE stderrReadHandle = HANDLE.Null, stderrWriteHandle = HANDLE.Null;
+        HANDLE stdinReadHandle = HANDLE.Null, stdinWriteHandle = HANDLE.Null;
         try
         {
+            if (!CreateInheritablePipe(out stdoutReadHandle, out stdoutWriteHandle))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Failed to create stdout pipe");
+            if (!CreateInheritablePipe(out stderrReadHandle, out stderrWriteHandle))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Failed to create stderr pipe");
+            if (!CreateInheritablePipe(out stdinReadHandle, out stdinWriteHandle))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Failed to create stdin pipe");
+
+            PInvoke.SetHandleInformation(stdoutReadHandle, (uint)HANDLE_FLAGS.HANDLE_FLAG_INHERIT, 0);
+            PInvoke.SetHandleInformation(stderrReadHandle, (uint)HANDLE_FLAGS.HANDLE_FLAG_INHERIT, 0);
+            PInvoke.SetHandleInformation(stdinWriteHandle, (uint)HANDLE_FLAGS.HANDLE_FLAG_INHERIT, 0);
             IntPtr envBlock = CreateEnvironmentBlockFor(token);
             var processHandle = HANDLE.Null;
 
@@ -342,17 +321,32 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
             return;
         }
 
+        if (!TryLaunchGuiWithToken(_interactiveUserToken, fileName, arguments, out uint pid, out int error))
+        {
+            _logService.Log(LogLevel.Warning,
+                $"LaunchProcessAsInteractiveUser: CreateProcessWithTokenW failed (error {error}), falling back to ShellExecuteAsync");
+            _processExecutor.ShellExecuteAsync(fileName, arguments).FireAndForget(_logService);
+            return;
+        }
+
+        _logService.Log(LogLevel.Debug,
+            $"Launched GUI process as interactive user '{_interactiveUserName}' (PID {pid}): {fileName}");
+    }
+
+    private static bool TryLaunchGuiWithToken(HANDLE token, string fileName, string arguments, out uint pid, out int win32Error)
+    {
+        pid = 0;
+        win32Error = 0;
         IntPtr envBlock = IntPtr.Zero;
         try
         {
-            envBlock = CreateEnvironmentBlockFor(_interactiveUserToken);
-
+            envBlock = CreateEnvironmentBlockFor(token);
             var commandLine = string.IsNullOrEmpty(arguments)
                 ? $"\"{fileName}\""
                 : $"\"{fileName}\" {arguments}";
 
             if (!TryCreateProcessWithToken(
-                _interactiveUserToken,
+                token,
                 commandLine,
                 PROCESS_CREATION_FLAGS.CREATE_UNICODE_ENVIRONMENT,
                 envBlock,
@@ -360,19 +354,14 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
                 default,
                 out PROCESS_INFORMATION pi))
             {
-                var error = Marshal.GetLastWin32Error();
-                _logService.Log(LogLevel.Warning,
-                    $"LaunchProcessAsInteractiveUser: CreateProcessWithTokenW failed (error {error}), falling back to ShellExecuteAsync");
-                _processExecutor.ShellExecuteAsync(fileName, arguments).FireAndForget(_logService);
-                return;
+                win32Error = Marshal.GetLastWin32Error();
+                return false;
             }
 
-            _logService.Log(LogLevel.Debug,
-                $"Launched GUI process as interactive user '{_interactiveUserName}' (PID {pi.dwProcessId}): {fileName}");
-
-            // Close both handles — we don't need to wait for the process
+            pid = pi.dwProcessId;
             PInvoke.CloseHandle(pi.hThread);
             PInvoke.CloseHandle(pi.hProcess);
+            return true;
         }
         finally
         {
@@ -381,52 +370,28 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
         }
     }
 
-    // Also duplicates the token for later process creation.
-    private string? TryGetSidFromExplorerToken()
+    private T? TryWithConsoleExplorerToken<T>(
+        uint consoleSessionId,
+        Func<Process, HANDLE, (bool Done, T? Result)> onToken,
+        string readErrorPrefix,
+        Action<Exception> onOuterError)
     {
         try
         {
-            uint consoleSessionId = PInvoke.WTSGetActiveConsoleSessionId();
-            if (consoleSessionId == 0xFFFFFFFF)
-                return null;
-
-            var explorerProcesses = Process.GetProcessesByName("explorer");
-            foreach (var proc in explorerProcesses)
+            foreach (var proc in Process.GetProcessesByName("explorer"))
             {
                 try
                 {
-                    if (!PInvoke.ProcessIdToSessionId((uint)proc.Id, out uint procSessionId))
-                        continue;
-
-                    if (procSessionId != consoleSessionId)
-                        continue;
-
-                    if (!TryOpenProcessToken(proc, out HANDLE tokenHandle))
+                    if (!PInvoke.ProcessIdToSessionId((uint)proc.Id, out uint procSessionId)
+                        || procSessionId != consoleSessionId
+                        || !TryOpenProcessToken(proc, out HANDLE tokenHandle))
                         continue;
 
                     try
                     {
-                        string? sid = ReadTokenUserSid(tokenHandle);
-                        if (sid == null)
-                            continue;
-
-                        _logService.Log(LogLevel.Debug,
-                            $"OTS detection: explorer.exe (PID {proc.Id}, session {consoleSessionId}) SID: {sid}");
-
-                        // Duplicate the token as a primary token for CreateProcessWithTokenW
-                        if (TryDuplicatePrimaryToken(tokenHandle, out HANDLE duplicatedToken))
-                        {
-                            _interactiveUserToken = duplicatedToken;
-                            _logService.Log(LogLevel.Debug,
-                                "OTS detection: Successfully duplicated interactive user token for process creation");
-                        }
-                        else
-                        {
-                            _logService.Log(LogLevel.Warning,
-                                $"OTS detection: Failed to duplicate token (error {Marshal.GetLastWin32Error()})");
-                        }
-
-                        return sid;
+                        var (done, result) = onToken(proc, tokenHandle);
+                        if (done)
+                            return result;
                     }
                     finally
                     {
@@ -435,8 +400,7 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
                 }
                 catch (Exception ex)
                 {
-                    _logService.Log(LogLevel.Debug,
-                        $"OTS detection: Failed to read explorer.exe PID {proc.Id}: {ex.Message}");
+                    _logService.Log(LogLevel.Debug, $"{readErrorPrefix} {proc.Id}: {ex.Message}");
                 }
                 finally
                 {
@@ -446,38 +410,74 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
         }
         catch (Exception ex)
         {
-            _logService.Log(LogLevel.Debug, $"OTS detection: Explorer token approach failed: {ex.Message}");
+            onOuterError(ex);
         }
 
-        return null;
+        return default;
+    }
+
+    // Also duplicates the token for later process creation.
+    private string? TryGetSidFromExplorerToken()
+    {
+        uint consoleSessionId = PInvoke.WTSGetActiveConsoleSessionId();
+        if (consoleSessionId == 0xFFFFFFFF)
+            return null;
+
+        return TryWithConsoleExplorerToken<string?>(
+            consoleSessionId,
+            (proc, tokenHandle) =>
+            {
+                string? sid = ReadTokenUserSid(tokenHandle);
+                if (sid == null)
+                    return (false, null);
+
+                _logService.Log(LogLevel.Debug,
+                    $"OTS detection: explorer.exe (PID {proc.Id}, session {consoleSessionId}) SID: {sid}");
+
+                if (TryDuplicatePrimaryToken(tokenHandle, out HANDLE duplicatedToken))
+                {
+                    _interactiveUserToken = duplicatedToken;
+                    _logService.Log(LogLevel.Debug,
+                        "OTS detection: Successfully duplicated interactive user token for process creation");
+                }
+                else
+                {
+                    _logService.Log(LogLevel.Warning,
+                        $"OTS detection: Failed to duplicate token (error {Marshal.GetLastWin32Error()})");
+                }
+
+                return (true, sid);
+            },
+            "OTS detection: Failed to read explorer.exe PID",
+            ex => _logService.Log(LogLevel.Debug, $"OTS detection: Explorer token approach failed: {ex.Message}"));
+    }
+
+    private string? TryTranslateAccountToSid(string accountName, string sourceLabel)
+    {
+        try
+        {
+            var sid = (SecurityIdentifier)new NTAccount(accountName).Translate(typeof(SecurityIdentifier));
+            _logService.Log(LogLevel.Debug, $"OTS detection: {sourceLabel} returned user '{accountName}' -> SID: {sid.Value}");
+            return sid.Value;
+        }
+        catch (Exception ex)
+        {
+            _logService.Log(LogLevel.Debug, $"OTS detection: Failed to translate {sourceLabel} user '{accountName}' to SID: {ex.Message}");
+            return null;
+        }
     }
 
     internal string? TryGetSidFromWmi()
     {
         try
         {
-            var systems = _wmiApi.Query(WmiScope.Cimv2, "Win32_ComputerSystem", null);
-            foreach (var obj in systems)
+            foreach (var obj in _wmiApi.Query(WmiScope.Cimv2, "Win32_ComputerSystem", null))
             {
                 using (obj)
                 {
                     var domainUser = obj.Get("UserName")?.ToString();
-                    if (string.IsNullOrEmpty(domainUser))
-                        continue;
-
-                    try
-                    {
-                        var ntAccount = new NTAccount(domainUser);
-                        var sid = (SecurityIdentifier)ntAccount.Translate(typeof(SecurityIdentifier));
-                        _logService.Log(LogLevel.Debug,
-                            $"OTS detection: WMI returned user '{domainUser}' → SID: {sid.Value}");
-                        return sid.Value;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logService.Log(LogLevel.Debug,
-                            $"OTS detection: Failed to translate WMI user '{domainUser}' to SID: {ex.Message}");
-                    }
+                    if (!string.IsNullOrEmpty(domainUser) && TryTranslateAccountToSid(domainUser, "WMI") is { } sid)
+                        return sid;
                 }
             }
         }
@@ -498,26 +498,12 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
                 return null;
 
             string? username = QueryWtsSessionString(consoleSessionId, WTS_INFO_CLASS.WTSUserName);
-            string? domain = QueryWtsSessionString(consoleSessionId, WTS_INFO_CLASS.WTSDomainName);
-
             if (string.IsNullOrEmpty(username))
                 return null;
 
+            string? domain = QueryWtsSessionString(consoleSessionId, WTS_INFO_CLASS.WTSDomainName);
             string fullName = !string.IsNullOrEmpty(domain) ? $"{domain}\\{username}" : username;
-
-            try
-            {
-                var ntAccount = new NTAccount(fullName);
-                var sid = (SecurityIdentifier)ntAccount.Translate(typeof(SecurityIdentifier));
-                _logService.Log(LogLevel.Debug,
-                    $"OTS detection: WTS session returned user '{fullName}' → SID: {sid.Value}");
-                return sid.Value;
-            }
-            catch (Exception ex)
-            {
-                _logService.Log(LogLevel.Debug,
-                    $"OTS detection: Failed to translate WTS user '{fullName}' to SID: {ex.Message}");
-            }
+            return TryTranslateAccountToSid(fullName, "WTS session");
         }
         catch (Exception ex)
         {
@@ -712,61 +698,44 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
     private bool TryCaptureShellToken(out HANDLE token)
     {
         token = HANDLE.Null;
-        try
+        uint consoleSessionId = PInvoke.WTSGetActiveConsoleSessionId();
+        if (consoleSessionId == 0xFFFFFFFF)
         {
-            uint consoleSessionId = PInvoke.WTSGetActiveConsoleSessionId();
-            if (consoleSessionId == 0xFFFFFFFF)
+            _logService.Log(LogLevel.Warning, "No active console session - cannot capture the shell token");
+            return false;
+        }
+
+        bool outerFailed = false;
+        var captured = TryWithConsoleExplorerToken<HANDLE?>(
+            consoleSessionId,
+            (proc, tokenHandle) =>
             {
-                _logService.Log(LogLevel.Warning, "No active console session - cannot capture the shell token");
-                return false;
-            }
+                if (TryDuplicatePrimaryToken(tokenHandle, out HANDLE dup))
+                {
+                    _logService.Log(LogLevel.Debug, $"Captured the shell token from explorer.exe (PID {proc.Id})");
+                    return (true, dup);
+                }
 
-            foreach (var proc in Process.GetProcessesByName("explorer"))
+                _logService.Log(LogLevel.Warning,
+                    $"Failed to duplicate the shell token (error {Marshal.GetLastWin32Error()})");
+                return (false, null);
+            },
+            "Could not read explorer.exe PID",
+            ex =>
             {
-                try
-                {
-                    if (!PInvoke.ProcessIdToSessionId((uint)proc.Id, out uint procSessionId)
-                        || procSessionId != consoleSessionId)
-                        continue;
+                outerFailed = true;
+                _logService.LogError("Failed to capture the shell token", ex);
+            });
 
-                    if (!TryOpenProcessToken(proc, out HANDLE tokenHandle))
-                        continue;
+        if (captured is { } validToken)
+        {
+            token = validToken;
+            return true;
+        }
 
-                    try
-                    {
-                        if (TryDuplicatePrimaryToken(tokenHandle, out token))
-                        {
-                            _logService.Log(LogLevel.Debug, $"Captured the shell token from explorer.exe (PID {proc.Id})");
-                            return true;
-                        }
-
-                        _logService.Log(LogLevel.Warning,
-                            $"Failed to duplicate the shell token (error {Marshal.GetLastWin32Error()})");
-                    }
-                    finally
-                    {
-                        PInvoke.CloseHandle(tokenHandle);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logService.Log(LogLevel.Debug,
-                        $"Could not read explorer.exe PID {proc.Id}: {ex.Message}");
-                }
-                finally
-                {
-                    proc.Dispose();
-                }
-            }
-
+        if (!outerFailed)
             _logService.Log(LogLevel.Warning, "No usable explorer.exe found to capture the shell token from");
-            return false;
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError("Failed to capture the shell token", ex);
-            return false;
-        }
+        return false;
     }
 
     private sealed class ShellRelaunchToken(HANDLE token, ILogService logService) : IShellRelaunchToken
@@ -778,44 +747,23 @@ internal class InteractiveUserService : IInteractiveUserService, IDisposable
             if (_token.IsNull)
                 return false;
 
-            IntPtr envBlock = IntPtr.Zero;
             try
             {
-                envBlock = CreateEnvironmentBlockFor(_token);
-
-                var commandLine = string.IsNullOrEmpty(arguments)
-                    ? $"\"{fileName}\""
-                    : $"\"{fileName}\" {arguments}";
-
-                if (!TryCreateProcessWithToken(
-                    _token,
-                    commandLine,
-                    PROCESS_CREATION_FLAGS.CREATE_UNICODE_ENVIRONMENT,
-                    envBlock,
-                    "winsta0\\default",
-                    default,
-                    out PROCESS_INFORMATION pi))
+                if (!TryLaunchGuiWithToken(_token, fileName, arguments, out uint pid, out int error))
                 {
                     logService.Log(LogLevel.Warning,
-                        $"CreateProcessWithTokenW failed for '{fileName}' (error {Marshal.GetLastWin32Error()})");
+                        $"CreateProcessWithTokenW failed for '{fileName}' (error {error})");
                     return false;
                 }
 
                 logService.Log(LogLevel.Info,
-                    $"Relaunched '{fileName}' as the interactive shell user (PID {pi.dwProcessId})");
-                PInvoke.CloseHandle(pi.hThread);
-                PInvoke.CloseHandle(pi.hProcess);
+                    $"Relaunched '{fileName}' as the interactive shell user (PID {pid})");
                 return true;
             }
             catch (Exception ex)
             {
                 logService.LogError($"Failed to relaunch '{fileName}'", ex);
                 return false;
-            }
-            finally
-            {
-                if (envBlock != IntPtr.Zero)
-                    FreeEnvironmentBlock(envBlock);
             }
         }
 

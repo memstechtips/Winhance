@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.IO.Compression;
@@ -13,162 +12,86 @@ using Winhance.Infrastructure.Features.Common.Utilities;
 
 namespace Winhance.Infrastructure.Features.SoftwareApps.Services;
 
-internal class DirectDownloadService : IDirectDownloadService
+internal class DirectDownloadService(
+    ILogService logService,
+    ILocalizationService localization,
+    IInteractiveUserService interactiveUserService,
+    IProcessExecutor processExecutor,
+    IFileSystemService fileSystemService,
+    HttpClient httpClient) : IDirectDownloadService
 {
-    private readonly ILogService _logService;
-    private readonly HttpClient _httpClient;
-    private readonly ILocalizationService _localization;
-    private readonly IInteractiveUserService _interactiveUserService;
-    private readonly IProcessExecutor _processExecutor;
-    private readonly IFileSystemService _fileSystemService;
-
-    public DirectDownloadService(
-        ILogService logService,
-        ILocalizationService localization,
-        IInteractiveUserService interactiveUserService,
-        IProcessExecutor processExecutor,
-        IFileSystemService fileSystemService,
-        HttpClient httpClient)
-    {
-        _logService = logService;
-        _localization = localization;
-        _interactiveUserService = interactiveUserService;
-        _processExecutor = processExecutor;
-        _fileSystemService = fileSystemService;
-        _httpClient = httpClient;
-    }
-
     private static readonly string UserAgent = "Winhance-Download-Manager";
     private static readonly ConcurrentDictionary<string, Regex> PatternCache = new();
+
+    private static void Report(
+        IProgress<TaskProgressDetail>? progress,
+        int percent,
+        string statusText,
+        string? terminalOutput = null,
+        bool isActive = true) =>
+        progress?.Report(new TaskProgressDetail
+        {
+            Progress = percent,
+            StatusText = statusText,
+            TerminalOutput = terminalOutput,
+            IsActive = isActive
+        });
 
     public async Task<bool> DownloadAndInstallAsync(
         ItemDefinition item,
         IProgress<TaskProgressDetail>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var tempPath = _fileSystemService.CombinePath(_fileSystemService.GetTempPath(), $"Winhance_{item.Id}_{Guid.NewGuid():N}");
+        var tempPath = fileSystemService.CombinePath(fileSystemService.GetTempPath(), $"Winhance_{item.Id}_{Guid.NewGuid():N}");
 
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            _fileSystemService.CreateDirectory(tempPath);
-            _logService?.LogInformation($"Created temporary directory: {tempPath}");
+            fileSystemService.CreateDirectory(tempPath);
+            logService?.LogInformation($"Created temporary directory: {tempPath}");
 
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 5,
-                StatusText = _localization.GetString("Progress_PreparingDownload", item.Name),
-                TerminalOutput = "Resolving download URL...",
-                IsActive = true
-            });
+            Report(progress, 5, localization.GetString("Progress_PreparingDownload", item.Name), "Resolving download URL...");
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            var downloadUrl = await ResolveDownloadUrlAsync(item, GetCurrentArchitecture(), cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(downloadUrl))
-            {
-                progress?.Report(new TaskProgressDetail
-                {
-                    Progress = 0,
-                    StatusText = _localization.GetString("Progress_FailedResolveUrl", item.Name),
-                    IsActive = false
-                });
-                return false;
-            }
-
-            _logService?.LogInformation($"Resolved download URL: {downloadUrl}");
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 10,
-                StatusText = _localization.GetString("Progress_Downloading", item.Name),
-                TerminalOutput = "Starting download...",
-                IsActive = true
-            });
-
-            var downloadedFile = await DownloadFileAsync(downloadUrl, tempPath, item.Name, progress, cancellationToken).ConfigureAwait(false);
-
-            if (string.IsNullOrEmpty(downloadedFile) && !string.IsNullOrEmpty(item.ExternalApp?.FallbackDownloadUrl))
-            {
-                _logService?.LogInformation($"Primary download failed for {item.Name}, trying fallback URL: {item.ExternalApp.FallbackDownloadUrl}");
-                downloadedFile = await DownloadFileAsync(item.ExternalApp.FallbackDownloadUrl, tempPath, item.Name, progress, cancellationToken).ConfigureAwait(false);
-            }
+            var downloadedFile = await DownloadWithFallbackAsync(
+                item, ArchitectureHelper.GetCurrentArchitecture(), tempPath, progress, reportPrepare: true, cancellationToken).ConfigureAwait(false);
 
             if (string.IsNullOrEmpty(downloadedFile))
             {
-                progress?.Report(new TaskProgressDetail
-                {
-                    Progress = 0,
-                    StatusText = _localization.GetString("Progress_FailedDownload", item.Name),
-                    IsActive = false
-                });
+                Report(progress, 0, localization.GetString("Progress_FailedDownload", item.Name), isActive: false);
                 return false;
             }
 
-            _logService?.LogInformation($"Successfully downloaded: {downloadedFile}");
+            logService?.LogInformation($"Successfully downloaded: {downloadedFile}");
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 80,
-                StatusText = _localization.GetString("Progress_Installing", item.Name),
-                TerminalOutput = "Starting installation...",
-                IsActive = true
-            });
+            Report(progress, 80, localization.GetString("Progress_Installing", item.Name), "Starting installation...");
 
             var installSuccess = await InstallDownloadedFileAsync(downloadedFile, item.Name, progress, cancellationToken).ConfigureAwait(false);
 
             if (installSuccess)
             {
-                progress?.Report(new TaskProgressDetail
-                {
-                    Progress = 100,
-                    StatusText = _localization.GetString("Progress_InstalledSuccess", item.Name),
-                    TerminalOutput = "Installation complete",
-                    IsActive = false
-                });
+                Report(progress, 100, localization.GetString("Progress_InstalledSuccess", item.Name), "Installation complete", isActive: false);
                 return true;
             }
 
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 0,
-                StatusText = _localization.GetString("Progress_FailedInstall", item.Name),
-                IsActive = false
-            });
+            Report(progress, 0, localization.GetString("Progress_FailedInstall", item.Name), isActive: false);
             return false;
         }
         catch (OperationCanceledException)
         {
-            _logService?.LogInformation($"Download of {item.Name} was cancelled");
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 0,
-                StatusText = _localization.GetString("Progress_DownloadCancelled", item.Name),
-                IsActive = false
-            });
+            logService?.LogInformation($"Download of {item.Name} was cancelled");
+            Report(progress, 0, localization.GetString("Progress_DownloadCancelled", item.Name), isActive: false);
             throw;
         }
         catch (Exception ex)
         {
-            _logService?.LogError($"Error downloading/installing {item.Name}: {ex.Message}");
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 0,
-                StatusText = _localization.GetString("Progress_Error", ex.Message),
-                IsActive = false
-            });
+            logService?.LogError($"Error downloading/installing {item.Name}: {ex.Message}");
+            Report(progress, 0, localization.GetString("Progress_Error", ex.Message), isActive: false);
             return false;
-        }
-        finally
-        {
-            // Leave temp files in place — the Windows Installer service may still
-            // reference the MSI source after msiexec.exe returns, and the OS will
-            // clean up %TEMP% on its own schedule.
         }
     }
 
@@ -181,26 +104,47 @@ internal class DirectDownloadService : IDirectDownloadService
     {
         try
         {
-            var downloadUrl = await ResolveDownloadUrlAsync(item, architecture, cancellationToken).ConfigureAwait(false);
-            var downloadedFile = await DownloadFileAsync(downloadUrl, destinationFolder, item.Name, progress, cancellationToken).ConfigureAwait(false);
-
-            if (downloadedFile == null && !string.IsNullOrEmpty(item.ExternalApp?.FallbackDownloadUrl))
-            {
-                _logService?.LogInformation($"Primary download failed for {item.Name}, trying fallback URL: {item.ExternalApp.FallbackDownloadUrl}");
-                downloadedFile = await DownloadFileAsync(item.ExternalApp.FallbackDownloadUrl, destinationFolder, item.Name, progress, cancellationToken).ConfigureAwait(false);
-            }
-
-            return downloadedFile;
+            return await DownloadWithFallbackAsync(
+                item, architecture, destinationFolder, progress, reportPrepare: false, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService?.LogWarning($"Could not download {item.Name} for {architecture}: {ex.Message}");
+            logService?.LogWarning($"Could not download {item.Name} for {architecture}: {ex.Message}");
             return null;
         }
+    }
+
+    private async Task<string?> DownloadWithFallbackAsync(
+        ItemDefinition item,
+        string architecture,
+        string destinationFolder,
+        IProgress<TaskProgressDetail>? progress,
+        bool reportPrepare,
+        CancellationToken cancellationToken)
+    {
+        var downloadUrl = await ResolveDownloadUrlAsync(item, architecture, cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(downloadUrl))
+        {
+            if (reportPrepare)
+                Report(progress, 0, localization.GetString("Progress_FailedResolveUrl", item.Name), isActive: false);
+            return null;
+        }
+
+        if (reportPrepare)
+        {
+            logService?.LogInformation($"Resolved download URL: {downloadUrl}");
+            cancellationToken.ThrowIfCancellationRequested();
+            Report(progress, 10, localization.GetString("Progress_Downloading", item.Name), "Starting download...");
+        }
+
+        var downloadedFile = await DownloadFileAsync(downloadUrl, destinationFolder, item.Name, progress, cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(downloadedFile) && !string.IsNullOrEmpty(item.ExternalApp?.FallbackDownloadUrl))
+        {
+            logService?.LogInformation($"Primary download failed for {item.Name}, trying fallback URL: {item.ExternalApp.FallbackDownloadUrl}");
+            downloadedFile = await DownloadFileAsync(item.ExternalApp.FallbackDownloadUrl, destinationFolder, item.Name, progress, cancellationToken).ConfigureAwait(false);
+        }
+
+        return downloadedFile;
     }
 
     public async Task<bool> InstallFileAsync(
@@ -215,16 +159,15 @@ internal class DirectDownloadService : IDirectDownloadService
         }
         catch (NotSupportedException ex)
         {
-            _logService?.LogError($"Cannot install {displayName}: {ex.Message}");
+            logService?.LogError($"Cannot install {displayName}: {ex.Message}");
             return false;
         }
     }
 
     private async Task<string> ResolveDownloadUrlAsync(ItemDefinition item, string architecture, CancellationToken cancellationToken)
     {
-        var externalApp = item.ExternalApp;
-        if (externalApp == null)
-            throw new Exception($"No ExternalApp metadata found for {item.Name}");
+        var externalApp = item.ExternalApp
+            ?? throw new Exception($"No ExternalApp metadata found for {item.Name}");
 
         if (externalApp.IsGitHubRelease && externalApp.DownloadUrl != null && externalApp.AssetPattern != null)
         {
@@ -234,26 +177,16 @@ internal class DirectDownloadService : IDirectDownloadService
                 cancellationToken).ConfigureAwait(false);
         }
 
-        return SelectDownloadUrl(item, architecture);
-    }
-
-    private string SelectDownloadUrl(ItemDefinition item, string arch)
-    {
-        _logService?.LogInformation($"Selecting the download URL for {arch}");
-
-        var externalApp = item.ExternalApp;
-        if (externalApp == null)
-            throw new Exception($"No ExternalApp metadata found for {item.Name}");
-
-        var archUrl = externalApp.GetDownloadUrlForArchitecture(arch);
+        logService?.LogInformation($"Selecting the download URL for {architecture}");
+        var archUrl = externalApp.GetDownloadUrlForArchitecture(architecture);
         if (archUrl != null)
         {
-            _logService?.LogInformation($"Found download URL for {arch}");
+            logService?.LogInformation($"Found download URL for {architecture}");
             return archUrl;
         }
 
-        _logService?.LogError($"No download URL found for {item.Name} (architecture: {arch})");
-        throw new Exception($"No download URL found for {item.Name}. This app may not support {arch} architecture.");
+        logService?.LogError($"No download URL found for {item.Name} (architecture: {architecture})");
+        throw new Exception($"No download URL found for {item.Name}. This app may not support {architecture} architecture.");
     }
 
     private async Task<string> ResolveGitHubReleaseUrlAsync(
@@ -261,15 +194,13 @@ internal class DirectDownloadService : IDirectDownloadService
         string assetPattern,
         CancellationToken cancellationToken)
     {
-        _logService?.LogInformation($"Resolving GitHub release URL from: {githubUrl}");
+        logService?.LogInformation($"Resolving GitHub release URL from: {githubUrl}");
 
-        var apiUrl = githubUrl
-            .Replace("github.com", "api.github.com/repos")
-            .Replace("/releases/latest", "/releases/latest");
+        var apiUrl = githubUrl.Replace("github.com", "api.github.com/repos");
 
         using var apiRequest = new HttpRequestMessage(HttpMethod.Get, apiUrl);
         apiRequest.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
-        using var response = await _httpClient.SendAsync(apiRequest, cancellationToken).ConfigureAwait(false);
+        using var response = await httpClient.SendAsync(apiRequest, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
         var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -283,7 +214,7 @@ internal class DirectDownloadService : IDirectDownloadService
 
             if (MatchesPattern(name!, assetPattern))
             {
-                _logService?.LogInformation($"Matched asset: {name} -> {downloadUrl}");
+                logService?.LogInformation($"Matched asset: {name} -> {downloadUrl}");
                 return downloadUrl!;
             }
         }
@@ -311,40 +242,28 @@ internal class DirectDownloadService : IDirectDownloadService
         IProgress<TaskProgressDetail>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var fileName = _fileSystemService.GetFileName(new Uri(url).LocalPath);
-        var filePath = _fileSystemService.CombinePath(destinationFolder, fileName);
+        var fileName = fileSystemService.GetFileName(new Uri(url).LocalPath);
+        var filePath = fileSystemService.CombinePath(destinationFolder, fileName);
 
         try
         {
-            _fileSystemService.CreateDirectory(destinationFolder);
-            _logService?.LogInformation($"Downloading {displayName} from {url}...");
+            fileSystemService.CreateDirectory(destinationFolder);
+            logService?.LogInformation($"Downloading {displayName} from {url}...");
 
             using var downloadRequest = new HttpRequestMessage(HttpMethod.Get, url);
             downloadRequest.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
-            using var response = await _httpClient.SendAsync(downloadRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await httpClient.SendAsync(downloadRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
 
             var totalMB = await SaveWithProgressAsync(response, filePath, 10, 70, (percent, downloadedMB, sizeMB) =>
-                progress?.Report(new TaskProgressDetail
-                {
-                    Progress = percent,
-                    StatusText = _localization.GetString("Progress_Downloading", displayName),
-                    TerminalOutput = $"{downloadedMB:F2} / {sizeMB:F2} MB",
-                    IsActive = true,
-                    IsIndeterminate = false
-                }), cancellationToken).ConfigureAwait(false);
+                Report(progress, percent, localization.GetString("Progress_Downloading", displayName), $"{downloadedMB:F2} / {sizeMB:F2} MB"), cancellationToken).ConfigureAwait(false);
 
-            _logService?.LogInformation($"Downloaded {fileName} successfully ({totalMB:F2} MB)");
+            logService?.LogInformation($"Downloaded {fileName} successfully ({totalMB:F2} MB)");
             return filePath;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService?.LogInformation($"Download of {displayName} was cancelled");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService?.LogError($"Failed to download {displayName} from {url}: {ex.Message}");
+            logService?.LogError($"Failed to download {displayName} from {url}: {ex.Message}");
             return null;
         }
     }
@@ -396,15 +315,9 @@ internal class DirectDownloadService : IDirectDownloadService
         IProgress<TaskProgressDetail>? progress,
         CancellationToken cancellationToken)
     {
-        var extension = _fileSystemService.GetExtension(filePath).ToLowerInvariant();
+        var extension = fileSystemService.GetExtension(filePath).ToLowerInvariant();
 
-        progress?.Report(new TaskProgressDetail
-        {
-            Progress = 80,
-            StatusText = _localization.GetString("Progress_Installing", displayName),
-            TerminalOutput = $"Installing {extension} file...",
-            IsActive = true
-        });
+        Report(progress, 80, localization.GetString("Progress_Installing", displayName), $"Installing {extension} file...");
 
         return extension switch
         {
@@ -423,8 +336,8 @@ internal class DirectDownloadService : IDirectDownloadService
     {
         try
         {
-            var logPath = _fileSystemService.CombinePath(_fileSystemService.GetTempPath(), $"Winhance_MSI_{Guid.NewGuid():N}.log");
-            _logService?.LogInformation($"Installing MSI: {msiPath} (log: {logPath})");
+            var logPath = fileSystemService.CombinePath(fileSystemService.GetTempPath(), $"Winhance_MSI_{Guid.NewGuid():N}.log");
+            logService?.LogInformation($"Installing MSI: {msiPath} (log: {logPath})");
 
             var exitCode = await RunMsiExecAsync(
                 $"/i \"{msiPath}\" /qn /norestart /l*v \"{logPath}\"",
@@ -435,30 +348,24 @@ internal class DirectDownloadService : IDirectDownloadService
             // the ProductCode GUID (which doesn't need source files), then retry fresh.
             if (exitCode == 1612)
             {
-                _logService?.LogInformation($"MSI returned 1612 (stale source). Removing old registration and retrying...");
-                progress?.Report(new TaskProgressDetail
-                {
-                    Progress = 85,
-                    StatusText = _localization.GetString("Progress_Installing", displayName),
-                    TerminalOutput = "Removing stale registration...",
-                    IsActive = true
-                });
+                logService?.LogInformation($"MSI returned 1612 (stale source). Removing old registration and retrying...");
+                Report(progress, 85, localization.GetString("Progress_Installing", displayName), "Removing stale registration...");
 
                 // Read the ProductCode from the new MSI so we can uninstall by GUID.
                 // Uninstalling by GUID bypasses the stale source check entirely.
                 var productCode = GetProductCodeFromMsi(msiPath);
                 if (!string.IsNullOrEmpty(productCode))
                 {
-                    _logService?.LogInformation($"Found ProductCode {productCode}, uninstalling stale registration by GUID...");
+                    logService?.LogInformation($"Found ProductCode {productCode}, uninstalling stale registration by GUID...");
                     await RunMsiExecAsync($"/x {productCode} /qn /norestart", cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    _logService?.LogWarning("Could not read ProductCode from MSI, falling back to file-based uninstall");
+                    logService?.LogWarning("Could not read ProductCode from MSI, falling back to file-based uninstall");
                     await RunMsiExecAsync($"/x \"{msiPath}\" /qn /norestart", cancellationToken).ConfigureAwait(false);
                 }
 
-                logPath = _fileSystemService.CombinePath(_fileSystemService.GetTempPath(), $"Winhance_MSI_{Guid.NewGuid():N}.log");
+                logPath = fileSystemService.CombinePath(fileSystemService.GetTempPath(), $"Winhance_MSI_{Guid.NewGuid():N}.log");
                 exitCode = await RunMsiExecAsync(
                     $"/i \"{msiPath}\" /qn /norestart /l*v \"{logPath}\"",
                     cancellationToken).ConfigureAwait(false);
@@ -466,40 +373,29 @@ internal class DirectDownloadService : IDirectDownloadService
 
             if (!InstallerExitCode.IsSuccess(exitCode))
             {
-                _logService?.LogError($"MSI installation failed with exit code {exitCode}. See log: {logPath}");
+                logService?.LogError($"MSI installation failed with exit code {exitCode}. See log: {logPath}");
                 return false;
             }
 
             if (exitCode == InstallerExitCode.RebootRequired)
             {
-                _logService?.LogInformation($"MSI installed successfully (reboot required). Log: {logPath}");
+                logService?.LogInformation($"MSI installed successfully (reboot required). Log: {logPath}");
             }
 
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 95,
-                StatusText = _localization.GetString("Progress_Installing", displayName),
-                TerminalOutput = "MSI installation completed",
-                IsActive = true
-            });
+            Report(progress, 95, localization.GetString("Progress_Installing", displayName), "MSI installation completed");
 
             return true;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService?.LogInformation($"MSI installation of {displayName} was cancelled");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService?.LogError($"Failed to install MSI {displayName}: {ex.Message}");
+            logService?.LogError($"Failed to install MSI {displayName}: {ex.Message}");
             return false;
         }
     }
 
     private async Task<int> RunMsiExecAsync(string arguments, CancellationToken cancellationToken)
     {
-        var result = await _processExecutor.ExecuteAsync("msiexec.exe", arguments, cancellationToken).ConfigureAwait(false);
+        var result = await processExecutor.ExecuteAsync("msiexec.exe", arguments, cancellationToken).ConfigureAwait(false);
         return result.ExitCode;
     }
 
@@ -528,7 +424,7 @@ internal class DirectDownloadService : IDirectDownloadService
     {
         try
         {
-            _logService?.LogInformation($"Installing EXE: {exePath}");
+            logService?.LogInformation($"Installing EXE: {exePath}");
 
             var silentArgs = new[] { "/S", "/SILENT /NORESTART", "/VERYSILENT /NORESTART", "/quiet /norestart" };
 
@@ -536,51 +432,33 @@ internal class DirectDownloadService : IDirectDownloadService
             {
                 try
                 {
-                    _logService?.LogInformation($"Trying silent install with args: {args}");
+                    logService?.LogInformation($"Trying silent install with args: {args}");
 
-                    var result = await _processExecutor.ExecuteAsync(exePath, args, cancellationToken).ConfigureAwait(false);
+                    var result = await processExecutor.ExecuteAsync(exePath, args, cancellationToken).ConfigureAwait(false);
 
                     if (result.ExitCode == 0)
                     {
-                        progress?.Report(new TaskProgressDetail
-                        {
-                            Progress = 95,
-                            StatusText = _localization.GetString("Progress_Installing", displayName),
-                            TerminalOutput = "EXE installation completed",
-                            IsActive = true
-                        });
+                        Report(progress, 95, localization.GetString("Progress_Installing", displayName), "EXE installation completed");
                         return true;
                     }
                 }
                 catch (Exception ex)
                 {
-                    _logService?.LogWarning($"Silent install attempt with '{args}' failed: {ex.Message}");
-                    continue;
+                    logService?.LogWarning($"Silent install attempt with '{args}' failed: {ex.Message}");
                 }
             }
 
-            _logService?.LogWarning($"All silent installation attempts failed for {displayName}, launching interactive installer");
+            logService?.LogWarning($"All silent installation attempts failed for {displayName}, launching interactive installer");
 
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 90,
-                StatusText = _localization.GetString("Progress_LaunchingInstaller", displayName),
-                TerminalOutput = "Launching interactive installer (requires user interaction)",
-                IsActive = true
-            });
+            Report(progress, 90, localization.GetString("Progress_LaunchingInstaller", displayName), "Launching interactive installer (requires user interaction)");
 
-            await _processExecutor.ShellExecuteAsync(exePath, ct: cancellationToken).ConfigureAwait(false);
+            await processExecutor.ShellExecuteAsync(exePath, ct: cancellationToken).ConfigureAwait(false);
 
             return true;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService?.LogInformation($"EXE installation of {displayName} was cancelled");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService?.LogError($"Failed to install EXE {displayName}: {ex.Message}");
+            logService?.LogError($"Failed to install EXE {displayName}: {ex.Message}");
             return false;
         }
     }
@@ -593,10 +471,10 @@ internal class DirectDownloadService : IDirectDownloadService
     {
         try
         {
-            _logService?.LogInformation($"Extracting ZIP: {zipPath}");
+            logService?.LogInformation($"Extracting ZIP: {zipPath}");
 
-            var extractPath = _fileSystemService.CombinePath(
-                _interactiveUserService.GetInteractiveUserFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            var extractPath = fileSystemService.CombinePath(
+                interactiveUserService.GetInteractiveUserFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Winhance",
                 "Apps",
                 displayName
@@ -604,45 +482,23 @@ internal class DirectDownloadService : IDirectDownloadService
 
             await Task.Run(() =>
             {
-                if (_fileSystemService.DirectoryExists(extractPath))
-                    _fileSystemService.DeleteDirectory(extractPath, true);
+                if (fileSystemService.DirectoryExists(extractPath))
+                    fileSystemService.DeleteDirectory(extractPath, true);
 
-                _fileSystemService.CreateDirectory(extractPath);
+                fileSystemService.CreateDirectory(extractPath);
                 ZipFile.ExtractToDirectory(zipPath, extractPath, overwriteFiles: true);
             }, cancellationToken).ConfigureAwait(false);
 
-            progress?.Report(new TaskProgressDetail
-            {
-                Progress = 95,
-                StatusText = _localization.GetString("Progress_Extracting", displayName),
-                TerminalOutput = $"Extracted to: {extractPath}",
-                IsActive = true
-            });
+            Report(progress, 95, localization.GetString("Progress_Extracting", displayName), $"Extracted to: {extractPath}");
 
-            _logService?.LogInformation($"ZIP extracted to {extractPath}. Manual setup may be required.");
+            logService?.LogInformation($"ZIP extracted to {extractPath}. Manual setup may be required.");
 
             return true;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logService?.LogInformation($"ZIP extraction of {displayName} was cancelled");
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logService?.LogError($"Failed to extract ZIP {displayName}: {ex.Message}");
+            logService?.LogError($"Failed to extract ZIP {displayName}: {ex.Message}");
             return false;
         }
-    }
-
-    private string GetCurrentArchitecture()
-    {
-        return RuntimeInformation.OSArchitecture switch
-        {
-            Architecture.X64 => "x64",
-            Architecture.X86 => "x86",
-            Architecture.Arm64 => "arm64",
-            _ => "x64"
-        };
     }
 }

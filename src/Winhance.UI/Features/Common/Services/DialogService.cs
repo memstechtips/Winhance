@@ -118,20 +118,20 @@ public class DialogService : IDialogService
         });
     }
 
-    public async Task ShowInformationAsync(string message, string title = "", string buttonText = "")
-        => await ShowSimpleDialogAsync(message,
-            string.IsNullOrEmpty(title) ? _localization.GetString("Dialog_Information") : title,
+    private Task ShowMessageDialogAsync(string message, string title, string fallbackTitleKey, string buttonText) =>
+        ShowSimpleDialogAsync(
+            message,
+            string.IsNullOrEmpty(title) ? _localization.GetString(fallbackTitleKey) : title,
             string.IsNullOrEmpty(buttonText) ? _localization.GetString("Button_OK") : buttonText);
 
-    public async Task ShowWarningAsync(string message, string title = "", string buttonText = "")
-        => await ShowSimpleDialogAsync(message,
-            string.IsNullOrEmpty(title) ? _localization.GetString("Dialog_Warning") : title,
-            string.IsNullOrEmpty(buttonText) ? _localization.GetString("Button_OK") : buttonText);
+    public Task ShowInformationAsync(string message, string title = "", string buttonText = "")
+        => ShowMessageDialogAsync(message, title, "Dialog_Information", buttonText);
 
-    public async Task ShowErrorAsync(string message, string title = "", string buttonText = "")
-        => await ShowSimpleDialogAsync(message,
-            string.IsNullOrEmpty(title) ? _localization.GetString("Dialog_Error") : title,
-            string.IsNullOrEmpty(buttonText) ? _localization.GetString("Button_OK") : buttonText);
+    public Task ShowWarningAsync(string message, string title = "", string buttonText = "")
+        => ShowMessageDialogAsync(message, title, "Dialog_Warning", buttonText);
+
+    public Task ShowErrorAsync(string message, string title = "", string buttonText = "")
+        => ShowMessageDialogAsync(message, title, "Dialog_Error", buttonText);
 
     public async Task ShowSponsorsDialogAsync(SponsorsDialogMode mode)
     {
@@ -224,40 +224,42 @@ public class DialogService : IDialogService
             pixelHeight));
     }
 
-    public async Task<(ImportOption? Option, ImportOptions Options, bool HideExplanation)> ShowConfigImportOptionsDialogAsync(ModeEntryNotes notes)
-    {
-        return await ExecuteDialogAsync(async () =>
+    private Task<T> ShowConfiguredDialogAsync<T>(
+        Func<ContentDialog> createDialog,
+        Func<ContentDialogResult, T> mapResult,
+        T defaultValue) =>
+        ExecuteDialogAsync(async () =>
         {
-            var builder = new Dialogs.ConfigImportDialogBuilder(_localization, notes);
-            var dialog = builder.Build(XamlRoot!);
+            var dialog = createDialog();
             ConfigureDialog(dialog);
-            var result = await dialog.ShowAsync();
-            return builder.ExtractResult(result);
-        }, ((ImportOption?)null, new ImportOptions { ReviewBeforeApplying = true }, false));
+            return mapResult(await dialog.ShowAsync());
+        }, defaultValue);
+
+    public Task<(ImportOption? Option, ImportOptions Options, bool HideExplanation)> ShowConfigImportOptionsDialogAsync(ModeEntryNotes notes)
+    {
+        var builder = new Dialogs.ConfigImportDialogBuilder(_localization, notes);
+        return ShowConfiguredDialogAsync(
+            () => builder.Build(XamlRoot!),
+            builder.ExtractResult,
+            ((ImportOption?)null, new ImportOptions { ReviewBeforeApplying = true }, false));
     }
 
-    public async Task<(BuilderSeed? Seed, bool HideExplanation)> ShowBuilderSeedDialogAsync(ModeEntryNotes notes)
+    public Task<(BuilderSeed? Seed, bool HideExplanation)> ShowBuilderSeedDialogAsync(ModeEntryNotes notes)
     {
-        return await ExecuteDialogAsync(async () =>
-        {
-            var builder = new Dialogs.BuilderSeedDialogBuilder(_localization, notes);
-            var dialog = builder.Build();
-            ConfigureDialog(dialog);
-            var result = await dialog.ShowAsync();
-            return builder.ExtractResult(result);
-        }, ((BuilderSeed?)null, false));
+        var builder = new Dialogs.BuilderSeedDialogBuilder(_localization, notes);
+        return ShowConfiguredDialogAsync(
+            () => builder.Build(),
+            builder.ExtractResult,
+            ((BuilderSeed?)null, false));
     }
 
-    public async Task<InstallOptionsChoice?> ShowInstallOptionsDialogAsync(string? appName, InstallOptionsChoice current)
+    public Task<InstallOptionsChoice?> ShowInstallOptionsDialogAsync(string? appName, InstallOptionsChoice current)
     {
-        return await ExecuteDialogAsync(async () =>
-        {
-            var builder = new Dialogs.InstallOptionsDialogBuilder(_localization);
-            var dialog = builder.Build(appName, current, _installOptions.Defaults);
-            ConfigureDialog(dialog);
-            var result = await dialog.ShowAsync();
-            return builder.ExtractResult(result);
-        }, (InstallOptionsChoice?)null);
+        var builder = new Dialogs.InstallOptionsDialogBuilder(_localization);
+        return ShowConfiguredDialogAsync(
+            () => builder.Build(appName, current, _installOptions.Defaults),
+            builder.ExtractResult,
+            (InstallOptionsChoice?)null);
     }
 
     public async Task<ConfirmationResponse> ShowConfirmationAsync(ConfirmationRequest confirmationRequest)
@@ -299,9 +301,9 @@ public class DialogService : IDialogService
             }
 
             if (confirmationRequest.InstabilityLegend is { Length: > 0 } instabilityLegend)
-                contentPanel.Children.Add(BuildLegend(instabilityLegend, FluentIcons.Common.Icon.ErrorCircle, InfoBarSeverity.Warning));
+                contentPanel.Children.Add(BuildLegend(instabilityLegend, Winhance.UI.Glyphs.Icon.ErrorCircle, InfoBarSeverity.Warning));
             if (confirmationRequest.NoReinstallLegend is { Length: > 0 } noReinstallLegend)
-                contentPanel.Children.Add(BuildLegend(noReinstallLegend, FluentIcons.Common.Icon.Flag, InfoBarSeverity.Informational));
+                contentPanel.Children.Add(BuildLegend(noReinstallLegend, Winhance.UI.Glyphs.Icon.Flag, InfoBarSeverity.Informational));
 
             CheckBox? checkBox = null;
             if (!string.IsNullOrEmpty(confirmationRequest.CheckboxText))
@@ -359,47 +361,44 @@ public class DialogService : IDialogService
         var paragraph = new Paragraph();
         paragraph.Inlines.Add(new Run { Text = item.Name });
         if (item.HasInstabilityWarning)
-            paragraph.Inlines.Add(BuildRowIcon(FluentIcons.Common.Icon.ErrorCircle));
+            paragraph.Inlines.Add(BuildRowIcon(Winhance.UI.Glyphs.Icon.ErrorCircle));
         if (item.CannotBeReinstalled)
-            paragraph.Inlines.Add(BuildRowIcon(FluentIcons.Common.Icon.Flag));
+            paragraph.Inlines.Add(BuildRowIcon(Winhance.UI.Glyphs.Icon.Flag));
 
         var row = new RichTextBlock { TextWrapping = TextWrapping.Wrap };
         row.Blocks.Add(paragraph);
         return row;
     }
 
-    private static InlineUIContainer BuildRowIcon(FluentIcons.Common.Icon icon) => new()
+    private static InlineUIContainer BuildRowIcon(Winhance.UI.Glyphs.Icon icon) => new()
     {
         Child = new Viewbox
         {
             Width = 16,
             Height = 16,
             Margin = new Thickness(6, 0, 0, -3),
-            Child = new FluentIcons.WinUI.FluentIcon { Icon = icon, IconVariant = FluentIcons.Common.IconVariant.Color }
+            Child = new Winhance.UI.Glyphs.Controls.FluentIcon { Icon = icon, IconVariant = Winhance.UI.Glyphs.IconVariant.Color }
         }
     };
 
-    private static InfoBar BuildLegend(string text, FluentIcons.Common.Icon icon, InfoBarSeverity severity) => new()
+    private static InfoBar BuildLegend(string text, Winhance.UI.Glyphs.Icon icon, InfoBarSeverity severity) => new()
     {
         IsOpen = true,
         IsClosable = false,
         Severity = severity,
         Message = text,
-        IconSource = new FluentIcons.WinUI.FluentIconSource { Icon = icon, IconVariant = FluentIcons.Common.IconVariant.Color }
+        IconSource = Winhance.UI.Glyphs.Controls.FluentIcon.Source(icon, Winhance.UI.Glyphs.IconVariant.Color)
     };
 
     public async Task<bool> ShowSummaryAsync(SummaryRequest request) => (await AskSummaryAsync(request)).Confirmed;
 
-    public async Task<ConfirmationResponse> AskSummaryAsync(SummaryRequest request)
+    public Task<ConfirmationResponse> AskSummaryAsync(SummaryRequest request)
     {
-        return await ExecuteDialogAsync(async () =>
-        {
-            var builder = new Dialogs.SummaryDialogBuilder(_localization);
-            var dialog = builder.Build(XamlRoot!, request);
-            ConfigureDialog(dialog);
-            var confirmed = await dialog.ShowAsync() == ContentDialogResult.Primary;
-            return new ConfirmationResponse { Confirmed = confirmed, CheckboxChecked = builder.CheckboxChecked };
-        }, new ConfirmationResponse());
+        var builder = new Dialogs.SummaryDialogBuilder(_localization);
+        return ShowConfiguredDialogAsync(
+            () => builder.Build(XamlRoot!, request),
+            result => new ConfirmationResponse { Confirmed = result == ContentDialogResult.Primary, CheckboxChecked = builder.CheckboxChecked },
+            new ConfirmationResponse());
     }
 
     public async Task<string?> AskTextAsync(TextInputRequest request)

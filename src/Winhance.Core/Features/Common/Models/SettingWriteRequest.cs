@@ -1,3 +1,4 @@
+using Winhance.Core.Features.Common.Catalog;
 using Winhance.Core.Features.Common.Selections;
 
 namespace Winhance.Core.Features.Common.Models;
@@ -14,6 +15,9 @@ public sealed record SettingWriteRequest
     // Required rather than optional so a new input shape has to state an answer; null is legal, and the authoring
     // strategy logs it rather than dropping it in silence.
     public required SettingChoice? AuthoredEdit { get; init; }
+
+    public CatalogScope Scope { get; init; }
+    public WinBuild Build { get; init; }
 
     // The payload is opaque by design, so a strategy cannot derive a readable description; support logs are worth
     // the small duplication.

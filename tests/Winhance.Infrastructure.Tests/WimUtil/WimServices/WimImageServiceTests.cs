@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Moq;
+using Winhance.Core.Features.Common.Exceptions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.WimUtil.Models;
@@ -270,21 +271,174 @@ public class WimImageServiceTests
         disk.Should().BeEquivalentTo([esd]);
     }
 
+    private const string StagedWim = @"C:\WinhanceMount.wim";
+
     [Fact]
-    public async Task KeepEditionAsWimAsync_EsdSingleEdition_ExportsToWimWithMaxCompression()
+    public async Task ExportEditionToWimAsync_EsdSource_ExportsToDestinationWithMaxCompressionAndLeavesOriginalIntact()
     {
         const string esd = @"C:\work\sources\install.esd";
         var disk = SimulateDisk(esd);
         _mockImageInfo.Setup(d => d.GetImageInfo(It.IsAny<string>())).Returns([new DismImageEntry(1, Pro, 26300, "Professional")]);
 
-        var result = await _service.KeepEditionAsWimAsync(@"C:\work", Pro);
+        var result = await _service.ExportEditionToWimAsync(@"C:\work", Pro, StagedWim);
+
+        result.Should().BeTrue();
+        _mockDismRunner.Verify(r => r.RunProcessWithProgressAsync("dism.exe",
+            It.Is<string>(a => a.Contains("/SourceIndex:1 ") && a.Contains(StagedWim) && a.Contains("/Compress:max")),
+            It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockDismRunner.Verify(r => r.CheckDiskSpaceAsync(StagedWim, 10_000_000_000L, It.IsAny<string>()), Times.Once);
+        disk.Should().BeEquivalentTo([esd, StagedWim]);
+        _mockFileSystem.Verify(fs => fs.MoveFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExportEditionToWimAsync_MultiEditionWim_ExportsChosenEditionAndLeavesAllEditionsIntact()
+    {
+        var disk = SimulateDisk(Wim);
+
+        var result = await _service.ExportEditionToWimAsync(@"C:\work", Pro, StagedWim);
+
+        result.Should().BeTrue();
+        _mockDismRunner.Verify(r => r.RunProcessWithProgressAsync("dism.exe",
+            It.Is<string>(a => a.Contains("/SourceIndex:3 ") && a.Contains(StagedWim) && a.Contains("/Compress:max")),
+            It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockDismRunner.Verify(r => r.CheckDiskSpaceAsync(StagedWim, 5_000_000_000L, It.IsAny<string>()), Times.Once);
+        disk.Should().BeEquivalentTo([Wim, StagedWim]);
+    }
+
+    [Fact]
+    public async Task ExportEditionToWimAsync_DismFailure_DeletesIncompleteStagingFileAndLeavesOriginal()
+    {
+        var disk = SimulateDisk(Wim);
+        _mockDismRunner
+            .Setup(r => r.RunProcessWithProgressAsync("dism.exe", It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .Callback(() => disk.Add(StagedWim))
+            .ReturnsAsync((5, string.Empty));
+
+        var result = await _service.ExportEditionToWimAsync(@"C:\work", Pro, StagedWim);
+
+        result.Should().BeFalse();
+        disk.Should().BeEquivalentTo([Wim]);
+    }
+
+    [Fact]
+    public async Task ExportEditionToWimAsync_Cancelled_DeletesIncompleteStagingFileAndRethrows()
+    {
+        var disk = SimulateDisk(Wim);
+        using var cts = new CancellationTokenSource();
+        _mockDismRunner
+            .Setup(r => r.RunProcessWithProgressAsync("dism.exe", It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), cts.Token))
+            .Callback(() => disk.Add(StagedWim))
+            .ThrowsAsync(new OperationCanceledException());
+
+        var act = () => _service.ExportEditionToWimAsync(@"C:\work", Pro, StagedWim, null, cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        disk.Should().BeEquivalentTo([Wim]);
+    }
+
+    [Fact]
+    public async Task ExportEditionToWimAsync_InsufficientDiskSpace_Rethrows()
+    {
+        SimulateDisk(Wim);
+        _mockDismRunner
+            .Setup(r => r.CheckDiskSpaceAsync(StagedWim, It.IsAny<long>(), It.IsAny<string>()))
+            .ThrowsAsync(new InsufficientDiskSpaceException("C:", 10, 2, "Image preparation"));
+
+        var act = () => _service.ExportEditionToWimAsync(@"C:\work", Pro, StagedWim);
+
+        await act.Should().ThrowAsync<InsufficientDiskSpaceException>();
+    }
+
+    [Fact]
+    public async Task ReplaceFromWimAsync_WimTarget_SwapsOverOriginalAndDeletesBackup()
+    {
+        var disk = SimulateDisk(Wim, StagedWim);
+
+        var result = await _service.ReplaceFromWimAsync(@"C:\work", StagedWim, ImageFormat.Wim);
+
+        result.Should().Be(new EditionRemovalResult(true));
+        _mockDismRunner.Verify(r => r.CheckDiskSpaceAsync(@"C:\work", 5_000_000_000L, It.IsAny<string>()), Times.Once);
+        _mockDismRunner.Verify(r => r.RunProcessWithProgressAsync("dism.exe",
+            It.Is<string>(a => a.Contains(StagedWim) && a.Contains("/SourceIndex:1 ") && a.Contains(KeepWim) && a.Contains("/Compress:max")),
+            It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockFileSystem.Verify(fs => fs.MoveFile(Wim, OldWim), Times.Once);
+        _mockFileSystem.Verify(fs => fs.MoveFile(KeepWim, Wim), Times.Once);
+        disk.Should().BeEquivalentTo([Wim, StagedWim]);
+    }
+
+    [Fact]
+    public async Task ReplaceFromWimAsync_EsdTarget_ReplacesWithRecoveryCompression()
+    {
+        const string esd = @"C:\work\sources\install.esd";
+        var disk = SimulateDisk(esd, StagedWim);
+
+        var result = await _service.ReplaceFromWimAsync(@"C:\work", StagedWim, ImageFormat.Esd);
 
         result.Should().Be(new EditionRemovalResult(true));
         _mockDismRunner.Verify(r => r.RunProcessWithProgressAsync("dism.exe",
-            It.Is<string>(a => a.Contains("/SourceIndex:1 ") && a.Contains(KeepWim) && a.Contains("/Compress:max")),
+            It.Is<string>(a => a.Contains("install.keep.esd") && a.Contains("/Compress:recovery")),
             It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()), Times.Once);
-        _mockDismRunner.Verify(r => r.CheckDiskSpaceAsync(It.IsAny<string>(), 10_000_000_000L, It.IsAny<string>()), Times.Once);
-        disk.Should().BeEquivalentTo([Wim]);
+        disk.Should().BeEquivalentTo([esd, StagedWim]);
+    }
+
+    [Fact]
+    public async Task ReplaceFromWimAsync_DismFailure_DeletesTempFileAndLeavesOriginalIntact()
+    {
+        var disk = SimulateDisk(Wim, StagedWim);
+        _mockDismRunner
+            .Setup(r => r.RunProcessWithProgressAsync("dism.exe", It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), It.IsAny<CancellationToken>()))
+            .Callback(() => disk.Add(KeepWim))
+            .ReturnsAsync((5, string.Empty));
+
+        var result = await _service.ReplaceFromWimAsync(@"C:\work", StagedWim, ImageFormat.Wim);
+
+        result.Should().Be(EditionRemovalResult.Failed);
+        disk.Should().BeEquivalentTo([Wim, StagedWim]);
+        _mockFileSystem.Verify(fs => fs.MoveFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReplaceFromWimAsync_Cancelled_DeletesTempFileAndRethrows()
+    {
+        var disk = SimulateDisk(Wim, StagedWim);
+        using var cts = new CancellationTokenSource();
+        _mockDismRunner
+            .Setup(r => r.RunProcessWithProgressAsync("dism.exe", It.IsAny<string>(), It.IsAny<IProgress<TaskProgressDetail>?>(), cts.Token))
+            .Callback(() => disk.Add(KeepWim))
+            .ThrowsAsync(new OperationCanceledException());
+
+        var act = () => _service.ReplaceFromWimAsync(@"C:\work", StagedWim, ImageFormat.Wim, null, cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        disk.Should().BeEquivalentTo([Wim, StagedWim]);
+        _mockFileSystem.Verify(fs => fs.MoveFile(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReplaceFromWimAsync_InsufficientDiskSpace_Rethrows()
+    {
+        SimulateDisk(Wim, StagedWim);
+        _mockDismRunner
+            .Setup(r => r.CheckDiskSpaceAsync(@"C:\work", It.IsAny<long>(), It.IsAny<string>()))
+            .ThrowsAsync(new InsufficientDiskSpaceException("C:", 10, 2, "Image export"));
+
+        var act = () => _service.ReplaceFromWimAsync(@"C:\work", StagedWim, ImageFormat.Wim);
+
+        await act.Should().ThrowAsync<InsufficientDiskSpaceException>();
+    }
+
+    [Fact]
+    public async Task ReplaceFromWimAsync_MoveFails_RestoresOriginal()
+    {
+        var disk = SimulateDisk(Wim, StagedWim);
+        _mockFileSystem.Setup(fs => fs.MoveFile(KeepWim, Wim)).Throws(new IOException("in use"));
+
+        var result = await _service.ReplaceFromWimAsync(@"C:\work", StagedWim, ImageFormat.Wim);
+
+        result.Should().Be(EditionRemovalResult.Failed);
+        disk.Should().Contain(Wim);
+        disk.Should().NotContain([OldWim, KeepWim]);
     }
 
     [Fact]

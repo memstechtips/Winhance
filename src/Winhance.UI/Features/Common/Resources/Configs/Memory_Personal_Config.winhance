@@ -1,0 +1,3845 @@
+{
+  "Version": "2.0",
+  "WinhanceVersion": "26.12.16",
+  "CreatedAt": "2026-12-16T08:13:26.4162083Z",
+  "WindowsApps": {
+    "IsIncluded": true,
+    "Items": [
+      {
+        "Id": "windows-app-3d-viewer",
+        "Name": "3D Viewer",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Microsoft3DViewer"
+        ]
+      },
+      {
+        "Id": "windows-app-mixed-reality-portal",
+        "Name": "Mixed Reality Portal",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.MixedReality.Portal"
+        ]
+      },
+      {
+        "Id": "windows-app-bing-search",
+        "Name": "Bing Search",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.BingSearch"
+        ]
+      },
+      {
+        "Id": "windows-app-microsoft-news",
+        "Name": "Microsoft News",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.BingNews"
+        ]
+      },
+      {
+        "Id": "windows-app-msn-weather",
+        "Name": "MSN Weather",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.BingWeather"
+        ]
+      },
+      {
+        "Id": "windows-app-camera",
+        "Name": "Camera",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.WindowsCamera"
+        ]
+      },
+      {
+        "Id": "windows-app-clipchamp",
+        "Name": "Clipchamp",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Clipchamp.Clipchamp"
+        ]
+      },
+      {
+        "Id": "windows-app-alarms-clock",
+        "Name": "Alarms & Clock",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.WindowsAlarms"
+        ]
+      },
+      {
+        "Id": "windows-app-cortana",
+        "Name": "Cortana",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.549981C3F5F10"
+        ]
+      },
+      {
+        "Id": "windows-app-get-help",
+        "Name": "Get Help",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.GetHelp"
+        ]
+      },
+      {
+        "Id": "windows-app-dev-home",
+        "Name": "Windows Advanced Settings",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Windows.DevHome"
+        ]
+      },
+      {
+        "Id": "windows-app-family-safety",
+        "Name": "Microsoft Family Safety",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "MicrosoftCorporationII.MicrosoftFamily"
+        ]
+      },
+      {
+        "Id": "windows-app-mail-calendar",
+        "Name": "Mail and Calendar",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "microsoft.windowscommunicationsapps"
+        ]
+      },
+      {
+        "Id": "windows-app-skype",
+        "Name": "Skype",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.SkypeApp"
+        ]
+      },
+      {
+        "Id": "windows-app-teams",
+        "Name": "Microsoft Teams",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "MSTeams"
+        ]
+      },
+      {
+        "Id": "windows-app-feedback-hub",
+        "Name": "Feedback Hub",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.WindowsFeedbackHub"
+        ]
+      },
+      {
+        "Id": "windows-app-maps",
+        "Name": "Maps",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.WindowsMaps"
+        ]
+      },
+      {
+        "Id": "windows-app-office-hub",
+        "Name": "MS 365 Copilot (Office Hub)",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.MicrosoftOfficeHub"
+        ]
+      },
+      {
+        "Id": "windows-app-outlook",
+        "Name": "Outlook for Windows",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.OutlookForWindows"
+        ]
+      },
+      {
+        "Id": "windows-app-paint-3d",
+        "Name": "Paint 3D",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.MSPaint"
+        ]
+      },
+      {
+        "Id": "windows-app-paint",
+        "Name": "Paint",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Paint"
+        ]
+      },
+      {
+        "Id": "windows-app-photos",
+        "Name": "Photos",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Windows.Photos",
+          "Microsoft.OneDrive.Photos"
+        ]
+      },
+      {
+        "Id": "windows-app-people",
+        "Name": "People",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.People"
+        ]
+      },
+      {
+        "Id": "windows-app-power-automate",
+        "Name": "Power Automate",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.PowerAutomateDesktop"
+        ]
+      },
+      {
+        "Id": "windows-app-quick-assist",
+        "Name": "Quick Assist",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "MicrosoftCorporationII.QuickAssist"
+        ]
+      },
+      {
+        "Id": "windows-app-solitaire",
+        "Name": "Solitaire Collection",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.MicrosoftSolitaireCollection"
+        ]
+      },
+      {
+        "Id": "windows-app-xbox",
+        "Name": "Xbox",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.GamingApp",
+          "Microsoft.XboxApp"
+        ]
+      },
+      {
+        "Id": "windows-app-xbox-identity-provider",
+        "Name": "Xbox Identity Provider",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.XboxIdentityProvider"
+        ]
+      },
+      {
+        "Id": "windows-app-xbox-game-bar-plugin",
+        "Name": "Xbox Game Bar Plugin",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.XboxGameOverlay"
+        ]
+      },
+      {
+        "Id": "windows-app-xbox-live-ingame",
+        "Name": "Xbox Live In-Game Experience",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Xbox.TCUI"
+        ]
+      },
+      {
+        "Id": "windows-app-xbox-game-bar",
+        "Name": "Xbox Game Bar",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.XboxGamingOverlay"
+        ]
+      },
+      {
+        "Id": "windows-app-store",
+        "Name": "Microsoft Store",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.WindowsStore"
+        ]
+      },
+      {
+        "Id": "windows-app-media-player",
+        "Name": "Media Player",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.ZuneMusic"
+        ]
+      },
+      {
+        "Id": "windows-app-movies-tv",
+        "Name": "Movies & TV",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.ZuneVideo"
+        ]
+      },
+      {
+        "Id": "windows-app-sound-recorder",
+        "Name": "Sound Recorder",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.WindowsSoundRecorder"
+        ]
+      },
+      {
+        "Id": "windows-app-sticky-notes",
+        "Name": "Sticky Notes",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.MicrosoftStickyNotes"
+        ]
+      },
+      {
+        "Id": "windows-app-tips",
+        "Name": "Tips",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Getstarted"
+        ]
+      },
+      {
+        "Id": "windows-app-todo",
+        "Name": "To Do: Lists, Tasks & Reminders",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Todos"
+        ]
+      },
+      {
+        "Id": "windows-app-phone-link",
+        "Name": "Phone Link",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.YourPhone"
+        ]
+      },
+      {
+        "Id": "windows-app-copilot",
+        "Name": "Copilot",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Copilot",
+          "Microsoft.Windows.Ai.Copilot.Provider",
+          "Microsoft.Copilot_8wekyb3d8bbwe"
+        ]
+      },
+      {
+        "Id": "windows-app-client-aix",
+        "Name": "Windows AI Experience",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "MicrosoftWindows.Client.AIX"
+        ]
+      },
+      {
+        "Id": "windows-app-client-copilot",
+        "Name": "Windows Copilot Client",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "MicrosoftWindows.Client.CoPilot"
+        ]
+      },
+      {
+        "Id": "windows-app-edge-game-assist",
+        "Name": "Microsoft Edge Game Assist",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Edge.GameAssist"
+        ]
+      },
+      {
+        "Id": "windows-app-office-actions-server",
+        "Name": "Office Actions Server",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Office.ActionsServer"
+        ]
+      },
+      {
+        "Id": "windows-app-ai-manager",
+        "Name": "AI Manager",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "aimgr"
+        ]
+      },
+      {
+        "Id": "windows-app-writing-assistant",
+        "Name": "Writing Assistant",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.WritingAssistant"
+        ]
+      },
+      {
+        "Id": "windows-app-ai-workloads",
+        "Name": "AI Workload Packages",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "WindowsWorkload.OnnxRuntimeGenAI",
+          "WindowsWorkload.SemanticTextSimilarity",
+          "WindowsWorkload.ImageSearch",
+          "WindowsWorkload.ContentExtraction",
+          "WindowsWorkload.ScreenRegionDetection",
+          "WindowsWorkload.TextRecognition",
+          "WindowsWorkload.ImageContentModeration",
+          "WindowsWorkload.ScreenSemanticsOCR",
+          "WindowsWorkload.ImageSuperResolution",
+          "WindowsWorkload.ObjectErase",
+          "WindowsWorkload.ImageDescriptor",
+          "WindowsWorkload.PortraitBlur",
+          "WindowsWorkload.TextToSpeech",
+          "WindowsWorkload.SpeechToText",
+          "WindowsWorkload.ImageSegmentation",
+          "WindowsWorkload.CreativeFilter",
+          "WindowsWorkload.StudioEffects",
+          "WindowsWorkload.SubtitleTranslation",
+          "WindowsWorkload.Summarization",
+          "WindowsWorkload.RewriteTextSuggestion"
+        ]
+      },
+      {
+        "Id": "windows-app-copilot-plus-pc",
+        "Name": "Copilot+ PC AI Packages",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "MicrosoftWindows.Voiess",
+          "MicrosoftWindows.Speion",
+          "MicrosoftWindows.Livtop",
+          "MicrosoftWindows.InpApp",
+          "MicrosoftWindows.Filons"
+        ]
+      },
+      {
+        "Id": "windows-app-edge",
+        "Name": "Microsoft Edge",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.MicrosoftEdge.Stable"
+        ]
+      },
+      {
+        "Id": "windows-app-onedrive",
+        "Name": "OneDrive",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.OneDriveSync",
+          "Microsoft.OneDrive.Photos"
+        ]
+      },
+      {
+        "Id": "windows-app-widgets",
+        "Name": "Widgets",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "MicrosoftWindows.Client.WebExperience"
+        ]
+      },
+      {
+        "Id": "windows-app-onenote",
+        "Name": "OneNote",
+        "IsSelected": true,
+        "InputType": 0,
+        "AppxPackageName": [
+          "Microsoft.Office.OneNote"
+        ]
+      },
+      {
+        "Id": "capability-internet-explorer",
+        "Name": "Internet Explorer",
+        "IsSelected": true,
+        "InputType": 0,
+        "CapabilityName": "Browser.InternetExplorer"
+      },
+      {
+        "Id": "capability-powershell-ise",
+        "Name": "PowerShell ISE",
+        "IsSelected": true,
+        "InputType": 0,
+        "CapabilityName": "Microsoft.Windows.PowerShell.ISE"
+      },
+      {
+        "Id": "capability-quick-assist",
+        "Name": "Quick Assist (Legacy)",
+        "IsSelected": true,
+        "InputType": 0,
+        "CapabilityName": "App.Support.QuickAssist"
+      },
+      {
+        "Id": "capability-steps-recorder",
+        "Name": "Steps Recorder",
+        "IsSelected": true,
+        "InputType": 0,
+        "CapabilityName": "App.StepsRecorder"
+      },
+      {
+        "Id": "capability-wordpad",
+        "Name": "WordPad",
+        "IsSelected": true,
+        "InputType": 0,
+        "CapabilityName": "Microsoft.Windows.WordPad"
+      },
+      {
+        "Id": "capability-notepad",
+        "Name": "Notepad (Legacy)",
+        "IsSelected": true,
+        "InputType": 0,
+        "CapabilityName": "Microsoft.Windows.Notepad"
+      },
+      {
+        "Id": "capability-paint-legacy",
+        "Name": "Paint (Legacy)",
+        "IsSelected": true,
+        "InputType": 0,
+        "CapabilityName": "Microsoft.Windows.MSPaint"
+      },
+      {
+        "Id": "feature-recall",
+        "Name": "Recall",
+        "IsSelected": true,
+        "InputType": 0,
+        "OptionalFeatureName": "Recall"
+      }
+    ]
+  },
+  "ExternalApps": {
+    "IsIncluded": true,
+    "Items": [
+      {
+        "Id": "external-app-brave",
+        "Name": "Brave",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Brave.Brave"
+      },
+      {
+        "Id": "external-app-onlyoffice",
+        "Name": "ONLYOFFICE Desktop Editors",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "ONLYOFFICE.DesktopEditors"
+      },
+      {
+        "Id": "external-app-adobe-reader",
+        "Name": "Adobe Acrobat Reader DC",
+        "IsSelected": true,
+        "InputType": 0
+      },
+      {
+        "Id": "external-app-google-drive",
+        "Name": "Google Drive",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Google.GoogleDrive"
+      },
+      {
+        "Id": "external-app-audacity",
+        "Name": "Audacity",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Audacity.Audacity"
+      },
+      {
+        "Id": "external-app-obs-studio",
+        "Name": "OBS Studio",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "OBSProject.OBSStudio"
+      },
+      {
+        "Id": "external-app-mpc-be",
+        "Name": "MPC-BE",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "MPC-BE.MPC-BE"
+      },
+      {
+        "Id": "external-app-fxsound",
+        "Name": "FxSound",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "FxSound.FxSound"
+      },
+      {
+        "Id": "external-app-greenshot",
+        "Name": "Greenshot",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Greenshot.Greenshot"
+      },
+      {
+        "Id": "external-app-faststone",
+        "Name": "FastStone Image Viewer",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "FastStone.Viewer"
+      },
+      {
+        "Id": "external-app-nilesoft-shell",
+        "Name": "Nilesoft Shell",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Nilesoft.Shell"
+      },
+      {
+        "Id": "external-app-steam",
+        "Name": "Steam",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Valve.Steam"
+      },
+      {
+        "Id": "external-app-7zip",
+        "Name": "7-Zip",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "7zip.7zip"
+      },
+      {
+        "Id": "external-app-wiztree",
+        "Name": "WizTree",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "AntibodySoftware.WizTree"
+      },
+      {
+        "Id": "external-app-file-converter",
+        "Name": "File Converter",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "AdrienAllard.FileConverter"
+      },
+      {
+        "Id": "external-app-python313",
+        "Name": "Python 3.13",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Python.Python.3.13"
+      },
+      {
+        "Id": "external-app-notepadplusplus",
+        "Name": "Notepad++",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Notepad++.Notepad++"
+      },
+      {
+        "Id": "external-app-git",
+        "Name": "Git",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Git.Git"
+      },
+      {
+        "Id": "external-app-vcredist-2010-x86",
+        "Name": "Visual C++ 2010 (x86)",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Microsoft.VCRedist.2010.x86"
+      },
+      {
+        "Id": "external-app-vcredist-2010-x64",
+        "Name": "Visual C++ 2010 (x64)",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Microsoft.VCRedist.2010.x64"
+      },
+      {
+        "Id": "external-app-vcredist-2012-x86",
+        "Name": "Visual C++ 2012 (x86)",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Microsoft.VCRedist.2012.x86"
+      },
+      {
+        "Id": "external-app-vcredist-2012-x64",
+        "Name": "Visual C++ 2012 (x64)",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Microsoft.VCRedist.2012.x64"
+      },
+      {
+        "Id": "external-app-vcredist-2013-x86",
+        "Name": "Visual C++ 2013 (x86)",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Microsoft.VCRedist.2013.x86"
+      },
+      {
+        "Id": "external-app-vcredist-2013-x64",
+        "Name": "Visual C++ 2013 (x64)",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Microsoft.VCRedist.2013.x64"
+      },
+      {
+        "Id": "external-app-vcredist-2015-2022-x86",
+        "Name": "Visual C++ 2015-2022 (x86)",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Microsoft.VCRedist.2015+.x86"
+      },
+      {
+        "Id": "external-app-vcredist-2015-2022-x64",
+        "Name": "Visual C++ 2015-2022 (x64)",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Microsoft.VCRedist.2015+.x64"
+      },
+      {
+        "Id": "winget-Bitwarden.Bitwarden",
+        "Name": "Bitwarden",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Bitwarden.Bitwarden"
+      },
+      {
+        "Id": "winget-Gyan.FFmpeg",
+        "Name": "FFmpeg",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "Gyan.FFmpeg"
+      },
+      {
+        "Id": "winget-cjpais.Handy",
+        "Name": "Handy",
+        "IsSelected": true,
+        "InputType": 0,
+        "WinGetPackageId": "cjpais.Handy"
+      }
+    ]
+  },
+  "Customize": {
+    "IsIncluded": true,
+    "Features": {
+      "WindowsTheme": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "theme-mode-windows",
+            "Name": "Setting_theme-mode-windows_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "theme-mode-apps",
+            "Name": "Setting_theme-mode-apps_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "theme-mode-system",
+            "Name": "Setting_theme-mode-system_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "theme-accent-color-start-taskbar",
+            "Name": "Setting_theme-accent-color-start-taskbar_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "theme-accent-color-title-bars",
+            "Name": "Setting_theme-accent-color-title-bars_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "theme-transparency",
+            "Name": "Setting_theme-transparency_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "theme-signin-acrylic-blur",
+            "Name": "Setting_theme-signin-acrylic-blur_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "theme-wallpaper",
+            "Name": "Setting_theme-wallpaper_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "theme-wallpaper-picture",
+            "Name": "Setting_theme-wallpaper-picture_Name",
+            "InputType": 1,
+            "SelectedKey": "C:\\Wallpapers\\Winhance\\memory-wallpaper-horizontal.png",
+            "SelectedKeyLabel": "Chosen picture: memory-wallpaper-horizontal.png",
+            "File": {
+              "Destination": "C:\\Wallpapers\\Winhance\\memory-wallpaper-horizontal.png",
+              "Base64": "iVBORw0KGgoAAAANSUhEUgAAB4AAAAQ4CAIAAABnsVYUAAB0qElEQVR42uzdd7xcZZ0/8OecmXvTG2AKBAgQSAAJAZTeBKSIiwUUG2BZV1F314rd/a1t7V1QmqJLs8MKKL0rQsDQe0IJJpQkJFySe+/MnN8fT+7J3Gl3bnrw/X7ld38zZ86c8sxhX2c+8/X7hAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwIYnMQQAAKzhW8xkEDeZWZYZMQAAeMl+OzAEAACs1g1lsoZvKUXSAADw0vm+YAgAABj0TWSyjm4jhdEAALBxf3cwBAAAtHvvmKy3u0dJNAAAbJRfIgwBAAAD3zUOJnpuf+XBxspiaAAA2Mi+ShgCAACa3iy2FyWvwcrodiJmMTQAAGw03ykMAQAADW4TB8qU13Y7jgFTZjE0AABsBN8sDAEAAP1uEFsmy+3kzm1m020myK1XE0MDAMAG/f3CEAAAsOLWsHlwvPqpdDtapMliaAAA2Ci/ZRgCAABWIXpeqy04mgXKq5xQAwAA6+e7hiEAAPinvh0cZL68ylXSLQw2VhZDAwDARvONwxAAAPyT3ggOJmJuf+Fqaj9xXoUqaQAAYF1/7zAEAAD/dLeAbUfP7Sxp56UWBpUj1y8cbIk0AACwTr99GAIAgH+u+7/2aplXM4xeNe3kyzJoAADYmL6AGAIAgH+WO79Vip5bP22xsE2rVukshgYAgI3ja4ghAAB46d/zDT56HjB3bhU6t3ipZSI82Nx5wFQ6yKABAGD9fhkxBAAAL/EbvkE202gRPTcOnVezEUcbqXH1Uxk0AABsTN9HDAEAwEv5bm8wHTbaeRyft7OjFpomwm2Hy4ONoWXQAACwfr6SGAIAgJfmfd4aj57baAa9amrT4fZyZxk0AABsBF9MDAEAwEvwJq/tJhsNHzfLnZuFzu2H0dmgekC3ET2vZncOAABg7X43MQQAAC+1O7yWpcoNU+YGC1vmzq0T5/zVATPfgVs2NwmRZdAAALBxfD0xBAAAL6nbu0H22WgRPbcZZK+CdvpjNIuhG8bNMmgAANhAv6EYAgCAl869XRvp82Cj52Q1SqGrDVzs3GhJwxhaBg0AABvNlxRDAADwErmxG3z63CJ6TgYKo1svjJpFva1z51avth09t7tBAABgrX5PMQQAAC+Fu7q2Gz3XvtRG9Jy0MQ9hOwZV79z0JRk0AABsRF9VDAEAwEZ/SzdQ+ty68LnZq40D6MHfQGZhMH022pxgsC5lXs2+HAAAwFr5tmIIAAA27vu5VUufm0fPDd4YWlVAFwqFEEK5XI5PJ0/eYtddZ86cOXPHHXfcaqutNtts05EjR3Z0dFQqleXLlz///PMLFiyYM3fuPffcM3v27Lvvvvu5556r3lS5XI7RcMMQOTQqhc4GH0Y3WwIAAKzhLyyGAABg476fG0yv5/r0udnfUJU7N2vBkaZpCKFSqYQQtttuu6OPfs3hhx8+Y8aMMWPGtHnwTz/99OzZs6+66qorrrzy/vvvDyFkWVYoFCqVSpZlazuDFkADAMBa/8JiCAAANuKbubbT59aFz/3WDG31gI7VyiGE/fff//3vf9/hhx/e2dkZX8qyLKbStR0/+jLf+DeWTkflcvnmv/zlvPPO+/3vf79kyZLQvxq6+r21j9vIoDXiAACA9fadxRAAAGysd3KrkT43/Buj56YNo6v2lSRJpVKZPn3a5z73ude+9rVxealUyrPsGECnaRqrpHMxm46xb3wpVjoXi8W4wuOPP372z352xhlnLFq0KG4tb+4R1kQGrREHAACsSwVDAACwkWoRQLeZPvfTf0GaptWV0blCoZBlWZIkH/jAyWefffbOO+9cqVQqlUp8NTbQiG+PWwghdHd3d3d3l0qlEEKhUEj75EF2/iDLsnHjxh188MHHv/nNy7u7b7/99izLOjo68oy4cTOQRpXa7QwaAACw1r+2GAIAgI3yNm6g9DlU9dYIdblzvwehQSOO0KgCOk3TLMuGDh36wx/+8I1vfEMIoVwu5y2bY0uNSqVy33333XbbrDvvnP3II48uWLBg6dKlPT09SZIMHTp07NixkyZNmjp16owZu+y666477LBDvv1yuRxrosvlciyIvunmmz/+8Y/Pnj077iJWVYf26qA14gAAgA3im4shAADY+O7h2mu+0Wb63LgTdN1m0zStVCqjRo8+77xz991nn97e3mKxGFtkxOj5wQcf/PWvf33ppZfdd9997UwGWCgUpk2bdsghr3rd61631157xZfi1rIsizH08uXLP/f5z5966qnxAPJ2HC0y6FVoxCGABgCAtfXlxRAAAGx893DtN99onj5XFz63btwRnxYKhUKh8OtfXbjffvv19vbGzhhZlqVp+vDDD3/nu9/7w+9/193dE0LIezrHyugobiS274gNN2KaHF/aY4893vWud77pTW8aPnx4vtk82v7fc8/90Ic+1NPTM0AGrQgaAAA2tC8vhgAAYCO7gRtk6+eaPs6hb77BpjXRdXXTIYSOjo5SqfTDH3z/LW95S54+x1dPPfXUr339G11dXSGEYrFYKZdjr4x2UuDYLbpUKsWFU6dO/chHP3LiCSeEEEqlUrFYzEuhr7v++uOPP37JkiUxvG66zbYzaAE0AACsi+8vhgAAYCO7gWsjgG4nfW4WQIe6ZtCxBfNxxx136o9/VJ0+d3d3f+CDH7r44ovjOuVyOS92ru6G0WYSHbt5hBD23W/fr3/tazNnzoxdoZMkiTu99dZb/+WYY6oz6PYbcQxYBC2ABgCAtfL9xRAAAGxMd2+Dab7RrPNG0iSYDo1KoePEgOPGjbvpxhvGjh0bl8cGGm9/xwnXXXddR0dHb29vg6x5MBl0fJCmaSyI7hzS+cX//u8PfvCDeTuOmEHfdNNNr/2Xf+nt7Y3NPcLqNeJQBA0AAGtbwRAAAGxEWgfQ9c03aoLmpOphjfhKrDiOD4rFYqFQKBaL5XL5U5/65AEHHBCbMlcqlUKh8O//8R9/+tOfOjs7S6VSaN4/uvXEhjXnkmVZ3Hhvb++VV175+OOPH3nkkcVisVKpFIvF3t7eKVOmbLfttr///e/jwoabCv2XNFgBAABYVwTQAAAbk/oMt83mG81qn1cUPvc9jqFzvruYCI8dO+bHP/pRsVhM0zQGxBdeeOF3v/u9zs7O3t7efvttMofhgKdTLcuyNEkLxcLfZ8+eNWvWMcccE5t+xAx6l112eeGFF/7yl7/UZ9BJy+i52dC1PhgAAGC1vsIYAgCAjebWrc3y5/qIuX/r54aFzzFczlceN27c9lOnTtlmyujRo1+xxx6vf/3r81efeebZQw87bPHixbERR+jf1KK250b/p4NoiBGy2NzjkEMO+e1vflMoFOLeY/ONAw48cPbs2Wma1hxAaNQAJLTXhzrowgEAAGv8W4whAADYaG7d6gLodro/t2i+EZcVCoUYvHZ2du6xxx6HHXroQQcduNNOOxWLxXx3cdbBUqlULBYvuODCj37sYyGEQqEQ+29kjVLm6gkJszb6QYfmGfTxxx9/1plnxr3HNiB33HHHgQcdFEKIMx823mDz3ZmKEAAA1g0tOAAANhpt9d+oj55bps/FYjF2tzjyyCM+/J8fftNxx2673Xbdy5c/88wzhUJhxIgRIYRSqRT7csQq6R122GHXGbvefc89zz33XOyDMdhmF+2rVCodHR133nnnyJEj99lnn5g+l0qlLbbY4h//+MesWbNiT+oB96XbBgAArJ9vMYYAAGCjuXVr2Ge5rv9Gm+XPSZrG2ucZM3b59Kc/vf9++8X64izLurq6npw378EHHiyVS4cddthmm25aqVTSNK0+mKVLl37yU5+66KKL45yBoVHt84oHdQtDG90wQghZyOKJxKkRr7/uuhkzZpTL5Xj48+fPnzlz5gtdXTVbDv27cISBKq914QAAgLVHBTQAwMZhwP4b1dMPtlP+HIuXP3DyyT857bTtt98+zjFYKBSKxeKwYcMmTJiw0047dXR0/ObXvxk2bPikSZOqK51LpdKwYcOOPvro5xc/P+v22wecD3A1xV7Pd95114knnBDz6HK5PGbMmAVPP33rrbfme68dqzZKoYNqaAAAWJsE0AAAG4e2AuiB+m/EUuLq9Pm///v/xS4WKyPsEELfXH8ve9nLZs6c+fNzztl0k00mTJiQZ9CxF0elUjn00EPmPDrnnnvvja086g81Pm92Um2WG8cmIU8++eT222//8pe/vFQqxXLsbbfZ5qyzzsrbQIuSAQBgg/siYwgAADaO+7bmDaBb9N9Ik7S+/LlQLIYQdtpppyuvuDyEkKZpTXuNXOy5vHjx4q989X/+33/917BhQ6vXjHXHPT09hx9x5COPPBLXD33dNnKhalFoYyrCFUtCvyUxJd9+++1v+etf4+yIWZalaXrMMcdcedVVsSY6tDcVoS4cAACwzqiABgDYCKyR/ht5+XNs/fyDH3x/6tSplUolTjDYUJqmpXJ5+PDhixctvvuee2buumupVM4z6CRJKpVKZ2fn1Knb/fo3v0nTtD66XbWq5Jr0OYSQZVmhUHjmmWd23333HXbYIVY9J0lSybL/+7//ixXZYa31AAEAAFZNaggAAF4imkSuK7PoEEJfKfHUqVNfdfDBsbVF660W0jTLsle/+tWzZs0ql8uFQr8byEKhUC6XDzjggP33378+y65PgRsWF9cWIIesxYn8/JxzQtXMhIcecsjw4cPjzIRtj5M20AAAsI4IoAEAXjpqgtRY/tzv1SSJ9cv77rtPzI7b2WaWZePGjS0U0sefeCI+rV4h9tY46aQTa96VDNT6uXEYHZq2v4hVz9dfd93TTz8dk+5KpTJp0qQZM2aEEFrUcTcbHwAAYG0TQAMAbEzaqd6tKXmuWS2+tPXWW7e/0xgxDx8+Yt6TT4a+1s+5QqGQJMn+++03ZsyYQVUi5xtf+ThkrdcsFAovdHXdcOON8TDikeyz996tRqaqV8mAQwcAAKxZAmgAgJeU+ty5OozOHwwbNmywm61UKsuXdzd7acyYMTvtuGOSJDGPXoUjb50+V5/ODddfX71wt912C1VBtlgZAAA2HAJoAICNT9K/qjdp3v255nm+vLOzc7A77enpKZVLDV+KlchTtpkS2s5/a7pwtJM+Z31m33ln6Ku8DiFMmzYt1NVltzOAAADA2iaABgB4SahvQBGatuAIIXQUOwa7h56entY9o8eMGbO2zzKmzHPnzn2hqyuv7J40adKokSOzLFtTsbJ4GgAA1hQBNADAS0SL2LS+VrpzyOAroHt7yqVWAXTTaQCzrF+j57q5B9ssf84fL1y48Jmnn84XjhkzZtPNNgshxPkVAQCADYd7dACADd0qFOS2mHMvhradHYMOoEu9pWYtOFpY2WSjPnfOssG+N5Y5l0qlhQsX5qt1dHSMHj16NQdT1TMAAKwNAmgAgI1Yi6A5f9xwWsLOzkG34Ojt7W1dAV2vJmJuGEbXlD9nVfKn9WfX1dUVn8amHMOHD284GiuWtFEbDgAArA0CaACAl47249SOjs4wyPi1p7d3UBXQAxY4r9pb4jH39PT0P52OVRsHAABgrRJAAwBsNNrJVZuu07c8hrwdg6+ALpV6S+1VQLeTI69CR44Wp9l+cg0AAKxLAmgAgJesFpFrZ8fgA+jeUqk0cAV03jqjxasrn4ZVrJIeOmxY9Tl2d3f7uAEAYAMkgAYA+OcSA9ziYALoGPL2lkqlUm87G1/lo2pHbPo8auTI6mOLLaFXee8AAMBaIoAGANgorWZDiY5icbBvKZVKrSchbDP+XZ2YOJ51Z2fn2LFjQ1X589KlS10SAACwARJAAwBs3AabRPf1gB7EJIQrKqB7e3pLpVU4wizL1mxt8pgxYzbZZJP86ZIlSxYvWhRUQAMAwIZHAA0AsEGrz4jXyGR6xUJhsG8plcrl8uAD6L5QeI2kw/HcJ06cOHLkyDzXfuaZZ17QggMAADZIAmgAgI1f25F0DHDTNC0UCu3HtfFdpVKpVCqHMIh5A1vvYhVmIIxHss0224S+ZtAhhCeeeCLLssLgI3UAAGBtKxoCAICNQuvC50GVRRcKhU022SRJknK5XKlU0jRNkmTALZRLpdJgWnAMGHAnIRlsBh0Pcvr06dXbf+jhh8MaKgwHAADWLBXQAAAbrmb9N6r/tv/e6uXXXnfdokWLisVisViMAXSpVC6Xy/Wpcb6kt1QqlXoHPOa4/lrqhhE3O2PGjOqF9957r0sFAAA2TCqgAQA2UNUJ8mDLe5PQeP3YN7m3t/cDH/jgpptuuvvuux94wAH77LPP9OnTisUVLSwqlUrMeWMwnb+3XC7HFhz126xUKqVSKet746qdbDvvLZfLhULh5TvvXH14MYCOb29zO2vqeAAAgNYE0AAAG7GGIfWAaXXsmLxw4cKrrrrq6quvTpJk6tSpe++99wH777/HHrtPmDAhXzPWRMeot1wul8vl+P5yuRwLnQuFQpIknZ2dIYShw4au/rnkOXL9CmmaViqVrbbccsqUKflbFi1a9OCDD4aqltCrcwDVobMMGgAAVp8AGgBgQ9cwWW4Y0TZr5Vy/MLZ+LhQKaZqWy+VHHnnkkUcfPfe880aOHDljxi7777ffvvvuu9OOOw4duiJTLpfL5XKpp6cny7Jisd895MKFCx9++JH77r/v6quvSZKkWRCc57nxwYq/dW2gW6TnMYDedebMjo6OFVF4CPfdf//zzz9fKBTyJe2P6potmgYAAOoJoAEANjiDa+7cxvyBDWVZFichTJIkTdO0kGZZ6Orq+utfb/nrX29JvvPdyZMnv+IVe+y/3357vnLPyZO3qFRWlEI/99xzcx977L777rvrzrvuve++Rx99dPHixVmV6oPMwopuIM3S3sFORbjfvvuGqh7Tt916awghxujtD2+zxLm+CDqstX7WAADwT/HtxhAAAGxY92f90+Sa8ucGkxD2BdBJtapnK3ol939aLyRJCCGNkqRcVcjc2dk5bdq0e++9d9KkSRMnTHjwoYcWLVoUQl9L6b6G0bFHRz4J4co8un82Xf83GjCGjunwjTfcMHPmzBg3FwqF49/ylj/+8Y+xArpmm7W7aL73fofRKG6WQQMAwCp+wTEEAAAb0M1Zy/Q51AfQ/aPnlY9DbdAcWqbP1ZvK/8b+ziGEmPbWhLaFQhqyUKlUYhl1fe5cH0DnK4Qm4W8zWchWNIDeaqs7br99yJAhsYXIiy++uMuMGfPnz4+vNoueVzxoGT0PmEEP+NIq1KHLtQEAeMnTggMAYANVH2g2KH+uawydh83tbLB+hZhQp0mShZBlWWzonHeiiCtUKpVKpVIqlfNkuZ1WFQ17QIf22lwkISmkhayS7bfvvkOGDMm7bdx1990LFizIG0+33825QSeQqiWte3Ss1Y947RF2AwCwXgigAQA2FM3iyJrEOVQ132j9xn6baLRO2ieEUK5U8sS5UrXlGEnnkXH9HIMDxrWxDXSDGQiroueVPaObbCouP+SQQ6vXuf7660MIxWKxt7e3/pAaHlh9l+eGufNLb2ZCYTcAAOuFABoAYIMwYPON2qd1ddBJXTPo/HGznVb6QuckSYodxXHjNpk4ceLmkya9bPzLFi1cNGfOnCfnzevq6gpVkWLsEF3JsuqWF81Op8WEfs0qoJvVbpfL5aFDhx5wwP7xGOLya665JvSVZjeb5HDlwiQJjaLnFhl0fCBOXc2LeUBGGADgJUwADQCw/g269XPdwpXvDUmzzdbeCBaLm28+aeutt95u2+1GjRpVKBbTNOnu7lm8eNEzTz+zySabHHnkkaNGjert7Xnuuecee/zxuXPmzps374WurkpVYtjR0RHnHqzZaW2VcVjRgrk61W1YAZ2/Wv00TdMsy2bOnDl58uRYgp2m6dNPPz3rtllJaNx/o3ERdJKERpXRrWuf12XtcItB+Oe5/v/ZTh8A4KVNAA0AsJ6tSvpc95a8+3Oor3qum2+wWCxWKpVdd931d7/9TUdHRwjh0Ufn/Pnyy6+/4YbZs2d3dXVV73rixInbTJmy1VZb7fLyXUaMGNHd3f3UU/MefuSRBx986JlnnimVSjUlw00riJMkqapWrqmADo3KpXNpmpbL5Ve/+tUhhDyAvummm1588cVCoZDH34PtvNG69nm9B6DrJvjeYHPe1r9JAACw0XzfMQQAAOvzbmxV0+fG3Tbqw+ZGy2IAvc/ee//2t7/p7e2NS+Luli9ffv0NNyx5fsnsO++8+567H3ro4diCI/QlgBMmTHjFHnu86lUH773XXosWLbr//gfOP//822bNCiGUy+U4J2FcueHjULWwerMN1aTD1157zW677Rb3UiwWTz75A+eee26hUCiVSiGELPTbYP3flQ/6L2zxuPXC1h9lO17yoeraO0F5NADAxkIFNADAerNG0ud8zeqkud9Gk0bLQ8hClmVZrIAulUqVSqVQKBQ7Om6//fZPffKTxx13bAjh6aeffuihh+6+555LL/vTy3fe+ZWvfMWUrbeeMHHimNGjhw8fPnny5F122WX+/Pm33nZboVDI5yds1ei5ZUzbsPdFmqaVSmW77bZ7+ctfnmVZnBRx+fLl1113bb99hSTPoEPdbIf92j33NeII/adGrN7puunCsTqb3SgS2DZPcBXORYduAICNhQAaAGD9WFPpc02dc/7ehtMP1pdGP/744xMmTBgyZEhcoaenp6e3t7u7O0mSQqEwfvz48ePH77fffsVix1FHHrH55pvnm8qyrFQqJUn64rIXa06nYaPnlQtDCA2XVz3Ol4S+BtCHHnpIR0dHqVSKB3bHHX+fN++p2H9j5aZCkoXGLTiqj616QsJ25kJsM+JcxxXQa7VBxzpOdevPpf0DkEQDAGzgBNAAAOtBs/S5Zsmg0uf8jS2ab1RvMAZ2J3/ggwsXLdptt5mv2GOP448/vqNYDCEUi8VCoRA32N3dXSwWly1btnjx8xMmTAghxBrkJEmSNC0WCmlaqJkOsUWsvKIeOT/N/surR6BmlsIjjjgyVOXFl1/+59BXHF1dxVydQTcsgg6NMuhQNxdii4bUa+8yaNM6SFrX+CkP9phXoQF06x8eAABYXwTQAADrWX3t8GDT5/y9LdLnBrvoWzhv3rynnnrqkksuPfCAA6ZOndrZ0bl8+fL/+78/br/91GnTpo0cOTKEUCikhUIa+2w0SCf7F1+HRhl0fcQcQqhPoqvfEvpSxc0222yvvfYMIaRpGl+94oor64uXB8ygQ03PjXg8q1oBvWZT2lWo+V3j1l6A284xt65bb381MTQAwAZFAA0AsK41C+NWOX0ecOLBxuv07TVN0zgJYalcvuCCC5955pkkSb745S8vX778ZS972W4zZ/7ktFOTJG2ew8b/LzQrYW5HzabztxWLxVKptN9++40aNSp220jT9KGHHrr//vuTJMnT8NqsuUkGHfr33FhxRnUxdH78rT+vdXNVDDx0ay5vXb+Fz2sqZVYKDQCwQRFAAwCsUwO2fq59aZXS51BXWN2sEUcIIcuymORWypWrrrl6mynbpGk6bty4BQsWPPvss1dfc00IoVBI68qUGxxqMsjcuaGVtcl9p3/44a/O+qRpeuWVV5XL5ZhN9+u/UV1nnYXqDLp64zWl07V7XLe588BDMcgrat3sdNWu9vb3NWALjtatn5VCAwBsOATQAADrTeuJB+PzMFDf52bJcrPC56oWHCv2kC/p7u6eueuu73/f+7q7uyvlcsxqR40a1fT4q485JP3OZPBDUdujOYQkScrl8pAhQw444IBY+xxXuOKKK1p0/Fj5NFt5lC3acYRmSXTV5hoe8Rq+GpoHqWto8+unxUfr/Tbc16DiZlkzAMAGTgANALDu1Pdirn+1pkfz4NLnNjpvxCQ3/r+wonNGEmPZUaNHXXvd9Z2dne/913+t1KW0zQqgS6VykiSFYjELIcuycrlcs+4qt0QoFAqlUmmXGbtsueWWcQtpmj777LOzZs2qyZFrGmu0aMeRb7ymS3X9h1J14slgP9w29RuWVYt9122svAqf4yoUQbfoxdEsiW54jcmmAQA2BAJoAID1rGnr55bpc32+3Cx9TtO0UCikaRpbWIQQSuVykiRdL74YQigUi4VCIfZTHjp06Mc/9tE777xzxd5DUvO3oc0223To0KHd3d15BJxPFVgpl6tPs77GOdewcUeapkmSHHTQQSGEmGunafqXv/z1ha6uQrFYLpUazGrYcPLDFdXZjXdUH0xXD/46+OjblK2/QuxVO+A2T6Hhh1j/asMkun7NhjG0DBoAYD0SQAMArCMNy59btH6uD6PbSZ/TNI25bXUeV6lUYsw6ZOjQSZMmTtl6yuTJW+y6664hhKVLl8YG0GmaFguFCeMnJH2V0VVH0fSMsizbeaedPvLhD3d3d8+ZO+f++x945JFHuru7Q187i2KhEA+gUqmEujSwwZSAVYlw7Ph84IEHVq9w9TXXxKMt900e2LC3RoOUuVEM3aIser0YcPK9tb6jNbWXwXcUaV2H3jCJbhhDy6ABADYoAmgAgPWvYevnUN/HuVH6vKKfRprmKVt1Zjdq1KgttthiypQpW2211ctetllnZ+fy5cufffa5OXPnvPjisuPf/OaPf+yjl132p1m3375gwYJyuVIq9cb3FtK0WCyuzG0bdeCIAfG1111/9s9+tv32U6duN/XIIw4fMWJkV9cLc+bMvf+BlWF0PJi4wRhG10fPDdtojBs3bsYuu8SFsSPHzTffHOu1V4SPdcdWOxthzUtVMXSDV9toSbz2EupVjr/XRmeM1d1pO9tvPrA1ufOgQmdxMwDABkUADQCwrjUsf27YfCM0T58LhUKhUMiyrJJlIctiIJskySabbLLVVlttM2XK5C0nb7LJJsVCsaura/78+ffff//lVzzx9IIFsf9GkiQzZswol8tHHXnkUUce2dXVdccdfx87dszSpUvSJAkhLFu+PNYs50Fgs9MZOnRopVJ54IEH77//gRBCsVicMmXKtB12OOLww0eNGvnCC11z5s657777Hn10Tk9PT+iLmAtVldENE8NCoVAul2fuuuvo0aPjkYQQHn744cceeyxN0zyAjupj6BXLW8bQsTf06n+Oa8Sqpc95ZL8GD2PtnX7txpvP91hT79ysW3ezpi71V5RUGgBgfRFAAwCsCy3SutqXGnbYqH09WTHdX5KMHj162g477DBth8mTJ48ZMyarZIufX/zUvKduvfW2J5544tlnnw39t1YsFovFYrlcHjlyREyBS6XS8OHD999/v/i4kmUhhNNO/dGNN9500003z3vqqUqlkiZJs1kIY55bLBYrWSVu4eGHH37ooYdCCIVCYdtttpk2bdprjjpqxIiRL7zwwpw5c+5/4P5HH53T078yOibReZfqWNldqVT22muvEEIMoNM0veWWv2VZViwWe3t7Q30DjbjB6gNr0pGj3xtWPMyaNSNu9tltCM061ngh89ro8jzgxhvM99g8aA5NcmcZNADAhkkADQCwfjQuf27SG7p6hsFY+Dx9+vR3vOMdO+2005AhnTf/5S+zbpv1l7/8dcGCBaVSqaY3dLFYrOmwHCf0m/+P+TfeeNPOO+80bty4fEdZFmKXjL322muvvfb62Mc+OmfO3BBCTcVx9abylyrlSgghTdKQhDjnYblcfujhhx96+OEsyzo6OqZsvfX06dOPPOLI0aNHd3V1PfbYY/fdf//DDz1U3aajupFIkiR77LFH9Wj89Za/1rYr6d9zIzaeDnVTEYYBS4wbJpMtw9gkrNEAejAbWyO9qlczws4G3+W5zXet+BCrnjcsiG74WAYNALChEUADAKxT9eXMLR7UzjDYF0CXy+X99tvvAx84OYRQqVQ23XTTrbfe+vbbb5/999mPPPrICy90VafPaZJkVY2VVzwIyeOPP/Hu9/zr2LFjX77zznvutecrXrHHy3feefjw4SOGD0/TtFQqVSqVQqGwzTZTQl8NcqxQjvl1mqbFYjGEMGzYsJpK7SzLKuVKrCmOtcw1YXSSJFtsscV222671557vvbo15TLldl3zr7rrrsXzJ9fnSQOHz582rQdQl9BdKlUuvPOu+qnHKzXrCNHGGx0mw3u01wtWfsrrlb63HCuv8G+d7BvH3CnDbe8YmHfbJOhedzccDZLAAA2BAJoAIC1rj50qy9/jo/yJQ3T5/ylkCQvLnsxZsSdnZ077LDDDjvscNyxx4YQFixYcOedd95yy99umzXrgQcfXLZsWVbVfCNJkhh0xhw2TdPnn3/+5r/85ea//CVJkokTJ26x+eZbb73Vvffet+222w4dOiQ/yCzLYu4Zu3ZEixYteuLJJ++79776ViHVkyKWyqV8Ydzv6NGjR44cOWLEiAkTxu+7zz677rprCOG555477NWHP7dwYZqmSQiVSmWrrbYaP358vs15Tz315BNP1FdAN9Mihg5rqIh4/XThyFbnras1z+Ha6FJdv0Ljhhv9Y+gW5c8t+nIECTUAwDongAYAWG9aB9MN188T6ZCFYrFYKpVCWNE0I8uyQqEwYcKEV7/61a9+9atDCP/4xz/uvOuuv/3tb7Nuv/3hhx/pXt6d54+xeDmEUCgU0jQJIcmybMGCBQsWLLj973///UUXb7nllrvO2GXPPffcdcaM7befOmz48M7OzhdeeGHOnLkPPvTgPffc+8D9D8x97LFFixaFvmQ532apVMr6hBCSkGy66abbTJmyw/Qddt5pp2nTpm299dZjx4zJzyuWVI8YMSItFOLhpYW0kmXbT52aJEl8NYTw4AMPlsrleNY1HTYGrIYOLePmZm8fMKxcv22gByX/LFblvYOPrdups24WPbfq+5wkoY3oWcoMALDhEEADAKw7raazG6j8ub4IuvrteWHyijA6hEKaTpo0adKkSUccfngIYd68p+68685bb73t73f8/aGHH46T+PVtMF3RZTrWCydJpVJ58sknn3zyyUsuvSxN06lTpyZJ8oeLLn722Wefe+65UBUOFjs6siwr9+XgcXmapuPHj58yZetp06bttOOO22+//VZbbTlq1KjqU47HGfraayRJ0t3dUygUqk982+22q97Xgw89mK/ccBgHjqHb7rS8On0qBnzjqnVPXvdWDkLbsXUWsvZPv771c33n7lCfSjcqhW79QQijAQDWIwE0AMD6Ud9KokU8XZ1I9y1putk8jI5l0SGEQqGwxRabb7HF5kcdeWQI4cknn7zzzrtumzXrjjv+/uijj/aWSqGvxDVN09C3hZjcVSqVhx56KN9+R0dHkiSx+0foK15OC4WJEyduu82U6dOmTZ8+ferUqVtuOXnYsGHVB5YnzqGvQUd1aB5CSNOkWCisiJhDSJJk6622iucUV3v00Ufre33Uq84u8+LolT2s84Fa0x9inr+3Xj/vxN3+G+ubSKzxA2s9jO0cWN5bvP4Dyg8gxtMNZ7MM/Vs/Vxc4p2lav7U4T2X1kCqCBgDYMAmgAQDWrgH7bNRk0PXlz6Hu5TZ3XZ3cVYfRkydPnjx58mtec1QI4fHHH7/zrrtuvW3WnbPvfHTOnHK5nOd6ebOOmDjH7cTEOW5ku223nT592vRp07bbbtvNN998yJAh1XvP91g9feLAg1UVzk6aNDGEkKwozg7z5j01YAPoPEavVCp57448iEzTNI5JuVzO0/Aw+DA6nks+H2N1SW88x/zc6z+ReGx5IJ4vr95gtTZ7VedNvWPTkr6ENqvedTy2/NUWmwoDxdx5NBy3GS+P2skD+28txtMNNtW/v0d1+lzTi6P2sPvaceSD3+y8al6STQMArEsCaACADUDzWLlh/40YTw9qD7VhdAghywqFwlZbbbXVVlu99uijsyx77LHH7rzr7ttum3XnnXfOmTu3usZ5yJDOzTfffLttt5s+fdr06dO23WbbSZMm5k2fV262KnGuKVxtexiSWLCcJMm4ceOqD/65hc+FJMmaZKNxj7H9dMxYkyQZOXLk8OHDi8Vid3f3Cy+8sGzZsjzhLRaLeVF2fRiZND/CNE3L5fKK0u80HTdu3PDhw7Ms6+rqWrx4cZ5rF4vF6hg6j4bjG4cOHTJmzNhhw4b19PQsWbKkq6sr32DcfnxXm+lzHLTqVH348OGjRo0aNmxYkiTLly9fsmTJiy++WHPu9WF3vrVmO8pPJzZLyU8nSZLOzs6enp40TSdOnJhlMV5fsbXe3t5nnnmm4WZrUuk8jK5OnydOnBibjIeq4HvevHkr2nHUlT8rggYA2KAIoAEA1pFBTTlYU/5c3w46b6C8CkfSrDJ6ypQpU6ZMOeZfXlupVB577PE77rjjhz8+9dg3vmH33XebMmXKxAkTajLl+N48GV+FxLnFWadpOnz4iPyl3t7erq4XV5xvVewYlxQKhVKpVC6XkyTZddcZ++y9z+67777ddtu97GWbxQC6p6dn6dIX/vGPp+6+556bb7r5hhtvfPrpp0NfTFxdDR1lTcatUqmUK5VNNt308MMPP/TQQ16+887jx4+PzUa6urqe+sc/7px95+VXXH7VVVe/+OKLIYS0UKhUKoVCIZaWbzd16muOOuqAAw7YfvvtN910k87OznK5vGTJkrlzH/vbrX+77LLL/vrXW8qVSiGG15XKgJ9vHj1nWTZ69OgDDtj/wAMPmjlz18mTJ48dOzb2S+nt7X3++eefeuqpu++++6abbr7hhhvmz58fp6yMH2LrXdTUDucRfJZlkyZNPPDAA/fbb7/dd9/9mmuu+cIX/itJku9+9zsHHXRQuVyO28+yrLe396ijXnPvvffm2XrDNtB5GB1j6DhoM2bMuOLyy/OrolKppGl66623HnHkkSvy5f4ZdIuBUgQNALB+vgcZAgCAtXu/VR0i9z3oN51gCHVzDfbLm2PxbBL/JklHR0elUnn9619/2qk/zmO+1Zf1qY6S3/K2t591xukjRqwIgmsS5zU1b17c5vLly199+JHz589P07RcKRcKhcv/dNnWW28dz3HZsmUHH3LoggULQnVmmmV5pjl+/Pg3vem4Y/7lX3baaacB97ho0aJLL7vsrLPOvvvuu0MI1UXHockkgTEPHT58+Ic++MF3vvOk8ePHt9j+Y489duaZZ5151lm9vb3xjdtvv/3HPvqRY445prOzs8Ub/3rLLd/9znevuvrqrI1QNU3TSrkcQthyyy3f8573HHvsGzfffPMBz/3555+/4oorzjrr7FtuuSU/r2afS8NBCCHstttu733vvx511FFjx46NL5177rkf/OCHQggHHXTQRRf9oebDvfjii0888aSacW64o5VF1sVCqVT61je/+f73v7+mEvzd73nPeeedt3Ll/v1GskZP609HAA0AsG6khgAAYF1qENo2aSjRb8K9BuH1mj+w2NI3b1K8bNmyUqm0cOHC+DTLsnyFmImv4RvTNC0U0qrJFms7Zaf9m5CEEArFYiXLhg0b9pEPf/jKKy7/1Cc/GdPnWA0djzkXu0LHl8aNG/f2t73t8j//6etf/9q4sWMrlUpsdd1MLJTebbfdLr/8z6ec8onx48fH7hP1u4jb33rrrb/0pS9eesklM2bMqFQq73vfv1115RXHHXdcZ2dnw2OLB5Zl2d577XXhhRd865vfjA21075fHeoVCoVKpVLs6Pjoxz56/fXX/fu/f2jzzTfPT7Bm+/kuyuXymDFjjjvuuMsuu/Tss8/adtttGp57/UWY//IxceLEH/3oh1deecVb3/rWsWPHlsvl7u7uSqXS21uKjTiuv/76m2++OcuyeEYhhHK5/NrXvnaXXXbJsqzhvho+LpfKo0aOeuMb31h9ClmWzZkz5w9/+EO//5oG6gwOAMB6JIAGAFj/aqclDA1mKWxQN702jydmzUlIkr6J+9bBTpMkzc+xXC53d/fkr3Z2dg4bPjyvBw8hdBSL5XJ5111nXHTRHz760Y+MGzeuVCrF4uhisRibFMdQOG+yUSgU4ksxHi0Wi+965zv//Oc/7b33XpVKJTasCHXBa7FYLJfLBx5wwEV/+P30adN6e3tj/4qYxee7iAF93H5MonfbbebFF/3h/y6++Ctf/vLw4cNjIFtzbHn/k5jMxlz7ne886cILLhgxYkSe9dcktnEXU7be+qKL/vDZz3xm9OjRceP5Cdace/Wx5Unu61//+iuvvPLNxx8fm37E2R6rPovaQSiVSkcddeS1117z9re/Pe/7kY9DfGu8VL797W9Xvzfu/VOf+mRo0oim/tqOo3H00a8ZP358bLuRd1y58Fe/WrZsWe3/sKCN/jYSagCA9UIADQCwfrSYdbD+aYMMeu33UkvTtFAsZAP1CF6zY1LddWTJkufj8hhBbrbZZiurcYvFcqVy9Gte8+sLL9xx+vRSqRyz3RiAxhg3j9HzkDSEEEPqmKjGp1OmTPntb37zumOOiZF0TfAau0ZMnz79F784Z/jw4eVyOc+pYwKb7yKG0flcgrFoeuTIkXvvvVdcM248rlNdb149f2DcVG9v7wEH7H/mGWeEvun+qn91iFueOXPmpZdesvdee+W5dtx4fFp/7kmS5Ocet1kqlcaOHXvaqT/+zKc/vbKXy4rq837/YgR/8sknn3vuuRMmTCiVSvlG8jg7HkBseH3NNdfedttteb+OeMBHHXXUzJkzy+VyzSDXfPqhqkHzSSe9s7pRRuz0fd555yVNSp4bLpc7AwCsXyYhBABYi9oPv1rkcdUdBlYUJidJkqbr4OAr5Up5HQbQ+dnF6t1//GN+XB5TyO223XbWrFn59HRHHnHEaaf+OIRQLpeLxRWNsGNUHbPUZcuWzZv31HMLn+vp7h45cuSECRM233zzmDuXy+WYycZotVgsnn76TyuVyh8vuSSW+lZ/BJ2dnT857dQRI0bEhDrfUdzL3Llzn3rqqSRNt5w8efLkybE2OYbdeX103qc7RsOFQqGnp+fRRx9d/Pzzo0aOnDJlSuyynb+xo6Ojt7f31a8+7P3vf99pp/0kT3JjrFypVKZPm/brX10Yi77zQ4ohcny6cNGip+bNe/a558ql0vDhwydOnLjlllvWn3uMjz/2sY92dHR88Utf6ujoyM89H/Y4ICd/4OQvf+lLMTqv2WPsFrJ06dI8ss+y7Fvf+vYFF5xfvalCofDJT57ytre9Pb+w4/bzaz5/GkP/HXfccd999wkhxNGLh33dddc98sgjcRCqZzLU0BkAYIMlgAYA2BDVdBiorgzt6elJ07Snp3tt7z1GpevylMulUh4spmn60MMPV6/wilfs8atf/zpN097e3h133PH73/tuXjUcV8jLeK+44orf/+GiWbNmzZ8/P5/1bujQodtuu+2rDj74TW86burUqaEqrY47PfXUHz/+L0/ceeedcUnoy17f9ra37rzzzjXpc5qml1xy6amnnTZ79uze3t64/T333PM//v1DBxxwQH4k1WMY0+dSqfTjU089//wL5s6dG89080mTjjjiiA996IOTJ0/OM+hYNfzxj33st7/93bPPPhtT3Rjdjhkz5he/OGfcuHExOg990W2hUHjmmWd+89vf/vnPf77v3vsWLV6cD11HR8dWW2118MEHv+2tb9lll13yU4iH19vb+x//8e9PPPHEz885pyZ/X5H1H3nkl7/0pVKpFH8eqN7j008/feGvfnXJHy+5995749nFz+7KK6+cPXv2jBkz4lDEIT3iiCP22GOPWbNmxc1W/9ySTzMYi8orlcrb3va2WPKcD3uSJGedfXbo60ASaqLnJAn9Y2jBNADABvHVxhAAAKzFm63+Fc2hfzONvMC5tu1Dkla3gAh9LSmSJJk+ffrnP/fZBx966O93/P3003+6snPCQOI0boPqH51l2Vvf/o6vfvnLcaq6tI2a67iXMMhG1fHAuru73/DGY9/z7nePGjXqW9/+9mOPPb7fvvueffaZMWpM0/Tpp58+5LBXx/z9ot//btq0adWnHx/fdtttX/nq/8yaNSvfcoxucyGEIUOGnHjCCaec8onhw4fn5xXf/uijjx726sO7u7tj5XJMYK++6srtt98+bipf82tf+/r3vv/9uJe4vNJXKv61r/3PO086qeajiXvv6ek56Z3vvO666/M35u/aZJNNfvqTnxxwwP75IcXs9Rvf/Oa3v/2dmAvH3PbHP/rRcccdmyez+YCffvoZ3/v+95977rnqc8/LyePCQqHwjre//Qtf+PyoUaPyHfXN0Fg57LDD7rv//vyo4qubbrrpjTfcMG7c2HwE8rD4Jz/56Xe/+91n+/aYi8d59NFH/+Kcn+fjEB9ceeWVxx//lrymOz/+6iuhUqkMGzZs1qzbNt9883iQ8e8TTzy5+x67L1u2LB/t/DNdsZGqx/V/6/fl/0ABAKwDekADAKxrrZPZ6ubONZn1Ntts89vf/Pqwww77wMknv+Wtb6nu7dBCLO/NGytXKpXYtLetQw1JFtpaM242WTFn4YodVQbTvqOrq+udJ5107LFvPPzwV5/z859tsskmf589e/HixXmX5PHjxx915JHlcvmdJ53YMH3+5f+e+6bj3zLr9tsLxWJsfFzdqyGmyR0dHd3d3WeceeYbjz1u3rx5edgai2233Xbb//zP/6ju47HTTjvtsMMOoS+NjTv6wx8u+t73v59P9xfPNPamSNP0U5/69I033lidsYa+iuP//uKXrrvu+o6OjurMOkmSjo6OhQsXvvNd75ozZ27cYOjr4PHmN72ps7MzzpFYqVT233//mvQ59n3+t/e9//Nf+MJzzz2XH1X1PIfxdDo6OrIs+8Uvf3nM617/ZNW5xwuss7Pj61//ev5TR1xeqVT+67++sMkm42IHjNCX27744osnnnTS5z7/+ecWLuzo6Mgro/OPI03TP/3pT3ffc0/spxH6ypYPO+ywV+65Z7nq0q3+rSJ+RmmaHnHE4Ztvvnm+03icF1xw/rJly2LnkIb/E4E1+J8hAABrigAaAGCj8clTTtlss816e3srlcqrDj64nQQt77SwcOHCefPmLVmyJO+zPGA6nCRJWkizygABdEw5814WTz/9zFNP/WP58uV5/jvgQcYTGTFixNFHv6ZcrnR3d0+aNOnd735XV1fXDTfemBcjZ1n2vn977yabbPKud76zOoKMofB555//uc9/PvSV35YrlTx5rx6NUqmUpmlHR8ddd9311re9fdGiRaEv34zH/2/vfe8WW2yRh/t77LF73EXoqyletmzZV7761TwYrW5knAem//3fX6xuMRG39uCDD/7yl7+MXafzavS4TqlU6uzsePHFF3/4wx9WB9AhhClTpkyfPj3/weCTnzwlVIWnceQ//OGPXHzxxZ2dnbEJRv0PDHEM4/yEHR0d995771uOf8vi558PVc00yuXyPvvsfeihh8SjjaOx4447Hnfssflo5Ns54cQTL730sjgfY5zbMPQv5Y9v/953v1fTZyOE8MlTPhE/9RX/+q6BvAVHlmUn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lzRNu7q6Hn74kfxppVIZP378WWee/sEPnDxq1KiYHg628Dk/hSefeLJUKiVJUskqDTPNcrmcpun9DzxwzTXX5lMgxnRy9OjR5/7vL3fccceYQdeUA4cmXS8aZqY172oROA+6Drp5D+gBSpVDFkLo6OiYPXv2jTfeWHPuw4YN++lPfjJy5MhSqVSfQdccVeyX0tvbe9BBB331K1+JQ5qvnCTJD3/0o9CXcZdK5fZPodl+8yXxSvv5z3++cNGieB2Gvk4gBx980Oc+99m8/DlOP/jYY49dffU1oS8ZD2307655SZkzAMCGQAANALB2NYySB/3G/qlo7F1w1113Z1lWqQxuszEjjp0u/vM//j3PoOOSOXPmhr5ks2/vlfxg5s+f//zzz+eHMXr0qJ+c9uMZu+xSKpVWoedGzcnec889WchCElqnukkI3/jmN2IomXdDrlQqEyZM+M2vf/Xa1762t7c35qoxiY7nkvd3zpuHtCiIHqAweVVz5DzLHnQFdNVbvvLV/wlV1dl5g+/zzj13s8026+3tjRFz/gnGCuJCoVAsFuNAlUql49/85l/+4pzOzs58fEqlUqFQuPbaa6+66urY3CPLslK51P5VOuCRx+t20aLFZ591dqydr74mOzs782OO9dEXXvir5cuX51F1w921OXT+rxAAwHokgAYAWG+atQOuWVK9cnWcd+111zXpT9DGXWBfR44P/+d/7LHH7rHmNMuyZ555JlQF0Hn73bj35xYuzLt2lMvlL3z+89tus00svF3F4wgh9IWkf/3byuYe9Q/iEJR6e5Mkueeee3/4ox/FFL76OEePHv2T00499cc/mj59erlc7u3tjZ2dK5VK3ty5XC63KHwuFou1wXTjz22AqudmoWezt7QTRsfP6Pbbb//pT08vFot5l+o4Dnvu+crLLr3k6KNfEyPmfPTy4vGYy8/cddezzzrzBz/4/pAhQ2JBdOib0XHp0qUf+/gn8k8khNDb2zvgGTQbjobnHo/5jDPPfP7555slyzGn7u7uvuCCC0Jf+fOAMxAO6mcekTQAwLpUNAQAAOtflmVVsW+WZSEJIVuxJO+PkT+IQd611167dOnSUaNG5UnioCRJEpIkhPCpU05581veGoteX1y2rHpflaxSLq9s19vV9WKsdO7t7d1v330PO/SQ2AN6NU89TdNnn332tttmxai0QY5ZlXXG6uZvf/s7M2fOPPigg3pLpY5iMYSQt9143eted/TRR19//fVXXHnl7Nl3zp8/f/ny5UM6OydMnDhjl10OPfTQrbfeKs/Q4+ZjFXmSJB/44Afvv//+frF71uzjav1hNlre/zeG6g83tCy7zivgY1L8xS99acaMGfvss3dvb29HR0foy6C33HLLs886629/+9vvfv/7v/71lqeemtfV9WKSJKNHj95qq6322nPPw484fL999w0hxF8R8vQ5Zr4f+tC/P/7447GkOqbDvT09rT+5kCQr/rYchOoLu1gsPvfcc+ec84v/+I9/r+4ZUj0fZrFYvPbaa+fMmRMnRazf4CpMJyh0BgBYXwTQAADrWsyL89S4RXycp2ZJkuQhdQwiOzo6nnvuucsu+9Ob3/ymVU6BC2larlSmT5+215573vyXv4QQsr7Z4eKO0yStboIcw8r498QT3rFqwXeNWNj75z9f/sILL6RpGnPwleferx1zv5Lw9773384//7xX7LFHb2+pWCwkfeJoHHLIIYccckgIYfny5d3dPZ2dHcOGDWt9JJ/+zGfuv//+vDvEij2GASaNbPhqOz2gG9a/h5Yl1zEWL5fLJ73zpN/+5je77LJLdQYdX91zzz333HPPEMLCRYteWLo0TQtjxoweNWpUvrF81sH4ODYn+ejHPn7JpZfmhdVxdz09vQ1Otvpp32dUe8D9r4rqyzhm3z89/fR3v/tdI0aMqL+E4tNzzvlF/fSDA+TOdf9bgSB3BgDYAGjBAQCw7tTHYc26cGT9i29r2h2Eviz4p6efHqtiV+uYsuzwww/LKpWsUuns7Kw5qlLvykbAw4YNrVQqvb29m2226e6775ascgeQKjHw/cX//m9slFF19lnWvwtHdVOOEMLSpUvf8pa3XnHFFR0dxVA1VV2s3o0NN7IsGzp06Jgxo4cNGxZbQMSOHFG5XO7p6QkhLF++/H3vf/+ZZ54VE9JBdGeOkXHDf43WDlXtvJt08Wg8CWFWlUEnSbJo0eJjjzvuuuuv7+joyEu5Y5QcTzyEsMm4cVtttdXkyVvEGvm8/UhMn+OSOCHhyR/4wC9+8Yv4uPqs8+rjppdos4FqMg55Afv8+fN/+cv/rekEHfp+jZg7d+7VV1+dH0Cz/hsD/tcEAMCGQAANALDWtZWLNYo7awO+/l190zS99957/3DRRbFweJUPL0mS6dOnx82PHTMmxJYUK3ZYqT6qsWPGJiFklcrU7bYbOnRoDENXZ2TiWVx22Z8eeOCBGJ42jJ6rxSWlUilJkqVLl77jhBO/8c1vxiw1Lo9FtXHaveopB5MkKRaLcWbC0Jd1dnZ23nvffa9/wxt++9vfxUYWbQTCoTpdbSuQ7XtT7dsHCKyrV+/XhCRJkoULF735zcd/73vfj5lyHt/HE49rxpy9+txjwh5Hr1gs3nffff9yzOt+9atfr2h20XcwsTJ/UBdV09OvO8F42Zx62mnLli2r6QQdf1q44IILu7u7854qITStHF+FMmchNQDAOiaABgBYD2qCs/qJB5sWQVflcTGt+8pXvrp06QsxrVuFI4kJ8rixY2Mt7RaTt4h7i503CoVCuVLOVxs//mXDhw/PsmyzzTYLq53lxbcvX778G9/65orTaR491xRBh6qS529969tHHvWaP//58hiq5hlrzZSDsTQ4hqppmhaLxecWLvza179++OFH3HrrbbGx9cpBzlZWK1fqNJt4sOaA695VaZVWr9hjqFRq37uyL0rVucQR+NKXv3zUa46++upr0jStzpfjPIT5u/Jzjx23i8Xi4sWLv/nNbx5++BG33XprIU1Lvb2hrht13EiLc2+RubdIoivlcpokT82bd84551QXQddMP1h9/CsehH5HWHMx1V9azZ4CALAu6QENALBO1Te9rV7S8NXqp/n0gKFvurannnrqC//1X9/9zrerp3QbrFg/W6lUtp86tWbv5dLKAHqTTTaZOHHigw8+GIPI1RyKePz/87Wvz537WKGviLu+6LVhS9/qp2mazp49++3veMeer3zlW9/21sMOPXTSpEmt25Lcedddv//d7y+88MIFCxbELZT7V/vm+WlHR0eaprEzSdzm0KFDW5x7/sahQ4fmxxDf3tnZ2bI+esXyIUM684VxC4VCob6OOK5cKBRuu/XWN73pTfvtt+/b3va2Qw45ZPz48a3P/f777//DHy4677zz5s2bF/Po+krnvprx0M6595s8s/nC6gs7Nm+5/PIr3v/+91dPP1goFK6++uq5c+fm1eg1Gxmw/HkV5icEAGCtEkADAKwLA87Xl8W+B33TEq58IVkxC+DKGQurpgWMGe4FF1yw5ytf8da3vnUVMui4r2eefba7uzuE8PKX71z9apqmedlpzAd3nD7tgQcemP+P+avZALpULheLxauvueb000+v7n0RGmXQofnMcrHWOMajt/ztb7f87W+jRo2aOXPmHrvvPn369C222GL06NHFYqG7u3vhwoVz5z5299133Xrrbffcc0/oK7mN4Xv9sERPPTVvzpw58dzjjubOndsi2YxjUqlUHnro4c022zR+7vHt8+fPz4u4a96S7667u/uhhx4uFgvxjXGPL7zwQrPkulQqxeL3G2+86cYbbxo7duxuu+32ilfsMW3atHjuHR0d3d3dixYtfvzxx++++65bbvnbnXfeGc83nlHD3xLikgULFtSc+6OPzml2CdWMQH0YXf+p7bPPPtXL0zRNkuTnP/95vLRqf3JoUf7c6DBaXO0AAKxLiSEAAFhHN159cW3Ng/xvkiSh6vFKdQvyZWmfQqFw7v/+8sADDxxsBh3jxTPOPPPr3/jmFlts/ufLLotVrrFF8vtOPvnVhx123LHH5pHlb37z209/5rNjxoy58oo/jx07dsBgvaFSqVwsFh5++OHXv+GNS5cuzXtKVMesA5Y/x0fVm40JZpudi2tqbGtUp6I1BcUNA+uG268ZmZj21l8PNWo+vphfD5icxqkF6w+sumS+ehc122y4/epTqO5A3ezCbnHN1yyJ1/D111+30047xWg7/p0zZ85ee+2d90JZ+TtEaPzLxMruJfULm/xc4f8QAQCsYyqgAQDWtWah7YBF0NXisjzQrFQq73zXu39xzjn7779fnJGvnVw4T+guuujiSqWyx+57DB06NEbSK1aoZDUtFF75yld0DulctHjRNddc+4Y3vD7m1IM6/Zg+P/HEEyeceNLixYtjnW+L6Lk2RmzUjSGKoWrM5fOy4jhESV9eH/qC4N7e3nYGp1wu10SubYaYrXPwhrlwFA9ssLF+3F2cfbH63ONe8nOPC1uce/VRleraktScQuvloVH/jVh1Xi6X999//zx9jh9Kmqbnn39+T09PnBGx2a8ODbs/NyviBgBgvTMJIQDAOtIsI2tRp1k9G2GDOd/6QsaYkHZ1db39He+4+OL/iyW07VTpxqz5d7/7/d333JNl2Q47bB9CyLO/EEKappVyv7nsJk+ePG7cuCzLzjz7rJjttp/0xXntisXCgw8++OY3H//444/H8t762e1qphzMJwZsNkVhPulffFAqlXp7e6snIYyj1Nvb29vbW19Q3GxKvYbdHqo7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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P/24JAAAAAAQND/174wAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKwCp0iMrQ3uZTYAAAAASUVORK5CYII="
+            }
+          },
+          {
+            "Id": "theme-wallpaper-fit",
+            "Name": "Setting_theme-wallpaper-fit_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          }
+        ]
+      },
+      "Explorer": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "explorer-taskbar-all-desktops",
+            "Name": "Setting_explorer-taskbar-all-desktops_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-alt-tab-all-desktops",
+            "Name": "Setting_explorer-alt-tab-all-desktops_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-shortcut-suffix",
+            "Name": "Setting_explorer-customization-shortcut-suffix_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "explorer-customization-shortcut-arrow",
+            "Name": "Setting_explorer-customization-shortcut-arrow_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "explorer-customization-desktop-icon-this-pc",
+            "Name": "Setting_explorer-customization-desktop-icon-this-pc_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-desktop-icon-recycle-bin",
+            "Name": "Setting_explorer-customization-desktop-icon-recycle-bin_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-desktop-icon-users-files",
+            "Name": "Setting_explorer-customization-desktop-icon-users-files_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-desktop-icon-control-panel",
+            "Name": "Setting_explorer-customization-desktop-icon-control-panel_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-desktop-icon-network",
+            "Name": "Setting_explorer-customization-desktop-icon-network_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "devices-dynamic-lighting-ambient",
+            "Name": "Setting_devices-dynamic-lighting-ambient_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "devices-dynamic-lighting-foreground-app",
+            "Name": "Setting_devices-dynamic-lighting-foreground-app_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "devices-default-printer-management",
+            "Name": "Setting_devices-default-printer-management_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "devices-numlock-at-startup",
+            "Name": "Setting_devices-numlock-at-startup_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-autoplay",
+            "Name": "Setting_explorer-autoplay_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "devices-nearby-sharing",
+            "Name": "Setting_devices-nearby-sharing_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "explorer-snap-windows",
+            "Name": "Setting_explorer-snap-windows_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-snap-suggestions",
+            "Name": "Setting_explorer-snap-suggestions_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-snap-layouts-maximize-button",
+            "Name": "Setting_explorer-snap-layouts-maximize-button_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-snap-layouts-top-of-screen",
+            "Name": "Setting_explorer-snap-layouts-top-of-screen_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-snap-groups-in-switchers",
+            "Name": "Setting_explorer-snap-groups-in-switchers_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-snap-without-edge",
+            "Name": "Setting_explorer-snap-without-edge_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-open-apps-maximized",
+            "Name": "Setting_explorer-open-apps-maximized_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-title-bar-window-shake",
+            "Name": "Setting_explorer-title-bar-window-shake_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-clipboard-history",
+            "Name": "Setting_explorer-clipboard-history_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-launch-to",
+            "Name": "Setting_explorer-customization-launch-to_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "explorer-customization-prelaunch",
+            "Name": "Setting_explorer-customization-prelaunch_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-browse-folders",
+            "Name": "Setting_explorer-customization-browse-folders_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "explorer-customization-click-items",
+            "Name": "Setting_explorer-customization-click-items_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "explorer-customization-show-recent-files",
+            "Name": "Setting_explorer-customization-show-recent-files_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-show-frequent-folders",
+            "Name": "Setting_explorer-customization-show-frequent-folders_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-show-office-files",
+            "Name": "Setting_explorer-customization-show-office-files_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-show-thumbnails",
+            "Name": "Setting_explorer-customization-show-thumbnails_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-show-menus",
+            "Name": "Setting_explorer-customization-show-menus_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-item-space",
+            "Name": "Setting_explorer-customization-item-space_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-icon-thumbnails",
+            "Name": "Setting_explorer-customization-icon-thumbnails_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-icon-cache-size",
+            "Name": "Setting_explorer-customization-icon-cache-size_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "explorer-customization-thumbnail-cache-cleanup",
+            "Name": "Setting_explorer-customization-thumbnail-cache-cleanup_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-folder-view",
+            "Name": "Setting_explorer-customization-folder-view_Name",
+            "InputType": 1,
+            "SelectedIndex": 9
+          },
+          {
+            "Id": "explorer-customization-folder-tips",
+            "Name": "Setting_explorer-customization-folder-tips_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-full-path",
+            "Name": "Setting_explorer-customization-full-path_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-show-hidden-files",
+            "Name": "Setting_explorer-customization-show-hidden-files_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-hide-empty-drives",
+            "Name": "Setting_explorer-customization-hide-empty-drives_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-show-file-ext",
+            "Name": "Setting_explorer-customization-show-file-ext_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-show-lnk-extension",
+            "Name": "Setting_explorer-customization-show-lnk-extension_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-hide-merge-conflicts",
+            "Name": "Setting_explorer-customization-hide-merge-conflicts_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-hide-protected-files",
+            "Name": "Setting_explorer-customization-hide-protected-files_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-separate-process",
+            "Name": "Setting_explorer-customization-separate-process_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-persist-browsers",
+            "Name": "Setting_explorer-customization-persist-browsers_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-show-drive-letters",
+            "Name": "Setting_explorer-customization-show-drive-letters_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-compressed-color",
+            "Name": "Setting_explorer-customization-compressed-color_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-popup-descriptions",
+            "Name": "Setting_explorer-customization-popup-descriptions_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-preview-handlers",
+            "Name": "Setting_explorer-customization-preview-handlers_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-status-bar",
+            "Name": "Setting_explorer-customization-status-bar_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-disable-sync-provider-notifications",
+            "Name": "Setting_explorer-customization-disable-sync-provider-notifications_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-checkbox-select",
+            "Name": "Setting_explorer-customization-checkbox-select_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-sharing-wizard",
+            "Name": "Setting_explorer-customization-sharing-wizard_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-typing-behavior",
+            "Name": "Setting_explorer-customization-typing-behavior_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "explorer-long-file-paths",
+            "Name": "Setting_explorer-long-file-paths_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-ntfs-8dot3-names",
+            "Name": "Setting_explorer-ntfs-8dot3-names_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "explorer-enable-photo-viewer",
+            "Name": "Setting_explorer-enable-photo-viewer_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-legacy-notepad",
+            "Name": "Setting_explorer-customization-legacy-notepad_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-notepad-word-wrap",
+            "Name": "Setting_explorer-customization-notepad-word-wrap_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-notepad-status-bar",
+            "Name": "Setting_explorer-customization-notepad-status-bar_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-thispc-folder-desktop",
+            "Name": "Setting_explorer-customization-thispc-folder-desktop_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-thispc-folder-documents",
+            "Name": "Setting_explorer-customization-thispc-folder-documents_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-thispc-folder-downloads",
+            "Name": "Setting_explorer-customization-thispc-folder-downloads_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-thispc-folder-music",
+            "Name": "Setting_explorer-customization-thispc-folder-music_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-thispc-folder-pictures",
+            "Name": "Setting_explorer-customization-thispc-folder-pictures_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-thispc-folder-videos",
+            "Name": "Setting_explorer-customization-thispc-folder-videos_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-3d-objects",
+            "Name": "Setting_explorer-customization-3d-objects_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-home-folder",
+            "Name": "Setting_explorer-customization-home-folder_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-gallery",
+            "Name": "Setting_explorer-customization-gallery_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-show-availability-status",
+            "Name": "Setting_explorer-customization-show-availability-status_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-expand-current",
+            "Name": "Setting_explorer-customization-nav-expand-current_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-show-all-folders",
+            "Name": "Setting_explorer-customization-nav-show-all-folders_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-saf-desktop",
+            "Name": "Setting_explorer-customization-nav-saf-desktop_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-saf-documents",
+            "Name": "Setting_explorer-customization-nav-saf-documents_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-saf-downloads",
+            "Name": "Setting_explorer-customization-nav-saf-downloads_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-saf-music",
+            "Name": "Setting_explorer-customization-nav-saf-music_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-saf-pictures",
+            "Name": "Setting_explorer-customization-nav-saf-pictures_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-saf-videos",
+            "Name": "Setting_explorer-customization-nav-saf-videos_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-show-libraries",
+            "Name": "Setting_explorer-customization-nav-show-libraries_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-nav-recycle-bin",
+            "Name": "Setting_explorer-customization-nav-recycle-bin_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-duplicate-removable-drives",
+            "Name": "Setting_explorer-customization-duplicate-removable-drives_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-customization-netplwiz-auto-login",
+            "Name": "Setting_explorer-customization-netplwiz-auto-login_Name",
+            "IsSelected": false,
+            "InputType": 0
+          }
+        ]
+      },
+      "ContextMenu": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "context-menu-classic",
+            "Name": "Setting_context-menu-classic_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-ask-copilot",
+            "Name": "Setting_context-menu-ask-copilot_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-windows-terminal",
+            "Name": "Setting_context-menu-windows-terminal_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-compress-to",
+            "Name": "Setting_context-menu-compress-to_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-take-ownership",
+            "Name": "Setting_context-menu-take-ownership_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-firewall",
+            "Name": "Setting_context-menu-firewall_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-toggle-extensions",
+            "Name": "Setting_context-menu-toggle-extensions_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-ps1-edit-run",
+            "Name": "Setting_context-menu-ps1-edit-run_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-repair-menu",
+            "Name": "Setting_context-menu-repair-menu_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-repair-windows",
+            "Name": "Setting_context-menu-repair-windows_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-sfc",
+            "Name": "Setting_context-menu-sfc_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-dism",
+            "Name": "Setting_context-menu-dism_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-chkdsk",
+            "Name": "Setting_context-menu-chkdsk_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-restore-point",
+            "Name": "Setting_context-menu-restore-point_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-disk-cleanup",
+            "Name": "Setting_context-menu-disk-cleanup_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-optimize-drives",
+            "Name": "Setting_context-menu-optimize-drives_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-memory-diagnostic",
+            "Name": "Setting_context-menu-memory-diagnostic_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-icon-cache",
+            "Name": "Setting_context-menu-icon-cache_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-troubleshooting-menu",
+            "Name": "Setting_context-menu-troubleshooting-menu_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-restart-explorer",
+            "Name": "Setting_context-menu-restart-explorer_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-restart-into",
+            "Name": "Setting_context-menu-restart-into_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-network",
+            "Name": "Setting_context-menu-network_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-end-frozen-apps",
+            "Name": "Setting_context-menu-end-frozen-apps_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-store-reset",
+            "Name": "Setting_context-menu-store-reset_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-reliability-monitor",
+            "Name": "Setting_context-menu-reliability-monitor_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "context-menu-battery-report",
+            "Name": "Setting_context-menu-battery-report_Name",
+            "IsSelected": false,
+            "InputType": 0
+          }
+        ]
+      },
+      "Taskbar": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "taskbar-clean",
+            "Name": "Setting_taskbar-clean_Name",
+            "IsSelected": true,
+            "InputType": 3
+          },
+          {
+            "Id": "taskbar-search-box-11",
+            "Name": "Setting_taskbar-search-box-11_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "taskbar-search-box-10",
+            "Name": "Setting_taskbar-search-box-10_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "taskbar-meet-now",
+            "Name": "Setting_taskbar-meet-now_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-task-view",
+            "Name": "Setting_taskbar-task-view_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-copilot",
+            "Name": "Setting_taskbar-copilot_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-copilot-companion",
+            "Name": "Setting_taskbar-copilot-companion_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-copilot-pwa-pin",
+            "Name": "Setting_taskbar-copilot-pwa-pin_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-recall-pin",
+            "Name": "Setting_taskbar-recall-pin_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-news-and-interests",
+            "Name": "Setting_taskbar-news-and-interests_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-alignment",
+            "Name": "Setting_taskbar-alignment_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "taskbar-position",
+            "Name": "Setting_taskbar-position_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "taskbar-size",
+            "Name": "Setting_taskbar-size_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "taskbar-lock-position-size",
+            "Name": "Setting_taskbar-lock-position-size_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-auto-hide",
+            "Name": "Setting_taskbar-auto-hide_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-extended-hover-time",
+            "Name": "Setting_taskbar-extended-hover-time_Name",
+            "InputType": 1,
+            "SelectedIndex": 5
+          },
+          {
+            "Id": "taskbar-badges",
+            "Name": "Setting_taskbar-badges_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-flashing",
+            "Name": "Setting_taskbar-flashing_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-multi-display",
+            "Name": "Setting_taskbar-multi-display_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-multi-display-apps",
+            "Name": "Setting_taskbar-multi-display-apps_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "taskbar-combine-buttons-other",
+            "Name": "Setting_taskbar-combine-buttons-other_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "taskbar-share-window",
+            "Name": "Setting_taskbar-share-window_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-show-desktop",
+            "Name": "Setting_taskbar-show-desktop_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-combine-buttons",
+            "Name": "Setting_taskbar-combine-buttons_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "taskbar-button-size",
+            "Name": "Setting_taskbar-button-size_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "taskbar-system-tray-icons",
+            "Name": "Setting_taskbar-system-tray-icons_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-system-tray-icons-11",
+            "Name": "Setting_taskbar-system-tray-icons-11_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "taskbar-clock-seconds",
+            "Name": "Setting_taskbar-clock-seconds_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-transparent",
+            "Name": "Setting_taskbar-transparent_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "taskbar-small",
+            "Name": "Setting_taskbar-small_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-end-task",
+            "Name": "Setting_taskbar-end-task_Name",
+            "IsSelected": true,
+            "InputType": 0
+          }
+        ]
+      },
+      "StartMenu": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "start-menu-clean-10",
+            "Name": "Setting_start-menu-clean-10_Name",
+            "IsSelected": true,
+            "InputType": 3
+          },
+          {
+            "Id": "start-menu-clean-11",
+            "Name": "Setting_start-menu-clean-11_Name",
+            "IsSelected": true,
+            "InputType": 3
+          },
+          {
+            "Id": "start-menu-layout",
+            "Name": "Setting_start-menu-layout_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "start-all-apps-view",
+            "Name": "Setting_start-all-apps-view_Name",
+            "InputType": 1,
+            "SelectedIndex": 2
+          },
+          {
+            "Id": "start-recommended-section",
+            "Name": "Setting_start-recommended-section_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "start-menu-size",
+            "Name": "Setting_start-menu-size_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "start-show-pinned-section",
+            "Name": "Setting_start-show-pinned-section_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-show-recent-section",
+            "Name": "Setting_start-show-recent-section_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-show-all-apps-section",
+            "Name": "Setting_start-show-all-apps-section_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "start-show-user-info",
+            "Name": "Setting_start-show-user-info_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "start-show-recently-added-apps",
+            "Name": "Setting_start-show-recently-added-apps_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-show-frequent-list",
+            "Name": "Setting_start-show-frequent-list_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-track-progs",
+            "Name": "Setting_start-track-progs_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-show-suggestions",
+            "Name": "Setting_start-show-suggestions_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-show-recommended-files",
+            "Name": "Setting_start-show-recommended-files_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-jump-list-recent-items",
+            "Name": "Setting_start-jump-list-recent-items_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-menu-recommendations",
+            "Name": "Setting_start-menu-recommendations_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-show-account-notifications",
+            "Name": "Setting_start-show-account-notifications_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-disable-bing-search-results",
+            "Name": "Setting_start-disable-bing-search-results_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-shut-down-dialog-default",
+            "Name": "Setting_start-shut-down-dialog-default_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          }
+        ]
+      },
+      "TimeRegionLanguage": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "region-set-time-automatically",
+            "Name": "Setting_region-set-time-automatically_Name",
+            "IsSelected": true,
+            "InputType": 0
+          }
+        ]
+      }
+    }
+  },
+  "Optimize": {
+    "IsIncluded": true,
+    "Features": {
+      "Sound": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "sound-startup",
+            "Name": "Setting_sound-startup_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "sound-communication-ducking",
+            "Name": "Setting_sound-communication-ducking_Name",
+            "InputType": 1,
+            "SelectedIndex": 3
+          },
+          {
+            "Id": "sound-narrator-audio-ducking",
+            "Name": "Setting_sound-narrator-audio-ducking_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "sound-voice-activation",
+            "Name": "Setting_sound-voice-activation_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "sound-voice-activation-last-used",
+            "Name": "Setting_sound-voice-activation-last-used_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "sound-accessibility-activation",
+            "Name": "Setting_sound-accessibility-activation_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "sound-accessibility-warnings",
+            "Name": "Setting_sound-accessibility-warnings_Name",
+            "IsSelected": false,
+            "InputType": 0
+          }
+        ]
+      },
+      "Update": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "updates-policy-mode",
+            "Name": "Setting_updates-policy-mode_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "updates-delivery-optimization",
+            "Name": "Setting_updates-delivery-optimization_Name",
+            "InputType": 1,
+            "SelectedIndex": 3
+          },
+          {
+            "Id": "updates-store-auto-download",
+            "Name": "Setting_updates-store-auto-download_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "updates-latest-updates",
+            "Name": "Setting_updates-latest-updates_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "updates-other-products",
+            "Name": "Setting_updates-other-products_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "updates-restart-asap",
+            "Name": "Setting_updates-restart-asap_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "updates-restart-options",
+            "Name": "Setting_updates-restart-options_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "updates-notification-level",
+            "Name": "Setting_updates-notification-level_Name",
+            "InputType": 1,
+            "SelectedIndex": 2
+          },
+          {
+            "Id": "updates-restart-notification",
+            "Name": "Setting_updates-restart-notification_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "updates-metered-connection",
+            "Name": "Setting_updates-metered-connection_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "updates-driver-controls",
+            "Name": "Setting_updates-driver-controls_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "updates-driver-coinstallers",
+            "Name": "Setting_updates-driver-coinstallers_Name",
+            "IsSelected": false,
+            "InputType": 0
+          }
+        ]
+      },
+      "Notifications": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "windows-pushnotifications",
+            "Name": "Setting_windows-pushnotifications_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-sound",
+            "Name": "Setting_notifications-sound_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-toast-above-lock",
+            "Name": "Setting_notifications-toast-above-lock_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-critical-toast-above-lock",
+            "Name": "Setting_notifications-critical-toast-above-lock_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-show-bell-icon",
+            "Name": "Setting_notifications-show-bell-icon_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-welcome-experience",
+            "Name": "Setting_notifications-welcome-experience_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-system-setting-engagement",
+            "Name": "Setting_notifications-system-setting-engagement_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-tips-suggestions",
+            "Name": "Setting_notifications-tips-suggestions_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-system-pane-suggestions",
+            "Name": "Setting_notifications-system-pane-suggestions_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-banner-duration",
+            "Name": "Setting_notifications-banner-duration_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "notifications-usb-errors",
+            "Name": "Setting_notifications-usb-errors_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-capability-access",
+            "Name": "Setting_notifications-capability-access_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-startup-app",
+            "Name": "Setting_notifications-startup-app_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-clock-change",
+            "Name": "Setting_notifications-clock-change_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-app-location-request",
+            "Name": "Setting_notifications-app-location-request_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-windows-security",
+            "Name": "Setting_notifications-windows-security_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "notifications-security-maintenance",
+            "Name": "Setting_notifications-security-maintenance_Name",
+            "IsSelected": true,
+            "InputType": 0
+          }
+        ]
+      },
+      "GamingPerformance": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "gaming-game-mode",
+            "Name": "Setting_gaming-game-mode_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-performance-explorer-mouse-precision",
+            "Name": "Setting_gaming-performance-explorer-mouse-precision_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-performance-mouse-hover-time",
+            "Name": "Setting_gaming-performance-mouse-hover-time_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-performance-autostart-delay",
+            "Name": "Setting_gaming-performance-autostart-delay_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "Value": 0
+            }
+          },
+          {
+            "Id": "gaming-background-apps",
+            "Name": "Setting_gaming-background-apps_Name",
+            "InputType": 1,
+            "SelectedIndex": 2
+          },
+          {
+            "Id": "gaming-storage-sense",
+            "Name": "Setting_gaming-storage-sense_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-storage-sense-temporary-files",
+            "Name": "Setting_gaming-storage-sense-temporary-files_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-storage-sense-frequency",
+            "Name": "Setting_gaming-storage-sense-frequency_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-storage-sense-recycle-bin",
+            "Name": "Setting_gaming-storage-sense-recycle-bin_Name",
+            "InputType": 1,
+            "SelectedIndex": 2
+          },
+          {
+            "Id": "gaming-storage-sense-downloads",
+            "Name": "Setting_gaming-storage-sense-downloads_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-archive-apps",
+            "Name": "Setting_gaming-archive-apps_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-performance-explorer-search",
+            "Name": "Setting_gaming-performance-explorer-search_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-performance-search-webview2",
+            "Name": "Setting_gaming-performance-search-webview2_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-performance-wallpaper-compression",
+            "Name": "Setting_gaming-performance-wallpaper-compression_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-performance-explorer-menu-show-delay",
+            "Name": "Setting_gaming-performance-explorer-menu-show-delay_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "Value": 0
+            }
+          },
+          {
+            "Id": "gaming-explorer-alt-tab-filter",
+            "Name": "Setting_gaming-explorer-alt-tab-filter_Name",
+            "InputType": 1,
+            "SelectedIndex": 3
+          },
+          {
+            "Id": "system-restore-protection",
+            "Name": "Setting_system-restore-protection_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "system-detailed-bsod",
+            "Name": "Setting_system-detailed-bsod_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "system-verbose-logon-status",
+            "Name": "Setting_system-verbose-logon-status_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-win32-priority",
+            "Name": "Setting_gaming-win32-priority_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-system-responsiveness",
+            "Name": "Setting_gaming-system-responsiveness_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-cpu-priority",
+            "Name": "Setting_gaming-cpu-priority_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-scheduling-category",
+            "Name": "Setting_gaming-scheduling-category_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-performance-svchost-split-threshold",
+            "Name": "Setting_gaming-performance-svchost-split-threshold_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-gpu-priority",
+            "Name": "Setting_gaming-gpu-priority_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-gpu-scheduling",
+            "Name": "Setting_gaming-gpu-scheduling_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-directx-flip-model",
+            "Name": "Setting_gaming-directx-flip-model_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-directx-vrr-optimizations",
+            "Name": "Setting_gaming-directx-vrr-optimizations_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-directx-auto-hdr",
+            "Name": "Setting_gaming-directx-auto-hdr_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-nvidia-sharpening",
+            "Name": "Setting_gaming-nvidia-sharpening_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-fullscreen-optimizations",
+            "Name": "Setting_gaming-fullscreen-optimizations_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-performance-desktop-composition",
+            "Name": "Setting_gaming-performance-desktop-composition_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-auto-color-management",
+            "Name": "Setting_gaming-auto-color-management_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-disable-mpo",
+            "Name": "Setting_gaming-disable-mpo_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-disable-all-overlays",
+            "Name": "Setting_gaming-disable-all-overlays_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-disable-mpo-min-fps",
+            "Name": "Setting_gaming-disable-mpo-min-fps_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-network-throttling",
+            "Name": "Setting_gaming-network-throttling_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-nagle-algorithm",
+            "Name": "Setting_gaming-nagle-algorithm_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-dns-server",
+            "Name": "Setting_gaming-dns-server_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-virtualization-based-security",
+            "Name": "Setting_gaming-virtualization-based-security_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-memory-integrity",
+            "Name": "Setting_gaming-memory-integrity_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-xbox-game-dvr",
+            "Name": "Setting_gaming-xbox-game-dvr_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-game-bar-controller",
+            "Name": "Setting_gaming-game-bar-controller_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-game-bar-tips",
+            "Name": "Setting_gaming-game-bar-tips_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-performance-background-services",
+            "Name": "Setting_gaming-performance-background-services_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-sysmain-service",
+            "Name": "Setting_gaming-sysmain-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-performance-prefetch",
+            "Name": "Setting_gaming-performance-prefetch_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-windows-search-service",
+            "Name": "Setting_gaming-windows-search-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-print-spooler-service",
+            "Name": "Setting_gaming-print-spooler-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 2
+          },
+          {
+            "Id": "gaming-telemetry-service",
+            "Name": "Setting_gaming-telemetry-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-connected-devices-platform-service",
+            "Name": "Setting_gaming-connected-devices-platform-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-compatibility-assistant-service",
+            "Name": "Setting_gaming-compatibility-assistant-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-error-reporting-service",
+            "Name": "Setting_gaming-error-reporting-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-geolocation-service",
+            "Name": "Setting_gaming-geolocation-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-retail-demo-service",
+            "Name": "Setting_gaming-retail-demo-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-insider-service",
+            "Name": "Setting_gaming-insider-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-phone-service",
+            "Name": "Setting_gaming-phone-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-wallet-service",
+            "Name": "Setting_gaming-wallet-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-smart-card-services",
+            "Name": "Setting_gaming-smart-card-services_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-maps-broker-service",
+            "Name": "Setting_gaming-maps-broker-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-fax-service",
+            "Name": "Setting_gaming-fax-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-wmp-network-service",
+            "Name": "Setting_gaming-wmp-network-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-mixed-reality-service",
+            "Name": "Setting_gaming-mixed-reality-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-mobile-hotspot-service",
+            "Name": "Setting_gaming-mobile-hotspot-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-sms-router-service",
+            "Name": "Setting_gaming-sms-router-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-parental-controls-service",
+            "Name": "Setting_gaming-parental-controls-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-payments-nfc-service",
+            "Name": "Setting_gaming-payments-nfc-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-spot-verifier-service",
+            "Name": "Setting_gaming-spot-verifier-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-remote-access-manager",
+            "Name": "Setting_gaming-remote-access-manager_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-remote-access-auto",
+            "Name": "Setting_gaming-remote-access-auto_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-remote-desktop-services",
+            "Name": "Setting_gaming-remote-desktop-services_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-remote-desktop-configuration",
+            "Name": "Setting_gaming-remote-desktop-configuration_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-remote-desktop-port-redirector",
+            "Name": "Setting_gaming-remote-desktop-port-redirector_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-xbox-auth-manager",
+            "Name": "Setting_gaming-xbox-auth-manager_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-xbox-game-save",
+            "Name": "Setting_gaming-xbox-game-save_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-xbox-networking",
+            "Name": "Setting_gaming-xbox-networking_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-biometric-service",
+            "Name": "Setting_gaming-biometric-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-touch-keyboard-service",
+            "Name": "Setting_gaming-touch-keyboard-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 2
+          },
+          {
+            "Id": "gaming-telephony-service",
+            "Name": "Setting_gaming-telephony-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-sensor-monitoring-service",
+            "Name": "Setting_gaming-sensor-monitoring-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-sensor-data-service",
+            "Name": "Setting_gaming-sensor-data-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-ai-fabric-service",
+            "Name": "Setting_gaming-ai-fabric-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "gaming-ics-service",
+            "Name": "Setting_gaming-ics-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-storage-service",
+            "Name": "Setting_gaming-storage-service_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "gaming-task-compatibility-appraiser",
+            "Name": "Setting_gaming-task-compatibility-appraiser_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-ceip-consolidator",
+            "Name": "Setting_gaming-task-ceip-consolidator_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-usb-ceip",
+            "Name": "Setting_gaming-task-usb-ceip_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-disk-diagnostic",
+            "Name": "Setting_gaming-task-disk-diagnostic_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-feedback-dmclient",
+            "Name": "Setting_gaming-task-feedback-dmclient_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-feedback-dmclient-download",
+            "Name": "Setting_gaming-task-feedback-dmclient-download_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-error-reporting-queue",
+            "Name": "Setting_gaming-task-error-reporting-queue_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-sqm",
+            "Name": "Setting_gaming-task-sqm_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-mare-backup",
+            "Name": "Setting_gaming-task-mare-backup_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-startup-app",
+            "Name": "Setting_gaming-task-startup-app_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-maps-update",
+            "Name": "Setting_gaming-task-maps-update_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-autochk-proxy",
+            "Name": "Setting_gaming-task-autochk-proxy_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-family-safety",
+            "Name": "Setting_gaming-task-family-safety_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-power-efficiency",
+            "Name": "Setting_gaming-task-power-efficiency_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-task-office-actions-server",
+            "Name": "Setting_gaming-task-office-actions-server_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "visual-effects-mode",
+            "Name": "Setting_visual-effects-mode_Name",
+            "InputType": 1,
+            "SelectedIndex": 3
+          },
+          {
+            "Id": "ui-effects",
+            "Name": "Setting_ui-effects_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "window-animation",
+            "Name": "Setting_window-animation_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-animations",
+            "Name": "Setting_taskbar-animations_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "enable-peek",
+            "Name": "Setting_enable-peek_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "menu-animation",
+            "Name": "Setting_menu-animation_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "fade-tooltip",
+            "Name": "Setting_fade-tooltip_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "fade-menu-items",
+            "Name": "Setting_fade-menu-items_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "taskbar-thumbnails",
+            "Name": "Setting_taskbar-thumbnails_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "mouse-shadow",
+            "Name": "Setting_mouse-shadow_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "window-shadows",
+            "Name": "Setting_window-shadows_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "show-thumbnails",
+            "Name": "Setting_show-thumbnails_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "translucent-selection",
+            "Name": "Setting_translucent-selection_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "drag-full-windows",
+            "Name": "Setting_drag-full-windows_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "combo-box-animation",
+            "Name": "Setting_combo-box-animation_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "font-smoothing",
+            "Name": "Setting_font-smoothing_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "smooth-scroll-listboxes",
+            "Name": "Setting_smooth-scroll-listboxes_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "drop-shadows",
+            "Name": "Setting_drop-shadows_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "explorer-always-show-scrollbars",
+            "Name": "Setting_explorer-always-show-scrollbars_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "gaming-narrator-hotkey",
+            "Name": "Setting_gaming-narrator-hotkey_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "accessibility-stickykeys-hotkey",
+            "Name": "Setting_accessibility-stickykeys-hotkey_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "accessibility-filterkeys-hotkey",
+            "Name": "Setting_accessibility-filterkeys-hotkey_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "accessibility-togglekeys-hotkey",
+            "Name": "Setting_accessibility-togglekeys-hotkey_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "accessibility-mousekeys-hotkey",
+            "Name": "Setting_accessibility-mousekeys-hotkey_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "accessibility-highcontrast-hotkey",
+            "Name": "Setting_accessibility-highcontrast-hotkey_Name",
+            "IsSelected": false,
+            "InputType": 0
+          }
+        ]
+      },
+      "Privacy": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "security-uac-level",
+            "Name": "Setting_security-uac-level_Name",
+            "InputType": 1,
+            "SelectedIndex": 4
+          },
+          {
+            "Id": "security-workplace-join-messages",
+            "Name": "Setting_security-workplace-join-messages_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "security-bitlocker-auto-encryption",
+            "Name": "Setting_security-bitlocker-auto-encryption_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "security-wpbt-execution",
+            "Name": "Setting_security-wpbt-execution_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "security-wifi-sense",
+            "Name": "Setting_security-wifi-sense_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "security-automatic-maintenance",
+            "Name": "Setting_security-automatic-maintenance_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "security-error-reporting",
+            "Name": "Setting_security-error-reporting_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "security-remote-assistance",
+            "Name": "Setting_security-remote-assistance_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "security-smart-app-control",
+            "Name": "Setting_security-smart-app-control_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "security-developer-mode",
+            "Name": "Setting_security-developer-mode_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "security-powershell-execution-policy",
+            "Name": "Setting_security-powershell-execution-policy_Name",
+            "InputType": 1,
+            "SelectedIndex": 2
+          },
+          {
+            "Id": "security-app-install-source",
+            "Name": "Setting_security-app-install-source_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "privacy-ads-promotional-master",
+            "Name": "Setting_privacy-ads-promotional-master_Name",
+            "InputType": 1,
+            "SelectedIndex": 1
+          },
+          {
+            "Id": "privacy-content-delivery-allowed",
+            "Name": "Setting_privacy-content-delivery-allowed_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-subscribed-content",
+            "Name": "Setting_privacy-subscribed-content_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-feature-management",
+            "Name": "Setting_privacy-feature-management_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-soft-landing",
+            "Name": "Setting_privacy-soft-landing_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-oem-preinstalled-apps",
+            "Name": "Setting_privacy-oem-preinstalled-apps_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-preinstalled-apps",
+            "Name": "Setting_privacy-preinstalled-apps_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-preinstalled-apps-ever",
+            "Name": "Setting_privacy-preinstalled-apps-ever_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-silent-installed-apps",
+            "Name": "Setting_privacy-silent-installed-apps_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-share-suggested-apps",
+            "Name": "Setting_privacy-share-suggested-apps_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-get-started",
+            "Name": "Setting_privacy-get-started_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-lock-screen",
+            "Name": "Setting_privacy-lock-screen_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-rotating-lock-screen",
+            "Name": "Setting_privacy-rotating-lock-screen_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-lock-screen-overlay",
+            "Name": "Setting_privacy-lock-screen-overlay_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-show-lock-screen",
+            "Name": "Setting_privacy-show-lock-screen_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-advertising-id",
+            "Name": "Setting_privacy-advertising-id_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-language-list",
+            "Name": "Setting_privacy-language-list_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-app-launch-tracking",
+            "Name": "Setting_privacy-app-launch-tracking_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-settings-content",
+            "Name": "Setting_privacy-settings-content_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-settings-home",
+            "Name": "Setting_privacy-settings-home_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-settings-notifications",
+            "Name": "Setting_privacy-settings-notifications_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-speech-recognition",
+            "Name": "Setting_privacy-speech-recognition_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-narrator-online-services",
+            "Name": "Setting_privacy-narrator-online-services_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-narrator-scripting",
+            "Name": "Setting_privacy-narrator-scripting_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-inking-typing-dictionary",
+            "Name": "Setting_privacy-inking-typing-dictionary_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-diagnostics",
+            "Name": "Setting_privacy-diagnostics_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-improve-inking-typing",
+            "Name": "Setting_privacy-improve-inking-typing_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-tailored-experiences",
+            "Name": "Setting_privacy-tailored-experiences_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-feedback-frequency",
+            "Name": "Setting_privacy-feedback-frequency_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-activity-history",
+            "Name": "Setting_privacy-activity-history_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-timeline-suggestions",
+            "Name": "Setting_privacy-timeline-suggestions_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-search-history",
+            "Name": "Setting_privacy-search-history_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-search-highlights",
+            "Name": "Setting_privacy-search-highlights_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-search-store-suggestions",
+            "Name": "Setting_privacy-search-store-suggestions_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-search-msa-cloud",
+            "Name": "Setting_privacy-search-msa-cloud_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-search-aad-cloud",
+            "Name": "Setting_privacy-search-aad-cloud_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-allow-cortana",
+            "Name": "Setting_privacy-allow-cortana_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-location-services",
+            "Name": "Setting_privacy-location-services_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-camera-access",
+            "Name": "Setting_privacy-camera-access_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-microphone-access",
+            "Name": "Setting_privacy-microphone-access_Name",
+            "IsSelected": true,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-account-info-access",
+            "Name": "Setting_privacy-account-info-access_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-app-diagnostic-access",
+            "Name": "Setting_privacy-app-diagnostic-access_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-onedrive-auto-backup",
+            "Name": "Setting_privacy-onedrive-auto-backup_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-turn-off-copilot",
+            "Name": "Setting_privacy-turn-off-copilot_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-ai-data-analysis",
+            "Name": "Setting_privacy-disable-ai-data-analysis_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-block-recall-enablement",
+            "Name": "Setting_privacy-block-recall-enablement_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-recall-snapshots",
+            "Name": "Setting_privacy-disable-recall-snapshots_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-click-to-do",
+            "Name": "Setting_privacy-disable-click-to-do_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-settings-agent",
+            "Name": "Setting_privacy-disable-settings-agent_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-agent-connectors",
+            "Name": "Setting_privacy-disable-agent-connectors_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-agent-workspaces",
+            "Name": "Setting_privacy-disable-agent-workspaces_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-remote-agent-connectors",
+            "Name": "Setting_privacy-disable-remote-agent-connectors_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-copilot-hardware-key",
+            "Name": "Setting_privacy-disable-copilot-hardware-key_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-copilot-runtime",
+            "Name": "Setting_privacy-disable-copilot-runtime_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-copilot-unavailable",
+            "Name": "Setting_privacy-copilot-unavailable_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-bing-chat",
+            "Name": "Setting_privacy-disable-bing-chat_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-deny-generative-ai-access",
+            "Name": "Setting_privacy-deny-generative-ai-access_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-deny-system-ai-models",
+            "Name": "Setting_privacy-deny-system-ai-models_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-deny-copilot-microphone",
+            "Name": "Setting_privacy-deny-copilot-microphone_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-paint-ai-image-creator",
+            "Name": "Setting_privacy-disable-paint-ai-image-creator_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-paint-ai-cocreator",
+            "Name": "Setting_privacy-disable-paint-ai-cocreator_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-notepad-ai-features",
+            "Name": "Setting_privacy-notepad-ai-features_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-paint-generative-fill",
+            "Name": "Setting_privacy-disable-paint-generative-fill_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-paint-generative-erase",
+            "Name": "Setting_privacy-disable-paint-generative-erase_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-paint-remove-background",
+            "Name": "Setting_privacy-disable-paint-remove-background_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-input-insights",
+            "Name": "Setting_privacy-disable-input-insights_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-copilot-nudges",
+            "Name": "Setting_privacy-disable-copilot-nudges_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-disable-consumer-ai-content",
+            "Name": "Setting_privacy-disable-consumer-ai-content_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-copilot-cdp-page-context",
+            "Name": "Setting_privacy-edge-copilot-cdp-page-context_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-copilot-page-context",
+            "Name": "Setting_privacy-edge-copilot-page-context_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-copilot-sidebar",
+            "Name": "Setting_privacy-edge-copilot-sidebar_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-entra-copilot",
+            "Name": "Setting_privacy-edge-entra-copilot_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-m365-copilot-icon",
+            "Name": "Setting_privacy-edge-m365-copilot-icon_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-ai-history-search",
+            "Name": "Setting_privacy-edge-ai-history-search_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-inline-compose",
+            "Name": "Setting_privacy-edge-inline-compose_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-local-ai-model",
+            "Name": "Setting_privacy-edge-local-ai-model_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-builtin-ai-apis",
+            "Name": "Setting_privacy-edge-builtin-ai-apis_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-ai-themes",
+            "Name": "Setting_privacy-edge-ai-themes_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-devtools-ai",
+            "Name": "Setting_privacy-edge-devtools-ai_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-edge-share-history-copilot",
+            "Name": "Setting_privacy-edge-share-history-copilot_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-office-ai-training",
+            "Name": "Setting_privacy-office-ai-training_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-office-connected-services",
+            "Name": "Setting_privacy-office-connected-services_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-word-copilot",
+            "Name": "Setting_privacy-word-copilot_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-excel-copilot",
+            "Name": "Setting_privacy-excel-copilot_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-onenote-copilot",
+            "Name": "Setting_privacy-onenote-copilot_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "privacy-office-content-safety-ai",
+            "Name": "Setting_privacy-office-content-safety-ai_Name",
+            "IsSelected": false,
+            "InputType": 0
+          }
+        ]
+      },
+      "Power": {
+        "IsIncluded": true,
+        "Items": [
+          {
+            "Id": "power-plan-selection",
+            "Name": "Setting_power-plan-selection_Name",
+            "InputType": 1,
+            "PowerPlanGuid": "57696e68-616e-6365-506f-776572000000",
+            "PowerPlanName": "Winhance Power Plan",
+            "SelectedKey": "57696e68-616e-6365-506f-776572000000",
+            "SelectedKeyLabel": "Winhance Power Plan"
+          },
+          {
+            "Id": "power-display-timeout",
+            "Name": "Setting_power-display-timeout_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 6,
+              "DCIndex": 4
+            }
+          },
+          {
+            "Id": "power-harddisk-timeout",
+            "Name": "Setting_power-harddisk-timeout_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 0,
+              "DCValue": 600
+            }
+          },
+          {
+            "Id": "desktop-slideshow",
+            "Name": "Setting_desktop-slideshow_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "wireless-power-mode",
+            "Name": "Setting_wireless-power-mode_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 2
+            }
+          },
+          {
+            "Id": "power-sleep-timeout",
+            "Name": "Setting_power-sleep-timeout_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 6
+            }
+          },
+          {
+            "Id": "power-wake-timers",
+            "Name": "Setting_power-wake-timers_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 0
+            }
+          },
+          {
+            "Id": "power-hibernation-enable",
+            "Name": "Setting_power-hibernation-enable_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "power-hibernate-timeout",
+            "Name": "Setting_power-hibernate-timeout_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 0
+            }
+          },
+          {
+            "Id": "power-hybrid-sleep",
+            "Name": "Setting_power-hybrid-sleep_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "power-fast-startup",
+            "Name": "Setting_power-fast-startup_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "power-sleep-mode",
+            "Name": "Setting_power-sleep-mode_Name",
+            "InputType": 1,
+            "SelectedIndex": 0
+          },
+          {
+            "Id": "power-standby-network-connectivity",
+            "Name": "Setting_power-standby-network-connectivity_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 2
+            }
+          },
+          {
+            "Id": "start-power-hibernate-option",
+            "Name": "Setting_start-power-hibernate-option_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "usb-hub-selective-suspend-timeout",
+            "Name": "Setting_usb-hub-selective-suspend-timeout_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 0,
+              "DCValue": 50
+            }
+          },
+          {
+            "Id": "usb-selective-suspend",
+            "Name": "Setting_usb-selective-suspend_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "usb3-link-power-management",
+            "Name": "Setting_usb3-link-power-management_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 2
+            }
+          },
+          {
+            "Id": "power-button-action",
+            "Name": "Setting_power-button-action_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 3,
+              "DCIndex": 3
+            }
+          },
+          {
+            "Id": "sleep-button-action",
+            "Name": "Setting_sleep-button-action_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "lid-close-action",
+            "Name": "Setting_lid-close-action_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "pci-link-state-power-management",
+            "Name": "Setting_pci-link-state-power-management_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 2
+            }
+          },
+          {
+            "Id": "processor-min-state",
+            "Name": "Setting_processor-min-state_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 100,
+              "DCValue": 5
+            }
+          },
+          {
+            "Id": "processor-max-state",
+            "Name": "Setting_processor-max-state_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 100,
+              "DCValue": 100
+            }
+          },
+          {
+            "Id": "system-cooling-policy",
+            "Name": "Setting_system-cooling-policy_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 0
+            }
+          },
+          {
+            "Id": "processor-performance-boost-mode",
+            "Name": "Setting_processor-performance-boost-mode_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 2,
+              "DCIndex": 2
+            }
+          },
+          {
+            "Id": "processor-performance-increase-policy",
+            "Name": "Setting_processor-performance-increase-policy_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 2,
+              "DCIndex": 0
+            }
+          },
+          {
+            "Id": "processor-performance-decrease-policy",
+            "Name": "Setting_processor-performance-decrease-policy_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 0
+            }
+          },
+          {
+            "Id": "processor-core-parking-max-cores",
+            "Name": "Setting_processor-core-parking-max-cores_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 100,
+              "DCValue": 100
+            }
+          },
+          {
+            "Id": "processor-energy-performance-preference",
+            "Name": "Setting_processor-energy-performance-preference_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 0,
+              "DCValue": 50
+            }
+          },
+          {
+            "Id": "processor-performance-increase-threshold",
+            "Name": "Setting_processor-performance-increase-threshold_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 30,
+              "DCValue": 90
+            }
+          },
+          {
+            "Id": "processor-performance-decrease-threshold",
+            "Name": "Setting_processor-performance-decrease-threshold_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 10,
+              "DCValue": 30
+            }
+          },
+          {
+            "Id": "power-throttling",
+            "Name": "Setting_power-throttling_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "multimedia-when-sharing-media",
+            "Name": "Setting_multimedia-when-sharing-media_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 0
+            }
+          },
+          {
+            "Id": "multimedia-video-playback-quality-bias",
+            "Name": "Setting_multimedia-video-playback-quality-bias_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 0
+            }
+          },
+          {
+            "Id": "multimedia-when-playing-video",
+            "Name": "Setting_multimedia-when-playing-video_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "critical-battery-notification",
+            "Name": "Setting_critical-battery-notification_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "critical-battery-action",
+            "Name": "Setting_critical-battery-action_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 2,
+              "DCIndex": 2
+            }
+          },
+          {
+            "Id": "low-battery-level",
+            "Name": "Setting_low-battery-level_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 10,
+              "DCValue": 10
+            }
+          },
+          {
+            "Id": "critical-battery-level",
+            "Name": "Setting_critical-battery-level_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 5,
+              "DCValue": 5
+            }
+          },
+          {
+            "Id": "low-battery-notification",
+            "Name": "Setting_low-battery-notification_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 1,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "low-battery-action",
+            "Name": "Setting_low-battery-action_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 0
+            }
+          },
+          {
+            "Id": "reserve-battery-level",
+            "Name": "Setting_reserve-battery-level_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 7,
+              "DCValue": 7
+            }
+          },
+          {
+            "Id": "energy-saver-battery-level",
+            "Name": "Setting_energy-saver-battery-level_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 0,
+              "DCValue": 30
+            }
+          },
+          {
+            "Id": "energy-saver-brightness",
+            "Name": "Setting_energy-saver-brightness_Name",
+            "InputType": 2,
+            "PowerSettings": {
+              "ACValue": 100,
+              "DCValue": 70
+            }
+          },
+          {
+            "Id": "energy-saver-policy",
+            "Name": "Setting_energy-saver-policy_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 0,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "amd-power-slider-overlay",
+            "Name": "Setting_amd-power-slider-overlay_Name",
+            "InputType": 1,
+            "PowerSettings": {
+              "ACIndex": 3,
+              "DCIndex": 1
+            }
+          },
+          {
+            "Id": "start-power-lock-option",
+            "Name": "Setting_start-power-lock-option_Name",
+            "IsSelected": false,
+            "InputType": 0
+          },
+          {
+            "Id": "start-power-sleep-option",
+            "Name": "Setting_start-power-sleep-option_Name",
+            "IsSelected": false,
+            "InputType": 0
+          }
+        ]
+      }
+    }
+  }
+}

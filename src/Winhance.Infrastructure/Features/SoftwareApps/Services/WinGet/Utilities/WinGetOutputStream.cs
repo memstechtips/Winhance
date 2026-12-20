@@ -155,6 +155,7 @@ internal sealed class WinGetOutputStream(
     private int PercentFor(WinGetProgressParser.WinGetProgressInfo progress) => (operation, progress.Phase) switch
     {
         (_, WinGetProgressParser.WinGetPhase.Found) => 30,
+        (WinGetOperation.Upgrade, WinGetProgressParser.WinGetPhase.Complete) => 95,
         (_, WinGetProgressParser.WinGetPhase.Complete) => 100,
         (WinGetOperation.Install or WinGetOperation.Upgrade, WinGetProgressParser.WinGetPhase.Downloading) => 30 + (int)((progress.Percent ?? 0) * 0.4),
         (WinGetOperation.Install or WinGetOperation.Upgrade, WinGetProgressParser.WinGetPhase.Installing) => 70 + (int)((progress.Percent ?? 0) * 0.25),
@@ -170,7 +171,7 @@ internal sealed class WinGetOutputStream(
         (WinGetOperation.Install, WinGetProgressParser.WinGetPhase.Installing) => localization.GetString("Progress_Installing", displayName),
         (WinGetOperation.Install, WinGetProgressParser.WinGetPhase.Complete) => localization.GetString("Progress_WinGet_InstalledSuccess", displayName),
         (WinGetOperation.Upgrade, WinGetProgressParser.WinGetPhase.Installing) => localization.GetString("Progress_Updating", displayName),
-        (WinGetOperation.Upgrade, WinGetProgressParser.WinGetPhase.Complete) => localization.GetString("Progress_UpdatedSuccess", displayName),
+        (WinGetOperation.Upgrade, WinGetProgressParser.WinGetPhase.Complete) => localization.GetString("Progress_VerifyingUpdate", displayName),
         (WinGetOperation.Uninstall, WinGetProgressParser.WinGetPhase.Uninstalling) => localization.GetString("Progress_Uninstalling", displayName),
         (WinGetOperation.Uninstall, WinGetProgressParser.WinGetPhase.Complete) => localization.GetString("Progress_WinGet_UninstalledSuccess", displayName),
         (WinGetOperation.Download, WinGetProgressParser.WinGetPhase.Downloading) => localization.GetString("Progress_Downloading", displayName),

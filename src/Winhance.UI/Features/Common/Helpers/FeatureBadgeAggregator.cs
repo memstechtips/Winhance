@@ -9,9 +9,9 @@ public static class FeatureBadgeAggregator
     {
         var settings = feature.Settings;
         if (settings == null || settings.Count == 0)
-            return new FeatureBadgeSummary(0, 0, 0, 0);
+            return new FeatureBadgeSummary(0, 0, 0, 0, 0);
 
-        int totalWithBadgeData = 0;
+        int recommendedTotal = 0, defaultTotal = 0;
         int recommended = 0;
         int defaultCount = 0;
         int newCount = 0;
@@ -20,22 +20,24 @@ public static class FeatureBadgeAggregator
         {
             if (s.HasBadgeData)
             {
-                totalWithBadgeData++;
-                // Count each kind at most once per setting. For PowerCfg AC/DC Separate
-                // settings with a battery present, the BadgeRow can contain two pills of
-                // the same Kind (one for AC, one for DC); we treat a setting as "at
-                // Recommended" if EITHER mode is recommended, otherwise the denominator
-                // stops matching the user's mental model of N settings per card.
+                // Each setting contributes at most once per role, even with separate AC/DC pills.
+                bool hasRecommended = false, hasDefault = false;
                 bool anyRecommended = false, anyDefault = false;
                 foreach (var pill in s.BadgeRow)
                 {
-                    if (!pill.IsHighlighted) continue;
-                    switch (pill.Kind)
+                    if (pill.Kind == SettingBadgeKind.Recommended)
                     {
-                        case SettingBadgeKind.Recommended: anyRecommended = true; break;
-                        case SettingBadgeKind.Default: anyDefault = true; break;
+                        hasRecommended = true;
+                        anyRecommended |= pill.IsHighlighted;
+                    }
+                    else if (pill.Kind == SettingBadgeKind.Default)
+                    {
+                        hasDefault = true;
+                        anyDefault |= pill.IsHighlighted;
                     }
                 }
+                if (hasRecommended) recommendedTotal++;
+                if (hasDefault) defaultTotal++;
                 if (anyRecommended) recommended++;
                 if (anyDefault) defaultCount++;
             }
@@ -43,12 +45,13 @@ public static class FeatureBadgeAggregator
             if (s.IsNew) newCount++;
         }
 
-        return new FeatureBadgeSummary(totalWithBadgeData, recommended, defaultCount, newCount);
+        return new FeatureBadgeSummary(recommendedTotal, defaultTotal, recommended, defaultCount, newCount);
     }
 }
 
 public sealed record FeatureBadgeSummary(
-    int TotalWithBadgeData,
+    int RecommendedTotal,
+    int DefaultTotal,
     int RecommendedCount,
     int DefaultCount,
     int NewCount);

@@ -107,16 +107,19 @@ public class ConfigLoadService : IConfigLoadService
     }
 
     public Task<WinhanceConfigFile?> LoadRecommendedConfigurationAsync() =>
-        LoadEmbeddedAsync(windowsDefaults: false, "recommended", "Config_Load_RecommendedMissing", "Dialog_ImportConfig_Option_Recommended_Title");
+        LoadEmbeddedAsync(EmbeddedResourceName(false), "recommended", "Config_Load_RecommendedMissing", "Dialog_ImportConfig_Option_Recommended_Title");
+
+    public Task<WinhanceConfigFile?> LoadPersonalConfigurationAsync() =>
+        LoadEmbeddedAsync("Winhance.UI.Resources.Configs.Memory_Personal_Config.winhance", "personal",
+            null, "Dialog_ImportConfig_Option_Personal_Title");
 
     public Task<WinhanceConfigFile?> LoadWindowsDefaultsConfigurationAsync() =>
-        LoadEmbeddedAsync(windowsDefaults: true, "Windows defaults", "Config_Load_WindowsDefaultsMissing", "Dialog_ImportConfig_Option_Defaults_Title");
+        LoadEmbeddedAsync(EmbeddedResourceName(true), "Windows defaults", "Config_Load_WindowsDefaultsMissing", "Dialog_ImportConfig_Option_Defaults_Title");
 
-    private async Task<WinhanceConfigFile?> LoadEmbeddedAsync(bool windowsDefaults, string label, string missingKey, string sourceNameKey)
+    private async Task<WinhanceConfigFile?> LoadEmbeddedAsync(string resourceName, string label, string? missingKey, string sourceNameKey)
     {
         try
         {
-            var resourceName = EmbeddedResourceName(windowsDefaults);
             _logService.Log(LogLevel.Info, $"Loading embedded {label} configuration: {resourceName}");
 
             var read = await ReadResourceAsync(resourceName);
@@ -124,7 +127,9 @@ public class ConfigLoadService : IConfigLoadService
             {
                 _logService.Log(LogLevel.Error, $"Embedded resource not found: {resourceName}");
                 await _dialogService.ShowInformationAsync(
-                    _localizationService.GetString(missingKey),
+                    missingKey is null
+                        ? _localizationService.GetString("Config_Load_Error", _localizationService.GetString(sourceNameKey))
+                        : _localizationService.GetString(missingKey),
                     _localizationService.GetString("Config_Load_ResourceError_Title"));
                 return null;
             }

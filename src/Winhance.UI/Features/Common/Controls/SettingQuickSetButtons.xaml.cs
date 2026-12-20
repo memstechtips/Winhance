@@ -40,7 +40,13 @@ public sealed partial class SettingQuickSetButtons : SettingBoundControl
     // The buttons show only while the info badges are on, which is the one thing that moves after the view model is
     // built; the commands are fixed per view model. The tooltips are re-read on a language switch (any of the view
     // model's localized properties raises then) and on a new selection, which follows a keyed option list rebuild.
-    public static bool Shows(SettingItemViewModel? setting, SettingQuickSetKind kind, SettingInputMode mode, bool _)
+    public static bool ShowsRecommended(SettingItemViewModel? setting, SettingQuickSetKind kind, SettingInputMode mode, bool visible)
+        => visible && setting is not null && Shows(setting, kind, mode) && setting.HasQuickSetTargetForMode(mode, recommended: true);
+
+    public static bool ShowsDefault(SettingItemViewModel? setting, SettingQuickSetKind kind, SettingInputMode mode, bool visible)
+        => visible && setting is not null && Shows(setting, kind, mode) && setting.HasQuickSetTargetForMode(mode, recommended: false);
+
+    private static bool Shows(SettingItemViewModel? setting, SettingQuickSetKind kind, SettingInputMode mode)
         => setting is { } vm && kind switch
         {
             SettingQuickSetKind.TwoState => vm.ShowTwoStateQuickSetButtons,

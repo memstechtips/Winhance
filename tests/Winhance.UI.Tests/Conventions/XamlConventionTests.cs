@@ -206,7 +206,7 @@ public class XamlConventionTests
 
         var banners = Regex.Matches(text, @"<(?:\w+:)?(?:Quiet)?InfoBar(?![\w.])[^>]*>").ToList();
         bool InTemplate(Match b) => b.Index > template.Index && b.Index < template.Index + template.Length;
-        banners.Count(InTemplate).Should().Be(4, "the template holds the status, export note and both review banners");
+        banners.Count(InTemplate).Should().Be(5, "the template holds the status, dependency warning, export note and both review banners");
 
         banners.Where(b => InTemplate(b) != b.Value.Contains(@"Style=""{StaticResource JoinedSettingCardBannerStyle}""", StringComparison.Ordinal))
             .Select(b => Site(file, b.Index))

@@ -99,41 +99,17 @@ public class WimStep5IsoViewModelTests
     }
 
     [Fact]
-    public void Constructor_InitializesOutputIsoPathToEmpty()
+    public void Constructor_NewIsoStep_InitializesDefaults()
     {
         _sut.OutputIsoPath.Should().BeEmpty();
-    }
-
-
-    [Fact]
-    public void Constructor_InitializesIsIsoCreatedToFalse()
-    {
         _sut.IsIsoCreated.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Constructor_InitializesActionCards()
-    {
         _sut.SelectOutputCard.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void Constructor_TheOutputCardIsEnabled()
-    {
         _sut.SelectOutputCard.IsEnabled.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Constructor_WorkingDirectoryDefaultsToEmpty()
-    {
         _sut.WorkingDirectory.Should().BeEmpty();
     }
 
-
-
-
     [Fact]
-    public void SelectIsoOutputLocationCommand_WhenFileSelected_SetsOutputIsoPath()
+    public void SelectIsoOutputLocationCommand_WhenFileSelected_UpdatesPathAndCard()
     {
         _mockFilePickerService
             .Setup(f => f.PickSavePath(It.IsAny<string>(), "ISO Files", "*.iso", "Winhance_Windows.iso", "iso"))
@@ -142,6 +118,7 @@ public class WimStep5IsoViewModelTests
         _sut.SelectIsoOutputLocationCommand.Execute(null);
 
         _sut.OutputIsoPath.Should().Be("D:\\Output\\Winhance_Windows.iso");
+        _sut.SelectOutputCard.Description.Should().Contain("D:\\Output\\Winhance_Windows.iso");
     }
 
     [Fact]
@@ -154,18 +131,6 @@ public class WimStep5IsoViewModelTests
         _sut.SelectIsoOutputLocationCommand.Execute(null);
 
         _sut.OutputIsoPath.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void SelectIsoOutputLocationCommand_WhenFileSelected_ShowsTheFullPathOnTheCard()
-    {
-        _mockFilePickerService
-            .Setup(f => f.PickSavePath(It.IsAny<string>(), "ISO Files", "*.iso", "Winhance_Windows.iso", "iso"))
-            .Returns("D:\\Output\\Winhance_Windows.iso");
-
-        _sut.SelectIsoOutputLocationCommand.Execute(null);
-
-        _sut.SelectOutputCard.Description.Should().Contain("D:\\Output\\Winhance_Windows.iso");
     }
 
 
@@ -202,18 +167,6 @@ public class WimStep5IsoViewModelTests
         _sut.OutputIsoPath = "D:\\Output\\test.iso";
         _sut.WorkingDirectory = "C:\\WorkDir";
 
-        _mockTaskProgressService
-            .Setup(t => t.StartTask(It.IsAny<string>(), It.IsAny<bool>()))
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CurrentTaskCancellationSource)
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CreateDetailedProgress())
-            .Returns(new Progress<TaskProgressDetail>());
-
         _mockIsoService
             .Setup(i => i.CreateIsoAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<BootFileReplacements>(),
@@ -235,18 +188,6 @@ public class WimStep5IsoViewModelTests
     {
         _sut.OutputIsoPath = "D:\\Output\\test.iso";
         _sut.WorkingDirectory = "C:\\WorkDir";
-
-        _mockTaskProgressService
-            .Setup(t => t.StartTask(It.IsAny<string>(), It.IsAny<bool>()))
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CurrentTaskCancellationSource)
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CreateDetailedProgress())
-            .Returns(new Progress<TaskProgressDetail>());
 
         _mockIsoService
             .Setup(i => i.CreateIsoAsync(
@@ -293,18 +234,6 @@ public class WimStep5IsoViewModelTests
         _sut.OutputIsoPath = "D:\\Output\\test.iso";
         _sut.WorkingDirectory = "C:\\WorkDir";
 
-        _mockTaskProgressService
-            .Setup(t => t.StartTask(It.IsAny<string>(), It.IsAny<bool>()))
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CurrentTaskCancellationSource)
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CreateDetailedProgress())
-            .Returns(new Progress<TaskProgressDetail>());
-
         _mockIsoService
             .Setup(i => i.CreateIsoAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<BootFileReplacements>(),
@@ -326,18 +255,6 @@ public class WimStep5IsoViewModelTests
         _sut.OutputIsoPath = "D:\\Output\\test.iso";
         _sut.WorkingDirectory = "C:\\WorkDir";
         bool wasDisabledDuring = false;
-
-        _mockTaskProgressService
-            .Setup(t => t.StartTask(It.IsAny<string>(), It.IsAny<bool>()))
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CurrentTaskCancellationSource)
-            .Returns(new CancellationTokenSource());
-
-        _mockTaskProgressService
-            .Setup(t => t.CreateDetailedProgress())
-            .Returns(new Progress<TaskProgressDetail>());
 
         _mockIsoService
             .Setup(i => i.CreateIsoAsync(
@@ -1114,7 +1031,6 @@ public class WimStep5IsoViewModelTests
     private void ArrangeImageMode(bool staged = true)
     {
         _sut.IsBuiltIntoImage = true;
-        _mockOfflineServicingService.Setup(o => o.HasStagedItems("C:\\WorkDir")).Returns(staged);
         _mockOfflineServicingService
             .Setup(o => o.PhasesFor(It.IsAny<OfflineBuildRequest>()))
             .Returns(staged ? StagedPhases : Array.Empty<ServicingPhase>());
@@ -1145,6 +1061,22 @@ public class WimStep5IsoViewModelTests
         await _sut.CreateMediaCommand.ExecuteAsync(null);
 
         _mockAnswerFileValidator.Verify(v => v.ValidateAsync("C:\\WorkDir\\autounattend.xml", It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task CreateMediaCommand_BootPreparationFailsAfterServicing_RechecksCustomAnswerFileWithoutWriting()
+    {
+        ArrangeIsoRun(new AnswerFileReport([]));
+        ArrangeImageMode();
+        _mockBootManagerService
+            .Setup(b => b.PrepareAsync(It.IsAny<string>(), It.IsAny<BootManager>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("Boot preparation failed"));
+
+        await _sut.CreateMediaCommand.ExecuteAsync(null);
+
+        _mockAnswerFileValidator.Verify(v => v.ValidateAsync("C:\\WorkDir\\autounattend.xml", It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _mockIsoService.Verify(i => i.CreateIsoAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<BootFileReplacements>(),
+            It.IsAny<IProgress<TaskProgressDetail>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -1932,6 +1864,40 @@ public class WimStep5IsoViewModelTests
             r.Sections.SelectMany(section => section.Rows).Any(row => row.Title == "WIMUtil_Generate_Plan_ChosenNotOnMedia"))), Times.Once);
         _mockLocalizationService.Verify(l => l.GetString("WIMUtil_Generate_Plan_ChosenNotOnMedia_Detail",
             It.Is<object[]>(args => args.Length == 1 && (string)args[0] == "Windows 11 Pro")), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(1, 1, 2)]
+    [InlineData(6, 6, 0)]
+    [InlineData(1, 6, 1)]
+    public async Task CreateMediaCommand_RepeatedProCheck_UsesTheSelectedImageEachTime(int first, int second, int warnings)
+    {
+        ArrangeDuringSetupEditions(KeepOption(LocKey.Setting.AutounattendMediaEditions.Option0), null, 4);
+        ArrangeImageMode();
+        _session.Editions =
+        [
+            new(1, "Windows 11 Home", "Core"),
+            new(2, "Windows 11 Home N", "CoreN"),
+            new(3, "Windows 11 Home Single Language", "CoreSingleLanguage"),
+            new(4, "Windows 11 Education", "Education"),
+            new(5, "Windows 11 Education N", "EducationN"),
+            new(6, "Windows 11 Pro", "Professional"),
+        ];
+        _mockDialogService.SetupSequence(d => d.ShowSummaryAsync(It.IsAny<SummaryRequest>()))
+            .ReturnsAsync(true).ReturnsAsync(false);
+
+        foreach (var index in new[] { first, second })
+        {
+            _sut.EditionIndex = index;
+            await _sut.CreateMediaCommand.ExecuteAsync(null);
+        }
+
+        // A matching image with no other warnings skips the review dialog entirely.
+        _mockLogService.Verify(l => l.LogInformation(It.Is<string>(s => s.StartsWith("Edition check:")),
+            It.IsAny<string>()), Times.Exactly(2));
+        _mockDialogService.Verify(d => d.ShowSummaryAsync(It.Is<SummaryRequest>(r =>
+            r.Sections.SelectMany(section => section.Rows).Any(row => row.Title == "WIMUtil_Generate_Plan_ChosenNotOnMedia"))),
+            Times.Exactly(warnings));
     }
 
     [Fact]

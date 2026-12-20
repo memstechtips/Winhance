@@ -63,6 +63,18 @@ $VcRuntimeDlls = @(
     'vcruntime140_1.dll'
 )
 
+function Expand-PackageFile {
+    param([string]$SourcePath, [string]$DestDir)
+    $zip = [System.IO.Path]::ChangeExtension($SourcePath, '.zip')
+    Copy-Item -Path $SourcePath -Destination $zip -Force
+    Expand-Archive -Path $zip -DestinationPath $DestDir -Force
+}
+
+function Get-ProductVersion {
+    param([string]$FilePath)
+    return [System.Diagnostics.FileVersionInfo]::GetVersionInfo($FilePath).ProductVersion.Trim()
+}
+
 function Get-ReleaseInfo {
     if ($Version -eq "latest") {
         $url = "https://api.github.com/repos/microsoft/winget-cli/releases/latest"
@@ -133,54 +145,29 @@ try {
         Write-Host "Downloading $($bundleAsset.name) ($([math]::Round($bundleAsset.size / 1MB, 1)) MB) ..."
         Invoke-WebRequest -Uri $bundleAsset.browser_download_url -OutFile $bundlePath -UseBasicParsing
 
-        # 2b. Extract the bundle (rename to .zip for Expand-Archive)
         $bundleExtract = Join-Path $TempDir "bundle"
-        $bundleZip = [System.IO.Path]::ChangeExtension($bundlePath, '.zip')
         Write-Host "Extracting MSIX bundle ..."
-        Copy-Item -Path $bundlePath -Destination $bundleZip -Force
-        Expand-Archive -Path $bundleZip -DestinationPath $bundleExtract -Force
+        Expand-PackageFile -SourcePath $bundlePath -DestDir $bundleExtract
 
         $x64Msix = Get-ChildItem -Path $bundleExtract -Filter '*x64*.msix' | Select-Object -First 1
-        if (-not $x64Msix) {
-            $x64Msix = Get-ChildItem -Path $bundleExtract -Filter '*x64*' | Select-Object -First 1
-        }
-        if (-not $x64Msix) {
-            Write-Host "Available files in bundle:"
-            Get-ChildItem -Path $bundleExtract | ForEach-Object { Write-Host "  $_" }
-            throw "No x64 MSIX found in the bundle"
-        }
+        if (-not $x64Msix) { $x64Msix = Get-ChildItem -Path $bundleExtract -Filter '*x64*' | Select-Object -First 1 }
+        if (-not $x64Msix) { throw "No x64 MSIX found in the bundle" }
 
-        # 2c. Extract the x64 MSIX
         $msixExtract = Join-Path $TempDir "msix"
-        $msixZip = [System.IO.Path]::ChangeExtension($x64Msix.FullName, '.zip')
         Write-Host "Extracting $($x64Msix.Name) ..."
-        Copy-Item -Path $x64Msix.FullName -Destination $msixZip -Force
-        Expand-Archive -Path $msixZip -DestinationPath $msixExtract -Force
+        Expand-PackageFile -SourcePath $x64Msix.FullName -DestDir $msixExtract
 
-        # 2d. Copy needed files to output directory (clean slate)
         if (Test-Path $OutputDir) { Remove-Item $OutputDir -Recurse -Force }
         New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 
-        foreach ($file in $NeededFiles) {
+        foreach ($file in ($NeededFiles + @('libsmartscreenn.dll', 'WindowsPackageManagerServer.exe'))) {
             $source = Get-ChildItem -Path $msixExtract -Filter $file -Recurse | Select-Object -First 1
             if ($source) {
                 Copy-Item -Path $source.FullName -Destination (Join-Path $OutputDir $file) -Force
                 $wingetCopied++
-            } else {
+            } elseif ($file -in $NeededFiles) {
                 $wingetMissing += $file
             }
-        }
-
-        # Optional extras
-        $smartscreen = Get-ChildItem -Path $msixExtract -Filter 'libsmartscreenn.dll' -Recurse | Select-Object -First 1
-        if ($smartscreen) {
-            Copy-Item -Path $smartscreen.FullName -Destination (Join-Path $OutputDir 'libsmartscreenn.dll') -Force
-            $wingetCopied++
-        }
-        $server = Get-ChildItem -Path $msixExtract -Filter 'WindowsPackageManagerServer.exe' -Recurse | Select-Object -First 1
-        if ($server) {
-            Copy-Item -Path $server.FullName -Destination (Join-Path $OutputDir 'WindowsPackageManagerServer.exe') -Force
-            $wingetCopied++
         }
 
         Write-Host "Copied $wingetCopied WinGet files to output directory." -ForegroundColor Green
@@ -209,7 +196,7 @@ try {
     }
 
     # Get the system-installed version
-    $systemVcVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($coreVcDll).ProductVersion.Trim()
+    $systemVcVersion = Get-ProductVersion $coreVcDll
     Write-Host "System VC++ Runtime:   $systemVcVersion"
 
     # Download vc_redist.x64.exe to check the latest available version
@@ -218,34 +205,27 @@ try {
     $vcRedistPath = Join-Path $TempDir "vc_redist.x64.exe"
     Invoke-WebRequest -Uri $vcRedistUrl -OutFile $vcRedistPath -UseBasicParsing
 
-    $latestVcVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($vcRedistPath).ProductVersion.Trim()
+    $latestVcVersion = Get-ProductVersion $vcRedistPath
     Write-Host "Latest VC++ Redistributable: $latestVcVersion"
 
     # If system is behind, install the update before copying
     $vcRedistInstalled = $false
-    try {
-        $systemVer = [version]$systemVcVersion
-        $latestVer = [version]$latestVcVersion
-        if ($systemVer -lt $latestVer) {
-            Write-Host "  -> System VC++ Runtime is outdated. Installing update ..." -ForegroundColor Yellow
-            $installProc = Start-Process -FilePath $vcRedistPath `
-                -ArgumentList "/install /passive /norestart" `
-                -Wait -PassThru -NoNewWindow
-            if ($installProc.ExitCode -eq 0 -or $installProc.ExitCode -eq 3010) {
-                $vcRedistInstalled = $true
-                # Re-read the version after install
-                $systemVcVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo(
-                    (Join-Path $systemDir "vcruntime140.dll")
-                ).ProductVersion.Trim()
-                Write-Host "  -> VC++ Redistributable updated to $systemVcVersion" -ForegroundColor Green
-            } else {
-                Write-Warning "VC++ Redistributable install returned exit code $($installProc.ExitCode). Continuing with existing version."
-            }
+    [version]$systemVer = $null
+    [version]$latestVer = $null
+    if (-not ([version]::TryParse($systemVcVersion, [ref]$systemVer) -and [version]::TryParse($latestVcVersion, [ref]$latestVer))) {
+        Write-Warning "Could not compare VC++ versions ($systemVcVersion vs $latestVcVersion). Continuing with existing system DLLs."
+    } elseif ($systemVer -lt $latestVer) {
+        Write-Host "  -> System VC++ Runtime is outdated. Installing update ..." -ForegroundColor Yellow
+        $installProc = Start-Process -FilePath $vcRedistPath -ArgumentList "/install /passive /norestart" -Wait -PassThru -NoNewWindow
+        if ($installProc.ExitCode -eq 0 -or $installProc.ExitCode -eq 3010) {
+            $vcRedistInstalled = $true
+            $systemVcVersion = Get-ProductVersion (Join-Path $systemDir 'vcruntime140.dll')
+            Write-Host "  -> VC++ Redistributable updated to $systemVcVersion" -ForegroundColor Green
         } else {
-            Write-Host "  -> System VC++ Runtime is up to date." -ForegroundColor Green
+            Write-Warning "VC++ Redistributable install returned exit code $($installProc.ExitCode). Continuing with existing version."
         }
-    } catch {
-        Write-Warning "Could not compare VC++ versions: $_. Continuing with existing system DLLs."
+    } else {
+        Write-Host "  -> System VC++ Runtime is up to date." -ForegroundColor Green
     }
 
     # Check bundled DLLs vs system DLLs
@@ -253,22 +233,20 @@ try {
 
     $currentVcVersion = $null
     if ($allVcDllsExist) {
-        $currentVcVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo(
-            (Join-Path $OutputDir "vcruntime140.dll")
-        ).ProductVersion.Trim()
+        $currentVcVersion = Get-ProductVersion (Join-Path $OutputDir 'vcruntime140.dll')
     }
 
     $updateVcRedist = $true
     if (-not $Force -and $allVcDllsExist -and $currentVcVersion) {
-        try {
-            if ([version]$currentVcVersion -ge [version]$systemVcVersion) {
-                Write-Host "Bundled VC++ Runtime:  $currentVcVersion (up to date)" -ForegroundColor Green
-                $updateVcRedist = $false
-            } else {
-                Write-Host "Bundled VC++ Runtime:  $currentVcVersion -> will update to $systemVcVersion" -ForegroundColor Cyan
-            }
-        } catch {
-            Write-Warning "Could not compare bundled VC++ versions, will re-copy: $_"
+        [version]$curVer = $null
+        [version]$sysVer = $null
+        if (-not ([version]::TryParse($currentVcVersion, [ref]$curVer) -and [version]::TryParse($systemVcVersion, [ref]$sysVer))) {
+            Write-Warning "Could not compare bundled VC++ versions ($currentVcVersion vs $systemVcVersion), will re-copy."
+        } elseif ($curVer -ge $sysVer) {
+            Write-Host "Bundled VC++ Runtime:  $currentVcVersion (up to date)" -ForegroundColor Green
+            $updateVcRedist = $false
+        } else {
+            Write-Host "Bundled VC++ Runtime:  $currentVcVersion -> will update to $systemVcVersion" -ForegroundColor Cyan
         }
     } elseif ($Force -and $allVcDllsExist) {
         Write-Host "Bundled VC++ Runtime:  $currentVcVersion (-Force specified, re-copying)" -ForegroundColor Yellow
@@ -293,7 +271,7 @@ try {
             if (Test-Path $source) {
                 Copy-Item -Path $source -Destination (Join-Path $OutputDir $dll) -Force
                 $vcCopied++
-                $ver = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($source).ProductVersion.Trim()
+                $ver = Get-ProductVersion $source
                 Write-Host "  Copied $dll ($ver)"
             } else {
                 $vcSkipped += $dll

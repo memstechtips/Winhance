@@ -1442,4 +1442,136 @@ public class SettingApplicationServiceTests
         scopeOpen.Should().BeFalse("the scope must close so its one broadcast goes out");
         _mockRestart.Verify(r => r.CoalesceBroadcasts(), Times.Once);
     }
+
+    private const string HibernationId = "power-hibernation-enable";
+    private const string HybridSleepId = "power-hybrid-sleep";
+
+    [Theory]
+    [InlineData(true, 0, 1, true)]
+    [InlineData(true, 1, 0, true)]
+    [InlineData(true, 0, 0, false)]
+    [InlineData(false, 0, 1, false)]
+    [InlineData(null, 0, 1, true)]
+    public async Task ApplySettingAsync_DisablingHibernation_DisablesHybridSleepWhenActive(
+        bool? hasBattery, int ac, int dc, bool shouldDisable)
+    {
+        SetupSettingInRegistry(HibernationId);
+        SetupSettingInRegistry(HybridSleepId);
+        _mockHardware.Setup(h => h.HasBattery()).Returns(hasBattery);
+        _mockCatalogDetection.Setup(d => d.DetectAsync(It.IsAny<IReadOnlyCollection<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, CatalogDetectionResult>
+            {
+                [HybridSleepId] = new()
+                {
+                    Detected = true,
+                    StateLabel = SettingCatalog.ById[HybridSleepId].States[ac].Label.Value,
+                    AcValue = ac,
+                    DcValue = dc,
+                },
+            });
+
+        var result = await _service.ApplySettingAsync(new ApplySettingRequest { SettingId = HibernationId, Enable = false });
+
+        result.Success.Should().BeTrue();
+        var target = SettingCatalog.ById[HybridSleepId].Targets.OfType<PowerCfgTarget>().Single();
+        var expected = shouldDisable ? Times.Once() : Times.Never();
+        _mockStateWriter.Verify(w => w.WritePowerCfgValue(target, PowerContext.AC, 0), expected);
+        _mockStateWriter.Verify(w => w.WritePowerCfgValue(target, PowerContext.DC, 0), expected);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(null, true)]
+    public async Task ApplySettingAsync_HybridSleepOnBatteryOnly_RequiresHibernationUnlessDesktop(
+        bool? hasBattery, bool shouldEnable)
+    {
+        SetupSettingInRegistry(HibernationId);
+        SetupSettingInRegistry(HybridSleepId);
+        _mockHardware.Setup(h => h.HasBattery()).Returns(hasBattery);
+        _mockCatalogDetection.Setup(d => d.DetectAsync(It.IsAny<IReadOnlyCollection<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, CatalogDetectionResult>
+            {
+                [HibernationId] = new() { Detected = true, StateLabel = LocKey.Common.Disabled.Value },
+            });
+
+        var result = await _service.ApplySettingAsync(new ApplySettingRequest { SettingId = HybridSleepId, Enable = true, Value = (0, 1) });
+
+        result.Success.Should().BeTrue();
+        _mockStateWriter.Verify(w => w.WriteRegistry(It.Is<RegTarget>(t => t.ValueName == "HibernateEnabled"),
+            It.IsAny<string>(), 1), shouldEnable ? Times.Once() : Times.Never());
+    }
+
+    [Fact]
+    public async Task ApplySettingAsync_ThemeTransparencyDisabled_SkipsOutOfScopeTaskbarTransparentCascade()
+    {
+        SetupSettingInRegistry("theme-transparency");
+
+        var result = await _service.ApplySettingAsync(new ApplySettingRequest
+        {
+            SettingId = "theme-transparency",
+            Enable = false,
+        });
+
+        result.Success.Should().BeTrue();
+        _mockCatalogDetection.Verify(d => d.DetectAsync(It.IsAny<IReadOnlyCollection<Setting>>()), Times.Never);
+        _mockEventBus.Verify(e => e.Publish(It.Is<SettingAppliedEvent>(x => x.SettingId == "taskbar-transparent")), Times.Never);
+    }
+
+    [Fact]
+    public async Task ApplySettingAsync_MultiLinkDependentWithOutOfScopePrerequisite_SkipsOutOfScopeAndAppliesInScope()
+    {
+        const string dependentId = "context-menu-sfc";
+        const string repairMenuId = "context-menu-repair-menu";
+        const string classicMenuId = "context-menu-classic";
+        var dependent = new Setting
+        {
+            Id = dependentId,
+            Display = new Display { Name = TestKeys.Of("Multi-Link Dependent"), Description = TestKeys.Of("Test") },
+            Targets = [new RegTarget(@"HKEY_CURRENT_USER\Software\WinhanceTest", "MultiLinkDependent")],
+            States =
+            [
+                new()
+                {
+                    Label = LocKey.Common.Enabled,
+                    Links =
+                    [
+                        new Link(classicMenuId, LinkKind.Requires, LocKey.Common.Enabled),
+                        new Link(repairMenuId, LinkKind.Requires, LocKey.Common.Enabled),
+                    ],
+                    Set = new Dictionary<string, StateValue> { ["MultiLinkDependent"] = StateValue.Of(1) },
+                },
+                new()
+                {
+                    Label = LocKey.Common.Disabled,
+                    Set = new Dictionary<string, StateValue> { ["MultiLinkDependent"] = StateValue.Of(0) },
+                },
+            ],
+        };
+        _mockSettingsRegistry.Setup(r => r.GetById(dependentId, It.IsAny<CatalogScope>())).Returns(dependent);
+        SetupSettingInRegistry(repairMenuId);
+
+        IReadOnlyCollection<Setting>? detectedScope = null;
+        _mockCatalogDetection
+            .Setup(d => d.DetectAsync(It.IsAny<IReadOnlyCollection<Setting>>()))
+            .Callback((IReadOnlyCollection<Setting> batch) => detectedScope = batch)
+            .ReturnsAsync(new Dictionary<string, CatalogDetectionResult>
+            {
+                [repairMenuId] = new() { StateLabel = LocKey.Common.Disabled.Value, Detected = true },
+            });
+
+        var result = await _service.ApplySettingAsync(new ApplySettingRequest
+        {
+            SettingId = dependentId,
+            Enable = true,
+        });
+
+        result.Success.Should().BeTrue();
+        detectedScope.Should().NotBeNull();
+        detectedScope!.Should().Contain(s => s.Id == repairMenuId);
+        detectedScope!.Should().NotContain(s => s.Id == classicMenuId);
+        _mockEventBus.Verify(e => e.Publish(It.Is<SettingAppliedEvent>(x => x.SettingId == repairMenuId)), Times.Once);
+        _mockEventBus.Verify(e => e.Publish(It.Is<SettingAppliedEvent>(x => x.SettingId == classicMenuId)), Times.Never);
+        _mockLog.Verify(l => l.Log(LogLevel.Warning, It.IsAny<string>(), It.IsAny<Exception?>(), It.IsAny<string>()), Times.Never);
+    }
 }

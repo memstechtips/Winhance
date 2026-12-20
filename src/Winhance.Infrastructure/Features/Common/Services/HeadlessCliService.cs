@@ -6,6 +6,7 @@ using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.Common.Services;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.Core.Features.SoftwareApps.Utilities;
@@ -17,6 +18,9 @@ namespace Winhance.Infrastructure.Features.Common.Services;
 
 internal sealed class HeadlessCliService(
     ICatalogSettingsRegistry registry,
+    ICatalogSettingStateProvider stateProvider,
+    IWindowsVersionService windows,
+    IHardwareDetectionService hardware,
     IConfigMigrationService migration,
     IFileSystemService files,
     IFileStore fileStore,
@@ -28,6 +32,7 @@ internal sealed class HeadlessCliService(
     IWindowsAppsService windowsAppsService,
     IWindowsAppUninstallService windowsAppUninstallService,
     IExternalAppsService externalAppsService,
+    IInstalledAppsService installedAppsService,
     IInstallOptionsService installOptionsService,
     IAppInstallationService appInstallationService,
     IWindowsUIManagementService uiManagement,
@@ -38,6 +43,16 @@ internal sealed class HeadlessCliService(
 {
     private const string SystemUserScriptSettingId = "autounattend-user-script-system";
     private const string UserUserScriptSettingId = "autounattend-user-script-user";
+
+    private static readonly HashSet<string> ConfigEnvelopeProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(WinhanceConfigFile.Autounattend),
+        nameof(WinhanceConfigFile.Optimize),
+        nameof(WinhanceConfigFile.Customize),
+        nameof(WinhanceConfigFile.WinhanceVersion),
+        nameof(WinhanceConfigFile.WindowsApps),
+        nameof(WinhanceConfigFile.ExternalApps),
+    };
 
     public async Task<int> GenerateAutounattendAsync(
         HeadlessAutounattendRequest request,
@@ -65,14 +80,9 @@ internal sealed class HeadlessCliService(
 
             if (request.ConfigPath.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
             {
-                var answerFile = await autounattendReader.ReadAsync(request.ConfigPath).ConfigureAwait(false);
-                if (answerFile?.Config is null)
-                {
-                    await error.WriteLineAsync($"Could not read embedded Winhance configuration from '{request.ConfigPath}'.").ConfigureAwait(false);
+                config = await ReadAnswerFileConfigAsync(request.ConfigPath, error).ConfigureAwait(false);
+                if (config is null)
                     return 1;
-                }
-
-                config = answerFile.Config;
             }
             else
             {
@@ -82,7 +92,33 @@ internal sealed class HeadlessCliService(
             }
         }
 
-        int? targetBuild = request.TargetBuild ?? config?.TargetBuild;
+        WinhanceConfigFile? overlayConfig = null;
+        IReadOnlyList<SettingChoice>? flatOverlayChoices = null;
+        if (!string.IsNullOrWhiteSpace(request.AutounattendConfigPath))
+        {
+            if (!files.FileExists(request.AutounattendConfigPath))
+            {
+                await error.WriteLineAsync($"Autounattend config file not found: {request.AutounattendConfigPath}").ConfigureAwait(false);
+                return 1;
+            }
+
+            if (request.AutounattendConfigPath.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+            {
+                overlayConfig = await ReadAnswerFileConfigAsync(request.AutounattendConfigPath, error).ConfigureAwait(false);
+                if (overlayConfig is null)
+                    return 1;
+            }
+            else
+            {
+                var (loadedConfig, loadedFlat, ok) = await ReadAutounattendOverlayAsync(request.AutounattendConfigPath, error, ct).ConfigureAwait(false);
+                if (!ok)
+                    return 1;
+                overlayConfig = loadedConfig;
+                flatOverlayChoices = loadedFlat;
+            }
+        }
+
+        int? targetBuild = request.TargetBuild ?? overlayConfig?.TargetBuild ?? config?.TargetBuild;
         var scope = targetBuild is { } build
             ? new CatalogScope(
                 IncludeOtherOsVersions: false,
@@ -96,6 +132,18 @@ internal sealed class HeadlessCliService(
 
         var byFeature = registry.GetAll(scope);
         var set = config is not null ? ConfigFileMapper.FromFile(config, byFeature) : SelectionSet.Empty;
+
+        if (overlayConfig is not null)
+        {
+            var overlaySet = ConfigFileMapper.FromFile(overlayConfig, byFeature);
+            set = config is null ? overlaySet : MergeSelectionSets(set, overlaySet);
+        }
+
+        if (flatOverlayChoices is not null)
+        {
+            foreach (var choice in flatOverlayChoices)
+                set = ReplaceChoice(set, choice.SettingId, choice.Value);
+        }
 
         foreach (var entry in request.SettingOverrides ?? [])
         {
@@ -194,6 +242,13 @@ internal sealed class HeadlessCliService(
 
         await registry.InitializeAsync().ConfigureAwait(false);
 
+        var build = new WinBuild(windows.GetWindowsBuildNumber(), windows.GetWindowsBuildRevision());
+        if (await ConfigRequirements.PrepareImportAsync(config, registry, build, stateProvider, hardware.HasBattery() == true).ConfigureAwait(false))
+        {
+            await error.WriteLineAsync("Config not applied. Open Config Import to review the dependencies.").ConfigureAwait(false);
+            return 1;
+        }
+
         // Non-interactive: confirm gated settings without opting into the "also apply recommended" pass.
         static Task<(bool confirmed, bool checkboxResult)> ConfirmAsync(string settingId, object? value) =>
             Task.FromResult((true, false));
@@ -270,15 +325,11 @@ internal sealed class HeadlessCliService(
             }
         }
 
-        if (config.WindowsApps?.Items is { Count: > 0 } windowsAppItems)
+        var selectedWindowsIds = SelectedIds(config.WindowsApps);
+        if (selectedWindowsIds.Count > 0)
         {
-            var selectedIds = windowsAppItems
-                .Where(item => item is not null && item.IsSelected != false && !string.IsNullOrEmpty(item.Id))
-                .Select(item => item.Id!)
-                .ToList();
-
             var toRemove = new List<ItemDefinition>();
-            foreach (var appId in selectedIds)
+            foreach (var appId in selectedWindowsIds)
             {
                 ct.ThrowIfCancellationRequested();
                 var app = await windowsAppsService.GetAppByIdAsync(appId).ConfigureAwait(false);
@@ -305,69 +356,80 @@ internal sealed class HeadlessCliService(
             }
         }
 
-        if (config.ExternalApps?.Items is { Count: > 0 } externalAppItems)
+        var selectedIds = SelectedIds(config.ExternalApps);
+        if (selectedIds.Count > 0)
         {
-            var selectedIds = externalAppItems
-                .Where(item => item is not null && item.IsSelected != false && !string.IsNullOrEmpty(item.Id))
-                .Select(item => item.Id!)
-                .ToList();
+            var catalog = (await externalAppsService.GetAppsAsync().ConfigureAwait(false)).ToList();
 
-            if (selectedIds.Count > 0)
+            if (config.AppInstallOptions is { } carriedInstallOptions)
+                installOptionsService.BeginSession(carriedInstallOptions);
+
+            try
             {
-                var catalog = (await externalAppsService.GetAppsAsync().ConfigureAwait(false)).ToList();
-
-                if (config.AppInstallOptions is { } carriedInstallOptions)
-                    installOptionsService.BeginSession(carriedInstallOptions);
-
-                try
+                var apps = new List<ItemDefinition>();
+                foreach (var appId in selectedIds.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    int installedCount = 0;
-                    foreach (var appId in selectedIds)
+                    ct.ThrowIfCancellationRequested();
+                    if (WinhancePackageIdentity.IsSelf(appId))
                     {
-                        ct.ThrowIfCancellationRequested();
-                        if (WinhancePackageIdentity.IsSelf(appId))
-                        {
-                            await output.WriteLineAsync($"Skipping self-installation for '{appId}'.").ConfigureAwait(false);
-                            continue;
-                        }
-
-                        var app = catalog.FirstOrDefault(item => string.Equals(item.Id, appId, StringComparison.Ordinal))
-                            ?? PackageSearchItem.FromId(appId);
-                        if (app is null)
-                        {
-                            allSucceeded = false;
-                            await error.WriteLineAsync($"External app '{appId}' was not found in catalog.").ConfigureAwait(false);
-                            continue;
-                        }
-
-                        if (WinhancePackageIdentity.IsSelf(app))
-                        {
-                            await output.WriteLineAsync($"Skipping self-installation for '{app.Name}' ({app.Id}).").ConfigureAwait(false);
-                            continue;
-                        }
-
-                        var installResult = await appInstallationService
-                            .InstallAppAsync(app, shouldRemoveFromBloatScript: false)
-                            .ConfigureAwait(false);
-                        if (!installResult.Success)
-                        {
-                            allSucceeded = false;
-                            await error.WriteLineAsync($"Failed to install '{app.Name}': {installResult.ErrorMessage}").ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            installedCount++;
-                        }
+                        await output.WriteLineAsync($"Skipping self-installation for '{appId}'.").ConfigureAwait(false);
+                        continue;
                     }
 
-                    if (installedCount > 0)
-                        await output.WriteLineAsync($"Installed {installedCount} external app(s).").ConfigureAwait(false);
+                    var app = catalog.FirstOrDefault(item => string.Equals(item.Id, appId, StringComparison.Ordinal))
+                        ?? PackageSearchItem.FromId(appId);
+                    if (app is null)
+                    {
+                        allSucceeded = false;
+                        await error.WriteLineAsync($"External app '{appId}' was not found in catalog.").ConfigureAwait(false);
+                        continue;
+                    }
+
+                    if (WinhancePackageIdentity.IsSelf(app))
+                    {
+                        await output.WriteLineAsync($"Skipping self-installation for '{app.Name}' ({app.Id}).").ConfigureAwait(false);
+                        continue;
+                    }
+
+                    apps.Add(app);
                 }
-                finally
+
+                // Detection cannot confirm a requested scope or architecture. Honour explicit
+                // installer choices, but avoid reinstalling a default selection on every import.
+                var defaults = apps.Where(app => installOptionsService.EffectiveFor(app.Id) == InstallOptions.Default).ToList();
+                var scan = defaults.Count == 0 ? null : await installedAppsService
+                    .GetInstalledAppsAsync(defaults, StatusRules.External, ct).ConfigureAwait(false);
+                int installedCount = 0;
+                foreach (var app in apps)
                 {
-                    if (config.AppInstallOptions is not null)
-                        installOptionsService.EndSession();
+                    ct.ThrowIfCancellationRequested();
+                    if (scan?.Status.GetValueOrDefault(app.Id) == true)
+                    {
+                        await output.WriteLineAsync($"Skipping '{app.Name}' (already installed).").ConfigureAwait(false);
+                        continue;
+                    }
+
+                    var installResult = await appInstallationService
+                        .InstallAppAsync(app, shouldRemoveFromBloatScript: false)
+                        .ConfigureAwait(false);
+                    if (!installResult.Success)
+                    {
+                        allSucceeded = false;
+                        await error.WriteLineAsync($"Failed to install '{app.Name}': {installResult.ErrorMessage}").ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        installedCount++;
+                    }
                 }
+
+                if (installedCount > 0)
+                    await output.WriteLineAsync($"Installed {installedCount} external app(s).").ConfigureAwait(false);
+            }
+            finally
+            {
+                if (config.AppInstallOptions is not null)
+                    installOptionsService.EndSession();
             }
         }
 
@@ -375,35 +437,252 @@ internal sealed class HeadlessCliService(
         return allSucceeded ? 0 : 1;
     }
 
+    private async Task<WinhanceConfigFile?> ReadAnswerFileConfigAsync(string xmlPath, TextWriter error)
+    {
+        var answerFile = await autounattendReader.ReadAsync(xmlPath).ConfigureAwait(false);
+        if (answerFile?.Config is null)
+        {
+            await error.WriteLineAsync($"Could not read embedded Winhance configuration from '{xmlPath}'.").ConfigureAwait(false);
+            return null;
+        }
+
+        return answerFile.Config;
+    }
+
     private async Task<WinhanceConfigFile?> ReadConfigFileAsync(string configPath, TextWriter error)
     {
         try
         {
             string json = await files.ReadAllTextAsync(configPath).ConfigureAwait(false);
-            var config = JsonSerializer.Deserialize<WinhanceConfigFile>(json, ConfigFileConstants.JsonOptions);
-            if (config is null)
-            {
-                await error.WriteLineAsync($"Config file '{configPath}' is empty or invalid.").ConfigureAwait(false);
-                return null;
-            }
-
-            if (!string.Equals(config.Version, "2.0", StringComparison.Ordinal))
-            {
-                string versionText = string.IsNullOrWhiteSpace(config.Version) ? "unknown" : config.Version;
-                await error.WriteLineAsync(
-                    $"Unsupported configuration file version ({versionText}) in '{configPath}'. Expected version 2.0.")
-                    .ConfigureAwait(false);
-                return null;
-            }
-
-            migration.MigrateConfig(config);
-            return config;
+            return await DeserializeConfigFileAsync(json, configPath, error).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await error.WriteLineAsync($"Could not read config file '{configPath}': {ex.Message}").ConfigureAwait(false);
             return null;
         }
+    }
+
+    private async Task<WinhanceConfigFile?> DeserializeConfigFileAsync(string json, string configPath, TextWriter error)
+    {
+        var config = JsonSerializer.Deserialize<WinhanceConfigFile>(json, ConfigFileConstants.JsonOptions);
+        if (config is null)
+        {
+            await error.WriteLineAsync($"Config file '{configPath}' is empty or invalid.").ConfigureAwait(false);
+            return null;
+        }
+
+        if (!string.Equals(config.Version, "2.0", StringComparison.Ordinal))
+        {
+            string versionText = string.IsNullOrWhiteSpace(config.Version) ? "unknown" : config.Version;
+            await error.WriteLineAsync(
+                $"Unsupported configuration file version ({versionText}) in '{configPath}'. Expected version 2.0.")
+                .ConfigureAwait(false);
+            return null;
+        }
+
+        migration.MigrateConfig(config);
+        return config;
+    }
+
+    private async Task<(WinhanceConfigFile? Config, IReadOnlyList<SettingChoice>? FlatChoices, bool Success)> ReadAutounattendOverlayAsync(
+        string path,
+        TextWriter error,
+        CancellationToken ct)
+    {
+        try
+        {
+            string json = await files.ReadAllTextAsync(path, ct).ConfigureAwait(false);
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                await error.WriteLineAsync($"Autounattend config '{path}' must be a JSON object or .xml file.").ConfigureAwait(false);
+                return (null, null, false);
+            }
+
+            if (HasWinhanceConfigEnvelope(document.RootElement))
+            {
+                var config = await DeserializeConfigFileAsync(json, path, error).ConfigureAwait(false);
+                return (config, null, config is not null);
+            }
+
+            var choices = new List<SettingChoice>();
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                string rawId = property.Name;
+                string id = SettingIdAliases.Normalize(rawId);
+                var setting = SettingCatalog.Find(id);
+                if (setting is null)
+                {
+                    await error.WriteLineAsync($"Unknown setting ID '{rawId}' in '{path}'.").ConfigureAwait(false);
+                    return (null, null, false);
+                }
+
+                if (!TryParseFlatJsonValue(setting, property.Value, out var choiceValue, out var valueError))
+                {
+                    await error.WriteLineAsync($"{valueError} (in '{path}').").ConfigureAwait(false);
+                    return (null, null, false);
+                }
+
+                choices.Add(new SettingChoice(id, choiceValue!));
+            }
+
+            return (null, choices, true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await error.WriteLineAsync($"Could not read autounattend config '{path}': {ex.Message}").ConfigureAwait(false);
+            return (null, null, false);
+        }
+    }
+
+    private static List<string> SelectedIds(ConfigSection? section) =>
+        section?.Items is { Count: > 0 } items
+            ? items.Where(i => i is not null && i.IsSelected != false && !string.IsNullOrEmpty(i.Id)).Select(i => i.Id!).ToList()
+            : [];
+
+    private static bool HasWinhanceConfigEnvelope(JsonElement root) =>
+        root.EnumerateObject().Any(p => ConfigEnvelopeProperties.Contains(p.Name));
+
+    private static SelectionSet MergeSelectionSets(SelectionSet baseSet, SelectionSet overlaySet)
+    {
+        var merged = baseSet;
+        foreach (var choice in overlaySet.Settings)
+            merged = ReplaceChoice(merged, choice.SettingId, choice.Value);
+
+        if (overlaySet.Files.Count > 0)
+        {
+            var overlayFileIds = overlaySet.Files
+                .Select(file => SettingIdAliases.Normalize(file.SettingId))
+                .ToHashSet(StringComparer.Ordinal);
+            var mergedFiles = merged.Files
+                .Where(file => !overlayFileIds.Contains(SettingIdAliases.Normalize(file.SettingId)))
+                .Concat(overlaySet.Files)
+                .ToList();
+            merged = merged with { Files = mergedFiles };
+        }
+
+        return merged;
+    }
+
+    private static string? TryGetJsonScalarString(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString(),
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        JsonValueKind.Number => element.GetRawText(),
+        _ => null,
+    };
+
+    private static bool TryParseFlatJsonValue(
+        Setting setting,
+        JsonElement element,
+        out ChoiceValue? value,
+        out string errorMessage)
+    {
+        value = null;
+        errorMessage = string.Empty;
+
+        if (setting.Control == ControlKind.List)
+            return TryParseFlatJsonList(setting, element, out value, out errorMessage);
+
+        if (setting.Control == ControlKind.CheckList && element.ValueKind != JsonValueKind.String)
+        {
+            if (element.ValueKind != JsonValueKind.Array)
+            {
+                errorMessage = $"Invalid checklist value '{element.GetRawText()}' for '{setting.Id}'. Expected an array of strings or comma-separated string.";
+                return false;
+            }
+            var keys = new List<string>();
+            foreach (var item in element.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.String)
+                {
+                    errorMessage = $"Invalid checklist value for '{setting.Id}'. Expected an array of strings.";
+                    return false;
+                }
+                string entry = item.GetString()!.Trim();
+                if (entry.Length > 0)
+                    keys.Add(entry);
+            }
+            value = new ChoiceValue.Keys(keys);
+            return true;
+        }
+
+        if (setting.Control == ControlKind.KeyedSelection)
+        {
+            if (element.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(element.GetString()))
+            {
+                errorMessage = $"Value for '{setting.Id}' must be a non-empty string.";
+                return false;
+            }
+            string keyedText = element.GetString()!;
+            value = new ChoiceValue.Keyed(keyedText, keyedText);
+            return true;
+        }
+
+        if (setting.Control == ControlKind.TextBox)
+        {
+            if (element.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+            {
+                value = new ChoiceValue.Text(element.ValueKind == JsonValueKind.String ? element.GetString()! : element.GetRawText());
+                return true;
+            }
+            errorMessage = $"Invalid text value '{element.GetRawText()}' for '{setting.Id}'.";
+            return false;
+        }
+
+        if (setting.Control is not (ControlKind.Toggle or ControlKind.Action or ControlKind.CheckBox
+            or ControlKind.Selection or ControlKind.Slider or ControlKind.CheckList))
+        {
+            errorMessage = $"Setting '{setting.Id}' ({setting.Control}) does not support flat JSON overrides.";
+            return false;
+        }
+
+        string? scalar = TryGetJsonScalarString(element);
+        if (scalar is null || (setting.Control is ControlKind.Selection or ControlKind.Slider && element.ValueKind is not (JsonValueKind.Number or JsonValueKind.String)))
+            return TryParseChoiceValue(setting, element.GetRawText(), out value, out errorMessage) && false;
+
+        return TryParseChoiceValue(setting, scalar, out value, out errorMessage);
+    }
+
+    private static bool TryParseFlatJsonList(Setting setting, JsonElement element, out ChoiceValue? value, out string errorMessage)
+    {
+        value = null;
+        errorMessage = string.Empty;
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            errorMessage = $"Invalid list value '{element.GetRawText()}' for '{setting.Id}'. Expected an array of objects.";
+            return false;
+        }
+
+        var rows = new List<ChoiceValue.ListRow>();
+        foreach (var item in element.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                errorMessage = $"Invalid list row in '{setting.Id}'. Expected an object.";
+                return false;
+            }
+
+            var rowValues = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var field in item.EnumerateObject())
+            {
+                if (TryGetJsonScalarString(field.Value) is not { } cell)
+                {
+                    errorMessage = $"Invalid field '{field.Name}' in '{setting.Id}'. Expected a string, boolean, or number.";
+                    return false;
+                }
+                rowValues[field.Name] = cell;
+            }
+            rows.Add(new ChoiceValue.ListRow(rowValues));
+        }
+
+        bool savePasswords = setting.List?.Fields.Any(field =>
+            field.Kind == FieldKind.Password
+            && rows.Any(row => row.Values.TryGetValue(field.Key, out var secret) && secret.Length > 0)) ?? false;
+        value = new ChoiceValue.List(rows, savePasswords);
+        return true;
     }
 
     private static bool TryApplySettingOverride(
@@ -453,21 +732,13 @@ internal sealed class HeadlessCliService(
         {
             case ControlKind.Toggle:
             case ControlKind.Action:
-                if (!TryParseBool(rawValue, out bool on))
-                {
-                    errorMessage = $"Invalid boolean value '{rawValue}' for '{setting.Id}'. Use true/false or on/off.";
-                    return false;
-                }
-                value = new ChoiceValue.Toggle(on);
-                return true;
-
             case ControlKind.CheckBox:
-                if (!TryParseBool(rawValue, out bool isChecked))
+                if (!TryParseBool(rawValue, out bool flag))
                 {
                     errorMessage = $"Invalid boolean value '{rawValue}' for '{setting.Id}'. Use true/false or on/off.";
                     return false;
                 }
-                value = new ChoiceValue.CheckBox(isChecked);
+                value = setting.Control == ControlKind.CheckBox ? new ChoiceValue.CheckBox(flag) : new ChoiceValue.Toggle(flag);
                 return true;
 
             case ControlKind.Selection:

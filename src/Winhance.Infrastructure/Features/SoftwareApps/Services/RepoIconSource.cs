@@ -58,8 +58,11 @@ internal class RepoIconSource(HttpClient httpClient, ILogService logService) : I
             }
             return bytes;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) { logService.LogWarning($"RepoIcon: {repoPath} failed: {ex.Message}"); return null; }
+        catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            logService.LogWarning($"RepoIcon: {repoPath} failed: {ex.Message}");
+            return null;
+        }
     }
 
     private static async Task<bool> DecodesAsImageAsync(byte[] bytes)

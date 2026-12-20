@@ -135,7 +135,7 @@ internal sealed class ExplorerRestartService : IExplorerRestartService
             // Explorer was not running to begin with) that wait was six seconds spent waiting for something
             // that by design was never going to happen.
             bool backOnItsOwn = terminated
-                && await WaitForExplorerAsync(AutoRestartAttempts).ConfigureAwait(false);
+                && await WaitForShellReadyAsync(AutoRestartAttempts).ConfigureAwait(false);
 
             if (!backOnItsOwn)
             {
@@ -148,6 +148,13 @@ internal sealed class ExplorerRestartService : IExplorerRestartService
                 {
                     _logService.Log(LogLevel.Info,
                         "A shell is already back; not launching a second Explorer");
+
+                    if (!_uiManagement.IsShellReady()
+                        && !await WaitForShellReadyAsync(ManualRestartAttempts).ConfigureAwait(false))
+                    {
+                        _logService.Log(LogLevel.Warning,
+                            "Shell window is alive, but taskbar bands did not finish initializing within the timeout; continuing");
+                    }
                 }
                 else
                 {
@@ -157,8 +164,13 @@ internal sealed class ExplorerRestartService : IExplorerRestartService
                     // void API), so the poll below is the only real verdict on whether the shell is back.
                     TryRelaunch(relaunchToken);
 
-                    if (!await WaitForExplorerAsync(ManualRestartAttempts).ConfigureAwait(false))
+                    bool shellReady = await WaitForShellReadyAsync(ManualRestartAttempts).ConfigureAwait(false);
+                    if (!shellReady && !_uiManagement.IsShellWindowAlive())
                         return Fail("Explorer did not come back after a manual launch");
+
+                    if (!shellReady)
+                        _logService.Log(LogLevel.Warning,
+                            "Shell window is alive, but taskbar bands did not finish initializing within the timeout; continuing");
                 }
             }
 
@@ -188,7 +200,7 @@ internal sealed class ExplorerRestartService : IExplorerRestartService
 
     // Falls back to LaunchProcessAsInteractiveUser - a void API gated on OTS elevation that degrades to
     // Process.Start otherwise, so a last resort, not the plan. Returns nothing on purpose: the fallback cannot
-    // report failure, so there is no honest bool; WaitForExplorerAsync is the verdict. The two warnings are distinct
+    // report failure, so there is no honest bool; WaitForShellReadyAsync is the verdict. The two warnings are distinct
     // faults with different fixes: no token captured, versus a captured token that failed to launch.
     private void TryRelaunch(IShellRelaunchToken? relaunchToken)
     {
@@ -218,13 +230,13 @@ internal sealed class ExplorerRestartService : IExplorerRestartService
 
     // Delays FIRST: this is only ever called just after the kill, and checking before waiting is what produced the
     // false "it is already back".
-    private async Task<bool> WaitForExplorerAsync(int attempts)
+    private async Task<bool> WaitForShellReadyAsync(int attempts)
     {
         for (int attempt = 0; attempt < attempts; attempt++)
         {
             await _delay(PollDelayMs).ConfigureAwait(false);
 
-            if (_uiManagement.IsProcessRunning(ExplorerProcessName))
+            if (_uiManagement.IsShellReady())
                 return true;
         }
 

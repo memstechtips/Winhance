@@ -71,9 +71,6 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string EsdFileSize { get; set; }
 
-    [ObservableProperty]
-    public partial ImageDetectionResult? DetectionResult { get; set; }
-
     public WimImageFormatViewModel(
         IWimImageService wimImageService,
         IDialogService dialogService,
@@ -140,7 +137,6 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
                 if (token.IsCancellationRequested || _disposed)
                     return;
 
-                DetectionResult = detection;
                 BothFormatsExist = detection.BothExist;
                 CurrentImageFormat = detection.PrimaryFormat;
                 ShowConversionCard = detection.HasAnyFormat;
@@ -166,55 +162,14 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task DeleteWimAsync()
-    {
-        if (IsImageLocked) return;
-
-        if (string.IsNullOrEmpty(WorkingDirectory))
-        {
-            await _dialogService.ShowWarningAsync(
-                _localizationService.GetString("WIMUtil_Msg_WorkingDirectoryRequired"));
-            return;
-        }
-
-        await _dialogService.RunOrShowErrorAsync(_logService, async () =>
-        {
-            var confirmed = (await _dialogService.ShowConfirmationAsync(new ConfirmationRequest
-            {
-                Message = _localizationService.GetString("WIMUtil_Msg_DeleteWimConfirm"),
-                Title = _localizationService.GetString("WIMUtil_Button_DeleteWim"),
-                ConfirmButtonText = _localizationService.GetString("Button_Delete"),
-                CancelButtonText = _localizationService.GetString("Button_Cancel"),
-            })).Confirmed;
-            if (!confirmed) return;
-
-            _cancellationTokenSource?.Dispose();
-            _cancellationTokenSource = new CancellationTokenSource();
-            var progress = new Progress<TaskProgressDetail>(detail => { });
-
-            var success = await _wimImageService.DeleteImageFileAsync(
-                WorkingDirectory,
-                ImageFormat.Wim,
-                progress,
-                _cancellationTokenSource.Token);
-
-            if (success)
-            {
-                await DetectImageFormatAsync();
-                await _dialogService.ShowInformationAsync(
-                    _localizationService.GetString("WIMUtil_Msg_DeleteWimSuccess"),
-                    _localizationService.GetString("WIMUtil_Button_DeleteWim"));
-            }
-            else
-            {
-                await _dialogService.ShowErrorAsync(
-                    _localizationService.GetString("WIMUtil_Msg_DeleteFailed"));
-            }
-        }, ex => _localizationService.GetString("WIMUtil_Msg_DeleteError", ex.Message));
-    }
+    private Task DeleteWimAsync() => DeleteImageAsync(
+        ImageFormat.Wim, "WIMUtil_Msg_DeleteWimConfirm", "WIMUtil_Button_DeleteWim", "WIMUtil_Msg_DeleteWimSuccess");
 
     [RelayCommand]
-    private async Task DeleteEsdAsync()
+    private Task DeleteEsdAsync() => DeleteImageAsync(
+        ImageFormat.Esd, "WIMUtil_Msg_DeleteEsdConfirm", "WIMUtil_Button_DeleteEsd", "WIMUtil_Msg_DeleteEsdSuccess");
+
+    private async Task DeleteImageAsync(ImageFormat format, string confirmKey, string titleKey, string successKey)
     {
         if (IsImageLocked) return;
 
@@ -227,10 +182,11 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
 
         await _dialogService.RunOrShowErrorAsync(_logService, async () =>
         {
+            var title = _localizationService.GetString(titleKey);
             var confirmed = (await _dialogService.ShowConfirmationAsync(new ConfirmationRequest
             {
-                Message = _localizationService.GetString("WIMUtil_Msg_DeleteEsdConfirm"),
-                Title = _localizationService.GetString("WIMUtil_Button_DeleteEsd"),
+                Message = _localizationService.GetString(confirmKey),
+                Title = title,
                 ConfirmButtonText = _localizationService.GetString("Button_Delete"),
                 CancelButtonText = _localizationService.GetString("Button_Cancel"),
             })).Confirmed;
@@ -238,25 +194,17 @@ public partial class WimImageFormatViewModel : ObservableObject, IDisposable
 
             _cancellationTokenSource?.Dispose();
             _cancellationTokenSource = new CancellationTokenSource();
-            var progress = new Progress<TaskProgressDetail>(detail => { });
-
             var success = await _wimImageService.DeleteImageFileAsync(
-                WorkingDirectory,
-                ImageFormat.Esd,
-                progress,
-                _cancellationTokenSource.Token);
+                WorkingDirectory, format, new Progress<TaskProgressDetail>(_ => { }), _cancellationTokenSource.Token);
 
             if (success)
             {
                 await DetectImageFormatAsync();
-                await _dialogService.ShowInformationAsync(
-                    _localizationService.GetString("WIMUtil_Msg_DeleteEsdSuccess"),
-                    _localizationService.GetString("WIMUtil_Button_DeleteEsd"));
+                await _dialogService.ShowInformationAsync(_localizationService.GetString(successKey), title);
             }
             else
             {
-                await _dialogService.ShowErrorAsync(
-                    _localizationService.GetString("WIMUtil_Msg_DeleteFailed"));
+                await _dialogService.ShowErrorAsync(_localizationService.GetString("WIMUtil_Msg_DeleteFailed"));
             }
         }, ex => _localizationService.GetString("WIMUtil_Msg_DeleteError", ex.Message));
     }

@@ -2,7 +2,7 @@
 """Regenerate src/Winhance.Core/Features/Common/Catalog/FluentIcons.cs from the accessors the source uses.
 
 Write `FluentIcons.<Name>` where the icon is needed, then run this: it emits one accessor per distinct name
-found under src/Winhance.Core and drops the ones nothing uses. The name must be a member of the FluentIcons.WinUI `Icon`
+found under src/Winhance.Core and drops the ones nothing uses. The name must be a member of the Winhance.UI.Glyphs `Icon`
 enum; CatalogIconNameTests fails the gate otherwise. Pure text - no build needed.
 """
 import glob
@@ -17,7 +17,7 @@ HEADER = [
     "namespace Winhance.Core.Features.Common.Catalog;",
     "",
     "// Generated - regenerate via extras/gen-catalog-icons.py when a new glyph is introduced. The accessor is",
-    "// compile-checked; the glyph name is a bare string (this assembly does not reference the icon package), so",
+    "// compile-checked; the glyph name is a bare string (this assembly does not reference the UI), so",
     "// CatalogIconNameTests pins them.",
     "public static class FluentIcons",
     "{",

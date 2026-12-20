@@ -54,7 +54,22 @@ internal sealed class StorageApiUsbMediaWriter : IUsbMediaWriter
                         && (includeUsbHardDrives || disk.HasRemovableMedia)
                         && disk.BusType.Equals(UsbBusType, StringComparison.OrdinalIgnoreCase))
             .OrderBy(disk => disk.DiskNumber)
+            .Select(WithDriveLetters)
             .ToArray();
+    }
+
+    private RemovableDrive WithDriveLetters(RemovableDrive disk)
+    {
+        try
+        {
+            var letters = _operations.GetDriveLetters(disk.DiskNumber);
+            return disk with { DriveLetters = string.Concat(letters.Select(letter => $"{letter}: ")) };
+        }
+        catch (Exception ex)
+        {
+            _logService.LogWarning($"Could not list drive letters for disk {disk.DiskNumber}: {ex.Message}");
+            return disk;
+        }
     }
 
     public void Write(
@@ -177,13 +192,9 @@ internal sealed class StorageApiUsbMediaWriter : IUsbMediaWriter
                     _fileSystemService.CopyFile(replacement, Path.Combine(installRoot, relativePath), overwrite: true);
             }
         }
-        catch (OperationCanceledException ex)
-        {
-            throw new UsbMediaErasedException(target, wasCancelled: true, ex);
-        }
         catch (Exception ex)
         {
-            throw new UsbMediaErasedException(target, wasCancelled: false, ex);
+            throw new UsbMediaErasedException(target, wasCancelled: ex is OperationCanceledException, ex);
         }
     }
 

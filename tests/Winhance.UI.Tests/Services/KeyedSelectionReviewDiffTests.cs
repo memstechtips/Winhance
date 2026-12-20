@@ -49,7 +49,8 @@ public class KeyedSelectionReviewDiffTests : IDisposable
             _localizationService.Object,
             _windowsVersionService.Object,
             new FakeOptionProviderRegistry(),
-            _fileStore.Object);
+            _fileStore.Object,
+            Mock.Of<IHardwareDetectionService>());
 
         await _service.EnterReviewModeAsync(new WinhanceConfigFile
         {

@@ -2,6 +2,7 @@ using FluentAssertions;
 using Moq;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Infrastructure.Features.SoftwareApps.Services.WinGet.Utilities;
+using Winhance.TestSupport;
 using Xunit;
 
 namespace Winhance.Infrastructure.Tests.Services;
@@ -141,24 +142,21 @@ public class WinGetCliRunnerTests
     {
         // 8 progress updates 80ms apart (~640ms total) against a 300ms stall window:
         // only re-arming the stall timeout on changing progress keeps an active download alive.
+        var clock = new ManualTimeProvider();
         var helper = new Mock<IInteractiveUserService>();
         helper.Setup(h => h.IsOtsElevation).Returns(true);
         helper.Setup(h => h.HasInteractiveUserToken).Returns(true);
         helper.Setup(h => h.RunProcessAsInteractiveUserAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Action<string>?>(), It.IsAny<Action<string>?>(),
                 It.IsAny<CancellationToken>(), It.IsAny<int>(), It.IsAny<Action<string>?>()))
-            .Returns(async (string _, string _, Action<string>? _, Action<string>? _, CancellationToken ct, int _, Action<string>? onProgressLine) =>
+            .Returns((string _, string _, Action<string>? _, Action<string>? _, CancellationToken ct, int _, Action<string>? onProgressLine) =>
             {
                 for (var pct = 10; pct <= 80; pct += 10)
                 {
-                    if (ct.IsCancellationRequested)
-                        return new InteractiveProcessResult(-1, "", "");
-                    await Task.Delay(80, CancellationToken.None);
+                    clock.Advance(TimeSpan.FromMilliseconds(80));
                     onProgressLine?.Invoke($"{pct}%");
                 }
-                return ct.IsCancellationRequested
-                    ? new InteractiveProcessResult(-1, "", "")
-                    : new InteractiveProcessResult(0, "", "");
+                return Task.FromResult(new InteractiveProcessResult(ct.IsCancellationRequested ? -1 : 0, "", ""));
             });
 
         var result = await WinGetCliRunner.RunAsync(
@@ -167,7 +165,8 @@ public class WinGetCliRunnerTests
             exePathOverride: "winget.exe",
             interactiveUserService: helper.Object,
             timeoutMs: 0,
-            stallTimeoutMs: 300);
+            stallTimeoutMs: 300,
+            timeProvider: clock);
 
         result.ExitCode.Should().Be(0);
         result.Termination.Should().Be(WinGetCliRunner.TerminationReason.None);

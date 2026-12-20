@@ -28,6 +28,81 @@ public class InstalledAppsBuilderTests
         InstalledAppsBuilder.Build(programs ?? [], store ?? [], winGet ?? [], choco ?? NoChoco, chocoOutdated ?? new Dictionary<string, string>(), catalog ?? [],
             storeUpdates ?? new Dictionary<string, StoreCatalogUpdate>(), trace);
 
+    [Theory]
+    [InlineData("Editor Pro 2026", "Editor Free", false)]
+    [InlineData("Editor Professional", "Editor Free Edition", false)]
+    [InlineData("Editor [Pro]", "Editor: Free", false)]
+    [InlineData("Editor Enterprise", "Editor Trial", false)]
+    [InlineData("Editor Premium", "Editor Freeware", false)]
+    [InlineData("Editor Pro", "Editor Freehand", true)]
+    [InlineData("Editor Professional", "Editor Professional", true)]
+    [InlineData("Editor Premium", "Editor Free", false)]
+    [InlineData("Editor Pro 2026", "Editor Pro", true)]
+    [InlineData("Editor Free", "Editor Free", true)]
+    [InlineData("FreeCAD Professional", "FreeCAD Professional", true)]
+    public void Build_WinGetProductCodeMatch_RejectsFreeOfferForPaidEdition(string installed, string offered, bool expected)
+    {
+        var app = Build(
+            programs: [Program("Editor", installed)],
+            winGet: [new WinGetInstalledPackage("Vendor.Editor", offered, "1", "winget", "2") { ProductCodes = ["Editor"] }])
+            .Single();
+
+        app.HasUpdate.Should().Be(expected);
+        if (!expected) app.WinGetId.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("Vendor.Editor.Free", false)]
+    [InlineData("Vendor.Editor-Trial", false)]
+    [InlineData("Vendor.FreeCAD", true)]
+    [InlineData("Free.Editor", true)]
+    public void Build_GenericOffer_ChecksTheWinGetProductId(string id, bool expected)
+    {
+        var app = Build(
+            programs: [Program("Editor", "Editor Pro")],
+            winGet: [new WinGetInstalledPackage(id, "Editor", "1", "winget", "2") { ProductCodes = ["Editor"] }])
+            .Single();
+
+        app.HasUpdate.Should().Be(expected);
+        if (!expected) app.WinGetId.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("Editor Free")]
+    [InlineData("Editor")]
+    public void Build_FreeCatalogEntryWithSharedKey_DoesNotOfferChocolateyUpdateForPro(string name)
+    {
+        var free = new ItemDefinition
+        {
+            Id = "editor-free",
+            Name = name,
+            Description = "",
+            RegistrySubKeyName = "Editor",
+            ChocoPackageId = "editor-free",
+        };
+        var app = Build(
+            programs: [Program("Editor", "Editor Pro")],
+            catalog: [free],
+            choco: new HashSet<string> { "editor-free" },
+            chocoOutdated: new Dictionary<string, string> { ["editor-free"] = "2" }).Single();
+
+        app.HasUpdate.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Build_SharedProductCode_DoesNotPickTheFirstEdition()
+    {
+        var app = Build(
+            programs: [Program("Editor", "Editor Pro")],
+            winGet: [
+                new WinGetInstalledPackage("Vendor.Free", "Editor", "1", "winget", "2") { ProductCodes = ["Editor"] },
+                new WinGetInstalledPackage("Vendor.Pro", "Editor Pro", "1", "winget", "2") { ProductCodes = ["EDITOR"] },
+            ]).Single();
+
+        app.HasUpdate.Should().BeFalse();
+        app.WinGetId.Should().BeNull();
+    }
+
     [Fact]
     public void Build_ProgramWithAMatchingUninstallKey_MatchesTheWinGetPackage()
     {
@@ -157,6 +232,23 @@ public class InstalledAppsBuilderTests
         traced.Should().ContainSingle().Which.Should().Be(
             "Terminal: AppX 1.24.11911.0, winget Microsoft.WindowsTerminal (winget) 1.24.11911.0 -> 1.25.2733.0, "
             + "Store bundle 3001.24.11911.0 -> 3001.24.12741.0, update via WinGet 1.25.2733.0");
+    }
+
+    [Fact]
+    public void Build_StoreAppWithCliUpdate_UpdatesThroughTheStoreWithNullAvailableVersion()
+    {
+        var traced = new List<string>();
+        var apps = Build(
+            store: [new StorePackage("Microsoft.WindowsCalculator", CalculatorFamily, "Calculator", "11.2502.2.0")],
+            catalog: [Calculator],
+            storeUpdates: new Dictionary<string, StoreCatalogUpdate> { [CalculatorFamily] = new("11.2502.2.0", null) },
+            trace: traced.Add);
+
+        var app = apps.Single();
+        app.UpdateVia.Should().Be(PackageSources.MsStore);
+        app.AvailableVersion.Should().BeNull();
+        app.Version.Should().Be("11.2502.2.0");
+        traced.Should().ContainSingle().Which.Should().Contain("Store CLI 11.2502.2.0 -> unknown, update via MsStore");
     }
 
     [Fact]
@@ -468,6 +560,29 @@ public class InstalledAppsBuilderTests
     }
 
     [Fact]
+    public void Build_VirtualBoxGuestAdditions_LeavesCatalogIdNullEvenWhenWinGetCorrelatesIt()
+    {
+        var virtualBox = new ItemDefinition
+        {
+            Id = "external-app-virtualbox",
+            Name = "Oracle VirtualBox",
+            Description = "",
+            RegistryDisplayName = "Oracle VirtualBox {version}|Oracle VM VirtualBox {version}",
+            WinGetPackageId = ["Oracle.VirtualBox"],
+        };
+        var apps = Build(
+            programs: [Program("Oracle VirtualBox Guest Additions", "Oracle VirtualBox Guest Additions 7.1.4")],
+            winGet: [new WinGetInstalledPackage("Oracle.VirtualBox", "Oracle VirtualBox", "7.1.4", "winget", "7.2.0") { ProductCodes = ["Oracle VirtualBox Guest Additions"] }],
+            catalog: [virtualBox]);
+
+        var app = apps.Should().ContainSingle().Subject;
+        app.Name.Should().Be("Oracle VirtualBox Guest Additions 7.1.4");
+        app.CatalogId.Should().BeNull();
+        app.WinGetId.Should().BeNull();
+        app.HasUpdate.Should().BeFalse();
+    }
+
+    [Fact]
     public void Build_FrameworkResourceAndSystemPackages_AreLeftOut()
     {
         var apps = Build(store:
@@ -508,6 +623,52 @@ public class InstalledAppsBuilderTests
 
         apps.Select(a => a.Name).Should().Equal("7-Zip", "Paint", "VLC media player");
     }
+
+    [Fact]
+    public void StoreCatalogApps_NonCatalogWinGetPackages_DeduplicatesStoreMatches()
+    {
+        var store = new[]
+        {
+            Store("Microsoft.WindowsCalculator", "Calculator"),
+            Store("Contoso.Player", "Contoso Player"),
+            Store("Contoso.External", "Contoso External"),
+            Store("Contoso.Framework", "Framework") with { IsFramework = true },
+        };
+        var catalog = new[]
+        {
+            new ItemDefinition { Id = "calc", Name = "Calculator", Description = "", AppxPackageName = ["Microsoft.WindowsCalculator"], MsStoreId = "9WZDNCRFHVN5" },
+        };
+        var winGet = new[]
+        {
+            new WinGetInstalledPackage("9NCONTOSO001", "Contoso Player", "1.0.0.0", "msstore", null) { PackageFamilyNames = ["Contoso.Player_8wekyb3d8bbwe"] },
+            new WinGetInstalledPackage("Contoso.External", "Contoso External", "1.0.0.0", "winget", null) { PackageFamilyNames = ["Contoso.External_8wekyb3d8bbwe"] },
+        };
+
+        var result = InstalledAppsBuilder.StoreCatalogApps(store, catalog, winGet);
+
+        result.Should().BeEquivalentTo(
+        [
+            new StoreCatalogApp("9WZDNCRFHVN5", "Microsoft.WindowsCalculator_8wekyb3d8bbwe"),
+            new StoreCatalogApp("9NCONTOSO001", "Contoso.Player_8wekyb3d8bbwe"),
+        ]);
+    }
+
+    [Fact]
+    public void Build_StoreCliUpdateWithStoreIdFallback_SetsMsStoreIdAndUpdateVia()
+    {
+        var apps = Build(
+            store: [Store("Contoso.Unlisted", "Contoso Unlisted")],
+            storeUpdates: new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Contoso.Unlisted_8wekyb3d8bbwe"] = new("1.0.0.0", null, "9NUNLISTED01"),
+            });
+
+        var app = apps.Should().ContainSingle().Subject;
+        app.MsStoreId.Should().Be("9NUNLISTED01");
+        app.UpdateVia.Should().Be(PackageSources.MsStore);
+        app.AvailableVersion.Should().BeNull();
+        app.HasUpdate.Should().BeTrue();
+    }
 }
 
 public class UninstallRegistryReaderTests
@@ -532,6 +693,38 @@ public class UninstallRegistryReaderTests
         foreach (var (key, value) in more)
             values[key] = value;
         return values;
+    }
+
+    [Theory]
+    [InlineData(false, "159.0.4402.72", "159.0.4402.72", false)]
+    [InlineData(true, "159.0.4402.72", "159.0.4402.72", false)]
+    [InlineData(false, "159.0.4402.64", "159.0.4402.64", true)]
+    [InlineData(true, "0.0.0.0", "159.0.4402.55", true)]
+    [InlineData(false, "invalid", "159.0.4402.55", true)]
+    [InlineData(false, null, "159.0.4402.55", true)]
+    public void Read_WebViewRuntime_UsesOnlyNewerRegistrationInSameScope(
+        bool perUser, string? registered, string expected, bool hasUpdate)
+    {
+        const string key = "Microsoft EdgeWebView";
+        const string name = "Microsoft Edge WebView2 Runtime";
+        const string old = "159.0.4402.55";
+        const string client = @"\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+        const string machine = @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node";
+        const string user = @"HKEY_CURRENT_USER\Software";
+        Key(perUser ? UninstallRegistryReader.User : UninstallRegistryReader.Machine32, key, Values(name, ("DisplayVersion", old)));
+        _registry.Setup(r => r.GetValue((perUser ? machine : user) + client, "pv")).Returns("160.0.0.0");
+        _registry.Setup(r => r.GetValue((perUser ? user : machine) + client, "pv")).Returns(registered);
+
+        var programs = UninstallRegistryReader.Read(_registry.Object);
+        var package = new WinGetInstalledPackage("Microsoft.EdgeWebView2Runtime", name, old, "winget", "159.0.4402.72")
+        {
+            ProductCodes = [key],
+        };
+        var app = InstalledAppsBuilder.Build(programs, [], [package], new HashSet<string>(), new Dictionary<string, string>(),
+            [], new Dictionary<string, StoreCatalogUpdate>()).Single();
+
+        app.Version.Should().Be(expected);
+        app.HasUpdate.Should().Be(hasUpdate);
     }
 
     [Fact]

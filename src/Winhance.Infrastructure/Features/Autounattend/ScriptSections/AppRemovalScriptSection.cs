@@ -9,12 +9,12 @@ using static Winhance.Infrastructure.Features.Autounattend.ScriptSections.Embedd
 
 namespace Winhance.Infrastructure.Features.Autounattend.ScriptSections;
 
-internal class AppRemovalScriptSection
+internal static class AppRemovalScriptSection
 {
     internal const string AfterUpdateName = "WinhanceRemoveAppsAfterUpdate";
     internal const string AfterLogonName = "WinhanceRemoveAppsAfterLogon";
 
-    public void AppendScriptsDirectorySetup(StringBuilder sb, string indent = "")
+    public static void AppendScriptsDirectorySetup(StringBuilder sb, string indent = "")
     {
         sb.AppendLine($"{indent}$scriptsDir = \"{ScriptPaths.ScriptsDirectoryLiteral}\"");
         sb.AppendLine($"{indent}if (!(Test-Path $scriptsDir)) {{");
@@ -26,7 +26,7 @@ internal class AppRemovalScriptSection
         sb.AppendLine();
     }
 
-    public async Task AppendBloatRemovalScriptAsync(StringBuilder sb, IReadOnlyList<AppChoice> selectedApps, string indent = "", AppRemovalMode mode = AppRemovalMode.Scripts)
+    public static void AppendBloatRemovalScript(StringBuilder sb, IReadOnlyList<AppChoice> selectedApps, string indent = "", AppRemovalMode mode = AppRemovalMode.Scripts)
     {
         var plan = AppRemovalPlan.For(selectedApps);
         var hasBloatWork = plan.Packages.Count > 0 || plan.Capabilities.Count > 0 || plan.Features.Count > 0 || plan.SpecialApps.Count > 0;
@@ -204,7 +204,7 @@ internal class AppRemovalScriptSection
 
     // The apps stay removed on their own if no update is waiting; otherwise one startup task removes them again once
     // the update has installed, and deletes itself and the scripts when it is done.
-    private void AppendRemoveOnceCleanup(StringBuilder sb, IReadOnlyList<string> scriptNames, string indent)
+    private static void AppendRemoveOnceCleanup(StringBuilder sb, IReadOnlyList<string> scriptNames, string indent)
     {
         var scriptPaths = string.Join(", ", scriptNames.Select(name => $"'{ScriptPaths.ScriptsDirectoryLiteral}\\{name}.ps1'"));
 

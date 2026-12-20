@@ -3,15 +3,13 @@ using FluentAssertions;
 using Winhance.Core.Features.Common.Catalog;
 using Xunit;
 
-// Winhance.Core's FluentIcons class and the FluentIcons package namespace collide by name, so both
-// sides need an alias - unqualified, the compiler picks the namespace and `typeof` stops compiling.
-using FluentGlyph = FluentIcons.Common.Icon;
+using FluentGlyph = Winhance.UI.Glyphs.Icon;
 using CatalogFluentIcons = Winhance.Core.Features.Common.Catalog.FluentIcons;
 
 namespace Winhance.UI.Tests.Catalog;
 
 // Winhance.Core cannot reference the icon packages, so nothing there can check glyph names, and a wrong name
-// renders an empty glyph with no error; this project references Winhance.UI, where FluentIcons.WinUI comes in.
+// renders an empty glyph with no error; the UI assembly owns the font and glyph names.
 public class CatalogIconNameTests
 {
     public static TheoryData<string, string> FluentAccessors
@@ -31,7 +29,7 @@ public class CatalogIconNameTests
     public void FluentIcons_EveryGlyphNameResolves(string accessor, string glyph)
     {
         Enum.TryParse<FluentGlyph>(glyph, ignoreCase: false, out _)
-            .Should().BeTrue($"FluentIcons.{accessor} names '{glyph}', which is not a FluentIcons.Common.Icon");
+            .Should().BeTrue($"FluentIcons.{accessor} names '{glyph}', which is not a Winhance.UI.Glyphs.Icon");
     }
 
     [Fact]

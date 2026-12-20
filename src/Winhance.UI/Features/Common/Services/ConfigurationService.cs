@@ -1,3 +1,5 @@
+using Winhance.Core.Features.Common.Catalog;
+using Winhance.Core.Features.Common.Services;
 using Winhance.Core.Features.Common.Constants;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Helpers;
@@ -22,6 +24,9 @@ public class ConfigurationService : IConfigurationService
     private readonly IDialogService _dialogService;
     private readonly IApplicationModeService _mode;
     private readonly IUserPreferencesService _preferences;
+    private readonly IWindowsVersionService _windows;
+    private readonly ICatalogSettingStateProvider _stateProvider;
+    private readonly IHardwareDetectionService _hardware;
 
     private const string ConfigReviewIntroDontShowKey = "ConfigReviewModeIntroDontShow";
 
@@ -38,7 +43,10 @@ public class ConfigurationService : IConfigurationService
         IConfigReviewOrchestrationService configReviewOrchestrationService,
         IDialogService dialogService,
         IApplicationModeService mode,
-        IUserPreferencesService preferences)
+        IUserPreferencesService preferences,
+        IWindowsVersionService windows,
+        ICatalogSettingStateProvider stateProvider,
+        IHardwareDetectionService hardware)
     {
         _logService = logService;
         _catalogSettingsRegistry = catalogSettingsRegistry;
@@ -53,6 +61,9 @@ public class ConfigurationService : IConfigurationService
         _dialogService = dialogService;
         _mode = mode;
         _preferences = preferences;
+        _windows = windows;
+        _stateProvider = stateProvider;
+        _hardware = hardware;
     }
 
     // Idempotent catalog-registry init on the entry points that read the catalog. Closes the import path's
@@ -107,6 +118,7 @@ public class ConfigurationService : IConfigurationService
         {
             ImportOption.ImportOwn => sourcePath is null ? null : await _configLoadService.LoadAndValidateConfigurationAsync(sourcePath),
             ImportOption.ImportRecommended => await _configLoadService.LoadRecommendedConfigurationAsync(),
+            ImportOption.ImportPersonal => await _configLoadService.LoadPersonalConfigurationAsync(),
             ImportOption.ImportBackup => await _configLoadService.LoadUserBackupConfigurationAsync(),
             ImportOption.ImportWindowsDefaults => await _configLoadService.LoadWindowsDefaultsConfigurationAsync(),
             _ => null
@@ -120,10 +132,20 @@ public class ConfigurationService : IConfigurationService
             return;
         }
 
+        // The personal preset lowers UAC prompts. Always show those changes before applying them.
+        if (selectedOption == ImportOption.ImportPersonal)
+            importOptions = importOptions with { ReviewBeforeApplying = true };
+
         if (selectedOption == ImportOption.ImportWindowsDefaults)
         {
             importOptions = importOptions with { IsWindowsDefaults = true };
         }
+
+        // Restores reproduce the captured machine, including any dormant values. For imports,
+        // surface changes outside the original file before asking the user to approve them.
+        if (selectedOption is ImportOption.ImportOwn or ImportOption.ImportRecommended or ImportOption.ImportPersonal
+            && await PrepareRequirementsAsync(config))
+            importOptions = importOptions with { ReviewBeforeApplying = true };
 
         importOptions = PreTickFrom(config, importOptions);
         await LeaveCurrentModeAsync(importOptions.ReviewBeforeApplying);
@@ -144,6 +166,10 @@ public class ConfigurationService : IConfigurationService
             _mode.EnterNormalMode();
     }
 
+    public Task<bool> PrepareRequirementsAsync(WinhanceConfigFile config) =>
+        ConfigRequirements.PrepareImportAsync(config, _catalogSettingsRegistry,
+            new WinBuild(_windows.GetWindowsBuildNumber(), _windows.GetWindowsBuildRevision()), _stateProvider, _hardware.HasBattery() == true);
+
     // The import dialog's defaults with review skipped, so a scripted run applies what Import would.
     private static readonly ImportOptions CommandLineImportOptions = new()
     {
@@ -163,6 +189,13 @@ public class ConfigurationService : IConfigurationService
         if (config == null)
         {
             _logService.Log(LogLevel.Warning, $"Command-line config not applied: {filePath}");
+            return;
+        }
+
+        if (await PrepareRequirementsAsync(config))
+        {
+            _logService.Log(LogLevel.Error,
+                $"Command-line config not applied: {filePath} requires additional or corrected settings. Open Config Import to review the dependencies.");
             return;
         }
 

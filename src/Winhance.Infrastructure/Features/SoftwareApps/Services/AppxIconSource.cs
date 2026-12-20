@@ -166,11 +166,7 @@ internal class AppxIconSource(ILogService logService) : IAppxIconSource
                 return ReadLogoFromManifest(pkg);
             }, linkedCts.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
         {
             logService.LogWarning($"AppxIconSource.GetLogoStreamAsync failed for {packageFullName}: {ex.Message}");
             return null;

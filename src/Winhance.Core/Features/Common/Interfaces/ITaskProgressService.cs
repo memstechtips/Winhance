@@ -32,8 +32,6 @@ public interface ITaskProgressService
 
     event EventHandler<TaskProgressDetail>? ProgressUpdated;
 
-    bool ConsumeSkipNextRequest();
-
     IReadOnlyList<string> GetTerminalOutputLines();
 
 }

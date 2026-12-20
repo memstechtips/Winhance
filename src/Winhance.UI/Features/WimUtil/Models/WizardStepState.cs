@@ -7,7 +7,7 @@ public partial class WizardStepState : ObservableObject
     public int StepNumber { get; set; }
 
     [ObservableProperty]
-    public partial FluentIcons.Common.Icon Icon { get; set; }
+    public partial Winhance.UI.Glyphs.Icon Icon { get; set; }
 
     [ObservableProperty]
     public partial string Title { get; set; } = string.Empty;

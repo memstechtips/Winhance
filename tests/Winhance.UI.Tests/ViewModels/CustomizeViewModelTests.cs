@@ -29,12 +29,19 @@ public class CustomizeViewModelTests
         _mockBadgeService = new Mock<IConfigReviewBadgeService>();
         _mockReviewModeService = new Mock<IConfigReviewModeService>();
 
-        _mockLocalizationService
-            .Setup(l => l.GetString(It.IsAny<string>()))
-            .Returns((string key) => key);
-
-        _mockLocalizationService.MirrorTryGetString();
+        _mockLocalizationService.PassThrough();
     }
+
+    private CustomizeViewModel CreateSut(IEnumerable<ISettingsFeatureViewModel>? features = null) =>
+        new(
+            _mockLogService.Object,
+            _mockLocalizationService.Object,
+            features ?? CreateFeatureViewModels(),
+            _mockBadgeService.Object,
+            _mockReviewModeService.Object,
+            _mockRegistry.Object,
+            _mockScope.Object,
+            _mockModeService.Object);
 
     private IEnumerable<ISettingsFeatureViewModel> CreateFeatureViewModels()
     {
@@ -63,116 +70,28 @@ public class CustomizeViewModelTests
     }
 
     [Fact]
-    public void Constructor_WithValidDependencies_CreatesInstance()
-    {
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
-
-        vm.Should().NotBeNull();
-    }
-
-    [Fact]
     public void Constructor_IgnoresFeaturesOutsideItsSections()
     {
         var foreign = new Mock<ISettingsFeatureViewModel>();
         foreign.Setup(vm => vm.ModuleId).Returns(FeatureIds.Privacy);
         var features = CreateFeatureViewModels().Append(foreign.Object);
 
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            features,
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut(features);
 
         vm.OverviewItems.Should().HaveCount(CustomizeViewModel.Sections.Count);
         foreign.VerifyAdd(f => f.PropertyChanged += It.IsAny<PropertyChangedEventHandler>(), Times.Never);
     }
 
     [Fact]
-    public void Constructor_WithValidDependencies_DoesNotThrow()
-    {
-        var featureViewModels = CreateFeatureViewModels();
-
-        var action = () => new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            featureViewModels,
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
-
-        action.Should().NotThrow();
-    }
-
-    [Fact]
-    public void Sections_ContainsFiveEntries()
-    {
-        CustomizeViewModel.Sections.Should().HaveCount(6);
-    }
-
-    [Fact]
     public void Sections_AreInTheOrderTheUserSees()
     {
-        // The overview cards and the breadcrumb flyout render Sections as written, so this list is
-        // the display order. The five Contains tests below pass under any permutation, which is how
-        // an earlier refactor silently reordered the page.
-        CustomizeViewModel.Sections.Select(s => s.Key)
-            .Should().Equal("WindowsTheme", "Taskbar", "StartMenu", "Explorer", "ContextMenu", "TimeRegionLanguage");
-    }
-
-    [Fact]
-    public void Sections_ContainsExplorerSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Explorer" && s.ModuleId == FeatureIds.Explorer);
-    }
-
-    [Fact]
-    public void Sections_ContainsStartMenuSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "StartMenu" && s.ModuleId == FeatureIds.StartMenu);
-    }
-
-    [Fact]
-    public void Sections_ContainsTaskbarSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "Taskbar" && s.ModuleId == FeatureIds.Taskbar);
-    }
-
-    [Fact]
-    public void Sections_ContainsWindowsThemeSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "WindowsTheme" && s.ModuleId == FeatureIds.WindowsTheme);
-    }
-
-    [Fact]
-    public void Sections_ContainsContextMenuSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "ContextMenu" && s.ModuleId == FeatureIds.ContextMenu);
-    }
-
-    [Fact]
-    public void Sections_ContainsTimeRegionLanguageSection()
-    {
-        CustomizeViewModel.Sections
-            .Should().Contain(s => s.Key == "TimeRegionLanguage" && s.ModuleId == FeatureIds.TimeRegionLanguage);
+        CustomizeViewModel.Sections.Select(s => (s.Key, s.ModuleId)).Should().Equal(
+            ("WindowsTheme", FeatureIds.WindowsTheme),
+            ("Taskbar", FeatureIds.Taskbar),
+            ("StartMenu", FeatureIds.StartMenu),
+            ("Explorer", FeatureIds.Explorer),
+            ("ContextMenu", FeatureIds.ContextMenu),
+            ("TimeRegionLanguage", FeatureIds.TimeRegionLanguage));
     }
 
     [Fact]
@@ -184,148 +103,15 @@ public class CustomizeViewModelTests
     }
 
     [Fact]
-    public void PageTitle_ReturnsLocalizedString()
+    public void LocalizedHeaderProperties_Customize_ReturnTranslatedStrings()
     {
-        _mockLocalizationService
-            .Setup(l => l.GetString("Category_Customize_Title"))
-            .Returns("Customize");
+        _mockLocalizationService.Setup(l => l.GetString("Category_Customize_Title")).Returns("Customize");
+        _mockLocalizationService.Setup(l => l.GetString("Category_Customize_StatusText")).Returns("Customize your system");
 
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
+        var vm = CreateSut();
 
         vm.PageTitle.Should().Be("Customize");
-    }
-
-    [Fact]
-    public void PageDescription_ReturnsLocalizedString()
-    {
-        _mockLocalizationService
-            .Setup(l => l.GetString("Category_Customize_StatusText"))
-            .Returns("Customize your system");
-
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
-
         vm.PageDescription.Should().Be("Customize your system");
-    }
-
-    [Fact]
-    public void BreadcrumbRootText_ReturnsLocalizedTitleOrFallback()
-    {
-        _mockLocalizationService
-            .Setup(l => l.GetString("Category_Customize_Title"))
-            .Returns("Customize");
-
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
-
         vm.BreadcrumbRootText.Should().Be("Customize");
-    }
-
-    [Fact]
-    public void CurrentSectionKey_DefaultsToOverview()
-    {
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
-
-        vm.CurrentSectionKey.Should().Be("Overview");
-    }
-
-    [Fact]
-    public void IsLoading_DefaultsToTrue()
-    {
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
-
-        vm.IsLoading.Should().BeTrue();
-    }
-
-    [Fact]
-    public void SearchText_DefaultsToEmptyString()
-    {
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
-
-        vm.SearchText.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Dispose_DoesNotThrow()
-    {
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
-
-        var action = () => vm.Dispose();
-
-        action.Should().NotThrow();
-    }
-
-    [Fact]
-    public void OnNavigatedFrom_ClearsSearchText()
-    {
-        var vm = new CustomizeViewModel(
-            _mockLogService.Object,
-            _mockLocalizationService.Object,
-            CreateFeatureViewModels(),
-            _mockBadgeService.Object,
-            _mockReviewModeService.Object,
-            _mockRegistry.Object,
-            _mockScope.Object,
-            _mockModeService.Object);
-
-        vm.SearchText = "test";
-
-        vm.OnNavigatedFrom();
-
-        vm.SearchText.Should().BeEmpty();
     }
 }

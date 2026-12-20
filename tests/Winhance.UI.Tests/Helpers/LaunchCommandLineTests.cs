@@ -60,6 +60,14 @@ public class LaunchCommandLineTests
     }
 
     [Fact]
+    public void Parse_TrayRefresh_RequiresOptInAndDoesNotStartAQueue()
+    {
+        Parse("--install-apps", "firefox").RefreshTrayIcons.Should().BeFalse();
+        Parse("--refresh-tray-icons").InstallsApps.Should().BeFalse();
+        Parse("--install-apps", "firefox", "--refresh-tray-icons").RefreshTrayIcons.Should().BeTrue();
+    }
+
+    [Fact]
     public void Parse_InstallApps_SplitsTheIds()
     {
         var options = Parse("--install-apps", "firefox,7zip");
@@ -297,6 +305,7 @@ public class LaunchCommandLineTests
         text.Should().Contain("--config");
         text.Should().Contain("--headless");
         text.Should().Contain("--generate-autounattend");
+        text.Should().Contain("--autounattend-config");
         text.Should().Contain("--system-script");
         text.Should().Contain("--user-script");
         text.Should().Contain("--set");
@@ -336,6 +345,9 @@ public class LaunchCommandLineTests
     [InlineData("--generate-autounattend")]
     [InlineData("--generate-autounattend=out.xml")]
     [InlineData("--generate-autounattend:out.xml")]
+    [InlineData("--autounattend-config")]
+    [InlineData("--autounattend-config=auto.json")]
+    [InlineData("--autounattend-config:auto.json")]
     public void HasHeadlessCliFlag_HeadlessOrGenerateAutounattendForms_ReturnsTrue(string flag)
     {
         LaunchCommandLine.HasHeadlessCliFlag([flag]).Should().BeTrue();
@@ -375,5 +387,52 @@ public class LaunchCommandLineTests
         options.ConfigFile.Should().Be(@"C:\Configs\MyPC.winhance");
         options.RunsHeadlessCli.Should().BeTrue();
         _errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Parse_GenerateAutounattendWithAutounattendConfig_ParsesPath()
+    {
+        var options = Parse(
+            "--generate-autounattend", @"C:\out\autounattend.xml",
+            "--autounattend-config", @"C:\in\auto.json");
+
+        options.GenerateAutounattend.Should().Be(@"C:\out\autounattend.xml");
+        options.AutounattendConfig.Should().Be(@"C:\in\auto.json");
+        options.RunsHeadlessCli.Should().BeTrue();
+        options.RunsTrayHost.Should().BeFalse();
+        _errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TryValidateHeadlessOptions_AutounattendConfigWithoutGenerateAutounattend_ReturnsFalseWithError()
+    {
+        var options = Parse("--autounattend-config", @"C:\in\auto.json");
+
+        bool valid = LaunchCommandLine.TryValidateHeadlessOptions(options, out var error);
+
+        valid.Should().BeFalse();
+        error.Should().Contain("--autounattend-config").And.Contain("--generate-autounattend");
+    }
+
+    [Fact]
+    public void TryValidateHeadlessOptions_AutounattendConfigWithGenerateAutounattend_ReturnsTrue()
+    {
+        var options = Parse("--generate-autounattend", @"C:\out\autounattend.xml", "--autounattend-config", @"C:\in\auto.json");
+
+        bool valid = LaunchCommandLine.TryValidateHeadlessOptions(options, out var error);
+
+        valid.Should().BeTrue();
+        error.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TryValidateHeadlessOptions_HeadlessWithoutConfig_ReturnsFalseWithError()
+    {
+        var options = Parse("--headless");
+
+        bool valid = LaunchCommandLine.TryValidateHeadlessOptions(options, out var error);
+
+        valid.Should().BeFalse();
+        error.Should().Contain("--headless").And.Contain("--config");
     }
 }

@@ -47,6 +47,7 @@ public class EnabledWhenConformanceTests
         ["explorer-snap-without-edge"] = ("explorer-snap-windows", new[] { "Common_Enabled" }),
 
         // The cleanup schedule belongs to Storage Sense; the policy switching it off leaves nothing to schedule.
+        ["gaming-storage-sense-temporary-files"] = ("gaming-storage-sense", new[] { "Common_Enabled" }),
         ["gaming-storage-sense-frequency"] = ("gaming-storage-sense", new[] { "Common_Enabled" }),
         ["gaming-storage-sense-recycle-bin"] = ("gaming-storage-sense", new[] { "Common_Enabled" }),
         ["gaming-storage-sense-downloads"] = ("gaming-storage-sense", new[] { "Common_Enabled" }),
@@ -137,9 +138,6 @@ public class EnabledWhenConformanceTests
         // Spotlight images and the lock-screen overlay still render with lock-workstation policy set.
         "privacy-rotating-lock-screen",
         "privacy-lock-screen-overlay",
-
-        // This sets a cleanup preference; it does not run Storage Sense or change its schedule.
-        "gaming-storage-sense-temporary-files",
 
         // A tray-icon preference Explorer honours whether or not toasts are on.
         "notifications-show-bell-icon",

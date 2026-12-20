@@ -80,40 +80,17 @@ internal class PowerPlanActivationService(
             else
             {
                 logService.Log(LogLevel.Info, $"Custom power plan '{planName}' - creating by duplicating Balanced");
-
-                // Clean up any ghost/corrupt plan entry that may block duplication with this GUID
-                var targetGuid = Guid.Parse(powerPlanGuid);
-                var cleanupResult = powerSchemeOperations.DeleteScheme(targetGuid);
-                if (cleanupResult == (uint)WIN32_ERROR.ERROR_SUCCESS)
-                {
-                    logService.Log(LogLevel.Info, $"Cleaned up ghost plan entry with GUID {powerPlanGuid}");
-                }
-
-                var dupRc = powerSchemeOperations.DuplicateScheme(
-                    Guid.Parse(BalancedSchemeGuid), Guid.Parse(powerPlanGuid), out var createdGuid);
-
-                if (dupRc == (uint)WIN32_ERROR.ERROR_SUCCESS)
-                {
-                    // The API may hand back a different GUID than the one asked for, so the created one wins.
-                    var actualGuid = createdGuid.ToString("D");
-                    if (!string.Equals(actualGuid, powerPlanGuid, StringComparison.OrdinalIgnoreCase))
-                    {
-                        logService.Log(LogLevel.Warning, $"Windows assigned GUID {actualGuid} instead of requested {powerPlanGuid}");
-                    }
-
-                    SetPowerPlanName(Guid.Parse(actualGuid), planName);
-
-                    powerSettingsQueryService.InvalidateCache();
-                    logService.Log(LogLevel.Info, $"Successfully created custom plan '{planName}' with GUID {actualGuid}");
-
-                    powerPlanGuid = actualGuid;
-                    success = await SetActivePowerPlanAsync(powerPlanGuid).ConfigureAwait(false);
-                }
-                else
+                var (actualGuid, dupRc) = CreatePlanFromBalanced(powerPlanGuid, planName, "");
+                if (actualGuid is null)
                 {
                     logService.Log(LogLevel.Error, $"Failed to create custom plan '{planName}' with GUID {powerPlanGuid} (rc={dupRc})");
                     return (false, powerPlanGuid);
                 }
+
+                powerSettingsQueryService.InvalidateCache();
+                logService.Log(LogLevel.Info, $"Successfully created custom plan '{planName}' with GUID {actualGuid}");
+                powerPlanGuid = actualGuid;
+                success = await SetActivePowerPlanAsync(powerPlanGuid).ConfigureAwait(false);
             }
         }
         else
@@ -175,20 +152,12 @@ internal class PowerPlanActivationService(
                     return new PowerPlanImportResult(true, existingPlan.Guid);
                 }
 
-                var sourceGuid = Guid.Parse(predefinedPlan.Guid);
-                var dupResult = powerSchemeOperations.DuplicateScheme(sourceGuid, null, out var newGuid);
-
+                var dupResult = powerSchemeOperations.DuplicateScheme(Guid.Parse(predefinedPlan.Guid), null, out var newGuid);
                 if (dupResult == (uint)WIN32_ERROR.ERROR_SUCCESS)
                 {
                     powerSettingsQueryService.InvalidateCache();
-
-                    var actualGuid = newGuid.ToString("D");
-
-                    if (!string.IsNullOrEmpty(actualGuid))
-                    {
-                        SetPowerPlanNameAndDescription(newGuid, predefinedPlan.Name, predefinedPlan.Description);
-                        return new PowerPlanImportResult(true, actualGuid);
-                    }
+                    SetPowerPlanNameAndDescription(newGuid, predefinedPlan.Name, predefinedPlan.Description);
+                    return new PowerPlanImportResult(true, newGuid.ToString("D"));
                 }
 
                 return new PowerPlanImportResult(false, "", "Ultimate Performance creation failed");
@@ -212,20 +181,13 @@ internal class PowerPlanActivationService(
                 }
 
                 logService.Log(LogLevel.Info, $"Attempting to duplicate power plan '{predefinedPlan.Name}' using GUID {predefinedPlan.Guid}");
-                var srcGuid = Guid.Parse(predefinedPlan.Guid);
-                var duplicateResult = powerSchemeOperations.DuplicateScheme(srcGuid, null, out var dupNewGuid);
-
+                var duplicateResult = powerSchemeOperations.DuplicateScheme(Guid.Parse(predefinedPlan.Guid), null, out var dupNewGuid);
                 if (duplicateResult == (uint)WIN32_ERROR.ERROR_SUCCESS)
                 {
                     powerSettingsQueryService.InvalidateCache();
-
                     var actualGuid = dupNewGuid.ToString("D");
-
-                    if (!string.IsNullOrEmpty(actualGuid))
-                    {
-                        logService.Log(LogLevel.Info, $"Successfully duplicated power plan '{predefinedPlan.Name}' with GUID: {actualGuid}");
-                        return new PowerPlanImportResult(true, actualGuid);
-                    }
+                    logService.Log(LogLevel.Info, $"Successfully duplicated power plan '{predefinedPlan.Name}' with GUID: {actualGuid}");
+                    return new PowerPlanImportResult(true, actualGuid);
                 }
 
                 logService.Log(LogLevel.Warning, $"Duplicate scheme failed for '{predefinedPlan.Name}', falling back to backup/restore method");
@@ -253,40 +215,23 @@ internal class PowerPlanActivationService(
                 return new PowerPlanImportResult(true, existingPlan.Guid);
             }
 
-            // Clean up any ghost/corrupt plan entry (visible or invisible to enumeration)
-            // that may block duplication with this GUID
-            var winhanceGuid = Guid.Parse(predefinedPlan.Guid);
-            var cleanupResult = powerSchemeOperations.DeleteScheme(winhanceGuid);
-            if (cleanupResult == (uint)WIN32_ERROR.ERROR_SUCCESS)
-            {
-                logService.Log(LogLevel.Info, existingPlan != null
-                    ? $"Deleted corrupt Winhance plan (name was: '{existingPlan.Name}')"
-                    : "Cleaned up ghost Winhance power plan entry");
-                powerSettingsQueryService.InvalidateCache();
-            }
-
             logService.Log(LogLevel.Info, "Creating Winhance Power Plan from Balanced");
+            var (actualGuid, dupRc) = CreatePlanFromBalanced(
+                predefinedPlan.Guid,
+                predefinedPlan.Name,
+                predefinedPlan.Description,
+                ghostDeletedMessage: existingPlan != null
+                    ? $"Deleted corrupt Winhance plan (name was: '{existingPlan.Name}')"
+                    : "Cleaned up ghost Winhance power plan entry",
+                invalidateAfterCleanup: true);
 
-            var dupRc = powerSchemeOperations.DuplicateScheme(
-                Guid.Parse(BalancedSchemeGuid), Guid.Parse(predefinedPlan.Guid), out var createdGuid);
-
-            if (dupRc != (uint)WIN32_ERROR.ERROR_SUCCESS)
+            if (actualGuid is null)
             {
                 logService.Log(LogLevel.Error, $"Failed to duplicate plan for Winhance Power Plan (rc={dupRc})");
                 return new PowerPlanImportResult(false, "", "Failed to create plan");
             }
 
-            // The API may hand back a different GUID than the one asked for, so the created one wins.
-            var actualGuid = createdGuid.ToString("D");
-            if (!string.Equals(actualGuid, predefinedPlan.Guid, StringComparison.OrdinalIgnoreCase))
-            {
-                logService.Log(LogLevel.Warning, $"Windows assigned GUID {actualGuid} instead of requested {predefinedPlan.Guid}");
-            }
-
-            SetPowerPlanNameAndDescription(Guid.Parse(actualGuid), predefinedPlan.Name, predefinedPlan.Description);
-
-            await ApplyRecommendedSettingsToPlanAsync(actualGuid).ConfigureAwait(false);
-
+            ApplyRecommendedSettingsToPlan(actualGuid);
             powerSettingsQueryService.InvalidateCache();
 
             logService.Log(LogLevel.Info, $"Successfully created Winhance Power Plan: {actualGuid}");
@@ -299,41 +244,59 @@ internal class PowerPlanActivationService(
         }
     }
 
+    private (string? ActualGuid, uint DuplicateResult) CreatePlanFromBalanced(
+        string requestedGuidString,
+        string name,
+        string description,
+        string? ghostDeletedMessage = null,
+        bool invalidateAfterCleanup = false)
+    {
+        var requestedGuid = Guid.Parse(requestedGuidString);
+        if (powerSchemeOperations.DeleteScheme(requestedGuid) == (uint)WIN32_ERROR.ERROR_SUCCESS)
+        {
+            logService.Log(LogLevel.Info, ghostDeletedMessage ?? $"Cleaned up ghost plan entry with GUID {requestedGuidString}");
+            if (invalidateAfterCleanup)
+                powerSettingsQueryService.InvalidateCache();
+        }
+
+        var dupRc = powerSchemeOperations.DuplicateScheme(Guid.Parse(BalancedSchemeGuid), requestedGuid, out var createdGuid);
+        if (dupRc != (uint)WIN32_ERROR.ERROR_SUCCESS)
+            return (null, dupRc);
+
+        var actualGuid = createdGuid.ToString("D");
+        if (!string.Equals(actualGuid, requestedGuidString, StringComparison.OrdinalIgnoreCase))
+            logService.Log(LogLevel.Warning, $"Windows assigned GUID {actualGuid} instead of requested {requestedGuidString}");
+
+        SetPowerPlanNameAndDescription(createdGuid, name, description);
+        return (actualGuid, dupRc);
+    }
+
     private async Task<PowerPlanImportResult> SimpleBackupRestore(PredefinedPowerPlan targetPlan)
     {
         var backupDir = Path.Combine(
             AppDataPaths.UserRoot(Environment.ExpandEnvironmentVariables("%LOCALAPPDATA%")), "Backup", "PowerPlans");
 
-        try
-        {
-            await BackupCustomPlansAsync(backupDir).ConfigureAwait(false);
+        await BackupCustomPlansAsync(backupDir).ConfigureAwait(false);
 
-            var restoreResult = (uint)PInvoke.PowerRestoreDefaultPowerSchemes();
-            if (restoreResult != (uint)WIN32_ERROR.ERROR_SUCCESS)
-                return new PowerPlanImportResult(false, "", "Failed to restore default schemes");
+        var restoreResult = (uint)PInvoke.PowerRestoreDefaultPowerSchemes();
+        if (restoreResult != (uint)WIN32_ERROR.ERROR_SUCCESS)
+            return new PowerPlanImportResult(false, "", "Failed to restore default schemes");
 
-            await Task.Delay(1000).ConfigureAwait(false);
-            await RestoreCustomPlansAsync(backupDir).ConfigureAwait(false);
+        await Task.Delay(1000).ConfigureAwait(false);
+        await RestoreCustomPlansAsync(backupDir).ConfigureAwait(false);
 
-            powerSettingsQueryService.InvalidateCache();
+        powerSettingsQueryService.InvalidateCache();
 
-            if (fileSystemService.DirectoryExists(backupDir))
-            {
-                fileSystemService.DeleteDirectory(backupDir, true);
-            }
+        if (fileSystemService.DirectoryExists(backupDir))
+            fileSystemService.DeleteDirectory(backupDir, true);
 
-            var plans = await powerSettingsQueryService.GetAvailablePowerPlansAsync().ConfigureAwait(false);
-            var targetGuid = plans.FirstOrDefault(p =>
-                string.Equals(Common.Utilities.PowerPlanHelper.CleanPlanName(p.Name), targetPlan.Name, StringComparison.OrdinalIgnoreCase))?.Guid;
+        var plans = await powerSettingsQueryService.GetAvailablePowerPlansAsync().ConfigureAwait(false);
+        var targetGuid = plans.FirstOrDefault(p =>
+            string.Equals(Common.Utilities.PowerPlanHelper.CleanPlanName(p.Name), targetPlan.Name, StringComparison.OrdinalIgnoreCase))?.Guid;
 
-            return !string.IsNullOrEmpty(targetGuid)
-                ? new PowerPlanImportResult(true, targetGuid)
-                : new PowerPlanImportResult(false, "", "Target plan not found after restore");
-        }
-        catch (Exception ex)
-        {
-            return new PowerPlanImportResult(false, "", ex.Message);
-        }
+        return !string.IsNullOrEmpty(targetGuid)
+            ? new PowerPlanImportResult(true, targetGuid)
+            : new PowerPlanImportResult(false, "", "Target plan not found after restore");
     }
 
     private async Task BackupCustomPlansAsync(string backupFolder)
@@ -349,8 +312,15 @@ internal class PowerPlanActivationService(
             var filename = $"{SanitizeFilename(plan.Name)}_{timestamp}.pow";
             var filepath = fileSystemService.CombinePath(backupFolder, filename);
 
-            // PowerExportPowerScheme is not a reliable P/Invoke export, use powercfg
-            await RunPowercfgAsync($"/export \"{filepath}\" {plan.Guid}").ConfigureAwait(false);
+            // PowerExportPowerScheme is not a reliable P/Invoke export; use powercfg and ignore per-plan export errors.
+            try
+            {
+                await processExecutor.ExecuteAsync("powercfg", $"/export \"{filepath}\" {plan.Guid}").ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                logService.Log(LogLevel.Warning, $"powercfg /export \"{filepath}\" {plan.Guid} failed: {ex.Message}");
+            }
         }
     }
 
@@ -396,13 +366,14 @@ internal class PowerPlanActivationService(
         return string.Join("_", filename.Split(invalid, StringSplitOptions.RemoveEmptyEntries));
     }
 
-    private async Task ApplyRecommendedSettingsToPlanAsync(string planGuid)
+    private void ApplyRecommendedSettingsToPlan(string planGuid)
     {
         logService.Log(LogLevel.Info, $"Applying recommended settings to plan: {planGuid}");
 
         try
         {
-            var allSettings = await GetSettingsAsync().ConfigureAwait(false);
+            var planSchemeGuid = Guid.Parse(planGuid);
+            var allSettings = GetSettings();
             int appliedCount = 0;
 
             foreach (var setting in allSettings)
@@ -414,8 +385,6 @@ internal class PowerPlanActivationService(
                         continue;
 
                     logService.Log(LogLevel.Debug, $"Applying {setting.Id} - AC: {w.Ac}, DC: {w.Dc}");
-
-                    var planSchemeGuid = Guid.Parse(planGuid);
                     var target = new PowerCfgTarget("Power", w.SubgroupGuid, w.SettingGuid, PowerModeSupport.Separate);
 
                     bool ac = powerCfgApplier.WriteValueIndex(target, PowerContext.AC, w.Ac, planSchemeGuid);
@@ -442,70 +411,32 @@ internal class PowerPlanActivationService(
         }
     }
 
-    private void SetPowerPlanName(Guid schemeGuid, string name)
-    {
-        powerSchemeOperations.WriteFriendlyName(schemeGuid, name);
-    }
-
     private void SetPowerPlanNameAndDescription(Guid schemeGuid, string name, string description)
     {
         powerSchemeOperations.WriteFriendlyName(schemeGuid, name);
-
         if (!string.IsNullOrEmpty(description))
-        {
             powerSchemeOperations.WriteDescription(schemeGuid, description);
-        }
     }
 
-    // Expected format: "Power Scheme GUID: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx (Name)".
-    private async Task<(bool Success, string Output)> RunPowercfgAsync(string arguments, bool useCmd = false)
-    {
-        try
-        {
-            string fileName;
-            string args;
-
-            if (useCmd)
-            {
-                fileName = "cmd.exe";
-                args = $"/c {arguments}";
-            }
-            else
-            {
-                fileName = "powercfg";
-                args = arguments;
-            }
-
-            var result = await processExecutor.ExecuteAsync(fileName, args).ConfigureAwait(false);
-            return (result.Succeeded, result.StandardOutput.TrimEnd());
-        }
-        catch (Exception ex)
-        {
-            logService.Log(LogLevel.Warning, $"powercfg {arguments} failed: {ex.Message}");
-            return (false, string.Empty);
-        }
-    }
-
-    private Task<IReadOnlyList<Setting>> GetSettingsAsync()
+    private IReadOnlyList<Setting> GetSettings()
     {
         if (_cachedSettings != null)
-            return Task.FromResult(_cachedSettings);
+            return _cachedSettings;
 
         lock (_cacheLock)
         {
             if (_cachedSettings != null)
-                return Task.FromResult(_cachedSettings);
+                return _cachedSettings;
 
             try
             {
                 logService.Log(LogLevel.Info, "Loading Power settings");
-                _cachedSettings = catalogSettingsRegistry.GetByFeature(FeatureIds.Power);
-                return Task.FromResult(_cachedSettings);
+                return _cachedSettings = catalogSettingsRegistry.GetByFeature(FeatureIds.Power);
             }
             catch (Exception ex)
             {
                 logService.Log(LogLevel.Error, $"Error loading Power settings: {ex.Message}");
-                return Task.FromResult<IReadOnlyList<Setting>>(System.Array.Empty<Setting>());
+                return Array.Empty<Setting>();
             }
         }
     }

@@ -7,10 +7,12 @@ namespace Winhance.Core.Features.Common.Catalog;
 // an OS-specific mechanism.
 public abstract record Target(string Key)
 {
-    public IReadOnlyList<BuildRange> AppliesTo { get; init; } = System.Array.Empty<BuildRange>();
+    public IReadOnlyList<BuildRange> AppliesTo { get; init; } = [];
 
     // What a keyed selection's target writes for the chosen key; Key for every other setting.
     public OptionValue From { get; init; }
+
+    public bool IsActiveOn(WinBuild build) => AppliesTo.Count == 0 || AppliesTo.Any(r => r.Contains(build));
 }
 
 // Multiple Paths = a mirror (write all, read the first non-null).
@@ -18,9 +20,15 @@ public record RegTarget(
     string Key,
     IReadOnlyList<string> Paths,
     string? ValueName,
-    RegistryValueKind Type) : Target(Key)
+    RegistryValueKind Type = RegistryValueKind.DWord) : Target(Key)
 {
-    public bool IsGroupPolicy { get; init; }
+    public RegTarget(string path, string valueName, RegistryValueKind type = RegistryValueKind.DWord)
+        : this(valueName, [path], valueName, type) { }
+
+    public RegTarget(IReadOnlyList<string> paths, string valueName, RegistryValueKind type = RegistryValueKind.DWord)
+        : this(valueName, paths, valueName, type) { }
+
+    public bool IsGroupPolicy { get; init; } = Paths.Any(IsPolicyPath);
     public bool Overrides { get; init; }                // a present value decides the state over the other targets, like a policy does
     public bool ApplyOnly { get; init; }                // written on apply but NOT read on detect (a sync/mirror key)
     public bool ReadOnly { get; init; }                 // read, NEVER written: seeds a card or finds a keyed selection's key

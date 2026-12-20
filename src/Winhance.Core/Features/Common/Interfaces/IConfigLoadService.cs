@@ -7,6 +7,7 @@ public interface IConfigLoadService
     Task<string?> PickConfigurationFileAsync();
     Task<WinhanceConfigFile?> LoadAndValidateConfigurationAsync(string filePath);
     Task<WinhanceConfigFile?> LoadRecommendedConfigurationAsync();
+    Task<WinhanceConfigFile?> LoadPersonalConfigurationAsync();
     Task<WinhanceConfigFile?> LoadWindowsDefaultsConfigurationAsync();
     Task<WinhanceConfigFile?> LoadUserBackupConfigurationAsync();
 

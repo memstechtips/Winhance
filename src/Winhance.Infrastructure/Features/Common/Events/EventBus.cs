@@ -92,7 +92,7 @@ internal class EventBus : IEventBus
 
     private ISubscriptionToken AddSubscription(Type eventType, Delegate handler, bool isAsync)
     {
-        var subscription = new Subscription(eventType, handler, isAsync);
+        var subscription = new Subscription(Guid.NewGuid(), handler, isAsync);
 
         lock (_lock)
         {
@@ -108,21 +108,7 @@ internal class EventBus : IEventBus
         return new SubscriptionToken(subscription.Id, eventType, token => Unsubscribe(token));
     }
 
-    private class Subscription
-    {
-        public Guid Id { get; }
-        public Type EventType { get; }
-        public Delegate Handler { get; }
-        public bool IsAsync { get; }
-
-        public Subscription(Type eventType, Delegate handler, bool isAsync)
-        {
-            Id = Guid.NewGuid();
-            EventType = eventType;
-            Handler = handler;
-            IsAsync = isAsync;
-        }
-    }
+    private sealed record Subscription(Guid Id, Delegate Handler, bool IsAsync);
 
     private class SubscriptionToken : ISubscriptionToken
     {

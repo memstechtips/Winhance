@@ -8,6 +8,10 @@ public interface IConfigReviewDiffService
 
     void SetSettingApproval(string settingId, bool approved);
 
+    IReadOnlyDictionary<string, bool> PlanSettingApprovals(IReadOnlyCollection<string> settingIds, bool approved);
+
+    void SetSettingApprovals(IReadOnlyCollection<string> settingIds, bool approved);
+
     void SetActionApproval(string settingId, bool approved);
 
     // Accepts every value and action not yet decided; a rejection stands. Returns the settings it touched.

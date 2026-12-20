@@ -45,210 +45,76 @@ function Wait-OnExit {
     param([string]$Outcome)
     if ($Host.Name -ne 'ConsoleHost') { return }
     Write-Host ""
-    if ($Outcome -eq 'success') {
-        Write-Host "Build succeeded and app launched." -ForegroundColor Green
-    } else {
-        Write-Host "Build failed." -ForegroundColor Red
-    }
+    Write-Host ($(if ($Outcome -eq 'success') { 'Build succeeded and app launched.' } else { 'Build failed.' })) -ForegroundColor $(if ($Outcome -eq 'success') { 'Green' } else { 'Red' })
     Write-Host "Window will stay open. Select text and Ctrl+C to copy; close the window when done." -ForegroundColor Yellow
     while ($true) { Start-Sleep -Seconds 3600 }
 }
 
-# Default outcome — anything that throws below leaves it as 'failure'; the
-# success path at the end of the try block flips it to 'success'. Wait-OnExit
-# at the bottom then keeps the window open and reports the right status.
 $script:buildOutcome = 'failure'
 $pushedLocation = $false
 
 try {
 
-$repoRoot     = Split-Path -Parent $PSScriptRoot
-$csprojPath   = Join-Path $repoRoot 'src\Winhance.UI\Winhance.UI.csproj'
-# Same lookup as Find-MSBuild in run-winhance-tests.ps1, which the gates build with: vswhere
-# first, then the standard install folders (vswhere skips a VS without the C++ tools).
-$vswhere      = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-$msbuild      = if (Test-Path $vswhere) {
-    & $vswhere -latest -requires Microsoft.Component.MSBuild -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
-}
-if (-not $msbuild -or -not (Test-Path $msbuild)) {
-    $msbuild = @(foreach ($ver in '18', '2022') {
-        foreach ($edition in 'Community', 'Professional', 'Enterprise') {
-            Join-Path ${env:ProgramFiles} "Microsoft Visual Studio\$ver\$edition\MSBuild\Current\Bin\MSBuild.exe"
-        }
-    }) | Where-Object { Test-Path $_ } | Select-Object -First 1
-}
-$buildLogDir  = Join-Path $env:LOCALAPPDATA 'Winhance-dev'
-$buildLog     = Join-Path $buildLogDir 'last-build.log'
+$repoRoot   = Split-Path -Parent $PSScriptRoot
+$csprojPath = Join-Path $repoRoot 'src\Winhance.UI\Winhance.UI.csproj'
+. "$PSScriptRoot\Use-LocalBuildOutputs.ps1" -RepoRoot $repoRoot
+$msbuild    = Find-MSBuild
+$buildLogDir = Join-Path $env:LOCALAPPDATA 'Winhance-dev'
+$buildLog    = Join-Path $buildLogDir 'last-build.log'
 $null = New-Item -ItemType Directory -Path $buildLogDir -Force
 
-# Detect SMB-mapped drive. When true we redirect MSBuild's bin/ and obj/
-# output to a local path (see "Build" section below). Two reasons:
-#   1. Windows refuses to launch executables from network shares (the
-#      Internet-zone Mark-of-the-Web block) so the binary HAS to end up
-#      local before we Start-Process it.
-#   2. Building straight to the SMB share is fundamentally racy. MSBuild
-#      runs MakeDir then immediately writes into the new dir from a
-#      sibling task; the SMB redirector hasn't surfaced the namespace
-#      change to this client yet, so File.Create fails with
-#      DirectoryNotFoundException (cascading MSB3191/CS2012/MSB4018).
-#      No amount of pre-create or directory-listing cache flushing fixes
-#      this — the race lives inside MSBuild's own task scheduling. The
-#      only reliable cure is keeping bin/ and obj/ off the share entirely.
-$repoIsRemote = ($repoRoot -match '^[A-Z]:\\') -and `
-                ((Get-PSDrive ($repoRoot.Substring(0, 1)) -ErrorAction SilentlyContinue).DisplayRoot -like '\\*')
-
 $tfm = 'net10.0-windows10.0.19041.0'
-if ($repoIsRemote) {
-    $localBuildRoot = Join-Path $env:LOCALAPPDATA 'Winhance-dev\build'
-    $null = New-Item -ItemType Directory -Path $localBuildRoot -Force
-    $exePath = Join-Path $localBuildRoot "Winhance.UI\bin\x64\Debug\$tfm\win-x64\Winhance.exe"
-}
-else {
-    $exePath = Join-Path $repoRoot "src\Winhance.UI\bin\x64\Debug\$tfm\win-x64\Winhance.exe"
-}
+$exeBase = if ($env:WINHANCE_LOCAL_BUILD_ROOT) { $env:WINHANCE_LOCAL_BUILD_ROOT } else { Join-Path $repoRoot 'src' }
+$exePath = Join-Path $exeBase "Winhance.UI\bin\x64\Debug\$tfm\win-x64\Winhance.exe"
 
 if (-not (Test-Path $csprojPath)) { throw "csproj not found: $csprojPath" }
 if (-not $msbuild -or -not (Test-Path $msbuild)) { throw "MSBuild not found: no Visual Studio 18 or 2022 install has MSBuild" }
 
-# --- Version bump ---------------------------------------------------------
-# Use .NET APIs for IO so we preserve UTF-8-no-BOM. Windows PowerShell 5.1's
-# Get-Content / Set-Content default to ANSI (Windows-1252) which mangles non-
-# ASCII characters like the copyright symbol, and -Encoding UTF8 on 5.1 writes
-# a BOM that git treats as a change.
-$today        = Get-Date -Format 'yy.MM.dd'
-$utf8NoBom    = New-Object System.Text.UTF8Encoding $false
-$content      = [System.IO.File]::ReadAllText($csprojPath, [System.Text.Encoding]::UTF8)
-$versionRegex = '<(Version|FileVersion|AssemblyVersion)>(\d{2}\.\d{2}\.\d{2})</\1>'
-$infoVersionRegex = '<InformationalVersion>v(\d{2}\.\d{2}\.\d{2})</InformationalVersion>'
-$changed = $false
+# Preserve UTF-8-no-BOM so PowerShell 5.1 does not add a BOM or mangle non-ASCII symbols.
+$today     = Get-Date -Format 'yy.MM.dd'
+$utf8NoBom = New-Object System.Text.UTF8Encoding $false
+$content   = [System.IO.File]::ReadAllText($csprojPath, [System.Text.Encoding]::UTF8)
+$changed   = $false
 
-if ($content -match $versionRegex) {
-    $current = $matches[2]
-    if ([version]$today -gt [version]$current) {
-        Write-Host "Bumping Version/FileVersion/AssemblyVersion $current -> $today" -ForegroundColor Cyan
-        $content = $content -replace $versionRegex, ('<$1>' + $today + '</$1>')
-        $changed = $true
-    }
-    else {
-        Write-Host "Version already current: $current (today: $today) - not bumping" -ForegroundColor DarkGray
-    }
-}
-else {
-    Write-Host 'No Version tag found in csproj to bump.' -ForegroundColor Yellow
-}
-
-# InformationalVersion has a `v` prefix and is what the in-app UI displays
-# (read via FileVersionInfo.ProductVersion in VersionService / NewBadgeService).
-if ($content -match $infoVersionRegex) {
-    $currentInfo = $matches[1]
-    if ([version]$today -gt [version]$currentInfo) {
-        Write-Host "Bumping InformationalVersion v$currentInfo -> v$today" -ForegroundColor Cyan
-        $content = $content -replace $infoVersionRegex, ('<InformationalVersion>v' + $today + '</InformationalVersion>')
-        $changed = $true
-    }
-    else {
-        Write-Host "InformationalVersion already current: v$currentInfo (today: $today) - not bumping" -ForegroundColor DarkGray
-    }
-}
-else {
-    Write-Host 'No InformationalVersion tag found in csproj to bump.' -ForegroundColor Yellow
-}
-
-if ($changed) {
-    [System.IO.File]::WriteAllText($csprojPath, $content, $utf8NoBom)
-}
-
-# --- Optional clean wipe -------------------------------------------------
-# Off by default. Pass -Clean to wipe build outputs before rebuilding.
-#
-# When the repo is on a network share, outputs live under $localBuildRoot
-# on C:\ — a clean wipe is just an rm -rf on a local path, fast and safe.
-# When the repo is local, outputs are the per-project src\<proj>\bin and
-# obj\ folders, so we wipe those.
-#
-# When to use -Clean: after a stale-intermediate failure that an
-# incremental build can't shake — e.g. the WindowsAppSDK XAML compiler's
-# WMC9999 ("Could not find file ...MainWindow.xaml"). Run once with
-# -Clean to reset, then go back to incremental.
-if ($Clean) {
-    if ($repoIsRemote) {
-        if (Test-Path $localBuildRoot) {
-            Write-Host "Clean build requested — wiping $localBuildRoot" -ForegroundColor Cyan
-            Remove-Item -Recurse -Force $localBuildRoot
+foreach ($entry in @(
+    @{ Name = 'Version/FileVersion/AssemblyVersion'; Pattern = '<(Version|FileVersion|AssemblyVersion)>(\d{2}\.\d{2}\.\d{2})</\1>'; Group = 2; Replace = "<`$1>$today</`$1>"; Prefix = '' },
+    @{ Name = 'InformationalVersion'; Pattern = '<InformationalVersion>v(\d{2}\.\d{2}\.\d{2})</InformationalVersion>'; Group = 1; Replace = "<InformationalVersion>v$today</InformationalVersion>"; Prefix = 'v' }
+)) {
+    if ($content -match $entry.Pattern) {
+        $current = $matches[$entry.Group]
+        if ([version]$today -gt [version]$current) {
+            Write-Host "Bumping $($entry.Name) $($entry.Prefix)$current -> $($entry.Prefix)$today" -ForegroundColor Cyan
+            $content = $content -replace $entry.Pattern, $entry.Replace
+            $changed = $true
+        } else {
+            Write-Host "$($entry.Name) already current: $($entry.Prefix)$current (today: $today)" -ForegroundColor DarkGray
         }
-        $null = New-Item -ItemType Directory -Path $localBuildRoot -Force
+    } else {
+        Write-Host "No $($entry.Name) tag found in csproj to bump." -ForegroundColor Yellow
     }
-    else {
-        Write-Host "Clean build requested — wiping all per-project obj/ and bin/" -ForegroundColor Cyan
+}
+if ($changed) { [System.IO.File]::WriteAllText($csprojPath, $content, $utf8NoBom) }
+
+if ($Clean) {
+    if ($env:WINHANCE_LOCAL_BUILD_ROOT) {
+        if (Test-Path $env:WINHANCE_LOCAL_BUILD_ROOT) {
+            Write-Host "Clean build requested - wiping $($env:WINHANCE_LOCAL_BUILD_ROOT)" -ForegroundColor Cyan
+            Remove-Item -Recurse -Force $env:WINHANCE_LOCAL_BUILD_ROOT
+        }
+        $null = New-Item -ItemType Directory -Path $env:WINHANCE_LOCAL_BUILD_ROOT -Force
+    } else {
+        Write-Host "Clean build requested - wiping all per-project obj/ and bin/" -ForegroundColor Cyan
         Get-ChildItem -Path (Join-Path $repoRoot 'src') -Directory | ForEach-Object {
             foreach ($sub in @('obj', 'bin')) {
                 $stale = Join-Path $_.FullName $sub
-                if (Test-Path $stale) {
-                    Write-Host "Wiping $stale" -ForegroundColor DarkGray
-                    Remove-Item -Recurse -Force $stale
-                }
+                if (Test-Path $stale) { Remove-Item -Recurse -Force $stale }
             }
         }
     }
 }
 
-# --- Strip leaked in-tree obj/bin (network-share repos only) -------------
-# When $repoIsRemote, the script writes outputs to $localBuildRoot on C:\
-# (via WINHANCE_LOCAL_BUILD_ROOT + src\Directory.Build.props). The in-tree
-# src\<proj>\obj and bin folders should therefore stay empty.
-#
-# But if a build ran *without* the env var (Visual Studio, a bare `dotnet
-# build`, `msbuild` invoked directly) it populates the in-tree obj/bin.
-# Next time this script runs, MSBuild's default Compile glob walks the
-# repo and pulls in the stale generated files (Generated Files\CsWinRT\*,
-# *AssemblyInfo.cs) ALONGSIDE the freshly-generated ones under
-# $localBuildRoot. Result: thousands of CS0579 / CS0101 / CS0111 duplicate
-# definition errors that have nothing to do with the user's actual code.
-#
-# Cheap unconditional pre-step: when remote, wipe in-tree obj/bin. Empty
-# dirs cost nothing; populated ones are the bug. We log per-dir if and
-# only if something was removed, so a leaked build is visible.
-if ($repoIsRemote) {
-    $leakedCount = 0
-    Get-ChildItem -Path (Join-Path $repoRoot 'src') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
-        foreach ($sub in @('obj', 'bin')) {
-            $stale = Join-Path $_.FullName $sub
-            if (Test-Path $stale) {
-                if ($leakedCount -eq 0) {
-                    Write-Host "Stripping leaked in-tree obj/bin (network-share repo expects outputs under $localBuildRoot):" -ForegroundColor Cyan
-                }
-                Write-Host "  Removing $stale" -ForegroundColor DarkGray
-                Remove-Item -Recurse -Force $stale
-                $leakedCount++
-            }
-        }
-    }
-}
-
-# --- Build ---------------------------------------------------------------
 Push-Location $repoRoot
 $pushedLocation = $true
-
-# When on a network share, redirect MSBuild output (bin/ AND obj/) to a
-# local path via the WINHANCE_LOCAL_BUILD_ROOT env var, which
-# src\Directory.Build.props reads to override BaseIntermediateOutputPath
-# and BaseOutputPath per project. Going through Directory.Build.props
-# (instead of -p: command-line properties) is what actually works:
-#   - Command-line properties are passed as literal strings with no
-#     re-evaluation, so $(MSBuildProjectName) in a -p: value never
-#     expands per project — all 4 csprojs would collide on the same
-#     output dir.
-#   - PowerShell's native-arg quoter also mangles any -p: value that
-#     contains $(...) or ends with backslash, which made the previous
-#     attempt produce two -p: args concatenated into one.
-# An env var sidesteps both problems and Directory.Build.props gets
-# evaluated by MSBuild natively, expanding $(MSBuildProjectName) the
-# normal way. Visual Studio doesn't set the env var, so VS-driven
-# builds still go to the in-tree src\<proj>\bin and obj\.
-if ($repoIsRemote) {
-    Write-Host "Repo on network share — building outputs to $localBuildRoot" -ForegroundColor Cyan
-    $env:WINHANCE_LOCAL_BUILD_ROOT = $localBuildRoot
-}
 
 # Stream full MSBuild output to the console (so errors come with file/line
 # context) and tee a copy to a log file for after-the-fact review.

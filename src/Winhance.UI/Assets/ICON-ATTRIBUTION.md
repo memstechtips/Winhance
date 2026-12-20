@@ -10,6 +10,10 @@ Shield 1.0.0, see the repository-root `LICENSE.txt`).
 
 ---
 
+## Memory logo
+
+Marco du Plessis supplied the Memory logo in `AppIcons/memory.png` for the personal configuration option.
+
 ## OpenMoji-derived art — CC BY-SA 4.0
 
 The Winhance rocket is a derivative work based on a rocket emoji by **OpenMoji**

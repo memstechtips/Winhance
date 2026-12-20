@@ -1,3 +1,4 @@
+using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Selections;
 
@@ -10,6 +11,13 @@ public interface IApplicationModeService
     BuilderTarget CurrentBuilderTarget { get; }
 
     event EventHandler? ModeChanged;
+
+    event EventHandler<string>? BuilderStateChanged;
+
+    event EventHandler<ConfigReviewDiff>? ReviewDecisionChanged;
+
+    // Pending and accepted changes project the file's state. Rejection keeps the live value.
+    ConfigurationItem? PendingReviewItem(string settingId);
 
     // The caller seeds the UI from current system state; no system writes occur in Builder mode.
     void EnterBuilderMode(BuilderTarget target);

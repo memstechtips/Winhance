@@ -16,6 +16,27 @@ public sealed record Display
     public bool CompactChildren { get; init; }
 
     public OptionTiles Tiles { get; init; }
+
+    public static Display Of(
+        SettingText text,
+        LocKey? group = null,
+        Icon? icon = null,
+        string? addedIn = null,
+        bool preference = false,
+        bool compactChildren = false,
+        OptionTiles tiles = OptionTiles.None,
+        IReadOnlyDictionary<string, LocKey>? crossGroupChildSettings = null) => new()
+    {
+        Name = text.Name,
+        Description = text.Description,
+        GroupName = group,
+        Icon = icon,
+        AddedInVersion = addedIn,
+        IsSubjectivePreference = preference,
+        CompactChildren = compactChildren,
+        Tiles = tiles,
+        CrossGroupChildSettings = crossGroupChildSettings,
+    };
 }
 
 public enum OptionTiles
