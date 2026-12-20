@@ -29,6 +29,8 @@ irm "https://get.winhance.net" | iex
 
 The `Winhance.Installer.exe` includes both Installable and Portable versions during setup.
 
+[Check the installer signature or report an unofficial download](TRADEMARK.md).
+
 > [!NOTE]
 > This tool is currently in development. Any issues can be reported using the Issues tab.<br>
 > Also, I'm not a developer, I'm just enjoying learning developing this with the use of frontier AI models.<br><br>
