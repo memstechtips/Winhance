@@ -104,22 +104,24 @@ internal static class WinGetCliRunner
         Action? onStall = null,
         int stallAfterMs = StallNoticeMs,
         bool asShellUser = false,
-        int stallTimeoutMs = 0)
+        int stallTimeoutMs = 0,
+        TimeProvider? timeProvider = null)
     {
         var exePath = exePathOverride ?? GetWinGetExePath(interactiveUserService)
             ?? throw new FileNotFoundException("winget.exe not found. Bundled CLI may be missing.");
 
+        timeProvider ??= TimeProvider.System;
         CancellationTokenSource? wallClockCts = null;
         CancellationTokenSource? stallTimeoutCts = null;
-        Timer? stallTimer = null;
-        Timer? stallKillTimer = null;
+        ITimer? stallTimer = null;
+        ITimer? stallKillTimer = null;
         CancellationTokenSource? linkedCts = null;
         try
         {
             var tokens = new List<CancellationToken> { cancellationToken };
             if (timeoutMs > 0)
             {
-                wallClockCts = new CancellationTokenSource(timeoutMs);
+                wallClockCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(timeoutMs), timeProvider);
                 tokens.Add(wallClockCts.Token);
             }
             if (stallTimeoutMs > 0)
@@ -127,13 +129,13 @@ internal static class WinGetCliRunner
                 stallTimeoutCts = new CancellationTokenSource();
                 tokens.Add(stallTimeoutCts.Token);
                 var capturedStallCts = stallTimeoutCts;
-                stallKillTimer = new Timer(_ =>
+                stallKillTimer = timeProvider.CreateTimer(_ =>
                 {
                     try { capturedStallCts.Cancel(); } catch (ObjectDisposedException) { }
-                }, null, stallTimeoutMs, Timeout.Infinite);
+                }, null, TimeSpan.FromMilliseconds(stallTimeoutMs), Timeout.InfiniteTimeSpan);
             }
             if (onStall != null)
-                stallTimer = new Timer(_ => onStall(), null, stallAfterMs, Timeout.Infinite);
+                stallTimer = timeProvider.CreateTimer(_ => onStall(), null, TimeSpan.FromMilliseconds(stallAfterMs), Timeout.InfiniteTimeSpan);
             linkedCts = CancellationTokenSource.CreateLinkedTokenSource(tokens.ToArray());
 
             // Classifies why the process ended. Only a kill via Process.Kill reports
@@ -307,10 +309,10 @@ internal static class WinGetCliRunner
         return string.Concat(line.Where(c => !char.IsWhiteSpace(c) && c is not ('-' or '\\' or '|' or '/')));
     }
 
-    private static void RearmStall(Timer? timer, int stallAfterMs)
+    private static void RearmStall(ITimer? timer, int stallAfterMs)
     {
         if (timer == null) return;
-        try { timer.Change(stallAfterMs, Timeout.Infinite); }
+        try { timer.Change(TimeSpan.FromMilliseconds(stallAfterMs), Timeout.InfiniteTimeSpan); }
         catch (ObjectDisposedException) { } // race with cleanup; the notice no longer matters
     }
 

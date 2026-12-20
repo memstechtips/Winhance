@@ -40,13 +40,10 @@ public class InstalledAppsServiceTests
     {
         _storeCatalog
             .Setup(c => c.GetCatalogUpdatesAsync(It.IsAny<IReadOnlyList<StoreCatalogApp>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, StoreCatalogUpdate>());
+            .ReturnsAsync(new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate>()));
         _storeCatalog
             .Setup(c => c.GetCliUpdatesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, StoreCatalogUpdate>());
-        _storeCatalog
-            .Setup(c => c.GetUpdatesAsync(It.IsAny<IReadOnlyList<StoreCatalogApp>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, StoreCatalogUpdate>());
+            .ReturnsAsync(new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate>()));
         _winGetBootstrapper.Setup(w => w.EnsureWinGetReadyAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _winGetDetection.Setup(w => w.GetInstalledPackageIdsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _appxPackages.Setup(a => a.GetInstalledPackageNamesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
@@ -170,8 +167,49 @@ public class InstalledAppsServiceTests
         _winGetDetection.Verify(w => w.InvalidateInstalledPackages(), Times.Once);
     }
 
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public async Task GetInstalledAppsAsync_WhenStoreChecksFail_RequiresACompleteFallback(bool catalogComplete, bool cliMissing, bool known)
+    {
+        GivenOneProgramAndNoPackages();
+        _winGetDetection.Setup(w => w.GetInstalledPackagesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _appxPackages.Setup(a => a.GetStorePackagesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StorePackage("Microsoft.WindowsCalculator", "Microsoft.WindowsCalculator_8wekyb3d8bbwe", "Calculator", "11.2502.2.0")]);
+        _storeCatalog.Setup(c => c.GetCatalogUpdatesAsync(It.IsAny<IReadOnlyList<StoreCatalogApp>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(catalogComplete ? new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate>()) : StoreUpdateCheck.Failed);
+        _storeCatalog.Setup(c => c.GetCliUpdatesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(cliMissing ? StoreUpdateCheck.Skipped : StoreUpdateCheck.Failed);
+
+        var scan = await CreateSut().GetInstalledAppsAsync(NoDefinitions, StatusRules.External);
+
+        scan.UpdatesKnown.Should().Be(known);
+        scan.Apps.Should().Contain(a => a.Name == "Calculator");
+    }
+
     [Fact]
-    public async Task GetInstalledAppsAsync_AsksTheStoreCatalogAboutTheCatalogedStoreAppsAndShowsItsUpdate()
+    public async Task GetInstalledAppsAsync_WhenCatalogFails_ShowsCliOffers()
+    {
+        GivenOneProgramAndNoPackages();
+        const string family = "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
+        _winGetDetection.Setup(w => w.GetInstalledPackagesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _appxPackages.Setup(a => a.GetStorePackagesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StorePackage("Microsoft.WindowsCalculator", family, "Calculator", "11.2502.2.0")]);
+        _storeCatalog.Setup(c => c.GetCatalogUpdatesAsync(It.IsAny<IReadOnlyList<StoreCatalogApp>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StoreUpdateCheck.Failed);
+        _storeCatalog.Setup(c => c.GetCliUpdatesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate> { [family] = new("11.2502.2.0", null, "9WZDNCRFHVN5") }));
+
+        var scan = await CreateSut().GetInstalledAppsAsync(NoDefinitions, StatusRules.External);
+
+        scan.UpdatesKnown.Should().BeTrue();
+        scan.Apps.Single(a => a.Name == "Calculator").UpdateVia.Should().Be(PackageSources.MsStore);
+    }
+
+    [Fact]
+    public async Task GetInstalledAppsAsync_ForACatalogedStoreApp_ShowsItsCatalogUpdate()
     {
         GivenOneProgramAndNoPackages();
         const string family = "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
@@ -180,7 +218,7 @@ public class InstalledAppsServiceTests
         _winGetDetection.Setup(w => w.GetInstalledPackagesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _storeCatalog
             .Setup(c => c.GetCatalogUpdatesAsync(It.Is<IReadOnlyList<StoreCatalogApp>>(l => l.Any(a => a.FamilyName == family && a.StoreId == "9WZDNCRFHVN5")), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, StoreCatalogUpdate> { [family] = new("2021.2502.2.0", "2021.2607.0.0") });
+            .ReturnsAsync(new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate> { [family] = new("2021.2502.2.0", "2021.2607.0.0") }));
 
         var scan = await CreateSut().GetInstalledAppsAsync(NoDefinitions, StatusRules.External);
 
@@ -200,7 +238,7 @@ public class InstalledAppsServiceTests
         _winGetDetection.Setup(w => w.GetInstalledPackagesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _storeCatalog
             .Setup(c => c.GetCatalogUpdatesAsync(It.IsAny<IReadOnlyList<StoreCatalogApp>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, StoreCatalogUpdate> { [family] = new("2021.2502.2.0", "2021.2607.0.0") });
+            .ReturnsAsync(new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate> { [family] = new("2021.2502.2.0", "2021.2607.0.0") }));
         _winGetInstaller.Setup(w => w.UpdateFromStoreAsync("9WZDNCRFHVN5", "Calculator", It.IsAny<CancellationToken>()))
             .ReturnsAsync(PackageInstallResult.Succeeded());
         var sut = CreateSut();
@@ -233,7 +271,7 @@ public class InstalledAppsServiceTests
     }
 
     [Fact]
-    public async Task GetInstalledAppsAsync_StartsStoreCliUpdatesBeforeAppXAndWinGetFinish()
+    public async Task GetInstalledAppsAsync_WhileAppXAndWinGetArePending_StartsStoreCliUpdates()
     {
         GivenOneProgramAndNoPackages();
         var cliStarted = new TaskCompletionSource();
@@ -244,7 +282,7 @@ public class InstalledAppsServiceTests
         _storeCatalog
             .Setup(c => c.GetCliUpdatesAsync(It.IsAny<CancellationToken>()))
             .Callback(() => cliStarted.TrySetResult())
-            .ReturnsAsync(new Dictionary<string, StoreCatalogUpdate>());
+            .ReturnsAsync(new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate>()));
 
         var scanTask = CreateSut().GetInstalledAppsAsync(NoDefinitions, StatusRules.External);
 
@@ -258,7 +296,7 @@ public class InstalledAppsServiceTests
     }
 
     [Fact]
-    public async Task GetInstalledAppsAsync_PassesNonCatalogWinGetMsStoreAppsToCatalogAndMergesCliUpdates()
+    public async Task GetInstalledAppsAsync_ForNonCatalogWinGetMsStoreApps_MergesCatalogAndCliUpdates()
     {
         GivenOneProgramAndNoPackages();
         const string calcFamily = "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
@@ -275,14 +313,14 @@ public class InstalledAppsServiceTests
             .Setup(c => c.GetCatalogUpdatesAsync(
                 It.Is<IReadOnlyList<StoreCatalogApp>>(l => l.Any(a => a.FamilyName == contosoFamily && a.StoreId == "9NCONTOSO001")),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, StoreCatalogUpdate> { [contosoFamily] = new("1.0.0.0", "2.0.0.0") });
+            .ReturnsAsync(new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate> { [contosoFamily] = new("1.0.0.0", "2.0.0.0") }));
         _storeCatalog
             .Setup(c => c.GetCliUpdatesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, StoreCatalogUpdate>
+            .ReturnsAsync(new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate>
             {
                 [contosoFamily] = new("1.0.0.0", null, "9NCONTOSO001"),
                 [calcFamily] = new("11.2502.2.0", null, "9WZDNCRFHVN5"),
-            });
+            }));
 
         var scan = await CreateSut().GetInstalledAppsAsync(NoDefinitions, StatusRules.External);
 
@@ -437,7 +475,7 @@ public class InstalledAppsServiceTests
     }
 
     [Fact]
-    public async Task Invalidate_DropsTheInstalledListAndMakesTheNextCallerReadAgain()
+    public async Task Invalidate_AfterAScan_DropsTheInstalledListAndMakesTheNextCallerReadAgain()
     {
         GivenOneProgramAndNoPackages();
         var release = GivenTheFirstWinGetReadWaits(out var firstRead);
@@ -508,7 +546,7 @@ public class InstalledAppsServiceTests
         _winGetDetection.Setup(w => w.GetInstalledPackagesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _storeCatalog
             .Setup(c => c.GetCatalogUpdatesAsync(It.IsAny<IReadOnlyList<StoreCatalogApp>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<string, StoreCatalogUpdate> { [family] = new("2021.2502.2.0", "2021.2607.0.0") });
+            .ReturnsAsync(new StoreUpdateCheck(new Dictionary<string, StoreCatalogUpdate> { [family] = new("2021.2502.2.0", "2021.2607.0.0") }));
         _winGetInstaller.Setup(w => w.UpdateFromStoreAsync("9WZDNCRFHVN5", "Calculator", It.IsAny<CancellationToken>()))
             .ReturnsAsync(PackageInstallResult.Succeeded() with { RegistrationDeferred = true });
         var sut = CreateSut();
@@ -522,7 +560,7 @@ public class InstalledAppsServiceTests
     }
 
     [Fact]
-    public async Task FindOpenAppsAsync_NeverOffersToCloseAppInstallerOrAProgram()
+    public async Task FindOpenAppsAsync_ForAppInstallerOrAProgram_NeverOffersToCloseIt()
     {
         var appInstaller = new InstalledApp("appx:installer", "App Installer", InstalledAppKind.StoreApp) { PackageName = "Microsoft.DesktopAppInstaller" };
         var program = new InstalledApp("reg:machine:VLC", "VLC", InstalledAppKind.Program);

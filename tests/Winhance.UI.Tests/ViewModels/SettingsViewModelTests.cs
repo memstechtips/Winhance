@@ -346,7 +346,7 @@ public class SettingsViewModelTests
     [Theory]
     [InlineData("fr", WinhanceTheme.DarkNative)]
     [InlineData("en", WinhanceTheme.LightNative)]
-    public void Constructor_InitializesLanguageAndThemeDefaults(string language, WinhanceTheme theme)
+    public void Constructor_NewSettingsPage_InitializesLanguageAndThemeDefaults(string language, WinhanceTheme theme)
     {
         _mockLocalization.Setup(l => l.CurrentLanguage).Returns(language);
         _mockThemeService.Setup(t => t.CurrentTheme).Returns(theme);
@@ -506,7 +506,7 @@ public class SettingsViewModelTests
     [InlineData("Settings_Description", "My Desc", "PageDescription", "My Desc")]
     [InlineData("Button_Import", "Import Config", "ImportButtonText", "Import Config")]
     [InlineData("Button_Export", "Export Config", "ExportButtonText", "Export Config")]
-    public void LocalizedDisplayProperty_ReturnsLocalizedString(string key, string? value, string property, string expected)
+    public void LocalizedDisplayProperty_SettingsPage_ReturnsTranslatedString(string key, string? value, string property, string expected)
     {
         _mockLocalization.Setup(l => l.GetString(key)).Returns(value!);
         var vm = CreateViewModel();
@@ -1390,17 +1390,17 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public async Task IgnoredAppUpdates_SyncsOnChangedAndRemoveCallsAllowAsync()
+    public async Task IgnoredAppUpdates_EntriesChanged_RefreshesListAndAllowsRemoval()
     {
         var entries = new List<IgnoredAppUpdateEntry> { new("winget:Python.Python.3.12", "Python 3.12") };
         _mockIgnoredAppUpdates.Setup(i => i.GetAll()).Returns(() => entries.ToList());
-        _mockIgnoredAppUpdates.Setup(i => i.AllowAsync("winget:Python.Python.3.12", null))
+        _mockIgnoredAppUpdates.Setup(i => i.AllowAsync("winget:Python.Python.3.12", null, null))
             .Callback(() =>
             {
                 entries.Clear();
                 _mockIgnoredAppUpdates.Raise(i => i.Changed += null, EventArgs.Empty);
             })
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(OperationResult.Succeeded());
 
         var vm = await CreateReadyViewModelAsync();
 
@@ -1409,7 +1409,7 @@ public class SettingsViewModelTests
         await OnUi(() => vm.IgnoredAppUpdates.Single().Remove.Execute("winget:Python.Python.3.12"));
         await Eventually(() => vm.IgnoredAppUpdates.Any(r => r.IsPlaceholder));
 
-        _mockIgnoredAppUpdates.Verify(i => i.AllowAsync("winget:Python.Python.3.12", null), Times.Once);
+        _mockIgnoredAppUpdates.Verify(i => i.AllowAsync("winget:Python.Python.3.12", null, null), Times.Once);
         vm.IgnoredAppUpdates.Should().ContainSingle(r => r.IsPlaceholder && !r.CanRemove);
     }
 
@@ -1419,5 +1419,18 @@ public class SettingsViewModelTests
     {
         for (var i = 0; i < 100 && !await Task.Factory.StartNew(condition, CancellationToken.None, TaskCreationOptions.None, _ui); i++)
             await Task.Delay(20);
+    }
+
+    [Fact]
+    public async Task RemoveIgnoredAppUpdateAsync_SaveFails_ShowsErrorAndKeepsTheRemoveButton()
+    {
+        _mockIgnoredAppUpdates.Setup(i => i.GetAll()).Returns([new IgnoredAppUpdateEntry("Git", "Git")]);
+        _mockIgnoredAppUpdates.Setup(i => i.AllowAsync("Git", null, null)).ReturnsAsync(OperationResult.Failed("disk full"));
+        var vm = await CreateReadyViewModelAsync();
+
+        await OnUi(() => vm.IgnoredAppUpdates.Single().Remove.Execute("Git"));
+
+        vm.IgnoredAppUpdates.Should().ContainSingle(r => r.Key == "Git" && r.CanRemove);
+        _mockDialogService.Verify(d => d.ShowErrorAsync("Common_ActionFailed", "Settings_IgnoredAppUpdates_Title", It.IsAny<string>()), Times.Once);
     }
 }

@@ -77,6 +77,7 @@ public class AppItemViewModelTests
 
         changedProperties.Should().Contain(nameof(vm.InstalledStatusText));
         changedProperties.Should().Contain(nameof(vm.ReinstallableStatusText));
+        changedProperties.Should().Contain(nameof(vm.StatusTooltip));
     }
 
     [Fact]
@@ -837,7 +838,7 @@ public class AppItemViewModelTests
     }
 
     [Fact]
-    public void IsUpdateIgnored_SuppressesHasUpdateAndShowsIgnoredBadge()
+    public void IsUpdateIgnored_PendingUpdate_SuppressesUpdateAndShowsIgnoredBadge()
     {
         var def = new ItemDefinition { Id = "Python", Name = "Python", Description = "Python", IsInstalled = true };
         var vm = CreateViewModel(def);

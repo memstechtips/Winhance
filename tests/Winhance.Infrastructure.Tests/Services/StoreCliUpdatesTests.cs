@@ -44,7 +44,7 @@ public class StoreCliUpdatesTests
     }
 
     [Fact]
-    public void ParseJsonLines_ExtractsStoreUpdateAvailableItemsAndIgnoresOthers()
+    public void ParseJsonLines_MixedStatuses_ExtractsOnlyStoreUpdates()
     {
         const string stdout = """
             not json at all

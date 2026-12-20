@@ -306,6 +306,33 @@ public class AppUpdateMonitorTests
     }
 
     [Fact]
+    public async Task CheckAsync_StoreOfferWithoutTargetVersion_ReportsOncePerInstalledVersionOrNewOffer()
+    {
+        WindowsCatalog("Photos");
+        var offer = WindowsApp("Photos", "1.0", null) with { UpdateVia = PackageSources.MsStore };
+        InstalledApp[] apps = [offer];
+        var sut = CreateSut(apps);
+        _clock.Later = TimeSpan.FromDays(1);
+
+        await sut.CheckAsync(manual: false);
+        _localization.Setup(l => l.GetString("AppUpdate_UnknownVersion")).Returns("Unbekannt");
+        await sut.CheckAsync(manual: false);
+        _notices.Should().ContainSingle();
+
+        apps[0] = offer with { Version = "2.0" };
+        await sut.CheckAsync(manual: false);
+        _notices.Should().HaveCount(2);
+
+        apps[0] = apps[0] with { UpdateVia = PackageSources.None };
+        await sut.CheckAsync(manual: false);
+        _saved[UserPreferenceKeys.LastNotifiedAppUpdates].Should().Be(string.Empty);
+
+        apps[0] = apps[0] with { UpdateVia = PackageSources.MsStore };
+        await sut.CheckAsync(manual: false);
+        _notices.Should().HaveCount(3);
+    }
+
+    [Fact]
     public async Task CheckAsync_ScheduledCheckSoonAfterTheTabsReadThePc_DoesNotReadItAgain()
     {
         var sut = CreateSut(App("Git", "2.46.0"));
@@ -505,6 +532,7 @@ public class AppUpdateMonitorTests
 
         await sut.RefreshAsync();
 
+        _saved[UserPreferenceKeys.LastNotifiedAppUpdates].Should().Be("reg:machine:Git=2.46.0");
         outcomes.Should().BeEmpty();
         _notices.Should().BeEmpty();
     }
@@ -529,13 +557,13 @@ public class AppUpdateMonitorTests
     }
 
     [Fact]
-    public async Task CheckAsync_SkipsIgnoredAppsInAutoInstallNotifyManualAndPendingCount()
+    public async Task CheckAsync_IgnoredApps_SkipsInstallNotificationsAndPendingCount()
     {
         var python = App("Python", "3.13.0");
         var git = App("Git", "2.46.0");
         var apps = new[] { python, git };
         var ignored = new Mock<IIgnoredAppUpdatesService>();
-        ignored.Setup(i => i.IsIgnored(python.Key, It.IsAny<string?>())).Returns(true);
+        ignored.Setup(i => i.IsIgnored("program:machine:winget-Python", It.IsAny<string?>(), python.Key)).Returns(true);
         _preferences.Setup(p => p.GetPreference(UserPreferenceKeys.AppUpdateAction, It.IsAny<AppUpdateAction>()))
             .Returns(AppUpdateAction.Install);
         _service.Setup(s => s.UpdateAsync(git, It.IsAny<CancellationToken>()))

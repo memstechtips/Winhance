@@ -56,7 +56,7 @@ public class InstalledAppsBuilderTests
     [InlineData("Vendor.Editor-Trial", false)]
     [InlineData("Vendor.FreeCAD", true)]
     [InlineData("Free.Editor", true)]
-    public void Build_GenericOfferChecksTheWinGetProductId(string id, bool expected)
+    public void Build_GenericOffer_ChecksTheWinGetProductId(string id, bool expected)
     {
         var app = Build(
             programs: [Program("Editor", "Editor Pro")],
@@ -572,12 +572,14 @@ public class InstalledAppsBuilderTests
         };
         var apps = Build(
             programs: [Program("Oracle VirtualBox Guest Additions", "Oracle VirtualBox Guest Additions 7.1.4")],
-            winGet: [new WinGetInstalledPackage("Oracle.VirtualBox", "Oracle VirtualBox", "7.1.4", "winget", null) { ProductCodes = ["Oracle VirtualBox Guest Additions"] }],
+            winGet: [new WinGetInstalledPackage("Oracle.VirtualBox", "Oracle VirtualBox", "7.1.4", "winget", "7.2.0") { ProductCodes = ["Oracle VirtualBox Guest Additions"] }],
             catalog: [virtualBox]);
 
         var app = apps.Should().ContainSingle().Subject;
         app.Name.Should().Be("Oracle VirtualBox Guest Additions 7.1.4");
         app.CatalogId.Should().BeNull();
+        app.WinGetId.Should().BeNull();
+        app.HasUpdate.Should().BeFalse();
     }
 
     [Fact]
@@ -623,7 +625,7 @@ public class InstalledAppsBuilderTests
     }
 
     [Fact]
-    public void StoreCatalogApps_IncludesNonCatalogWinGetMsStorePackagesAndDeduplicates()
+    public void StoreCatalogApps_NonCatalogWinGetPackages_DeduplicatesStoreMatches()
     {
         var store = new[]
         {

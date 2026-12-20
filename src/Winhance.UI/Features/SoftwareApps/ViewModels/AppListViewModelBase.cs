@@ -557,19 +557,14 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
         if (app is null || !CanToggleIgnoreUpdates(app) || _ignoredAppUpdates is null)
             return;
 
-        if (app.IsUpdateIgnored)
-        {
-            await _ignoredAppUpdates.AllowAsync(app.Installed?.Key ?? app.Id, app.Id);
-        }
-        else
-        {
-            var key = string.IsNullOrWhiteSpace(app.Installed?.Key) ? app.Id : app.Installed.Key;
-            await _ignoredAppUpdates.IgnoreAsync(key, app.Name);
-        }
+        var result = app.IsUpdateIgnored
+            ? await _ignoredAppUpdates.AllowAsync(app.UpdateIgnoreKey, app.Id, app.Installed?.Key)
+            : await _ignoredAppUpdates.IgnoreAsync(app.UpdateIgnoreKey, app.Name);
+        if (!result.Success)
+            await _dialogService.ShowErrorAsync(
+                _localizationService.GetString("Common_ActionFailed", result.ErrorMessage ?? string.Empty),
+                _localizationService.GetString("Settings_IgnoredAppUpdates_Title"));
     }
-
-    protected bool IsUpdateIgnored(string? key, string? fallbackKey) =>
-        _ignoredAppUpdates?.IsIgnored(key, fallbackKey) == true;
 
     private void OnIgnoredAppUpdatesChanged(object? sender, EventArgs e)
     {
@@ -580,7 +575,7 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
                 foreach (var item in Items)
                 {
                     var wasIgnored = item.IsUpdateIgnored;
-                    var nowIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+                    var nowIgnored = item.UpdatesIgnoredBy(_ignoredAppUpdates);
                     item.IsUpdateIgnored = nowIgnored;
                     if (!wasIgnored && nowIgnored && !AuthorsIntent)
                         item.IsSelected = false;
@@ -603,8 +598,8 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
                 _themeService)
             {
                 AuthorsIntent = AuthorsIntent,
-                IsUpdateIgnored = IsUpdateIgnored(definition.Id, null),
             };
+            viewModel.IsUpdateIgnored = viewModel.UpdatesIgnoredBy(_ignoredAppUpdates);
             viewModel.PropertyChanged += Item_PropertyChanged;
             Items.Add(viewModel);
             added.Add(viewModel);

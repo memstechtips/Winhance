@@ -64,102 +64,115 @@ public class StoreCatalogServiceTests
         _registry.Setup(r => r.GetSubKeyNames(InstalledStoreVersions.Applications)).Returns(keys);
 
     [Fact]
-    public async Task AsksOnceForEveryId_AndNamesTheAppsWithANewerVersion()
+    public async Task GetCatalogUpdatesAsync_WithMultipleIds_RequestsOnceAndNamesOnlyNewerApps()
     {
         Installed(
             "Microsoft.WindowsCalculator_2021.2502.2.0_neutral_~_8wekyb3d8bbwe",
             "Microsoft.WindowsNotepad_11.2607.14.0_neutral_~_8wekyb3d8bbwe");
         var sut = Sut(Ok(Catalog(Package(CalcFamily, "2021.2607.0.0"), Package(NotepadFamily, "11.2607.14.0"))));
 
-        var updates = await sut.GetUpdatesAsync(Apps);
+        var check = await sut.GetCatalogUpdatesAsync(Apps);
 
-        updates.Should().ContainSingle().Which.Should().Be(
+        check.Status.Should().Be(StoreCheckStatus.Complete);
+        check.Updates.Should().ContainSingle().Which.Should().Be(
             new KeyValuePair<string, StoreCatalogUpdate>(CalcFamily, new StoreCatalogUpdate("2021.2502.2.0", "2021.2607.0.0")));
         _requests.Should().ContainSingle().Which.RequestUri!.ToString().Should().Be(
             "https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=9WZDNCRFHVN5,9MSMLRH6LZF3,9NBLGGH4NNS1&market=US&languages=en-us");
     }
 
     [Fact]
-    public async Task InstalledHigherThanTheCatalog_IsNotAnUpdate()
+    public async Task GetCatalogUpdatesAsync_InstalledHigherThanTheCatalog_IsNotAnUpdate()
     {
         Installed("Microsoft.WindowsCalculator_2021.2700.0.0_neutral_~_8wekyb3d8bbwe");
         var sut = Sut(Ok(Catalog(Package(CalcFamily, "2021.2607.0.0"))));
 
-        (await sut.GetUpdatesAsync(Apps)).Should().BeEmpty();
+        var check = await sut.GetCatalogUpdatesAsync(Apps);
+
+        check.Status.Should().Be(StoreCheckStatus.Complete);
+        check.Updates.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task InstalledEqualToTheCatalog_IsNotAnUpdate()
+    public async Task GetCatalogUpdatesAsync_InstalledEqualToTheCatalog_IsNotAnUpdate()
     {
         Installed("Microsoft.WindowsCalculator_2021.2607.0.0_neutral_~_8wekyb3d8bbwe");
         var sut = Sut(Ok(Catalog(Package(CalcFamily, "2021.2607.0.0"))));
 
-        (await sut.GetUpdatesAsync(Apps)).Should().BeEmpty();
+        var check = await sut.GetCatalogUpdatesAsync(Apps);
+
+        check.Status.Should().Be(StoreCheckStatus.Complete);
+        check.Updates.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task NoProductsForAnId_IsUnknownNotUpToDate()
+    public async Task GetCatalogUpdatesAsync_NoProductsForAnId_OffersNoUpdate()
     {
         Installed("Microsoft.DesktopAppInstaller_2025.926.104.0_neutral_~_8wekyb3d8bbwe");
         var sut = Sut(Ok("""{"Products":[]}"""));
 
-        (await sut.GetUpdatesAsync(Apps)).Should().BeEmpty();
+        var check = await sut.GetCatalogUpdatesAsync(Apps);
+
+        check.Status.Should().Be(StoreCheckStatus.Complete);
+        check.Updates.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task AppWithNoRegistryKey_MakesNoClaim()
+    public async Task GetCatalogUpdatesAsync_AppWithNoRegistryKey_MakesNoClaim()
     {
         Installed();
         var sut = Sut(Ok(Catalog(Package(CalcFamily, "2021.2607.0.0"))));
 
-        (await sut.GetUpdatesAsync(Apps)).Should().BeEmpty();
+        var check = await sut.GetCatalogUpdatesAsync(Apps);
+
+        check.Status.Should().Be(StoreCheckStatus.Complete);
+        check.Updates.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task ServerError_GivesNoAnswers()
+    public async Task GetCatalogUpdatesAsync_ServerError_ReportsFailure()
     {
         Installed("Microsoft.WindowsCalculator_2021.2502.2.0_neutral_~_8wekyb3d8bbwe");
         var sut = Sut(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
-        (await sut.GetUpdatesAsync(Apps)).Should().BeEmpty();
+        (await sut.GetCatalogUpdatesAsync(Apps)).Status.Should().Be(StoreCheckStatus.Failed);
     }
 
     [Fact]
-    public async Task NetworkFailure_GivesNoAnswers()
+    public async Task GetCatalogUpdatesAsync_NetworkFailure_ReportsFailure()
     {
         Installed("Microsoft.WindowsCalculator_2021.2502.2.0_neutral_~_8wekyb3d8bbwe");
         var sut = Sut(failure: new HttpRequestException("offline"));
 
-        (await sut.GetUpdatesAsync(Apps)).Should().BeEmpty();
+        (await sut.GetCatalogUpdatesAsync(Apps)).Status.Should().Be(StoreCheckStatus.Failed);
     }
 
     [Fact]
-    public async Task UnreadableBody_GivesNoAnswers()
+    public async Task GetCatalogUpdatesAsync_UnreadableBody_ReportsFailure()
     {
         Installed("Microsoft.WindowsCalculator_2021.2502.2.0_neutral_~_8wekyb3d8bbwe");
         var sut = Sut(Ok("<html>not json</html>"));
 
-        (await sut.GetUpdatesAsync(Apps)).Should().BeEmpty();
+        (await sut.GetCatalogUpdatesAsync(Apps)).Status.Should().Be(StoreCheckStatus.Failed);
     }
 
     [Fact]
-    public async Task NoApps_MakesNoRequest()
+    public async Task GetCatalogUpdatesAsync_NoApps_MakesNoRequest()
     {
         var sut = Sut(Ok(Catalog()));
 
-        (await sut.GetUpdatesAsync([])).Should().BeEmpty();
+        (await sut.GetCatalogUpdatesAsync([])).Status.Should().Be(StoreCheckStatus.Skipped);
         _requests.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task CallerCancellation_IsNotSwallowed()
+    public async Task GetCatalogUpdatesAsync_CallerCancellation_IsNotSwallowed()
     {
         Installed("Microsoft.WindowsCalculator_2021.2502.2.0_neutral_~_8wekyb3d8bbwe");
         var sut = Sut(failure: new OperationCanceledException());
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        var act = () => sut.GetUpdatesAsync(Apps, cancelled.Token);
+        var act = () => sut.GetCatalogUpdatesAsync(Apps, cancelled.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -180,7 +193,7 @@ public class StoreCatalogServiceTests
     }
 
     [Fact]
-    public async Task StoreCli_MergesFlightedUpdatesAndPrefersExactCatalogVersion()
+    public async Task MergeUpdates_WithFlightedApps_PrefersExactCatalogVersion()
     {
         const string phoneLinkFamily = "Microsoft.YourPhone_8wekyb3d8bbwe";
         Installed("Microsoft.WindowsCalculator_2021.2502.2.0_neutral_~_8wekyb3d8bbwe");
@@ -191,9 +204,12 @@ public class StoreCatalogServiceTests
             """, string.Empty));
         var sut = Sut(Ok(Catalog(Package(CalcFamily, "2021.2607.0.0"))));
 
-        var updates = await sut.GetUpdatesAsync(Apps);
+        var catalog = await sut.GetCatalogUpdatesAsync(Apps);
+        var cli = await sut.GetCliUpdatesAsync();
+        var merged = StoreCatalogService.MergeUpdates(catalog, cli);
 
-        updates.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+        cli.Status.Should().Be(StoreCheckStatus.Complete);
+        merged.Updates.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
         {
             [CalcFamily] = new("2021.2502.2.0", "2021.2607.0.0"),
             [phoneLinkFamily] = new("0.26102.184.0", null),
@@ -201,55 +217,55 @@ public class StoreCatalogServiceTests
     }
 
     [Fact]
-    public async Task StoreCli_WhenMissing_ReturnsCatalogWithoutWarning()
+    public async Task GetCliUpdatesAsync_WhenMissing_SkipsWithoutWarning()
     {
         var sut = Sut(Ok(Catalog()));
 
-        (await sut.GetUpdatesAsync([])).Should().BeEmpty();
+        (await sut.GetCliUpdatesAsync()).Status.Should().Be(StoreCheckStatus.Skipped);
         _log.Verify(l => l.LogWarning(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
-    public async Task StoreCli_WhenShellTokenIsNull_LogsDebugAndReturnsEmpty()
+    public async Task GetCliUpdatesAsync_WhenShellTokenIsNull_LogsDebugAndSkips()
     {
         SetupStoreCli(result: null);
         var sut = Sut(Ok(Catalog()));
 
-        (await sut.GetUpdatesAsync([])).Should().BeEmpty();
+        (await sut.GetCliUpdatesAsync()).Status.Should().Be(StoreCheckStatus.Skipped);
         _log.Verify(l => l.LogDebug(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
         _log.Verify(l => l.LogWarning(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
-    public async Task StoreCli_WhenNonZeroExit_LogsDebugAndReturnsEmpty()
+    public async Task GetCliUpdatesAsync_WhenNonZeroExit_LogsDebugAndReportsFailure()
     {
         SetupStoreCli(new InteractiveProcessResult(1, string.Empty, "error"));
         var sut = Sut(Ok(Catalog()));
 
-        (await sut.GetUpdatesAsync([])).Should().BeEmpty();
+        (await sut.GetCliUpdatesAsync()).Status.Should().Be(StoreCheckStatus.Failed);
         _log.Verify(l => l.LogDebug(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
         _log.Verify(l => l.LogWarning(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
-    public async Task StoreCli_WhenProcessThrows_LogsWarningAndReturnsEmpty()
+    public async Task GetCliUpdatesAsync_WhenProcessThrows_LogsWarningAndReportsFailure()
     {
         SetupStoreCli(failure: new InvalidOperationException("boom"));
         var sut = Sut(Ok(Catalog()));
 
-        (await sut.GetUpdatesAsync([])).Should().BeEmpty();
+        (await sut.GetCliUpdatesAsync()).Status.Should().Be(StoreCheckStatus.Failed);
         _log.Verify(l => l.LogWarning(It.Is<string>(m => m.StartsWith("Store CLI update check failed:")), It.IsAny<string>()), Times.Once);
     }
 
     [Fact]
-    public async Task StoreCli_CallerCancellation_IsNotSwallowed()
+    public async Task GetCliUpdatesAsync_CallerCancellation_IsNotSwallowed()
     {
         SetupStoreCli(failure: new OperationCanceledException());
         var sut = Sut(Ok(Catalog()));
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        var act = () => sut.GetUpdatesAsync([], cancelled.Token);
+        var act = () => sut.GetCliUpdatesAsync(cancelled.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -275,12 +291,13 @@ public class StoreCatalogServiceTests
             });
         var sut = new StoreCatalogService(new HttpClient(_handler.Object), _registry.Object, _interactiveUser.Object, _fileSystem.Object, _log.Object);
 
-        var updates = await sut.GetCatalogUpdatesAsync(apps);
+        var check = await sut.GetCatalogUpdatesAsync(apps);
 
         _requests.Should().HaveCount(2);
         Uri.UnescapeDataString(_requests[0].RequestUri!.Query).Split("bigIds=")[1].Split('&')[0].Split(',').Should().HaveCount(20);
         Uri.UnescapeDataString(_requests[1].RequestUri!.Query).Split("bigIds=")[1].Split('&')[0].Split(',').Should().HaveCount(5);
-        updates.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+        check.Status.Should().Be(StoreCheckStatus.Complete);
+        check.Updates.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
         {
             [apps[0].FamilyName] = new("1.0.0.0", "2.0.0.0"),
             [apps[24].FamilyName] = new("1.0.0.0", "3.0.0.0"),
@@ -288,19 +305,50 @@ public class StoreCatalogServiceTests
     }
 
     [Fact]
-    public async Task GetCliUpdatesAsync_PassesBoundedTenSecondTimeoutToInteractiveRunner()
+    public async Task GetCatalogUpdatesAsync_WhenOneBatchFails_KeepsOtherOffersAndReportsFailure()
+    {
+        var apps = Enumerable.Range(1, 21)
+            .Select(i => new StoreCatalogApp($"9NTEST0000{i:D2}", $"Contoso.App{i:D2}_8wekyb3d8bbwe"))
+            .ToList();
+        Installed("Contoso.App21_1.0.0.0_neutral_~_8wekyb3d8bbwe");
+        _handler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync((HttpRequestMessage request, CancellationToken _) => request.RequestUri!.Query.Contains(apps[20].StoreId)
+                ? Ok(Catalog(Package(apps[20].FamilyName, "2.0.0.0")))
+                : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        var sut = new StoreCatalogService(new HttpClient(_handler.Object), _registry.Object, _interactiveUser.Object, _fileSystem.Object, _log.Object);
+
+        var check = await sut.GetCatalogUpdatesAsync(apps);
+
+        check.Status.Should().Be(StoreCheckStatus.Failed);
+        check.Updates.Should().ContainSingle().Which.Key.Should().Be(apps[20].FamilyName);
+    }
+
+    [Fact]
+    public void MergeUpdates_WithBothChecksSkipped_DoesNotReportFailure()
+    {
+        var check = StoreCatalogService.MergeUpdates(StoreUpdateCheck.Skipped, StoreUpdateCheck.Skipped);
+
+        check.Status.Should().Be(StoreCheckStatus.Skipped);
+        check.Updates.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetCliUpdatesAsync_WhenInstalled_PassesBoundedTenSecondTimeoutToInteractiveRunner()
     {
         var exePath = SetupStoreCli(new InteractiveProcessResult(0, string.Empty, string.Empty));
         var sut = Sut(Ok(Catalog()));
 
-        await sut.GetCliUpdatesAsync();
+        var check = await sut.GetCliUpdatesAsync();
 
+        check.Status.Should().Be(StoreCheckStatus.Complete);
+        check.Updates.Should().BeEmpty();
         _interactiveUser.Verify(u => u.RunProcessAsShellUserAsync(
             exePath, "updates --format jsonl", null, null, It.IsAny<CancellationToken>(), 10_000, null), Times.Once);
     }
 
     [Fact]
-    public void MergeUpdates_PrefersCatalogUpdateAndAddsCliOnlyApps()
+    public void MergeUpdates_WithOverlappingOffers_PrefersCatalogUpdateAndAddsCliOnlyApps()
     {
         var catalog = new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
         {
@@ -312,9 +360,9 @@ public class StoreCatalogServiceTests
             [NotepadFamily] = new("11.2500.0.0", null, "9MSMLRH6LZF3"),
         };
 
-        var merged = StoreCatalogService.MergeUpdates(catalog, cli);
+        var merged = StoreCatalogService.MergeUpdates(new StoreUpdateCheck(catalog), new StoreUpdateCheck(cli));
 
-        merged.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
+        merged.Updates.Should().BeEquivalentTo(new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase)
         {
             [CalcFamily] = new("2021.2502.2.0", "2021.2607.0.0"),
             [NotepadFamily] = new("11.2500.0.0", null, "9MSMLRH6LZF3"),

@@ -99,9 +99,8 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
     protected override Task LoadInitialStatusAsync() =>
         ScanAsync(Items.Select(item => item.Definition).ToList());
 
-    // The install status of the given rows and the updates of the apps among them, from one read of the PC. Callers
-    // that arrive together share that read; the apply is synchronous, so two of them cannot interleave. False when
-    // the scan failed or could not read updates, which leaves each row the update it showed before.
+    // A partial scan can find new offers, but it cannot rule out an update from a source that failed.
+    // Return false so the monitor retries and leave the last complete scan time unchanged.
     private async Task<bool> ScanAsync(IReadOnlyList<ItemDefinition> definitions)
     {
         try
@@ -141,22 +140,17 @@ public partial class WindowsAppsViewModel : AppListViewModelBase, IWindowsAppsIt
                 foreach (var item in Items.Where(a => a.SupportsUpdates).ToList())
                 {
                     var found = WindowsAppUpdate.Pick(byCatalogId[item.Id]);
-                    if (!item.IsInstalled)
+                    if (!item.IsInstalled || (scan.UpdatesKnown && found is null))
                     {
                         item.Installed = null;
                     }
-                    else if (scan.UpdatesKnown)
-                    {
-                        item.Installed = found is null ? null
-                            : WindowsAppUpdate.Applies(found) ? found
-                            : found with { UpdateVia = PackageSources.None, AvailableVersion = null };
-                    }
                     else if (found is not null)
                     {
-                        var metadata = found with { UpdateVia = PackageSources.None, AvailableVersion = null };
-                        item.Installed = KeepKnownUpdate(item.Installed, metadata);
+                        var candidate = WindowsAppUpdate.Applies(found) ? found
+                            : found with { UpdateVia = PackageSources.None, AvailableVersion = null };
+                        item.Installed = scan.UpdatesKnown ? candidate : KeepKnownUpdate(item.Installed, candidate);
                     }
-                    item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+                    item.IsUpdateIgnored = item.UpdatesIgnoredBy(_ignoredAppUpdates);
                 }
                 if (scan.UpdatesKnown)
                     UpdatesReadUtc = DateTime.UtcNow;

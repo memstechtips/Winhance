@@ -39,9 +39,13 @@ internal static class InstalledAppsBuilder
         foreach (var entry in programs)
         {
             var winGet = byProductCode.GetValueOrDefault(entry.KeyName);
-            if (winGet?.SourceName is not null && IsFreeOfferForPaidEdition(entry.DisplayName, winGet.Name, winGet.Id))
+            // Reject a conflicting correlation before it can supply an update or merge two UI rows.
+            if (winGet?.SourceName is not null && (ConflictsWithCatalog(winGet, entry, catalog)
+                || IsFreeOfferForPaidEdition(entry.DisplayName, winGet.Name, winGet.Id)))
                 winGet = null;
-            var definition = catalog.FirstOrDefault(d => MatchesProgram(d, entry, winGet)
+            var definition = catalog.FirstOrDefault(d =>
+                (InstalledStatus.MatchesUninstallEntry(d, entry)
+                    || (winGet?.SourceName is not null && MatchesPackage(d, winGet) && !HasFingerprint(d)))
                 && !IsFreeOfferForPaidEdition(entry.DisplayName, d.Name, d.WinGetPackageId?.FirstOrDefault(), d.ChocoPackageId));
             apps.Add(WithSources(new InstalledApp($"{ProgramKeyPrefix}{(entry.PerUser ? "user" : "machine")}:{entry.KeyName}", entry.DisplayName, InstalledAppKind.Program)
             {
@@ -136,22 +140,28 @@ internal static class InstalledAppsBuilder
             || (chocoId is not null && Words(chocoId).Any(IsFree));
     }
 
-    private static bool MatchesProgram(ItemDefinition definition, UninstallEntry entry, WinGetInstalledPackage? winGet)
+    private static bool ConflictsWithCatalog(WinGetInstalledPackage package, UninstallEntry entry, IReadOnlyList<ItemDefinition> catalog)
     {
-        if (InstalledStatus.MatchesUninstallEntry(definition, entry))
-            return true;
+        var found = false;
+        foreach (var definition in catalog)
+        {
+            if (!MatchesPackage(definition, package))
+                continue;
 
-        // When a definition specifies a registry fingerprint, a WinGet ProductCode match alone must
-        // not attach the catalog id if the entry's DisplayName/KeyName disagrees (e.g. Guest Additions).
-        var hasFingerprint = !string.IsNullOrEmpty(definition.RegistryDisplayName) || !string.IsNullOrEmpty(definition.RegistrySubKeyName);
-        if (hasFingerprint)
-            return false;
+            if (!HasFingerprint(definition) || InstalledStatus.MatchesUninstallEntry(definition, entry))
+                return false;
 
-        return winGet?.SourceName is not null
-            && (definition.WinGetPackageId?.Contains(winGet.Id, StringComparer.OrdinalIgnoreCase) == true
-                || (winGet.SourceName == WinGetSources.MsStore
-                    && string.Equals(definition.MsStoreId, winGet.Id, StringComparison.OrdinalIgnoreCase)));
+            found = true;
+        }
+        return found;
     }
+
+    private static bool HasFingerprint(ItemDefinition definition) =>
+        !string.IsNullOrEmpty(definition.RegistryDisplayName) || !string.IsNullOrEmpty(definition.RegistrySubKeyName);
+
+    private static bool MatchesPackage(ItemDefinition definition, WinGetInstalledPackage package) =>
+        definition.WinGetPackageId?.Contains(package.Id, StringComparer.OrdinalIgnoreCase) == true
+        || (package.SourceName == WinGetSources.MsStore && string.Equals(definition.MsStoreId, package.Id, StringComparison.OrdinalIgnoreCase));
 
     // An app Chocolatey installed takes its update from Chocolatey: winget updating it behind Chocolatey's back leaves
     // choco's own record on the old version. A winget update is checked against winget's own installed version and

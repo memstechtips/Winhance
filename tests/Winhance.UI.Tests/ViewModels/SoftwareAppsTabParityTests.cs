@@ -1,12 +1,14 @@
 using FluentAssertions;
 using Moq;
 using Winhance.Core.Features.Common.Interfaces;
+using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.TestSupport;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.SoftwareApps.Models;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 
 namespace Winhance.UI.Tests.ViewModels;
@@ -22,27 +24,30 @@ public class SoftwareAppsTabParityTests
 
         public event EventHandler? Changed;
 
-        public bool IsIgnored(string? key, string? fallbackKey = null) =>
+        public bool IsIgnored(string? key, string? fallbackKey = null, string? legacyKey = null) =>
             (!string.IsNullOrWhiteSpace(key) && _entries.ContainsKey(key))
-            || (!string.IsNullOrWhiteSpace(fallbackKey) && _entries.ContainsKey(fallbackKey));
+            || (!string.IsNullOrWhiteSpace(fallbackKey) && _entries.ContainsKey(fallbackKey))
+            || (!string.IsNullOrWhiteSpace(legacyKey) && _entries.ContainsKey(legacyKey));
 
         public IReadOnlyList<IgnoredAppUpdateEntry> GetAll() =>
             _entries.Select(e => new IgnoredAppUpdateEntry(e.Key, e.Value)).ToList();
 
-        public Task IgnoreAsync(string key, string displayName)
+        public Task<OperationResult> IgnoreAsync(string key, string displayName)
         {
             _entries[key] = displayName;
             Changed?.Invoke(this, EventArgs.Empty);
-            return Task.CompletedTask;
+            return Task.FromResult(OperationResult.Succeeded());
         }
 
-        public Task AllowAsync(string key, string? fallbackKey = null)
+        public Task<OperationResult> AllowAsync(string key, string? fallbackKey = null, string? legacyKey = null)
         {
             _entries.Remove(key);
             if (!string.IsNullOrWhiteSpace(fallbackKey))
                 _entries.Remove(fallbackKey);
+            if (legacyKey is not null)
+                _entries.Remove(legacyKey);
             Changed?.Invoke(this, EventArgs.Empty);
-            return Task.CompletedTask;
+            return Task.FromResult(OperationResult.Succeeded());
         }
     }
 
@@ -65,13 +70,7 @@ public class SoftwareAppsTabParityTests
     {
         var isWindows = tab == WindowsTab;
         var dispatcher = new Mock<IDispatcherService>();
-        dispatcher.Setup(d => d.RunOnUIThread(It.IsAny<Action>())).Callback<Action>(a => a());
-        dispatcher.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-        dispatcher.Setup(d => d.RunOnUIThreadWithContextAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
+        dispatcher.Inline(runWithContext: true, withEnqueue: false, syncAsync: true);
 
         var localization = new Mock<ILocalizationService>();
         localization.Setup(l => l.GetString(It.IsAny<string>())).Returns<string>(k => k);
@@ -162,7 +161,7 @@ public class SoftwareAppsTabParityTests
     [Theory]
     [InlineData(WindowsTab)]
     [InlineData(ExternalTab)]
-    public async Task SortMode_ReordersItemsAndGroupsConsistently(string tab)
+    public async Task SortMode_BothTabs_ReordersItemsAndGroupsConsistently(string tab)
     {
         var (sut, _) = await CreateLoadedTabAsync(tab);
 
@@ -178,7 +177,7 @@ public class SoftwareAppsTabParityTests
     [Theory]
     [InlineData(WindowsTab)]
     [InlineData(ExternalTab)]
-    public async Task SelectAllCommands_OperateOnFilteredVisibleRows(string tab)
+    public async Task SelectAllCommands_FilterActive_SelectsVisibleRowsOnly(string tab)
     {
         var (sut, _) = await CreateLoadedTabAsync(tab);
         sut.Filter = AppFilter.Installed;
@@ -198,7 +197,7 @@ public class SoftwareAppsTabParityTests
     [Theory]
     [InlineData(WindowsTab)]
     [InlineData(ExternalTab)]
-    public async Task ToggleIgnoreUpdatesCommand_PersistsAndClearsAcrossBothTabs(string tab)
+    public async Task ToggleIgnoreUpdatesCommand_BothTabs_PersistsAndClearsPreference(string tab)
     {
         var (sut, ignored) = await CreateLoadedTabAsync(tab);
         var beta = sut.Items.Single(i => i.Id == "beta");
@@ -220,7 +219,7 @@ public class SoftwareAppsTabParityTests
     [Theory]
     [InlineData(WindowsTab)]
     [InlineData(ExternalTab)]
-    public async Task TableColumnSort_StoresStateOnTabBaseViewModel(string tab)
+    public async Task TableColumnSort_BothTabs_StoresStateOnTabBaseViewModel(string tab)
     {
         var (sut, _) = await CreateLoadedTabAsync(tab);
 
@@ -255,7 +254,7 @@ public class SoftwareAppsTabParityTests
     [Theory]
     [InlineData(WindowsTab)]
     [InlineData(ExternalTab)]
-    public async Task ToggleIgnoreUpdatesCommand_DeselectsNewlyIgnoredSelectedUpdatableApp(string tab)
+    public async Task ToggleIgnoreUpdatesCommand_NewlyIgnoredUpdate_DeselectsApp(string tab)
     {
         var (sut, _) = await CreateLoadedTabAsync(tab, ("delta", "Delta", "3.0.0"));
         var beta = sut.Items.Single(i => i.Id == "beta");
@@ -283,7 +282,7 @@ public class SoftwareAppsTabParityTests
     [Theory]
     [InlineData(WindowsTab)]
     [InlineData(ExternalTab)]
-    public async Task ToggleIgnoreUpdatesCommand_PreservesSelectionForAlreadyIgnoredAllowAndBuilderMode(string tab)
+    public async Task ToggleIgnoreUpdatesCommand_AlreadyIgnoredAllowedOrInBuilder_PreservesSelection(string tab)
     {
         var (sut, ignored) = await CreateLoadedTabAsync(tab, ("delta", "Delta", "3.0.0"));
         var beta = sut.Items.Single(i => i.Id == "beta");

@@ -20,31 +20,29 @@ internal sealed class StoreCatalogService(
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan CliTimeout = TimeSpan.FromSeconds(10);
 
-    public async Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> GetUpdatesAsync(IReadOnlyList<StoreCatalogApp> apps, CancellationToken cancellationToken = default)
+    internal static StoreUpdateCheck MergeUpdates(StoreUpdateCheck catalog, StoreUpdateCheck cli)
     {
-        var catalogTask = GetCatalogUpdatesAsync(apps, cancellationToken);
-        var cliTask = GetCliUpdatesAsync(cancellationToken);
-        await Task.WhenAll(catalogTask, cliTask).ConfigureAwait(false);
-
-        return MergeUpdates(catalogTask.Result, cliTask.Result);
-    }
-
-    internal static IReadOnlyDictionary<string, StoreCatalogUpdate> MergeUpdates(
-        IReadOnlyDictionary<string, StoreCatalogUpdate> catalog,
-        IReadOnlyDictionary<string, StoreCatalogUpdate> cli)
-    {
-        var updates = new Dictionary<string, StoreCatalogUpdate>(catalog, StringComparer.OrdinalIgnoreCase);
-        foreach (var (familyName, update) in cli)
+        var updates = new Dictionary<string, StoreCatalogUpdate>(catalog.Updates, StringComparer.OrdinalIgnoreCase);
+        foreach (var (familyName, update) in cli.Updates)
             updates.TryAdd(familyName, update);
 
-        return updates;
+        // A missing Store CLI is normal on Windows 10. It cannot vouch for a failed catalog request.
+        var status = (catalog.Status, cli.Status) switch
+        {
+            (StoreCheckStatus.Complete, _) or (_, StoreCheckStatus.Complete) => StoreCheckStatus.Complete,
+            (StoreCheckStatus.Skipped, StoreCheckStatus.Skipped) => StoreCheckStatus.Skipped,
+            _ => StoreCheckStatus.Failed,
+        };
+        return new StoreUpdateCheck(updates, status);
     }
 
-    public async Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> GetCatalogUpdatesAsync(IReadOnlyList<StoreCatalogApp> apps, CancellationToken cancellationToken = default)
+    public async Task<StoreUpdateCheck> GetCatalogUpdatesAsync(IReadOnlyList<StoreCatalogApp> apps, CancellationToken cancellationToken = default)
     {
-        var updates = new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);
         if (apps.Count == 0)
-            return updates;
+            return StoreUpdateCheck.Skipped;
+
+        var updates = new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);
+        var status = StoreCheckStatus.Complete;
 
         try
         {
@@ -55,6 +53,12 @@ internal sealed class StoreCatalogService(
             foreach (var batch in distinctIds.Chunk(MaxBigIdsPerRequest))
             {
                 var batchAvailable = await FetchCatalogBatchAsync(batch, cancellationToken).ConfigureAwait(false);
+                if (batchAvailable is null)
+                {
+                    status = StoreCheckStatus.Failed;
+                    continue;
+                }
+
                 foreach (var (familyName, version) in batchAvailable)
                 {
                     if (!available.TryGetValue(familyName, out var existing) || version > existing)
@@ -68,16 +72,16 @@ internal sealed class StoreCatalogService(
                     updates[app.FamilyName] = new StoreCatalogUpdate(PackedVersion.ToDotted(current), PackedVersion.ToDotted(pick));
             }
 
-            return updates;
+            return new StoreUpdateCheck(updates, status);
         }
         catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
             logService.LogWarning($"Store catalog check failed: {ex.Message}");
-            return new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);
+            return StoreUpdateCheck.Failed;
         }
     }
 
-    private async Task<Dictionary<string, ulong>> FetchCatalogBatchAsync(string[] storeIds, CancellationToken cancellationToken)
+    private async Task<Dictionary<string, ulong>?> FetchCatalogBatchAsync(string[] storeIds, CancellationToken cancellationToken)
     {
         var ids = string.Join(',', storeIds);
         try
@@ -89,7 +93,7 @@ internal sealed class StoreCatalogService(
             if (!response.IsSuccessStatusCode)
             {
                 logService.LogWarning($"Store catalog answered HTTP {(int)response.StatusCode}");
-                return new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+                return null;
             }
 
             await using var body = await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
@@ -98,18 +102,18 @@ internal sealed class StoreCatalogService(
         catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
             logService.LogWarning($"Store catalog check failed: {ex.Message}");
-            return new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+            return null;
         }
     }
 
-    public async Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> GetCliUpdatesAsync(CancellationToken cancellationToken = default)
+    public async Task<StoreUpdateCheck> GetCliUpdatesAsync(CancellationToken cancellationToken = default)
     {
-        var exePath = StoreCliUpdates.FindExecutablePath(interactiveUser, fileSystem);
-        if (exePath is null)
-            return new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);
-
         try
         {
+            var exePath = StoreCliUpdates.FindExecutablePath(interactiveUser, fileSystem);
+            if (exePath is null)
+                return StoreUpdateCheck.Skipped;
+
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             limit.CancelAfter(CliTimeout);
 
@@ -121,22 +125,22 @@ internal sealed class StoreCatalogService(
             if (result is null)
             {
                 logService.LogDebug("Store CLI update check skipped: no interactive shell user token.");
-                return new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);
+                return StoreUpdateCheck.Skipped;
             }
             if (result.ExitCode != 0)
             {
                 logService.LogDebug($"Store CLI exited with code {result.ExitCode}");
-                return new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);
+                return StoreUpdateCheck.Failed;
             }
 
             var updates = StoreCliUpdates.ParseJsonLines(result.StandardOutput);
             logService.LogDebug($"Store CLI found {updates.Count} update(s)");
-            return updates;
+            return new StoreUpdateCheck(updates);
         }
         catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
             logService.LogWarning($"Store CLI update check failed: {ex.Message}");
-            return new Dictionary<string, StoreCatalogUpdate>(StringComparer.OrdinalIgnoreCase);
+            return StoreUpdateCheck.Failed;
         }
     }
 

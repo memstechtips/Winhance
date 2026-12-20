@@ -1019,8 +1019,12 @@ public class SoftwareAppsViewModelTests
         sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
         sut.IsFilterUpdates.Should().BeTrue();
 
+        sut.SetFilter(AppFilter.IgnoredUpdates);
+        sut.SearchText = "no matches";
         sut.ShowAppUpdates();
 
+        sut.SearchText.Should().BeEmpty();
+        sut.WindowsAppsViewModel.HasUpdates.Should().BeTrue();
         sut.IsWindowsAppsTabSelected.Should().BeTrue();
         sut.WindowsAppsViewModel.Filter.Should().Be(AppFilter.UpdatesAvailable);
         sut.IsFilterUpdates.Should().BeTrue();
@@ -1075,7 +1079,7 @@ public class SoftwareAppsViewModelTests
     }
 
     [Fact]
-    public void CanFilterUpdates_TracksWhetherModeAppliesToSystem()
+    public void CanFilterUpdates_ApplicationMode_TracksWhetherChangesApplyToSystem()
     {
         var sut = CreateSut();
         sut.SetFilter(AppFilter.All);
@@ -1491,7 +1495,7 @@ public class SoftwareAppsViewModelTests
     }
 
     [Fact]
-    public async Task CanExportSelected_TracksActiveTabSelectionAndStaysEnabledInBuilderMode()
+    public async Task CanExportSelected_ActiveTabSelection_RemainsEnabledInBuilderMode()
     {
         GivenBuilder(BuilderTarget.Config);
         var sut = await CreateSutWithApps(UpToDate("Git"));
@@ -1613,7 +1617,7 @@ public class SoftwareAppsViewModelTests
     }
 
     [Fact]
-    public async Task LanguageChanged_RaisesPropertyChangedForExportSelectedListText()
+    public async Task LanguageChanged_ExportSelectedListText_RaisesPropertyChanged()
     {
         var sut = await CreateSutWithApps();
         var changed = new List<string?>();

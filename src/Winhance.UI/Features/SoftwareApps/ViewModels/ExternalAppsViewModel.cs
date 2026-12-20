@@ -381,7 +381,7 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
         {
             var installed = byCatalogId.GetValueOrDefault(item.Id) ?? shownElsewhere.GetValueOrDefault(item);
             item.Installed = updatesKnown ? installed : KeepKnownUpdate(item.Installed, installed);
-            item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+            item.IsUpdateIgnored = item.UpdatesIgnoredBy(_ignoredAppUpdates);
         }
 
         if (!updatesKnown)
@@ -418,7 +418,7 @@ public partial class ExternalAppsViewModel : AppListViewModelBase, IExternalApps
         foreach (var item in Items.Where(item => item.IsOtherInstalled))
         {
             item.Installed = rows[item.Id];
-            item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+            item.IsUpdateIgnored = item.UpdatesIgnoredBy(_ignoredAppUpdates);
             if (selected is not null && item.PackageId is { } id)
                 item.IsSelected = selected.Contains(id);
         }

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Enums;
+using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.Common.Services;
@@ -19,7 +20,7 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
     private static readonly string[] LocalizedProperties =
     [
         nameof(InstalledStatusText), nameof(ReinstallableStatusText), nameof(DescriptionTooltip), nameof(StatusColumnText),
-        nameof(InstabilityWarningLabel), nameof(InstabilityWarningTooltip), nameof(InstalledStatusTooltip),
+        nameof(InstabilityWarningLabel), nameof(InstabilityWarningTooltip), nameof(InstalledStatusTooltip), nameof(StatusTooltip),
         nameof(CategoryDisplayName), nameof(AvailableVersion), nameof(UpdateAvailableLabel), nameof(UpdateAvailableTooltip), nameof(NoPackageTooltip),
         nameof(UpdatesIgnoredLabel), nameof(UpdatesIgnoredTooltip), nameof(IgnoreUpdatesMenuText),
         nameof(ItemTypeDescription), nameof(OpenWebsiteLabel),
@@ -145,6 +146,28 @@ public partial class AppItemViewModel : ObservableObject, IDisposable
         nameof(StatusColumnText), nameof(StatusIcon), nameof(StatusIconVariant), nameof(StatusTooltip),
         nameof(IgnoreUpdatesMenuText), nameof(IgnoreUpdatesMenuIcon), nameof(CanToggleIgnoreUpdates))]
     public partial bool IsUpdateIgnored { get; set; }
+
+    // A program's uninstall key can change with every release. Keep user and machine installs separate.
+    // Store package family names are already stable.
+    internal string UpdateIgnoreKey
+    {
+        get
+        {
+            if (Installed is not { } app || string.IsNullOrWhiteSpace(app.Key))
+                return Id;
+
+            var scope = app.Key.StartsWith("reg:user:", StringComparison.OrdinalIgnoreCase) ? "user"
+                : app.Key.StartsWith("reg:machine:", StringComparison.OrdinalIgnoreCase) ? "machine" : null;
+            if (scope is null)
+                return app.Key;
+
+            var identity = app.CatalogId ?? OtherInstalledItem.PackageId(app);
+            return identity is null ? app.Key : $"program:{scope}:{identity}";
+        }
+    }
+
+    internal bool UpdatesIgnoredBy(IIgnoredAppUpdatesService? service) =>
+        service?.IsIgnored(UpdateIgnoreKey, Id, Installed?.Key) == true;
 
     public bool CanToggleIgnoreUpdates => !AuthorsIntent && SupportsUpdates && (IsInstalled || IsUpdateIgnored);
 

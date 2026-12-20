@@ -96,7 +96,7 @@ internal sealed class InstalledAppsService(
         var (allEntries, programs) = registryRead.Result.Uninstall;
         var winGetPackages = winGet.Result?.Packages;
         var apps = InstalledAppsBuilder.Build(programs, storePackages.Result, winGetPackages ?? [], chocoInstalled.Result,
-            chocoOutdated.Result ?? new Dictionary<string, string>(), catalog, storeUpdates.Result, line => logService.LogDebug($"Update sources: {line}"));
+            chocoOutdated.Result ?? new Dictionary<string, string>(), catalog, storeUpdates.Result.Updates, line => logService.LogDebug($"Update sources: {line}"));
         logService.LogInformation($"Installed apps: {apps.Count} ({programs.Count} programs, {storePackages.Result.Count} Store packages, "
             + $"{winGetPackages?.Count.ToString() ?? "no"} winget matches, {apps.Count(a => a.HasUpdate)} updates)");
         WarnIfStillOffered(updated, apps);
@@ -110,7 +110,8 @@ internal sealed class InstalledAppsService(
         // winget's list comes over COM only. A PC without winget has nothing to ask there, so Chocolatey alone answers.
         var chocolateyAlone = !winGetBootstrapper.IsSystemWinGetAvailable
             && await chocolateyService.IsChocolateyInstalledAsync(cancellationToken).ConfigureAwait(false);
-        var updatesKnown = chocoOutdated.Result is not null && (winGetPackages is not null || chocolateyAlone);
+        var updatesKnown = chocoOutdated.Result is not null && (winGetPackages is not null || chocolateyAlone)
+            && storeUpdates.Result.Status != StoreCheckStatus.Failed;
         return new ScanResult(sources, apps, updatesKnown);
     }
 
@@ -162,11 +163,11 @@ internal sealed class InstalledAppsService(
     }
 
     // Starts DisplayCatalog once AppX and winget complete, and merges it with the parallel Store CLI scan.
-    private async Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> CheckStoreCatalogAsync(
+    private async Task<StoreUpdateCheck> CheckStoreCatalogAsync(
         Task<IReadOnlyList<StorePackage>> storePackages,
         Task<(IReadOnlyList<WinGetInstalledPackage>? Packages, HashSet<string> Ids)?> winGet,
         IReadOnlyList<ItemDefinition> catalog,
-        Task<IReadOnlyDictionary<string, StoreCatalogUpdate>> storeCliUpdates,
+        Task<StoreUpdateCheck> storeCliUpdates,
         CancellationToken cancellationToken)
     {
         var packages = await storePackages.ConfigureAwait(false);

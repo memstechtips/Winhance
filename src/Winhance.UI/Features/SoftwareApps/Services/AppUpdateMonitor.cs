@@ -4,6 +4,7 @@ using Winhance.Core.Features.Common.Extensions;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Enums;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
+using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
 
 namespace Winhance.UI.Features.SoftwareApps.Services;
@@ -26,14 +27,14 @@ public sealed record AppUpdateOutcome(int Pending, bool InstallFailed);
 // Start it on the UI thread: every await resumes there.
 public sealed class AppUpdateMonitor : IDisposable
 {
-    private readonly ExternalAppsViewModel externalApps;
-    private readonly WindowsAppsViewModel windowsApps;
-    private readonly IUserPreferencesService preferences;
-    private readonly ILocalizationService localization;
-    private readonly IVersionService versionService;
-    private readonly TimeProvider time;
-    private readonly ILogService logService;
-    private readonly IIgnoredAppUpdatesService? ignoredAppUpdates;
+    private readonly ExternalAppsViewModel _externalApps;
+    private readonly WindowsAppsViewModel _windowsApps;
+    private readonly IUserPreferencesService _preferences;
+    private readonly ILocalizationService _localization;
+    private readonly IVersionService _versionService;
+    private readonly TimeProvider _time;
+    private readonly ILogService _logService;
+    private readonly IIgnoredAppUpdatesService? _ignoredAppUpdates;
 
     public AppUpdateMonitor(
         ExternalAppsViewModel externalApps,
@@ -45,16 +46,16 @@ public sealed class AppUpdateMonitor : IDisposable
         ILogService logService,
         IIgnoredAppUpdatesService? ignoredAppUpdates = null)
     {
-        this.externalApps = externalApps;
-        this.windowsApps = windowsApps;
-        this.preferences = preferences;
-        this.localization = localization;
-        this.versionService = versionService;
-        this.time = time;
-        this.logService = logService;
-        this.ignoredAppUpdates = ignoredAppUpdates;
-        if (this.ignoredAppUpdates is not null)
-            this.ignoredAppUpdates.Changed += OnIgnoredAppUpdatesChanged;
+        _externalApps = externalApps;
+        _windowsApps = windowsApps;
+        _preferences = preferences;
+        _localization = localization;
+        _versionService = versionService;
+        _time = time;
+        _logService = logService;
+        _ignoredAppUpdates = ignoredAppUpdates;
+        if (_ignoredAppUpdates is not null)
+            _ignoredAppUpdates.Changed += OnIgnoredAppUpdatesChanged;
     }
     internal static readonly TimeSpan Tick = TimeSpan.FromMinutes(30);
     internal static readonly TimeSpan FirstCheckDelay = TimeSpan.FromMinutes(2);
@@ -75,7 +76,7 @@ public sealed class AppUpdateMonitor : IDisposable
         if (_cts is not null)
             return;
         _cts = new CancellationTokenSource();
-        RunAsync(_cts.Token).FireAndForget(logService);
+        RunAsync(_cts.Token).FireAndForget(_logService);
     }
 
     internal static bool IsDue(AppUpdateCheckFrequency frequency, DateTime? lastCheckUtc, DateTime nowUtc) => frequency switch
@@ -179,12 +180,15 @@ public sealed class AppUpdateMonitor : IDisposable
             if (!await ScanRowsAsync() && !await ScanRowsAsync())
                 return false;
 
-            Finished?.Invoke(this, new AppUpdateOutcome(UpdatableRows().Count(), false));
+            var pending = UpdatableRows().Count();
+            if (pending == 0 && _externalApps.IsInitialized && _windowsApps.IsInitialized)
+                await ClearReportedUpdatesAsync();
+            Finished?.Invoke(this, new AppUpdateOutcome(pending, false));
             return true;
         }
         catch (Exception ex)
         {
-            logService.LogError("App update refresh failed", ex);
+            _logService.LogError("App update refresh failed", ex);
             return false;
         }
     }
@@ -193,8 +197,8 @@ public sealed class AppUpdateMonitor : IDisposable
     // tab that has not loaded yet scans for itself when it does.
     private async Task<bool> ScanRowsAsync()
     {
-        var external = externalApps.IsInitialized ? externalApps.RefreshInstalledAppsAsync() : Task.FromResult(true);
-        var windows = windowsApps.IsInitialized ? windowsApps.RefreshUpdatesAsync() : Task.FromResult(true);
+        var external = _externalApps.IsInitialized ? _externalApps.RefreshInstalledAppsAsync() : Task.FromResult(true);
+        var windows = _windowsApps.IsInitialized ? _windowsApps.RefreshUpdatesAsync() : Task.FromResult(true);
         return (await Task.WhenAll(external, windows)).All(known => known);
     }
 
@@ -203,13 +207,13 @@ public sealed class AppUpdateMonitor : IDisposable
     {
         try
         {
-            if (!externalApps.IsInitialized)
-                await externalApps.LoadItemsAsync();
-            if (!windowsApps.IsInitialized)
-                await windowsApps.LoadItemsAsync();
+            if (!_externalApps.IsInitialized)
+                await _externalApps.LoadItemsAsync();
+            if (!_windowsApps.IsInitialized)
+                await _windowsApps.LoadItemsAsync();
             // Opening a tab reads the PC, and so do the loads above; a scheduled check right after one would read it again.
-            var readSince = time.GetUtcNow().UtcDateTime - Tick;
-            var fresh = !manual && externalApps.UpdatesReadUtc >= readSince && windowsApps.UpdatesReadUtc >= readSince;
+            var readSince = _time.GetUtcNow().UtcDateTime - Tick;
+            var fresh = !manual && _externalApps.UpdatesReadUtc >= readSince && _windowsApps.UpdatesReadUtc >= readSince;
             if (!fresh && !await ScanRowsAsync())
             {
                 if (manual)
@@ -219,13 +223,16 @@ public sealed class AppUpdateMonitor : IDisposable
 
             var updates = UpdatableRows().ToList();
             var installs = updates.Count > 0
-                && (install || !manual && preferences.GetPreference(UserPreferenceKeys.AppUpdateAction, AppUpdateAction.Notify) == AppUpdateAction.Install);
+                && (install || !manual && _preferences.GetPreference(UserPreferenceKeys.AppUpdateAction, AppUpdateAction.Notify) == AppUpdateAction.Install);
             if (installs && !await UpdateAllAsync(updates))
                 return false;
 
-            await preferences.SetPreferenceAsync(UserPreferenceKeys.LastAppUpdateCheck, time.GetUtcNow().UtcDateTime.ToString("o", CultureInfo.InvariantCulture));
+            await _preferences.SetPreferenceAsync(UserPreferenceKeys.LastAppUpdateCheck, _time.GetUtcNow().UtcDateTime.ToString("o", CultureInfo.InvariantCulture));
             var pending = installs ? UpdatableRows().Count() : updates.Count;
             Finished?.Invoke(this, new AppUpdateOutcome(pending, installs && pending > 0));
+            if (pending == 0)
+                await ClearReportedUpdatesAsync();
+
             if (updates.Count == 0)
             {
                 if (manual)
@@ -241,27 +248,38 @@ public sealed class AppUpdateMonitor : IDisposable
                 return true;
             }
 
-            var reported = string.Join('|', updates.Select(a => $"{a.Installed!.Key}={a.AvailableVersion}").Order(StringComparer.Ordinal));
-            if (!manual && reported == preferences.GetPreference(UserPreferenceKeys.LastNotifiedAppUpdates, string.Empty))
+            var reported = string.Join('|', updates.Select(a => OfferKey(a.Installed!)).Order(StringComparer.Ordinal));
+            if (!manual && reported == _preferences.GetPreference(UserPreferenceKeys.LastNotifiedAppUpdates, string.Empty))
                 return true;
 
-            await preferences.SetPreferenceAsync(UserPreferenceKeys.LastNotifiedAppUpdates, reported);
+            await _preferences.SetPreferenceAsync(UserPreferenceKeys.LastNotifiedAppUpdates, reported);
             Raise(AppUpdateNoticeKind.Available, "Notify_UpdatesAvailable_Title", "Notify_UpdatesAvailable_Message", updates.Count);
             return true;
         }
         catch (Exception ex)
         {
-            logService.LogError("App update check failed", ex);
+            _logService.LogError("App update check failed", ex);
             return false;
         }
     }
 
+    private async Task ClearReportedUpdatesAsync()
+    {
+        if (!string.IsNullOrEmpty(_preferences.GetPreference(UserPreferenceKeys.LastNotifiedAppUpdates, string.Empty)))
+            await _preferences.SetPreferenceAsync(UserPreferenceKeys.LastNotifiedAppUpdates, string.Empty);
+    }
+
+    // Store CLI offers can omit the target version. The translated row label changes with the UI language.
+    private static string OfferKey(InstalledApp app) => string.IsNullOrEmpty(app.AvailableVersion)
+        ? $"{app.Key}=from:{app.Version}"
+        : $"{app.Key}={app.AvailableVersion}";
+
     private IEnumerable<AppItemViewModel> UpdatableRows() =>
-        externalApps.Items.Where(a => a.HasUpdate && !IsIgnored(a))
-            .Concat(windowsApps.Items.Where(a => a.HasUpdate && !IsIgnored(a)));
+        _externalApps.Items.Where(a => a.HasUpdate && !IsIgnored(a))
+            .Concat(_windowsApps.Items.Where(a => a.HasUpdate && !IsIgnored(a)));
 
     private bool IsIgnored(AppItemViewModel app) =>
-        ignoredAppUpdates?.IsIgnored(app.Installed?.Key, app.Id) == true;
+        app.UpdatesIgnoredBy(_ignoredAppUpdates);
 
     private void OnIgnoredAppUpdatesChanged(object? sender, EventArgs e)
     {
@@ -271,10 +289,10 @@ public sealed class AppUpdateMonitor : IDisposable
     // False when an update run could not start behind another task.
     private async Task<bool> UpdateAllAsync(IReadOnlyList<AppItemViewModel> updates)
     {
-        var external = updates.Where(externalApps.Items.Contains).ToList();
+        var external = updates.Where(_externalApps.Items.Contains).ToList();
         var windows = updates.Except(external).ToList();
-        return (external.Count == 0 || (await externalApps.UpdateAppsAsync(external)).Started)
-            && (windows.Count == 0 || (await windowsApps.UpdateAppsAsync(windows)).Started);
+        return (external.Count == 0 || (await _externalApps.UpdateAppsAsync(external)).Started)
+            && (windows.Count == 0 || (await _windowsApps.UpdateAppsAsync(windows)).Started);
     }
 
     private void ReportRows(bool finished)
@@ -290,8 +308,8 @@ public sealed class AppUpdateMonitor : IDisposable
 
     public void Dispose()
     {
-        if (ignoredAppUpdates is not null)
-            ignoredAppUpdates.Changed -= OnIgnoredAppUpdatesChanged;
+        if (_ignoredAppUpdates is not null)
+            _ignoredAppUpdates.Changed -= OnIgnoredAppUpdatesChanged;
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
@@ -301,11 +319,11 @@ public sealed class AppUpdateMonitor : IDisposable
     {
         try
         {
-            using var timer = new PeriodicTimer(FirstCheckDelay, time);
+            using var timer = new PeriodicTimer(FirstCheckDelay, _time);
             while (await timer.WaitForNextTickAsync(cancellationToken))
             {
                 timer.Period = Tick;
-                if (IsDue(preferences, time.GetUtcNow().UtcDateTime))
+                if (IsDue(_preferences, _time.GetUtcNow().UtcDateTime))
                     await CheckAsync(manual: false);
                 await CheckWinhanceUpdateAsync();
             }
@@ -317,18 +335,18 @@ public sealed class AppUpdateMonitor : IDisposable
 
     private async Task CheckWinhanceUpdateAsync()
     {
-        if (!WinhanceCheckIsDue(preferences, time.GetUtcNow().UtcDateTime))
+        if (!WinhanceCheckIsDue(_preferences, _time.GetUtcNow().UtcDateTime))
             return;
 
         try
         {
-            var (done, version) = await CheckWinhanceAsync(versionService, preferences, time.GetUtcNow().UtcDateTime);
+            var (done, version) = await CheckWinhanceAsync(_versionService, _preferences, _time.GetUtcNow().UtcDateTime);
             if (done)
                 WinhanceUpdateChecked?.Invoke(this, version);
         }
         catch (Exception ex)
         {
-            logService.LogError("Winhance update check failed", ex);
+            _logService.LogError("Winhance update check failed", ex);
         }
     }
 
@@ -337,5 +355,5 @@ public sealed class AppUpdateMonitor : IDisposable
             CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var last) ? last.ToUniversalTime() : null;
 
     private void Raise(AppUpdateNoticeKind kind, string titleKey, string messageKey, int count = 0) =>
-        NoticeRaised?.Invoke(this, new AppUpdateNotice(kind, localization.GetString(titleKey), localization.GetString(messageKey, count)));
+        NoticeRaised?.Invoke(this, new AppUpdateNotice(kind, _localization.GetString(titleKey), _localization.GetString(messageKey, count)));
 }

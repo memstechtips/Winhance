@@ -8,6 +8,7 @@ using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.UI.Features.Common.Interfaces;
 using Winhance.UI.Features.SoftwareApps.Models;
 using Winhance.UI.Features.SoftwareApps.ViewModels;
+using Winhance.UI.Tests.Helpers;
 using Xunit;
 using Winhance.TestSupport;
 
@@ -28,14 +29,7 @@ public class WindowsAppsViewModelTests
 
     public WindowsAppsViewModelTests()
     {
-        _dispatcherService.Setup(d => d.RunOnUIThread(It.IsAny<Action>()))
-            .Callback<Action>(a => a());
-        _dispatcherService.Setup(d => d.RunOnUIThreadAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
-        _dispatcherService.Setup(d => d.RunOnUIThreadWithContextAsync(It.IsAny<Func<Task>>()))
-            .Callback<Func<Task>>(f => f().GetAwaiter().GetResult())
-            .Returns(Task.CompletedTask);
+        _dispatcherService.Inline(runWithContext: true, withEnqueue: false, syncAsync: true);
 
         _localizationService.Setup(l => l.GetString(It.IsAny<string>()))
             .Returns<string>(k => k);
@@ -72,7 +66,7 @@ public class WindowsAppsViewModelTests
         sut.Groups.SingleOrDefault(s => s.GroupName == "Apps")?.Apps.Select(a => a.Id) ?? [];
 
     [Fact]
-    public void Constructor_InitializesDefaultsCollectionsAndHeaders()
+    public void Constructor_NewWindowsAppsTab_InitializesDefaultsCollectionsAndHeaders()
     {
         var sut = CreateSut();
 
@@ -759,7 +753,7 @@ public class WindowsAppsViewModelTests
     {
         var ignored = new Mock<IIgnoredAppUpdatesService>();
         var isIgnored = false;
-        ignored.Setup(i => i.IsIgnored(It.IsAny<string?>(), It.IsAny<string?>())).Returns(() => isIgnored);
+        ignored.Setup(i => i.IsIgnored(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>())).Returns(() => isIgnored);
         _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync(new List<ItemDefinition> { CreateTestItem("store", "Microsoft Store") });
         _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), It.IsAny<StatusRules>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new InstalledAppsScan([Row("store", "1.0", "2.0")], true, new Dictionary<string, bool> { ["store"] = true }));
@@ -799,7 +793,7 @@ public class WindowsAppsViewModelTests
     }
 
     [Fact]
-    public async Task SelectionCounts_KeepWindowsSectionsAndTableTypesSeparate()
+    public async Task SelectionCounts_WindowsApps_KeepSectionsAndTableTypesSeparate()
     {
         _windowsAppsService.Setup(s => s.GetAppsAsync()).ReturnsAsync(new List<ItemDefinition>
         {
@@ -1072,6 +1066,28 @@ public class WindowsAppsViewModelTests
 
         sut.HasUpdates.Should().BeFalse();
         sut.Items.Single().HasUpdate.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RefreshUpdatesAsync_PartialScan_ShowsNewOffersAndKeepsUnconfirmedUpdates()
+    {
+        var sut = await LoadedWithScanAsync(
+            [CreateTestItem("store", "Alpha"), CreateTestItem("previous", "Beta"), CreateTestItem("stub", "Gamma")],
+            Row("store", "1.0", null), Row("previous", "2.0", "3.0"));
+        var lastComplete = sut.UpdatesReadUtc;
+        sut.Filter = AppFilter.UpdatesAvailable;
+        _installedAppsService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), StatusRules.Windows, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan(
+                [Row("store", "1.0", "2.0", PackageSources.MsStore), Row("previous", "2.0", null), Row("stub", "1.0.0.1", "4.0")],
+                false, new Dictionary<string, bool> { ["store"] = true, ["previous"] = true, ["stub"] = true }));
+
+        var known = await sut.RefreshUpdatesAsync();
+
+        known.Should().BeFalse();
+        sut.UpdatesReadUtc.Should().Be(lastComplete);
+        AppIds(sut).Should().Equal("store", "previous");
+        sut.Items.Single(i => i.Id == "store").AvailableVersion.Should().Be("2.0");
+        sut.Items.Single(i => i.Id == "previous").AvailableVersion.Should().Be("3.0");
     }
 
     [Fact]

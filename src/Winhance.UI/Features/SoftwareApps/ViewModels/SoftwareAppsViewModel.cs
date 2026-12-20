@@ -773,17 +773,16 @@ public partial class SoftwareAppsViewModel : BaseViewModel
     // replace the one set here.
     public void ShowAppUpdates()
     {
-        EnsureSubscriptions();
+        SearchText = string.Empty;
+        SetFilter(AppFilter.UpdatesAvailable);
         var externalLoaded = ExternalAppsViewModel.IsInitialized;
         if (externalLoaded && !ExternalAppsViewModel.HasUpdates && WindowsAppsViewModel.HasUpdates)
         {
             IsWindowsAppsTabSelected = true;
-            SetFilter(AppFilter.UpdatesAvailable);
             return;
         }
 
         IsExternalAppsTabSelected = true;
-        SetFilter(AppFilter.UpdatesAvailable);
         // Its updates are unknown until it loads, so it opens on External Software and moves only when the updates
         // turn out to be on Windows Apps alone.
         if (!externalLoaded)

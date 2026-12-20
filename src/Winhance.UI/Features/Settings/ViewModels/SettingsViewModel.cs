@@ -659,7 +659,11 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(key) || _ignoredAppUpdates is null)
             return;
 
-        await _ignoredAppUpdates.AllowAsync(key);
+        var result = await _ignoredAppUpdates.AllowAsync(key);
+        if (!result.Success)
+            await _dialogService.ShowErrorAsync(
+                _localizationService.GetString("Common_ActionFailed", result.ErrorMessage ?? string.Empty),
+                _localizationService.GetString("Settings_IgnoredAppUpdates_Title"));
     }
 
     private void OnIgnoredAppUpdatesChanged(object? sender, EventArgs e) =>
