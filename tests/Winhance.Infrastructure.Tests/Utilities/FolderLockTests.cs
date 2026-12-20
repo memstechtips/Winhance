@@ -1,4 +1,7 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.RegularExpressions;
@@ -114,7 +117,15 @@ public class FolderLockTests
         var parent = Path.Combine(Path.GetTempPath(), "winhance-lock-" + Guid.NewGuid().ToString("N"));
         var plainSub = Path.Combine(parent, "plain", "sub");
         var lockedSub = Path.Combine(parent, "locked", "sub");
-        var me = WindowsIdentity.GetCurrent().User!;
+        // SSH can enable backup privileges that bypass the deny ACL. Restrict only this test's
+        // impersonation token so parallel tests and the caller keep their original privileges.
+        using var identity = WindowsIdentity.GetCurrent();
+        const uint disableMaxPrivilege = 1;
+        if (!CreateRestrictedToken(identity.AccessToken, disableMaxPrivilege, 0, IntPtr.Zero, 0, IntPtr.Zero,
+                0, IntPtr.Zero, out var restricted))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        using var token = restricted;
+        var me = identity.User!;
         var deny = new FileSystemAccessRule(me, FileSystemRights.ListDirectory, AccessControlType.Deny);
         try
         {
@@ -125,10 +136,13 @@ public class FolderLockTests
             new DirectoryInfo(lockedSub).SetAccessControl(security);
             var log = new Mock<ILogService>().Object;
 
-            var baseline = FolderLock.Run(Path.Combine(parent, "plain"), apply: false, log);
-            var problems = FolderLock.Run(Path.Combine(parent, "locked"), apply: false, log);
+            WindowsIdentity.RunImpersonated(token, () =>
+            {
+                var baseline = FolderLock.Run(Path.Combine(parent, "plain"), apply: false, log);
+                var problems = FolderLock.Run(Path.Combine(parent, "locked"), apply: false, log);
 
-            problems.Should().BeGreaterThan(baseline);
+                problems.Should().BeGreaterThan(baseline);
+            });
         }
         finally
         {
@@ -144,6 +158,11 @@ public class FolderLockTests
                 Directory.Delete(parent, recursive: true);
         }
     }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool CreateRestrictedToken(SafeAccessTokenHandle existingToken, uint flags,
+        uint disabledSidCount, IntPtr disabledSids, uint deletedPrivilegeCount, IntPtr deletedPrivileges,
+        uint restrictedSidCount, IntPtr restrictedSids, out SafeAccessTokenHandle newToken);
 
     [Fact]
     public void IcaclsGrantArguments_GrantTheSameSidsAndRightsAsTheRootSecurity()
