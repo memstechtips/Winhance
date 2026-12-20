@@ -11,6 +11,16 @@ public class AppRowConventionTests
     private static XElement Rows() => XDocument.Parse(Text(Ui + "Features/SoftwareApps/Controls/AppTabView.xaml")).Root!;
 
     [Fact]
+    public void CompactRow_Selection_HasOneToggleAndNoNestedCheckBox()
+    {
+        var row = Rows().Descendants().Single(e => (string?)e.Attribute(Xaml + "Name") == "CompactSelection").Parent!;
+        var toggle = Assert.Single(row.Descendants(), e => e.Name.LocalName == "ToggleButton");
+        Assert.Equal("{x:Bind IsSelected, Mode=TwoWay}", (string?)toggle.Attribute("IsChecked"));
+        Assert.Equal("{x:Bind Name}", (string?)toggle.Attribute("AutomationProperties.Name"));
+        Assert.DoesNotContain(row.Descendants(), e => e.Name.LocalName == "CheckBox");
+    }
+
+    [Fact]
     public void CheckedApps_AllViews_UseTheSameUntintedOutline()
     {
         var rows = Rows();
@@ -39,7 +49,7 @@ public class AppRowConventionTests
         Assert.Equal(3, fallbacks.Count);
         foreach (var icon in fallbacks)
             foreach (var axis in new[] { "Width", "Height" })
-                Assert.True(sizes[icon.Attribute("FontSize")!.Value] <= sizes[icon.Parent!.Attribute(axis)!.Value]);
+                Assert.True(sizes[icon.Attribute("FontSize")!.Value] <= sizes[(icon.Attribute(axis) ?? icon.Parent!.Attribute(axis))!.Value]);
 
         var title = XDocument.Parse(Text(Ui + "App.xaml")).Descendants()
             .Single(e => (string?)e.Attribute(Xaml + "Key") == "TitleBarButtonStyle");
