@@ -32,6 +32,7 @@ internal sealed class HeadlessCliService(
     IWindowsAppsService windowsAppsService,
     IWindowsAppUninstallService windowsAppUninstallService,
     IExternalAppsService externalAppsService,
+    IInstalledAppsService installedAppsService,
     IInstallOptionsService installOptionsService,
     IAppInstallationService appInstallationService,
     IWindowsUIManagementService uiManagement,
@@ -365,8 +366,8 @@ internal sealed class HeadlessCliService(
 
             try
             {
-                int installedCount = 0;
-                foreach (var appId in selectedIds)
+                var apps = new List<ItemDefinition>();
+                foreach (var appId in selectedIds.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     ct.ThrowIfCancellationRequested();
                     if (WinhancePackageIdentity.IsSelf(appId))
@@ -387,6 +388,24 @@ internal sealed class HeadlessCliService(
                     if (WinhancePackageIdentity.IsSelf(app))
                     {
                         await output.WriteLineAsync($"Skipping self-installation for '{app.Name}' ({app.Id}).").ConfigureAwait(false);
+                        continue;
+                    }
+
+                    apps.Add(app);
+                }
+
+                // Detection cannot confirm a requested scope or architecture. Honour explicit
+                // installer choices, but avoid reinstalling a default selection on every import.
+                var defaults = apps.Where(app => installOptionsService.EffectiveFor(app.Id) == InstallOptions.Default).ToList();
+                var scan = defaults.Count == 0 ? null : await installedAppsService
+                    .GetInstalledAppsAsync(defaults, StatusRules.External, ct).ConfigureAwait(false);
+                int installedCount = 0;
+                foreach (var app in apps)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (scan?.Status.GetValueOrDefault(app.Id) == true)
+                    {
+                        await output.WriteLineAsync($"Skipping '{app.Name}' (already installed).").ConfigureAwait(false);
                         continue;
                     }
 

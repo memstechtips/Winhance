@@ -30,6 +30,7 @@ public class HeadlessCliServiceTests
     private readonly Mock<IConfigurationApplicationBridgeService> _bridge = new();
     private readonly Mock<IWindowsAppsService> _windowsApps = new();
     private readonly Mock<IWindowsAppUninstallService> _windowsUninstall = new();
+    private readonly Mock<IInstalledAppsService> _installedApps = new();
     private readonly Mock<IExternalAppsService> _externalApps = new();
     private readonly Mock<IInstallOptionsService> _installOptions = new();
     private readonly Mock<IAppInstallationService> _appInstall = new();
@@ -75,6 +76,7 @@ public class HeadlessCliServiceTests
         _windowsApps.Object,
         _windowsUninstall.Object,
         _externalApps.Object,
+        _installedApps.Object,
         _installOptions.Object,
         _appInstall.Object,
         _uiManagement.Object,
@@ -518,6 +520,40 @@ public class HeadlessCliServiceTests
         output.ToString().Should().Contain("Removed 2 Windows app(s).");
     }
 
+    [Theory]
+    [InlineData(InstallArchitecture.Default, 0)]
+    [InlineData(InstallArchitecture.X86, 1)]
+    public async Task ApplyConfigAsync_InstalledPackage_OnlyReinstallsWithExplicitOptions(InstallArchitecture architecture, int expected)
+    {
+        const string path = "repeat.winhance";
+        const string id = "winget-Gyan.FFmpeg";
+        var config = new WinhanceConfigFile
+        {
+            ExternalApps = new ConfigSection
+            {
+                IsIncluded = true,
+                Items = [new() { Id = id, IsSelected = true }, new() { Id = id, IsSelected = true }],
+            },
+        };
+        _virtualFiles[path] = JsonSerializer.Serialize(config, ConfigFileConstants.JsonOptions);
+        _externalApps.Setup(e => e.GetAppsAsync()).ReturnsAsync([]);
+        _installOptions.Setup(o => o.EffectiveFor(id)).Returns(InstallOptions.Default with { Architecture = architecture });
+        _installedApps.Setup(s => s.GetInstalledAppsAsync(
+            It.Is<IReadOnlyList<ItemDefinition>>(apps => apps.Count == 1 && apps[0].Id == id),
+            StatusRules.External, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InstalledAppsScan([], false, new Dictionary<string, bool> { [id] = true }));
+        _appInstall.Setup(i => i.InstallAppAsync(It.IsAny<ItemDefinition>(), null, false))
+            .ReturnsAsync(OperationResult<bool>.Succeeded(true));
+
+        using var output = new StringWriter();
+        var result = await Sut().ApplyConfigAsync(path, output, TextWriter.Null);
+
+        result.Should().Be(0);
+        _appInstall.Verify(i => i.InstallAppAsync(It.IsAny<ItemDefinition>(), null, false), Times.Exactly(expected));
+        if (expected == 0)
+            output.ToString().Should().Contain("already installed");
+    }
+
     [Fact]
     public async Task ApplyConfigAsync_ExternalAppsWithInstallOptionsAndSelfPackage_ScopesSessionAndSkipsSelf()
     {
@@ -544,6 +580,7 @@ public class HeadlessCliServiceTests
 
         var firefox = new ItemDefinition { Id = "firefox", Name = "Firefox", Description = "Firefox" };
         _externalApps.Setup(e => e.GetAppsAsync()).ReturnsAsync([firefox]);
+        _installOptions.Setup(o => o.EffectiveFor("firefox")).Returns(carriedOptions.Defaults);
 
         var events = new List<string>();
         _installOptions.Setup(o => o.BeginSession(It.IsAny<InstallOptionsStore>()))
