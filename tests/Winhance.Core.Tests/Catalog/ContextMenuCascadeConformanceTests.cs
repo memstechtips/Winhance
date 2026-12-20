@@ -12,6 +12,13 @@ public class ContextMenuCascadeConformanceTests
 {
     private static readonly LocKey On = LocKey.Common.Enabled;
     private static readonly LocKey Off = LocKey.Common.Disabled;
+    private static readonly string[] IndependentMenuIds =
+    [
+        "context-menu-toggle-extensions",
+        "context-menu-ps1-edit-run",
+        "context-menu-repair-menu",
+        "context-menu-troubleshooting-menu",
+    ];
 
     public static IEnumerable<object[]> Menus() => new[]
     {
@@ -97,15 +104,9 @@ public class ContextMenuCascadeConformanceTests
     [Fact]
     public void ResolveForward_NonCompressToContextMenuItems_DoNotRequireClassicMenu()
     {
-        var itemIds = new[]
-        {
-            "context-menu-toggle-extensions",
-            "context-menu-ps1-edit-run",
-            "context-menu-repair-menu",
-            "context-menu-troubleshooting-menu",
-        }
-        .Concat(Entries("context-menu-repair-menu").Select(e => e.Id))
-        .Concat(Entries("context-menu-troubleshooting-menu").Select(e => e.Id));
+        var itemIds = IndependentMenuIds
+            .Concat(Entries("context-menu-repair-menu").Select(e => e.Id))
+            .Concat(Entries("context-menu-troubleshooting-menu").Select(e => e.Id));
 
         foreach (var id in itemIds)
         {
