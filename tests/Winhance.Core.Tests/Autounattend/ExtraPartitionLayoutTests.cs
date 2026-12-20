@@ -7,7 +7,7 @@ namespace Winhance.Core.Tests.Autounattend;
 public class ExtraPartitionLayoutTests
 {
     [Fact]
-    public void TryParseFixedMegabytes_ParsesFixedUnitsAndRejectsDynamicValues()
+    public void TryParseFixedMegabytes_PartitionSize_AcceptsFixedUnitsAndRejectsDynamicValues()
     {
         ExtraPartitionLayout.TryParseFixedMegabytes("256", out var gbImplicit).Should().BeTrue();
         gbImplicit.Should().Be(262144);

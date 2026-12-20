@@ -20,7 +20,7 @@ public class BundledConfigTests
     [InlineData(Recommended)]
     [InlineData("Winhance_Default_Config_Windows10_22H2.winhance")]
     [InlineData("Winhance_Default_Config_Windows11_25H2.winhance")]
-    public void ConfigUsesCurrentIdsOnceAndInTheirOwnFeature(string file)
+    public void SettingSections_BundledConfig_ListsEachCurrentIdOnceInItsOwnFeature(string file)
     {
         var config = Read(file);
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -37,7 +37,7 @@ public class BundledConfigTests
     }
 
     [Fact]
-    public void PersonalPreset_OmitsArm64RuntimeAndKeepsDesktopRuntimes()
+    public void PersonalPreset_VisualCppRuntimes_KeepsX86AndX64AndOmitsArm64()
     {
         var packages = Read(Personal).ExternalApps.Items.Select(i => i.WinGetPackageId);
         Assert.DoesNotContain("Microsoft.VCRedist.2015+.arm64", packages);
@@ -46,7 +46,7 @@ public class BundledConfigTests
     }
 
     [Fact]
-    public void SmartAppControl_IsOnlyTurnedOffByPersonalChoice()
+    public void SmartAppControl_BundledPresets_OnlyPersonalTurnsItOff()
     {
         const string id = "security-smart-app-control";
         Assert.DoesNotContain(SettingCatalog.ById[id].States, state => state.HasRole(RoleKind.Recommended));
@@ -55,7 +55,7 @@ public class BundledConfigTests
     }
 
     [Fact]
-    public void EveryNewSettingHasAPersonalPresetDecision()
+    public void PersonalPreset_CatalogSettings_IncludesOrExplicitlyOmitsEachSetting()
     {
         // This preset tracks a real export. Review each addition instead of silently assigning
         // someone else's language, wallpaper or a value the exporting hardware could not read.
@@ -76,7 +76,7 @@ public class BundledConfigTests
     [Theory]
     [InlineData(Personal)]
     [InlineData(Recommended)]
-    public void PresetRequiresNoImplicitChanges(string file)
+    public void Reconcile_BundledPreset_RequiresNoImplicitChanges(string file)
     {
         var registry = new Mock<ICatalogSettingsRegistry>();
         registry.Setup(r => r.GetById(It.IsAny<string>(), It.IsAny<CatalogScope>()))

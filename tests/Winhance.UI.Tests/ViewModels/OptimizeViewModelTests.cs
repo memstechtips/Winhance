@@ -81,7 +81,7 @@ public class OptimizeViewModelTests
     }
 
     [Fact]
-    public void LocalizedHeaderProperties_ReturnLocalizedStrings()
+    public void LocalizedHeaderProperties_Optimize_ReturnTranslatedStrings()
     {
         _mockLocalizationService.Setup(l => l.GetString("Category_Optimize_Title")).Returns("Optimize");
         _mockLocalizationService.Setup(l => l.GetString("Category_Optimize_StatusText")).Returns("Optimize your system");

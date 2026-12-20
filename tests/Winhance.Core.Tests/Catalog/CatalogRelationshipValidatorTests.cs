@@ -8,7 +8,7 @@ namespace Winhance.Core.Tests.Catalog;
 public class CatalogRelationshipValidatorTests
 {
     [Fact]
-    public void SignInBlurRequiresTransparencyOnlyWhenEnabled()
+    public void SignInBlur_WhenEnabled_RequiresTransparencyOnlyInThatState()
     {
         var blur = SettingCatalog.ById["theme-signin-acrylic-blur"];
         var on = blur.States.Single(s => s.Label == LocKey.Common.Enabled);

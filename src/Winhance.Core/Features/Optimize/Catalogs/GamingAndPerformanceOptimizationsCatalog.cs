@@ -860,7 +860,7 @@ public static class GamingAndPerformanceOptimizationsCatalog
             ],
             Fields =
             [
-                
+
                 [
                     new Field("primary", FieldKind.Text, LocKey.Setting.GamingDnsServer.Preferred,
                         Rule: new TextRule(@"^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$", UpperCase: false, LocKey.Setting.GamingDnsServer.Error)),
@@ -873,7 +873,7 @@ public static class GamingAndPerformanceOptimizationsCatalog
                     new Field("primaryFallback", FieldKind.CheckBox, LocKey.Setting.GamingDnsServer.Fallback,
                         OnlyWhen: new FieldCondition("primaryDoh", 1, 2), Builds: [BuildRange.Windows11]),
                 ],
-                
+
                 [
                     new Field("secondary", FieldKind.Text, LocKey.Setting.GamingDnsServer.Alternate,
                         Rule: new TextRule(@"^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$", UpperCase: false, LocKey.Setting.GamingDnsServer.Error)),
@@ -886,7 +886,7 @@ public static class GamingAndPerformanceOptimizationsCatalog
                     new Field("secondaryFallback", FieldKind.CheckBox, LocKey.Setting.GamingDnsServer.Fallback,
                         OnlyWhen: new FieldCondition("secondaryDoh", 1, 2), Builds: [BuildRange.Windows11]),
                 ],
-                
+
                 [
                     new Field("primary6", FieldKind.Text, LocKey.Setting.GamingDnsServer.Preferred6,
                         Rule: new TextRule(@"^(?=.*:)[0-9A-Fa-f:.]{2,45}$", UpperCase: false, LocKey.Setting.GamingDnsServer.Error6)),
@@ -899,7 +899,7 @@ public static class GamingAndPerformanceOptimizationsCatalog
                     new Field("primary6Fallback", FieldKind.CheckBox, LocKey.Setting.GamingDnsServer.Fallback,
                         OnlyWhen: new FieldCondition("primary6Doh", 1, 2), Builds: [BuildRange.Windows11]),
                 ],
-                
+
                 [
                     new Field("secondary6", FieldKind.Text, LocKey.Setting.GamingDnsServer.Alternate6,
                         Rule: new TextRule(@"^(?=.*:)[0-9A-Fa-f:.]{2,45}$", UpperCase: false, LocKey.Setting.GamingDnsServer.Error6)),

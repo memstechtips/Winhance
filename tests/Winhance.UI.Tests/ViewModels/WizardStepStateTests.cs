@@ -16,7 +16,7 @@ public class WizardStepStateTests
     }
 
     [Fact]
-    public void DefaultState_HasExpectedValues()
+    public void DefaultState_NewWizardStep_HasExpectedValues()
     {
         var state = new WizardStepState();
 

@@ -151,7 +151,7 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
-    public void HasStatusBanner_TracksStatusBannerMessageLifecycle()
+    public void HasStatusBanner_MessageChanges_TracksMessagePresence()
     {
         var sut = CreateSut();
         sut.HasStatusBanner.Should().BeFalse();
@@ -215,7 +215,7 @@ public class SettingItemViewModelTests
     [InlineData("Group", true)]
     [InlineData("test setting", true)]
     [InlineData("zzz_nonexistent", false)]
-    public void MatchesSearch_MatchesExpectedQueries(string query, bool expected)
+    public void MatchesSearch_SearchTerms_ReturnsExpectedMatches(string query, bool expected)
     {
         CreateSut().MatchesSearch(query).Should().Be(expected);
     }
@@ -2011,7 +2011,7 @@ public class SettingItemViewModelTests
     }
 
     [Fact]
-    public void ApplyingDoesNotChangeTheOutcome_SoTheFeatureBannerSurvivesTheApply()
+    public void Apply_UnchangedOutcome_PreservesFeatureBanner()
     {
         var vm = CreateSut(_defaultConfig with
         {

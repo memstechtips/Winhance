@@ -47,7 +47,7 @@ public class PowerCfgValuesTests
     [InlineData(99, "bytes", 99)]
     [InlineData(99, "percent", 99)]
     [InlineData(99, "unknown", 99)]
-    public void ToDisplay_ConvertsExpectedUnits(int systemValue, string? units, int expected)
+    public void ToDisplay_RawPowerValue_ConvertsExpectedUnits(int systemValue, string? units, int expected)
     {
         PowerCfgValues.ToDisplay(systemValue, units).Should().Be(expected);
     }
@@ -66,7 +66,7 @@ public class PowerCfgValuesTests
     [InlineData(600, 1)]
     [InlineData(480, null)]
     [InlineData(null, null)]
-    public void OptionIndex_ResolvesMatchingOptionOrNull(int? reading, int? expected)
+    public void OptionIndex_PowerValue_ResolvesMatchingOptionOrNull(int? reading, int? expected)
     {
         PowerCfgValues.OptionIndex(PowerSelection(), reading).Should().Be(expected);
     }

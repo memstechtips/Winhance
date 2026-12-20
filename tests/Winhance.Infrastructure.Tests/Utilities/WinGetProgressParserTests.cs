@@ -101,7 +101,7 @@ public class WinGetProgressParserTests
     [InlineData("Some random winget output text", "Some random winget output text")]
     [InlineData("   Some random winget output text   ", "Some random winget output text")]
     [InlineData("  - Microsoft.VCRedist.2015+.x64", "- Microsoft.VCRedist.2015+.x64")]
-    public void TranslateLine_FormatsAndPassesThroughExpectedLines(string line, string? expected)
+    public void TranslateLine_InstallerOutput_FormatsOrPassesThroughText(string line, string? expected)
     {
         TranslateLine(line).Should().Be(expected);
     }
@@ -143,7 +143,7 @@ public class WinGetProgressParserTests
     [InlineData("Uninstall successful", "Complete", 100.0)]
     [InlineData("InstallFlowInstallSuccess", "Complete", 100.0)]
     [InlineData("No applicable installer found", "Error", null)]
-    public void ParseLine_MapsLinesToPhaseAndPercent(string line, string phaseName, double? percent)
+    public void ParseLine_InstallerOutput_MapsPhaseAndPercent(string line, string phaseName, double? percent)
     {
         var result = WinGetProgressParser.ParseLine(line);
         result.Should().NotBeNull();

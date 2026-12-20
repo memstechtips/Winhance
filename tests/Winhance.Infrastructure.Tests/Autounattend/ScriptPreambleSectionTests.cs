@@ -17,7 +17,7 @@ public class ScriptPreambleSectionTests
     private static int DefinedFunctions(string output) => output.Split("\nfunction ").Length - 1;
 
     [Fact]
-    public void AppendHeader_ContainsSynopsisParamAndExamples()
+    public void AppendHeader_GeneratedScript_ContainsSynopsisParamAndExamples()
     {
         var sb = new StringBuilder();
         ScriptPreambleSection.AppendHeader(sb);
@@ -28,7 +28,7 @@ public class ScriptPreambleSectionTests
     }
 
     [Fact]
-    public void AppendLoggingSetup_ContainsLogPathWriteLogAndModeDetection()
+    public void AppendLoggingSetup_GeneratedScript_ContainsLogPathWriteLogAndModeDetection()
     {
         var sb = new StringBuilder();
         ScriptPreambleSection.AppendLoggingSetup(sb);
@@ -124,7 +124,7 @@ public class ScriptPreambleSectionTests
     }
 
     [Fact]
-    public void AppendCompletionBlock_ContainsCompletedMessageAndSeparators()
+    public void AppendCompletionBlock_GeneratedScript_ContainsCompletedMessageAndSeparators()
     {
         var sb = new StringBuilder();
         ScriptPreambleSection.AppendCompletionBlock(sb);

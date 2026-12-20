@@ -873,7 +873,7 @@ public class OfflineServicingServiceTests
     }
 
     [Fact]
-    public void StagingWim_IsOutsideWorkingDirectory()
+    public void StagingWim_OfflineServicing_StaysOutsideWorkingDirectory()
     {
         var stagingWim = OfflineServicingService.StagingWimFor(Work + "\\", _files.Object);
 

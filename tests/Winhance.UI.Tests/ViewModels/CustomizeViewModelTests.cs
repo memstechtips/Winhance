@@ -103,7 +103,7 @@ public class CustomizeViewModelTests
     }
 
     [Fact]
-    public void LocalizedHeaderProperties_ReturnLocalizedStrings()
+    public void LocalizedHeaderProperties_Customize_ReturnTranslatedStrings()
     {
         _mockLocalizationService.Setup(l => l.GetString("Category_Customize_Title")).Returns("Customize");
         _mockLocalizationService.Setup(l => l.GetString("Category_Customize_StatusText")).Returns("Customize your system");

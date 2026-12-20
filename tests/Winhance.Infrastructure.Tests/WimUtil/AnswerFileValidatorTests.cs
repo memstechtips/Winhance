@@ -177,7 +177,7 @@ public class AnswerFileValidatorTests
 
     [Theory]
     [MemberData(nameof(CleanDocuments))]
-    public async Task ValidDocument_HasNoFindings(string _, string xml)
+    public async Task ValidateAsync_ValidDocument_HasNoFindings(string _, string xml)
     {
         var report = await ValidateAsync(xml);
 
@@ -493,7 +493,7 @@ public class AnswerFileValidatorTests
     [Theory]
     [InlineData(false, "boom")]
     [InlineData(true, "did not finish within")]
-    public async Task ParserFailure_IsAWarningNotAThrow(bool timeout, string expectedDetailFragment)
+    public async Task ValidateAsync_ParserFailure_ReturnsWarning(bool timeout, string expectedDetailFragment)
     {
         _powerShell
             .Setup(p => p.FindParseErrorsAsync(It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()))
@@ -675,7 +675,7 @@ public class AnswerFileValidatorTests
     [Theory]
     [InlineData("notes.txt")]
     [InlineData("README")]
-    public async Task UnknownOrExtensionlessCarriedFileType_IsAWarning(string fileName)
+    public async Task ValidateAsync_UnknownOrExtensionlessCarriedFileType_ReturnsWarning(string fileName)
     {
         var report = await ValidateAsync(Doc(Specialize(Command(1, Extract)), WinhanceExtensions(Carried($"C:\\Windows\\Setup\\Scripts\\{fileName}", "hello"))));
 

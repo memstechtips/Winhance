@@ -187,7 +187,7 @@ public class WimStep1ViewModelTests
     }
 
     [Fact]
-    public void Constructor_InitializesCardsAndDefaultFlags()
+    public void Constructor_NewStepOne_InitializesCardsAndDefaultFlags()
     {
         _sut.SelectIsoCard.Should().NotBeNull();
         _sut.SelectDirectoryCard.Should().NotBeNull();

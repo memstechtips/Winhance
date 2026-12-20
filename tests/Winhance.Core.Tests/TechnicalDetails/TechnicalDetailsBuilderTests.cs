@@ -934,7 +934,7 @@ public class TechnicalDetailsBuilderTests
     }
 
     [Fact]
-    public void OptionLinks_FilterOutRelatedSettingsOutsideTheActiveScope()
+    public void OptionLinks_RestrictedScope_OmitsUnrelatedSettingsOutsideScope()
     {
         var adsMaster = SettingCatalog.Find("privacy-ads-promotional-master")!;
         var filteredAds = MatrixOf(TechnicalDetailsBuilder.Build(

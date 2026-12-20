@@ -114,7 +114,7 @@ public class ReadyToRunReleaseTests
     }
 
     [Fact]
-    public void Installer_ExcludesLeftoverBuildArtifacts()
+    public void Installer_PublishDirectory_ExcludesLeftoverBuildArtifacts()
     {
         var installer = File.ReadAllText(Path.Combine(RepoPaths.SolutionDir(), "extras", "Winhance.Installer.iss"));
         var filesLine = Regex.Match(installer, @"^Source: ""C:\\Winhance\\src\\.*$", RegexOptions.Multiline).Value;

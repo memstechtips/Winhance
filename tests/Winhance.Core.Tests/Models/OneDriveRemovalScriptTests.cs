@@ -172,13 +172,13 @@ public class OneDriveRemovalScriptTests
     }
 
     [Fact]
-    public void ScriptVersion_IsTwoPointOne()
+    public void ScriptVersion_OneDriveRemoval_IsTwoPointOne()
     {
         OneDriveRemovalScript.ScriptVersion.Should().Be("2.1");
     }
 
     [Fact]
-    public void GetScript_CleansExplorerNavigationPaneAndRunValuesInLiveAndOfflineRuns()
+    public void GetScript_LiveAndOfflineRuns_CleansExplorerNavigationPaneAndRunValues()
     {
         var script = OneDriveRemovalScript.GetScript();
         var step31 = script[script.IndexOf("# 3.1:", StringComparison.Ordinal)..script.IndexOf("# 3.2:", StringComparison.Ordinal)];

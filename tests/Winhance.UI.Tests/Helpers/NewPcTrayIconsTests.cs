@@ -12,7 +12,7 @@ public class NewPcTrayIconsTests
     [InlineData(0, true)]
     [InlineData(1, false)]
     [InlineData(null, false)]
-    public void Refresh_OnlyPromotesUnsetRegisteredIconsWhileShowAllIsActive(int? chevron, bool expected)
+    public void Refresh_ShowAllActive_PromotesOnlyUnsetRegisteredIcons(int? chevron, bool expected)
     {
         var registry = new Mock<IWindowsRegistryService>();
         registry.Setup(r => r.GetValue(NewPcTrayIcons.Tray, "SystemTrayChevronVisibility")).Returns(chevron);

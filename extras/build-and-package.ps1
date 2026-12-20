@@ -114,7 +114,7 @@ function Get-SigningCertificate {
 
     # If no certificate found yet, list all certificates and let user select
     $certs = Get-ChildItem -Path Cert:\CurrentUser\My | Where-Object { $_.HasPrivateKey -and ($_.EnhancedKeyUsageList -and $_.EnhancedKeyUsageList.ObjectId -contains "1.3.6.1.5.5.7.3.3") }
-    
+
     if ($certs -and $certs.Count -gt 0) {
         Write-Host "Available code signing certificates:" -ForegroundColor Green
         for ($i = 0; $i -lt $certs.Count; $i++) {
@@ -165,7 +165,7 @@ function Set-FileSignature {
 
     Write-Host ("Signing {0}..." -f $FilePath) -ForegroundColor Cyan
     $thumbprint = $Certificate.Thumbprint
-    
+
     $result = & $signtoolPath sign /tr $TimestampServer /td sha256 /fd sha256 /sha1 $thumbprint $FilePath 2>&1
     if ($LASTEXITCODE -eq 0) {
         $signature = Get-AuthenticodeSignature -LiteralPath $FilePath -ErrorAction Stop

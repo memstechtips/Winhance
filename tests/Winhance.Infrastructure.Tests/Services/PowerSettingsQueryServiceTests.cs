@@ -18,7 +18,7 @@ public class PowerSettingsQueryServiceTests
     }
 
     [Fact]
-    public async Task GetAvailablePowerPlansAsync_ReturnsValidOrderedPlans()
+    public async Task GetAvailablePowerPlansAsync_InstalledPlans_ReturnsValidOrderedPlans()
     {
         // This calls native PowerEnumerate APIs which may or may not work
         // in the test environment. The service handles exceptions gracefully.

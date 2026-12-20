@@ -60,7 +60,7 @@ public class LaunchCommandLineTests
     }
 
     [Fact]
-    public void TrayRefresh_IsOptInAndDoesNotStartAQueueOnItsOwn()
+    public void Parse_TrayRefresh_RequiresOptInAndDoesNotStartAQueue()
     {
         Parse("--install-apps", "firefox").RefreshTrayIcons.Should().BeFalse();
         Parse("--refresh-tray-icons").InstallsApps.Should().BeFalse();

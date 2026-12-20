@@ -23,7 +23,7 @@ public class IconConventionTests
     private static readonly Lazy<HashSet<int>> BundledFontCodepoints = new(ReadBundledFontCodepoints);
 
     [Fact]
-    public void EveryBundledIconHasRegularAndFilledVariants()
+    public void BundledFont_EachIcon_HasRegularAndFilledVariants()
     {
         foreach (var icon in Enum.GetValues<FluentGlyph>())
         {

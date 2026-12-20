@@ -423,7 +423,7 @@ public class BuilderModeEntryTests
     }
 
     [Fact]
-    public async Task ReopenOlderFile_ResolvesBlurAgainstTheAuthoredTarget()
+    public async Task EnterFromAsync_OlderFileWithSignInBlur_ResolvesTransparencyForAuthoredTarget()
     {
         var scope = new CatalogScope(false, true, TargetBuild: new WinBuild(26200));
         _selections.Setup(b => b.CurrentScope).Returns(scope);

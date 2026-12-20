@@ -154,7 +154,7 @@ public class WimUtilViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Constructor_InitializesStepStatesNumbersIconsAndAvailability()
+    public void Constructor_NewWizard_InitializesStepStatesNumbersIconsAndAvailability()
     {
         _sut.Steps.Should().Equal(_sut.Step1State, _sut.Step2State, _sut.Step3State, _sut.Step4State);
         _sut.Steps.Should().NotContainNulls();

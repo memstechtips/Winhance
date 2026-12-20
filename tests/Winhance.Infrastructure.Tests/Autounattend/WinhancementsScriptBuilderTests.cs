@@ -396,7 +396,7 @@ public class WinhancementsScriptBuilderTests
     [InlineData(26100, 2, false)]
     [InlineData(26100, null, false)]
     [InlineData(19045, 0, false)]
-    public async Task BuildAsync_RefreshesTrayOnlyForExplicitWindows11ShowAll(int build, int? option, bool expected)
+    public async Task BuildAsync_ExplicitShowAll_RefreshesTrayOnlyOnWindows11(int build, int? option, bool expected)
     {
         var set = SetOf(new SettingChoice("autounattend-desktop-shortcut", new ChoiceValue.Option(2)));
         if (option.HasValue)

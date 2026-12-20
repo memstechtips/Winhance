@@ -91,7 +91,7 @@ public class ContextMenuCascadeConformanceTests
     }
 
     [Fact]
-    public void OnlyCompressTo_DeclaresLinkToClassicMenu()
+    public void ContextMenu_ClassicMenuLinks_OnlyCompressToRequiresIt()
     {
         var classicDependents = ContextMenuCustomizationsCatalog.All
             .Where(s => s.States.SelectMany(st => st.Links).Any(l => l.OtherId == "context-menu-classic"))

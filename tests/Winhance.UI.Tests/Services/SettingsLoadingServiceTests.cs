@@ -449,7 +449,7 @@ public class SettingsLoadingServiceTests
     }
 
     [Fact]
-    public async Task RefreshScopeDerivedStateAsync_RefreshesDependencyWarningAndTechnicalDetailsOnSurvivors()
+    public async Task RefreshScopeDerivedStateAsync_SurvivingRows_RefreshesDependencyWarningAndTechnicalDetails()
     {
         const string compressToId = "context-menu-compress-to";
         const string classicMenuId = "context-menu-classic";

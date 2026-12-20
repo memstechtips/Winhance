@@ -235,7 +235,7 @@ public class EdgeRemovalScriptTests
     }
 
     [Fact]
-    public void GetScript_WritesOpenWebSearchFilesInsideOwsDir()
+    public void GetScript_OpenWebSearch_WritesFilesInsideOwsDir()
     {
         var script = EdgeRemovalScript.GetScript();
 

@@ -233,7 +233,7 @@ public class AppRemovalScriptSectionTests
     }
 
     [Fact]
-    public void AppendBloatRemovalScriptAsync_EmitsScheduledTaskRegistration()
+    public void AppendBloatRemovalScriptAsync_ScheduledRemoval_EmitsTaskRegistration()
     {
         var sb = new StringBuilder();
         var apps = new List<AppChoice>
@@ -375,7 +375,7 @@ public class AppRemovalScriptSectionTests
     }
 
     [Fact]
-    public void AppendBloatRemovalScriptAsync_FirstLogonRunsBothHybridCleanupsEvenIfOneFails()
+    public void AppendBloatRemovalScriptAsync_FirstLogon_RunsBothHybridCleanupsEvenIfOneFails()
     {
         var sb = new StringBuilder();
         AppChoice[] apps =
