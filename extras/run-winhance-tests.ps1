@@ -87,7 +87,7 @@ function Run-TestProject {
     if ($ExtraArgs) {
         $dotnetArgs += ($ExtraArgs -split '\s+' | Where-Object { $_ })
     }
-    # Scope Continue so redirected stderr never aborts parsing/logging; also keeps TestRunnerHangGuardTests strings verbatim: dotnet test --blame-hang-timeout
+    # Scope Continue so redirected stderr never aborts parsing/logging.
     $output = & { $ErrorActionPreference = "Continue"; & dotnet @dotnetArgs 2>&1 } | Out-String
     $exitCode = $LASTEXITCODE
     Add-Log "### $Name"
