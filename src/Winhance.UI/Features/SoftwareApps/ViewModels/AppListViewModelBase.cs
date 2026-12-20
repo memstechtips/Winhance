@@ -575,8 +575,17 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
     {
         _dispatcherService.RunOnUIThread(() =>
         {
-            foreach (var item in Items)
-                item.IsUpdateIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+            ChangeSelection(() =>
+            {
+                foreach (var item in Items)
+                {
+                    var wasIgnored = item.IsUpdateIgnored;
+                    var nowIgnored = IsUpdateIgnored(item.Installed?.Key, item.Id);
+                    item.IsUpdateIgnored = nowIgnored;
+                    if (!wasIgnored && nowIgnored && !AuthorsIntent)
+                        item.IsSelected = false;
+                }
+            });
 
             RefreshFilter();
         });

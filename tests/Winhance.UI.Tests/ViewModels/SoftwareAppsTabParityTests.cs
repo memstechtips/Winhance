@@ -59,7 +59,9 @@ public class SoftwareAppsTabParityTests
             UpdateVia = availableVersion is null ? PackageSources.None : PackageSources.WinGet,
         };
 
-    private static async Task<(AppListViewModelBase Tab, FakeIgnoredAppUpdatesService Ignored)> CreateLoadedTabAsync(string tab)
+    private static async Task<(AppListViewModelBase Tab, FakeIgnoredAppUpdatesService Ignored)> CreateLoadedTabAsync(
+        string tab,
+        params (string Id, string Name, string? AvailableVersion)[] extraApps)
     {
         var isWindows = tab == WindowsTab;
         var dispatcher = new Mock<IDispatcherService>();
@@ -81,10 +83,15 @@ public class SoftwareAppsTabParityTests
             AppDef("beta", "Beta", isWindows),
             AppDef("gamma", "Gamma", isWindows),
         };
-        var scan = new InstalledAppsScan(
-            [ScanRow("beta", "2.0.0"), ScanRow("gamma", null)],
-            true,
-            new Dictionary<string, bool> { ["alpha"] = false, ["beta"] = true, ["gamma"] = true });
+        var scanRows = new List<InstalledApp> { ScanRow("beta", "2.0.0"), ScanRow("gamma", null) };
+        var installedMap = new Dictionary<string, bool> { ["alpha"] = false, ["beta"] = true, ["gamma"] = true };
+        foreach (var (id, name, availableVersion) in extraApps)
+        {
+            defs.Add(AppDef(id, name, isWindows));
+            scanRows.Add(ScanRow(id, availableVersion));
+            installedMap[id] = true;
+        }
+        var scan = new InstalledAppsScan(scanRows, true, installedMap);
 
         var installedService = new Mock<IInstalledAppsService>();
         installedService.Setup(s => s.GetInstalledAppsAsync(It.IsAny<IReadOnlyList<ItemDefinition>>(), It.IsAny<StatusRules>(), It.IsAny<CancellationToken>()))
@@ -243,5 +250,63 @@ public class SoftwareAppsTabParityTests
 
         sut.ItemsView.Cast<AppItemViewModel>().Should().BeEmpty();
         sut.Groups.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(WindowsTab)]
+    [InlineData(ExternalTab)]
+    public async Task ToggleIgnoreUpdatesCommand_DeselectsNewlyIgnoredSelectedUpdatableApp(string tab)
+    {
+        var (sut, _) = await CreateLoadedTabAsync(tab, ("delta", "Delta", "3.0.0"));
+        var beta = sut.Items.Single(i => i.Id == "beta");
+        var delta = sut.Items.Single(i => i.Id == "delta");
+
+        sut.ToggleSelectAllWithUpdatesCommand.Execute(null);
+        beta.IsSelected.Should().BeTrue();
+        delta.IsSelected.Should().BeTrue();
+        sut.UpdatesCount.Should().Be(2);
+
+        var selectionNotifications = 0;
+        sut.SelectedItemsChanged += (_, _) => selectionNotifications++;
+
+        await sut.ToggleIgnoreUpdatesCommand.ExecuteAsync(beta);
+
+        beta.IsUpdateIgnored.Should().BeTrue();
+        beta.HasUpdate.Should().BeFalse();
+        beta.IsSelected.Should().BeFalse();
+        delta.IsSelected.Should().BeTrue();
+        sut.UpdatesCount.Should().Be(1);
+        sut.IsAllSelectedWithUpdates.Should().BeTrue();
+        selectionNotifications.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(WindowsTab)]
+    [InlineData(ExternalTab)]
+    public async Task ToggleIgnoreUpdatesCommand_PreservesSelectionForAlreadyIgnoredAllowAndBuilderMode(string tab)
+    {
+        var (sut, ignored) = await CreateLoadedTabAsync(tab, ("delta", "Delta", "3.0.0"));
+        var beta = sut.Items.Single(i => i.Id == "beta");
+        var delta = sut.Items.Single(i => i.Id == "delta");
+
+        await sut.ToggleIgnoreUpdatesCommand.ExecuteAsync(beta);
+        beta.IsSelected = true;
+        delta.IsSelected = true;
+
+        await sut.ToggleIgnoreUpdatesCommand.ExecuteAsync(delta);
+
+        delta.IsSelected.Should().BeFalse();
+        beta.IsSelected.Should().BeTrue();
+
+        await sut.ToggleIgnoreUpdatesCommand.ExecuteAsync(beta);
+
+        beta.IsUpdateIgnored.Should().BeFalse();
+        beta.IsSelected.Should().BeTrue();
+
+        sut.AuthorsIntent = true;
+        await ignored.IgnoreAsync(beta.Installed!.Key, beta.Name);
+
+        beta.IsUpdateIgnored.Should().BeTrue();
+        beta.IsSelected.Should().BeTrue();
     }
 }
