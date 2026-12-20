@@ -514,9 +514,29 @@ public class ChocolateyServiceTests
     [InlineData("KB2919442 v1.0.20160915 already installed.", "dotnet-11.0-runtime", false)]
     [InlineData("vlc.install v3.0.21 already installed.", "vlc", false)]
     [InlineData("Note: vlc is already installed.", "vlc", false)]
-    public void IsRequestedPackageAlreadyInstalled_MatchesOnlyRequestedPackage(string line, string requestedPackageId, bool expected)
+    public void IsRequestedPackageAlreadyInstalled_ChocolateyOutput_MatchesOnlyRequestedPackage(string line, string requestedPackageId, bool expected)
     {
         ChocolateyService.IsRequestedPackageAlreadyInstalled(line, requestedPackageId).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(3010, true)]
+    [InlineData(1641, true)]
+    [InlineData(1603, false)]
+    public async Task UpgradePackageAsync_InstallerExitCode_AcceptsSuccessIncludingReboot(int exitCode, bool expected)
+    {
+        _mockFileSystem.Setup(f => f.FileExists(ChocoPath)).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteWithStreamingAsync(ChocoPath, "upgrade vlc -y --no-progress",
+                It.IsAny<Action<string>?>(), It.IsAny<Action<string>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = exitCode });
+
+        var result = await _sut.UpgradePackageAsync("vlc");
+
+        result.Should().Be(expected);
+        _mockLog.Verify(l => l.LogError(It.IsAny<string>(), It.IsAny<Exception?>(), It.IsAny<string>()),
+            expected ? Times.Never() : Times.Once());
     }
 
     [Theory]
@@ -569,7 +589,7 @@ public class ChocolateyServiceTests
     [InlineData(@"Error while running 'C:\ProgramData\chocolatey\lib\kb2999226\tools\ChocolateyInstall.ps1'.", "vcredist140", true)]
     [InlineData("The install of KB2919442 was NOT successful.", "kb2919442", false)]
     [InlineData("The install of vcredist140 was NOT successful.", "dotnet-11.0-runtime", false)]
-    public void HasLegacyKbDependencyFailure_MatchesCaseInsensitivelyAndSkipsDirectRequests(string line, string requestedPackageId, bool expected)
+    public void HasLegacyKbDependencyFailure_MixedCaseOutput_SkipsDirectRequests(string line, string requestedPackageId, bool expected)
     {
         ChocolateyService.HasLegacyKbDependencyFailure(line, requestedPackageId).Should().Be(expected);
     }
@@ -710,6 +730,24 @@ public class ChocolateyServiceTests
         var outdated = await _sut.GetOutdatedPackagesAsync();
 
         outdated.Should().NotBeNull().And.BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(-1, "", null)]
+    [InlineData(1, "vlc|3.0.20|3.0.21|false", null)]
+    [InlineData(0, "", 0)]
+    [InlineData(2, "vlc|3.0.20|3.0.21|false", 1)]
+    public async Task GetOutdatedPackagesAsync_QueryExitCode_DistinguishesFailureFromValidResults(
+        int exitCode, string output, int? expectedCount)
+    {
+        _mockFileSystem.Setup(f => f.FileExists(@"C:\ProgramData\chocolatey\bin\choco.exe")).Returns(true);
+        _mockProcessExecutor
+            .Setup(p => p.ExecuteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessExecutionResult { ExitCode = exitCode, StandardOutput = output });
+
+        var outdated = await _sut.GetOutdatedPackagesAsync();
+
+        (outdated?.Count).Should().Be(expectedCount);
     }
 
     [Fact]

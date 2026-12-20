@@ -478,6 +478,12 @@ internal class ChocolateyService(
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
             var execResult = await processExecutor.ExecuteAsync(chocoPath, arguments, cts.Token).ConfigureAwait(false);
+            // With enhanced exit codes, 2 is a valid query result (e.g. updates available).
+            if (execResult.ExitCode is not (0 or 2))
+            {
+                logService.LogWarning($"Chocolatey query failed with exit code {execResult.ExitCode}");
+                return fallback;
+            }
             return parse(execResult.StandardOutput);
         }
         catch (OperationCanceledException) when (!propagateCallerCancel || !cancellationToken.IsCancellationRequested)
@@ -594,7 +600,7 @@ internal class ChocolateyService(
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (result.ExitCode != 0)
+            if (!InstallerExitCode.IsSuccess(result.ExitCode))
             {
                 logService.LogError($"Chocolatey upgrade of '{chocoPackageId}' failed (exit code {result.ExitCode}): {result.StandardError}");
                 return false;
