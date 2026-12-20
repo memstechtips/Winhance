@@ -181,6 +181,23 @@ public class DriverCategorizerTests
         _logService.Verify(l => l.LogInformation(It.Is<string>(s => s.Contains("Excluded 1 driver")), It.IsAny<string>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData(@"C:\Source\Work")]
+    [InlineData(@"C:\Source\Work\")]
+    public void CategorizeAndCopyDrivers_KeepsSiblingWithWorkingFolderPrefix(string workingDirectory)
+    {
+        const string inf = @"C:\Source\WorkDrivers\network.inf";
+        _fileSystemService.Setup(f => f.GetFiles(@"C:\Source", "*.inf", SearchOption.AllDirectories))
+            .Returns(new[] { @"C:\Source\Work\Temp\driver.inf", inf });
+        _fileSystemService.Setup(f => f.ReadAllText(inf, Encoding.Unicode)).Returns("[Version]\nClass=Net");
+        _fileSystemService.Setup(f => f.GetFiles(@"C:\Source\WorkDrivers")).Returns(new[] { inf });
+
+        int copied = _sut.CategorizeAndCopyDrivers(@"C:\Source", @"C:\WinPE", @"C:\OEM", workingDirectory);
+
+        copied.Should().Be(1);
+        _fileSystemService.Verify(f => f.CopyFile(inf, @"C:\OEM\WorkDrivers\network.inf", true), Times.Once);
+    }
+
     [Fact]
     public void CategorizeAndCopyDrivers_DuplicateTargetDir_AppendsSuffix()
     {
