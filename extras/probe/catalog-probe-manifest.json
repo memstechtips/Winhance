@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogHash": "64f0bf9ac2323ee589d734ef1815ea08a1915e2bb1eb0cb5ab6d8e4964a2c96e",
+  "catalogHash": "c834b2f827a2759f770af3d10a97fa6703fff0d5d28c8d2464e18d435f99a96a",
   "settingCount": 503,
   "settings": [
     {
@@ -681,7 +681,13 @@
         {
           "label": "Common_Disabled",
           "isFallback": true,
-          "roles": [],
+          "roles": [
+            {
+              "kind": "Recommended",
+              "context": "Always",
+              "appliesTo": []
+            }
+          ],
           "set": {
             "DisableAcrylicBackgroundOnLogon": {
               "acceptsAbsent": false,
@@ -6605,6 +6611,11 @@
           "roles": [
             {
               "kind": "WindowsDefault",
+              "context": "Always",
+              "appliesTo": []
+            },
+            {
+              "kind": "Recommended",
               "context": "Always",
               "appliesTo": []
             }
@@ -40400,13 +40411,7 @@
         {
           "label": "Setting_security-smart-app-control_Option_0",
           "isFallback": false,
-          "roles": [
-            {
-              "kind": "Recommended",
-              "context": "Always",
-              "appliesTo": []
-            }
-          ],
+          "roles": [],
           "set": {
             "VerifiedAndReputablePolicyState": {
               "acceptsAbsent": false,
