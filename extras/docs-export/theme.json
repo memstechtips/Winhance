@@ -53,16 +53,18 @@
     "TechnicalDetailsChevronFontSize": "9",
     "CardExpanderChevronFontSize": "16",
     "StatusIconFontSize": "20",
-    "StatusChipIconFontSize": "18",
+    "AppStatusIconFontSize": "16",
+    "AppLinkIconFontSize": "13",
+    "StatusChipIconFontSize": "14.4",
     "StepRailIconFontSize": "18",
     "ButtonIconFontSize": "14",
     "CaptionIconFontSize": "12",
     "CardIconFontSize": "16",
     "NavIconFontSize": "20",
-    "TitleBarIconFontSize": "20",
+    "TitleBarIconFontSize": "16",
     "TitleBarNavIconFontSize": "16",
-    "SupportHeartFontSize": "22",
-    "ActionBarIconFontSize": "18"
+    "SupportHeartFontSize": "18",
+    "ActionBarIconFontSize": "14.4"
   },
   "styles": {
     "BadgePillBase": {
