@@ -695,6 +695,38 @@ public class UninstallRegistryReaderTests
         return values;
     }
 
+    [Theory]
+    [InlineData(false, "159.0.4402.72", "159.0.4402.72", false)]
+    [InlineData(true, "159.0.4402.72", "159.0.4402.72", false)]
+    [InlineData(false, "159.0.4402.64", "159.0.4402.64", true)]
+    [InlineData(true, "0.0.0.0", "159.0.4402.55", true)]
+    [InlineData(false, "invalid", "159.0.4402.55", true)]
+    [InlineData(false, null, "159.0.4402.55", true)]
+    public void Read_WebViewRuntime_UsesOnlyNewerRegistrationInSameScope(
+        bool perUser, string? registered, string expected, bool hasUpdate)
+    {
+        const string key = "Microsoft EdgeWebView";
+        const string name = "Microsoft Edge WebView2 Runtime";
+        const string old = "159.0.4402.55";
+        const string client = @"\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+        const string machine = @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node";
+        const string user = @"HKEY_CURRENT_USER\Software";
+        Key(perUser ? UninstallRegistryReader.User : UninstallRegistryReader.Machine32, key, Values(name, ("DisplayVersion", old)));
+        _registry.Setup(r => r.GetValue((perUser ? machine : user) + client, "pv")).Returns("160.0.0.0");
+        _registry.Setup(r => r.GetValue((perUser ? user : machine) + client, "pv")).Returns(registered);
+
+        var programs = UninstallRegistryReader.Read(_registry.Object);
+        var package = new WinGetInstalledPackage("Microsoft.EdgeWebView2Runtime", name, old, "winget", "159.0.4402.72")
+        {
+            ProductCodes = [key],
+        };
+        var app = InstalledAppsBuilder.Build(programs, [], [package], new HashSet<string>(), new Dictionary<string, string>(),
+            [], new Dictionary<string, StoreCatalogUpdate>()).Single();
+
+        app.Version.Should().Be(expected);
+        app.HasUpdate.Should().Be(hasUpdate);
+    }
+
     [Fact]
     public void Read_ProgramsAndFeaturesEntry_ReadsTheDetailsItShows()
     {

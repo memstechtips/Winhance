@@ -24,6 +24,8 @@ internal sealed record UninstallEntry(string KeyName, bool PerUser, string Displ
 
 internal static class UninstallRegistryReader
 {
+    internal const string WebViewKey = "Microsoft EdgeWebView";
+    private const string WebViewClient = @"\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
     internal const string Machine = @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     internal const string Machine32 = @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
     internal const string User = @"HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
@@ -57,7 +59,7 @@ internal static class UninstallRegistryReader
             {
                 DisplayName = key.Entry.DisplayName.Trim(),
                 Publisher = Text(registry.GetValue(key.Path, "Publisher")),
-                Version = Text(registry.GetValue(key.Path, "DisplayVersion")),
+                Version = ReadVersion(registry, key.Path, key.Entry),
                 InstalledOn = DateTime.TryParseExact(Text(registry.GetValue(key.Path, "InstallDate")), "yyyyMMdd",
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null,
                 SizeBytes = registry.GetValue(key.Path, "EstimatedSize") is int kb and > 0 ? kb * 1024L : null,
@@ -83,6 +85,21 @@ internal static class UninstallRegistryReader
                 });
             }
         }
+    }
+
+    // WinGet and Apps & Features can both repeat an old DisplayVersion after an Evergreen
+    // update. Edge Update records the runtime version separately for each installation scope.
+    private static string? ReadVersion(IWindowsRegistryService registry, string path, UninstallEntry entry)
+    {
+        var display = Text(registry.GetValue(path, "DisplayVersion"));
+        if (!entry.KeyName.Equals(WebViewKey, StringComparison.OrdinalIgnoreCase))
+            return display;
+
+        var root = entry.PerUser ? @"HKEY_CURRENT_USER\Software"
+            : Environment.Is64BitOperatingSystem ? @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node" : @"HKEY_LOCAL_MACHINE\SOFTWARE";
+        var registered = Text(registry.GetValue(root + WebViewClient, "pv"));
+        return Version.TryParse(registered, out var runtime) && runtime.Revision >= 0 && runtime.Major > 0
+            && (!Version.TryParse(display, out var listed) || runtime > listed) ? registered : display;
     }
 
     private static string? Text(object? value) => value is string s && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;

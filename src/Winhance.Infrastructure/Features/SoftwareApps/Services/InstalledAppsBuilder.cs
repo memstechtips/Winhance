@@ -186,7 +186,9 @@ internal static class InstalledAppsBuilder
         // winget CLI hides those unless --include-unknown is passed, so an update needs the app's own version to beat.
         var winGetUnknown = string.Equals(winGet?.Version?.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase);
         var winGetVersion = winGetUnknown ? app.Version : winGet?.Version;
-        var installedVersion = app.Kind == InstalledAppKind.StoreApp && (winGetVersion is null || PackageVersion.Compare(app.Version, winGetVersion) > 0)
+        var hasIndependentVersion = app.Kind == InstalledAppKind.StoreApp
+            || string.Equals(app.RegistryKeyName, UninstallRegistryReader.WebViewKey, StringComparison.OrdinalIgnoreCase);
+        var installedVersion = hasIndependentVersion && (winGetVersion is null || PackageVersion.Compare(app.Version, winGetVersion) > 0)
             ? app.Version
             : winGetVersion;
         var winGetUpdate = !installedByChocolatey && winGet?.AvailableVersion is { } offered
