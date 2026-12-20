@@ -330,11 +330,12 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
 
     private IEnumerable<(string Dependent, string Prerequisite)> ReviewRequirements()
     {
+        bool hasBattery = _hardware.HasBattery() == true;
         foreach (var (id, diff) in _diffs)
         {
             if (diff.ConfigItem is not { } item || SettingCatalog.Find(id) is not { } setting
                 || !setting.States.Any(st => st.Links.Count > 0)
-                || ConfigRequirements.LabelOf(setting, item) is not { } label
+                || ConfigRequirements.LabelOf(setting, item, hasBattery) is not { } label
                 || setting.States.FirstOrDefault(st => st.Label == label) is not { } state)
                 continue;
 
@@ -342,7 +343,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
             {
                 if (_diffs.TryGetValue(action.SettingId, out var other) && other.ConfigItem is { } requested
                     && SettingCatalog.Find(action.SettingId) is { } prerequisite
-                    && ConfigRequirements.LabelOf(prerequisite, requested) == action.StateLabel)
+                    && ConfigRequirements.LabelOf(prerequisite, requested, hasBattery) == action.StateLabel)
                     yield return (id, action.SettingId);
             }
 
@@ -355,7 +356,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
             {
                 if (_diffs.TryGetValue(link.OtherId, out var other) && other.ConfigItem is { } requested
                     && SettingCatalog.Find(link.OtherId) is { } prerequisite
-                    && ConfigRequirements.LabelOf(prerequisite, requested) is { } target && target != link.RequiredState)
+                    && ConfigRequirements.LabelOf(prerequisite, requested, hasBattery) is { } target && target != link.RequiredState)
                     yield return (link.OtherId, id);
             }
         }
@@ -619,7 +620,7 @@ public class ConfigReviewService : IConfigReviewService, IConfigReviewModeServic
                         SettingId = setting.Id,
                         SettingName = _localizationService.GetString(setting.Display.Name),
                         FeatureModuleId = featureId,
-                        CurrentStateLabel = SettingDependencyService.ResolveDetectedLabel(setting, currentState),
+                        CurrentStateLabel = SettingDependencyService.ResolveDetectedLabel(setting, currentState, _hardware.HasBattery() == true),
                         CurrentValueDisplay = currentDisplay,
                         ConfigValueDisplay = configDisplay,
                         CurrentDisplayKey = currentKey,

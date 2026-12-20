@@ -261,15 +261,14 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Toggle_WithDiff_RegistersDiff()
     {
-        var activeConfig = ConfigFile.Optimize(false, false, "Privacy", 
+        var activeConfig = ConfigFile.Optimize(false, false, "Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "test-setting",
-                                            Name = "Test",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "test-setting",
+                Name = "Test",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("test-setting"))
@@ -294,15 +293,14 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_CheckBox_WithDiff_UsesTheCardsOwnTexts()
     {
-        var activeConfig = ConfigFile.Optimize(false, false, "Privacy", 
+        var activeConfig = ConfigFile.Optimize(false, false, "Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "check-setting",
-                                            Name = "Check",
-                                            IsSelected = true,
-                                            InputType = InputType.CheckBox
-                                        }
-        );
+            {
+                Id = "check-setting",
+                Name = "Check",
+                IsSelected = true,
+                InputType = InputType.CheckBox
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("check-setting"))
@@ -326,15 +324,14 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Toggle_NoDiff_DoesNotRegister()
     {
-        var activeConfig = ConfigFile.Optimize(false, false, "Privacy", 
+        var activeConfig = ConfigFile.Optimize(false, false, "Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "test-setting",
-                                            Name = "Test",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "test-setting",
+                Name = "Test",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("test-setting"))
@@ -355,15 +352,14 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Selection_WithDifferentIndex_RegistersDiff()
     {
-        var activeConfig = ConfigFile.Customize(false, false, "Taskbar", 
+        var activeConfig = ConfigFile.Customize(false, false, "Taskbar",
             new ConfigurationItem
-                                        {
-                                            Id = "selection-setting",
-                                            Name = "Selection",
-                                            InputType = InputType.Selection,
-                                            SelectedIndex = 2
-                                        }
-        );
+            {
+                Id = "selection-setting",
+                Name = "Selection",
+                InputType = InputType.Selection,
+                SelectedIndex = 2
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("selection-setting"))
@@ -397,15 +393,14 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_KeyedSelection_WithLegacyIndexInConfig_NoDiff()
     {
-        var activeConfig = ConfigFile.Customize(false, false, "Taskbar", 
+        var activeConfig = ConfigFile.Customize(false, false, "Taskbar",
             new ConfigurationItem
-                                        {
-                                            Id = "fake-keyed",
-                                            Name = "Keyed",
-                                            InputType = InputType.Selection,
-                                            SelectedIndex = 1
-                                        }
-        );
+            {
+                Id = "fake-keyed",
+                Name = "Keyed",
+                InputType = InputType.Selection,
+                SelectedIndex = 1
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("fake-keyed"))
@@ -428,15 +423,14 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Selection_SameIndex_NoDiff()
     {
-        var activeConfig = ConfigFile.Customize(false, false, "Taskbar", 
+        var activeConfig = ConfigFile.Customize(false, false, "Taskbar",
             new ConfigurationItem
-                                        {
-                                            Id = "selection-setting",
-                                            Name = "Selection",
-                                            InputType = InputType.Selection,
-                                            SelectedIndex = 1
-                                        }
-        );
+            {
+                Id = "selection-setting",
+                Name = "Selection",
+                InputType = InputType.Selection,
+                SelectedIndex = 1
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("selection-setting"))
@@ -467,15 +461,14 @@ public class SettingReviewDiffApplierTests
     [InlineData("10.0.0.1", true)]
     public void ApplyReviewDiffToViewModel_Selection_CustomValues_DiffOnlyWhenThePcReadsOtherValues(string pcServer, bool expectDiff)
     {
-        var activeConfig = ConfigFile.Customize(false, false, "Taskbar", 
+        var activeConfig = ConfigFile.Customize(false, false, "Taskbar",
             new ConfigurationItem
-                                        {
-                                            Id = "selection-setting",
-                                            Name = "Selection",
-                                            InputType = InputType.Selection,
-                                            CustomStateValues = new Dictionary<string, object> { ["Preferred"] = "192.168.10.1" }
-                                        }
-        );
+            {
+                Id = "selection-setting",
+                Name = "Selection",
+                InputType = InputType.Selection,
+                CustomStateValues = new Dictionary<string, object> { ["Preferred"] = "192.168.10.1" }
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("selection-setting"))
@@ -508,15 +501,14 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_Selection_WithNullSelectedIndex_NoDiff()
     {
-        var activeConfig = ConfigFile.Optimize(false, false, "Power", 
+        var activeConfig = ConfigFile.Optimize(false, false, "Power",
             new ConfigurationItem
-                                        {
-                                            Id = "selection-setting",
-                                            Name = "Selection",
-                                            InputType = InputType.Selection,
-                                            SelectedIndex = null
-                                        }
-        );
+            {
+                Id = "selection-setting",
+                Name = "Selection",
+                InputType = InputType.Selection,
+                SelectedIndex = null
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("selection-setting"))
@@ -539,15 +531,14 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_FindsSettingInCustomizeSection()
     {
-        var activeConfig = ConfigFile.Customize(false, false, "WindowsTheme", 
+        var activeConfig = ConfigFile.Customize(false, false, "WindowsTheme",
             new ConfigurationItem
-                                        {
-                                            Id = "theme-setting",
-                                            Name = "Theme",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "theme-setting",
+                Name = "Theme",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("theme-setting"))
@@ -569,18 +560,17 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_NumericRange_WithACValueDiff_SetsHasReviewDiff()
     {
-        var activeConfig = ConfigFile.Optimize(false, false, "Power", 
+        var activeConfig = ConfigFile.Optimize(false, false, "Power",
             new ConfigurationItem
-                                        {
-                                            Id = "numeric-power",
-                                            Name = "Numeric Power",
-                                            InputType = InputType.NumericRange,
-                                            PowerSettings = new Dictionary<string, object>
-                                            {
-                                                ["ACValue"] = 60
-                                            }
-                                        }
-        );
+            {
+                Id = "numeric-power",
+                Name = "Numeric Power",
+                InputType = InputType.NumericRange,
+                PowerSettings = new Dictionary<string, object>
+                {
+                    ["ACValue"] = 60
+                }
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("numeric-power"))
@@ -609,18 +599,17 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_NumericRange_SameACValue_NoReviewDiff()
     {
-        var activeConfig = ConfigFile.Optimize(false, false, "Power", 
+        var activeConfig = ConfigFile.Optimize(false, false, "Power",
             new ConfigurationItem
-                                        {
-                                            Id = "numeric-same",
-                                            Name = "Numeric Same",
-                                            InputType = InputType.NumericRange,
-                                            PowerSettings = new Dictionary<string, object>
-                                            {
-                                                ["ACValue"] = 30
-                                            }
-                                        }
-        );
+            {
+                Id = "numeric-same",
+                Name = "Numeric Same",
+                InputType = InputType.NumericRange,
+                PowerSettings = new Dictionary<string, object>
+                {
+                    ["ACValue"] = 30
+                }
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("numeric-same"))
@@ -646,15 +635,14 @@ public class SettingReviewDiffApplierTests
     [Fact]
     public void ApplyReviewDiffToViewModel_NumericRange_NoPowerSettings_NoReviewDiff()
     {
-        var activeConfig = ConfigFile.Optimize(false, false, "Power", 
+        var activeConfig = ConfigFile.Optimize(false, false, "Power",
             new ConfigurationItem
-                                        {
-                                            Id = "numeric-nopower",
-                                            Name = "Numeric No Power",
-                                            InputType = InputType.NumericRange,
-                                            PowerSettings = null
-                                        }
-        );
+            {
+                Id = "numeric-nopower",
+                Name = "Numeric No Power",
+                InputType = InputType.NumericRange,
+                PowerSettings = null
+            });
         _mockConfigReviewModeService.Setup(r => r.ActiveConfig).Returns(activeConfig);
         _mockConfigReviewDiffService
             .Setup(d => d.GetDiffForSetting("numeric-nopower"))

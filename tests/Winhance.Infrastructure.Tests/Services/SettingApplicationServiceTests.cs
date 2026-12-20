@@ -1443,6 +1443,65 @@ public class SettingApplicationServiceTests
         _mockRestart.Verify(r => r.CoalesceBroadcasts(), Times.Once);
     }
 
+    private const string HibernationId = "power-hibernation-enable";
+    private const string HybridSleepId = "power-hybrid-sleep";
+
+    [Theory]
+    [InlineData(true, 0, 1, true)]
+    [InlineData(true, 1, 0, true)]
+    [InlineData(true, 0, 0, false)]
+    [InlineData(false, 0, 1, false)]
+    [InlineData(null, 0, 1, true)]
+    public async Task ApplySettingAsync_DisablingHibernation_DisablesHybridSleepWhenActive(
+        bool? hasBattery, int ac, int dc, bool shouldDisable)
+    {
+        SetupSettingInRegistry(HibernationId);
+        SetupSettingInRegistry(HybridSleepId);
+        _mockHardware.Setup(h => h.HasBattery()).Returns(hasBattery);
+        _mockCatalogDetection.Setup(d => d.DetectAsync(It.IsAny<IReadOnlyCollection<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, CatalogDetectionResult>
+            {
+                [HybridSleepId] = new()
+                {
+                    Detected = true,
+                    StateLabel = SettingCatalog.ById[HybridSleepId].States[ac].Label.Value,
+                    AcValue = ac,
+                    DcValue = dc,
+                },
+            });
+
+        var result = await _service.ApplySettingAsync(new ApplySettingRequest { SettingId = HibernationId, Enable = false });
+
+        result.Success.Should().BeTrue();
+        var target = SettingCatalog.ById[HybridSleepId].Targets.OfType<PowerCfgTarget>().Single();
+        var expected = shouldDisable ? Times.Once() : Times.Never();
+        _mockStateWriter.Verify(w => w.WritePowerCfgValue(target, PowerContext.AC, 0), expected);
+        _mockStateWriter.Verify(w => w.WritePowerCfgValue(target, PowerContext.DC, 0), expected);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(null, true)]
+    public async Task ApplySettingAsync_HybridSleepOnBatteryOnly_RequiresHibernationUnlessDesktop(
+        bool? hasBattery, bool shouldEnable)
+    {
+        SetupSettingInRegistry(HibernationId);
+        SetupSettingInRegistry(HybridSleepId);
+        _mockHardware.Setup(h => h.HasBattery()).Returns(hasBattery);
+        _mockCatalogDetection.Setup(d => d.DetectAsync(It.IsAny<IReadOnlyCollection<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, CatalogDetectionResult>
+            {
+                [HibernationId] = new() { Detected = true, StateLabel = LocKey.Common.Disabled.Value },
+            });
+
+        var result = await _service.ApplySettingAsync(new ApplySettingRequest { SettingId = HybridSleepId, Enable = true, Value = (0, 1) });
+
+        result.Success.Should().BeTrue();
+        _mockStateWriter.Verify(w => w.WriteRegistry(It.Is<RegTarget>(t => t.ValueName == "HibernateEnabled"),
+            It.IsAny<string>(), 1), shouldEnable ? Times.Once() : Times.Never());
+    }
+
     [Fact]
     public async Task ApplySettingAsync_ThemeTransparencyDisabled_SkipsOutOfScopeTaskbarTransparentCascade()
     {

@@ -19,6 +19,7 @@ namespace Winhance.Infrastructure.Tests.Services;
 public class HeadlessCliServiceTests
 {
     private readonly Mock<ICatalogSettingsRegistry> _registry = new();
+    private readonly Mock<ICatalogSettingStateProvider> _stateProvider = new();
     private readonly Mock<IConfigMigrationService> _migration = new();
     private readonly Mock<IFileSystemService> _files = new();
     private readonly Mock<IFileStore> _fileStore = new();
@@ -60,6 +61,9 @@ public class HeadlessCliServiceTests
 
     private HeadlessCliService Sut() => new(
         _registry.Object,
+        _stateProvider.Object,
+        Mock.Of<IWindowsVersionService>(w => w.GetWindowsBuildNumber() == 26300),
+        Mock.Of<IHardwareDetectionService>(),
         _migration.Object,
         _files.Object,
         _fileStore.Object,
@@ -266,6 +270,40 @@ public class HeadlessCliServiceTests
 
         unsupportedResult.Should().Be(1);
         error2.ToString().Should().Contain("Unsupported script extension");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ApplyConfigAsync_MissingDiagnostics_OnlyAppliesWhenAlreadyEnabled(bool enabled)
+    {
+        const string path = "partial.winhance";
+        _registry.Setup(r => r.GetById(It.IsAny<string>(), It.IsAny<CatalogScope>()))
+            .Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
+        _registry.Setup(r => r.GetFeatureIdForSetting("privacy-diagnostics")).Returns(FeatureIds.Privacy);
+        _stateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult>
+            {
+                ["privacy-diagnostics"] = new() { Success = true, IsEnabled = enabled },
+            });
+        var config = ConfigFile.Optimize(true, false, FeatureIds.Privacy,
+            new ConfigurationItem { Id = "privacy-improve-inking-typing", IsSelected = true });
+        _virtualFiles[path] = JsonSerializer.Serialize(config, ConfigFileConstants.JsonOptions);
+        _bridge.Setup(b => b.ApplyConfigurationSectionAsync(
+            It.IsAny<ConfigSection>(), It.IsAny<string>(),
+            It.IsAny<Func<string, object?, Task<(bool confirmed, bool checkboxResult)>>?>()))
+            .ReturnsAsync(true);
+        using var error = new StringWriter();
+
+        var result = await Sut().ApplyConfigAsync(path, TextWriter.Null, error);
+
+        result.Should().Be(enabled ? 0 : 1);
+        if (!enabled)
+            error.ToString().Should().Contain("review the dependencies");
+        _bridge.Verify(b => b.ApplyConfigurationSectionAsync(
+            It.IsAny<ConfigSection>(), It.IsAny<string>(),
+            It.IsAny<Func<string, object?, Task<(bool confirmed, bool checkboxResult)>>?>()),
+            enabled ? Times.Once() : Times.Never());
     }
 
     [Fact]

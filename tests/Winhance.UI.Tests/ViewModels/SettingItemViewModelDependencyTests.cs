@@ -174,7 +174,7 @@ public class SettingItemViewModelDependencyTests
     }
 
     [Fact]
-    public void BuilderStateChanged_RepaintsTheLinkedCardFromTheSameEditThatSaveUses()
+    public void BuilderStateChanged_LinkedCard_ReflectsTheEditUsedForSave()
     {
         using var card = CreateCard(PrerequisiteId, isSelected: false);
         _mode.Setup(m => m.GetBuilderEdit(PrerequisiteId))
@@ -187,7 +187,7 @@ public class SettingItemViewModelDependencyTests
     }
 
     [Fact]
-    public void DisposedCard_NoLongerReceivesBuilderOrReviewEvents()
+    public void Dispose_BuilderOrReviewEvent_LeavesCardUnchanged()
     {
         var card = CreateCard(PrerequisiteId, isSelected: false);
         card.IsInReviewMode = true;
@@ -205,7 +205,7 @@ public class SettingItemViewModelDependencyTests
     }
 
     [Fact]
-    public void LinkedReviewDecision_RepaintsWithoutSubmittingAnotherVote()
+    public void ReviewDecisionChanged_LinkedCard_RepaintsWithoutSubmittingAnotherVote()
     {
         using var card = CreateCard(PrerequisiteId, isSelected: false);
         card.IsInReviewMode = true;
@@ -236,7 +236,7 @@ public class SettingItemViewModelDependencyTests
     }
 
     [Fact]
-    public async Task RefreshDependencyWarningAsync_PassesCurrentScopeToDependencyService()
+    public async Task RefreshDependencyWarningAsync_ScopeSet_PassesScopeToDependencyService()
     {
         var expandedScope = new CatalogScope(IncludeOtherOsVersions: true, IncludeOtherHardware: false);
         _scopeProvider.Setup(p => p.Current).Returns(expandedScope);
@@ -251,7 +251,7 @@ public class SettingItemViewModelDependencyTests
     }
 
     [Fact]
-    public void RefreshTechnicalDetails_OmitsOutOfScopeLinksAndRestoresWhenScopeExpands()
+    public void RefreshTechnicalDetails_ScopeChanges_HidesAndRestoresRelatedLinks()
     {
         const string compressToId = "context-menu-compress-to";
         const string classicMenuId = "context-menu-classic";

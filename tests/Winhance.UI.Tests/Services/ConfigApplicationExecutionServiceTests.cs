@@ -582,7 +582,7 @@ public class ConfigApplicationExecutionServiceTests
                 It.IsAny<string>(),
                 It.IsAny<Func<string, object?, Task<(bool confirmed, bool checkboxResult)>>>()))
             .ReturnsAsync(true);
-        var config = ConfigFile.Customize("TimeRegion", 
+        var config = ConfigFile.Customize("TimeRegion",
             new ConfigurationItem { Id = "region-short-date", Name = "Short date", IsSelected = true }
         );
 
@@ -616,7 +616,7 @@ public class ConfigApplicationExecutionServiceTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(false, false)]
-    public async Task ApplySettingsQuietlyAsync_TriggersSideEffectsOnlyWhenRequested(bool restartExplorer, bool broadcastRegional)
+    public async Task ApplySettingsQuietlyAsync_SideEffects_RunsOnlyWhenRequested(bool restartExplorer, bool broadcastRegional)
     {
         await ApplyQuietlyAsync(restartExplorer, broadcastRegional);
 
@@ -628,7 +628,7 @@ public class ConfigApplicationExecutionServiceTests
     public async Task ApplyConfiguration_UntickedCleanTaskbarBox_DropsTheFilesCleanItem()
     {
         var applied = CaptureAppliedSections();
-        var config = ConfigFile.Customize("Taskbar", 
+        var config = ConfigFile.Customize("Taskbar",
             new ConfigurationItem { Id = "taskbar-clean", Name = "Clean Taskbar", IsSelected = true }
         );
 
@@ -685,7 +685,7 @@ public class ConfigApplicationExecutionServiceTests
             .ReturnsAsync(true);
         _mockWindowsUIManagementService.Setup(w => w.IsProcessRunning("explorer")).Returns(true);
 
-        var config = ConfigFile.Customize("Taskbar", 
+        var config = ConfigFile.Customize("Taskbar",
             new ConfigurationItem { Id = "taskbar-show-search", Name = "Search", IsSelected = true }
         );
 

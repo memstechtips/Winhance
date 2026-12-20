@@ -32,12 +32,16 @@ public sealed class RelationshipPlan
         Func<string, bool>? included = null)
     {
         var state = setting.States.FirstOrDefault(st => st.Label == target);
-        var parents = SettingCatalog.All
-            .Where(p => p.States.Any(st => st.Controls?.ContainsKey(setting.Id) == true) && inScope(p.Id))
-            .ToList();
         var dependents = SettingCatalog.All
             .Where(d => d.States.Any(st => st.Links.Any(l =>
-                l.Kind == LinkKind.Requires && l.OtherId == setting.Id && l.ReverseCascade)) && inScope(d.Id))
+                l.Kind == LinkKind.Requires && l.OtherId == setting.Id && l.ReverseCascade && l.RequiredState != target))
+                && inScope(d.Id))
+            .ToList();
+        // A reverse cascade can change a child of another master, e.g. hiding Start
+        // recommendations turns off Spotlight and suggested content in Settings.
+        var affected = dependents.Select(d => d.Id).Append(setting.Id).ToHashSet(StringComparer.Ordinal);
+        var parents = SettingCatalog.All
+            .Where(p => p.States.Any(st => st.Controls?.Keys.Any(affected.Contains) == true) && inScope(p.Id))
             .ToList();
 
         // A master writes its children as leaves. Collect their prerequisites here so a
@@ -79,11 +83,16 @@ public sealed class RelationshipPlan
             return [];
 
         LocKey? StateOf(string id) => id == _setting.Id ? _target : current(id);
+        var cascade = RelationshipResolver.ResolveReverseCascade(_setting.Id, _target, _dependents, StateOf, build);
+        var changes = cascade.ToDictionary(action => action.SettingId, action => action.StateLabel);
+        LocKey? AfterCascade(string id) => changes.TryGetValue(id, out var label) ? label : StateOf(id);
+
         return _controlled.SelectMany(s => RelationshipResolver.ResolveRequirements(s, StateOf))
             .Where(action => RequiredIds.Contains(action.SettingId))
             .Concat(RelationshipResolver.ResolveForward(_setting, _target, StateOf))
-            .Concat(RelationshipResolver.ResolveReverseSync(_setting.Id, _parents, StateOf))
-            .Concat(RelationshipResolver.ResolveReverseCascade(_setting.Id, _target, _dependents, StateOf, build))
+            .Concat(cascade)
+            .Concat(changes.Keys.Append(_setting.Id).SelectMany(id =>
+                RelationshipResolver.ResolveReverseSync(id, _parents, AfterCascade)))
             .Where(action => action.SettingId != _setting.Id)
             .DistinctBy(action => action.SettingId);
     }

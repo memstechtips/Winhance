@@ -6,6 +6,7 @@ using Winhance.Core.Features.Common.Enums;
 using Winhance.Core.Features.Common.Interfaces;
 using Winhance.Core.Features.Common.Models;
 using Winhance.Core.Features.Common.Selections;
+using Winhance.Core.Features.Common.Services;
 using Winhance.Core.Features.SoftwareApps.Interfaces;
 using Winhance.Core.Features.SoftwareApps.Models;
 using Winhance.Core.Features.SoftwareApps.Utilities;
@@ -17,6 +18,9 @@ namespace Winhance.Infrastructure.Features.Common.Services;
 
 internal sealed class HeadlessCliService(
     ICatalogSettingsRegistry registry,
+    ICatalogSettingStateProvider stateProvider,
+    IWindowsVersionService windows,
+    IHardwareDetectionService hardware,
     IConfigMigrationService migration,
     IFileSystemService files,
     IFileStore fileStore,
@@ -236,6 +240,13 @@ internal sealed class HeadlessCliService(
             return 1;
 
         await registry.InitializeAsync().ConfigureAwait(false);
+
+        var build = new WinBuild(windows.GetWindowsBuildNumber(), windows.GetWindowsBuildRevision());
+        if (await ConfigRequirements.PrepareImportAsync(config, registry, build, stateProvider, hardware.HasBattery() == true).ConfigureAwait(false))
+        {
+            await error.WriteLineAsync("Config not applied. Open Config Import to review the dependencies.").ConfigureAwait(false);
+            return 1;
+        }
 
         // Non-interactive: confirm gated settings without opting into the "also apply recommended" pass.
         static Task<(bool confirmed, bool checkboxResult)> ConfirmAsync(string settingId, object? value) =>

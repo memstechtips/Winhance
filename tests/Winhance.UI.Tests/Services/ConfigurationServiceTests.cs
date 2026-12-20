@@ -37,6 +37,7 @@ public class ConfigurationServiceTests
     private readonly Mock<IUserPreferencesService> _mockPreferences = new();
 
     private readonly Mock<ICatalogSettingStateProvider> _stateProvider = new();
+    private readonly Mock<IHardwareDetectionService> _hardware = new();
 
     public ConfigurationServiceTests()
     {
@@ -74,7 +75,8 @@ public class ConfigurationServiceTests
             _mockMode.Object,
             _mockPreferences.Object,
             Mock.Of<IWindowsVersionService>(),
-            _stateProvider.Object);
+            _stateProvider.Object,
+            _hardware.Object);
     }
 
     private void ArrangeImportOwn(bool review, WinhanceConfigFile? config = null)
@@ -98,8 +100,34 @@ public class ConfigurationServiceTests
         return set;
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PrepareRequirementsAsync_OnlyBatteryHybridSleepEnabled_AddsHibernationOnlyOnLaptops(bool battery)
+    {
+        const string parent = "power-hibernation-enable";
+        var child = SettingCatalog.Find("power-hybrid-sleep")!;
+        _hardware.Setup(h => h.HasBattery()).Returns(battery);
+        _mockCatalogSettingsRegistry.Setup(r => r.GetById(It.IsAny<string>(), It.IsAny<CatalogScope>()))
+            .Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
+        _mockCatalogSettingsRegistry.Setup(r => r.GetFeatureIdForSetting(parent)).Returns(FeatureIds.Power);
+        _stateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync(new Dictionary<string, SettingStateResult> { [parent] = new() { Success = true, IsEnabled = false } });
+        var requested = new SettingChoice(child.Id, new ChoiceValue.AcDcOption(
+            PowerCfgValues.OptionIndex(child, 0)!.Value, PowerCfgValues.OptionIndex(child, 1)!.Value));
+        var config = ConfigFileMapper.ToFile(new SelectionSet([requested], [], []), SettingCatalog.ByFeature);
+
+        var changed = await CreateService().PrepareRequirementsAsync(config);
+
+        changed.Should().Be(battery);
+        var items = config.Optimize.Features[FeatureIds.Power].Items;
+        items.Should().HaveCount(battery ? 2 : 1);
+        if (battery)
+            items.Single(i => i.Id == parent).IsSelected.Should().BeTrue();
+    }
+
     [Fact]
-    public async Task ImportOwn_MissingLocationPrerequisiteRequiresReviewEvenWhenSkipWasRequested()
+    public async Task ImportConfigurationAsync_MissingLocationPrerequisite_RequiresReviewEvenWhenSkipped()
     {
         _mockCatalogSettingsRegistry.Setup(r => r.GetById(It.IsAny<string>(), It.IsAny<CatalogScope>()))
             .Returns((string id, CatalogScope _) => SettingCatalog.Find(id));
@@ -331,7 +359,7 @@ public class ConfigurationServiceTests
     }
 
     [Fact]
-    public async Task ImportConfigurationAsync_PersonalConfigAlwaysOpensReview()
+    public async Task ImportConfigurationAsync_PersonalConfig_AlwaysOpensReview()
     {
         var config = new WinhanceConfigFile();
         var options = new ImportOptions { ReviewBeforeApplying = false };

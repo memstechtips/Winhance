@@ -569,7 +569,7 @@ public class ConfigReviewOrchestrationServiceTests : IDisposable
     public async Task ApplyReviewedConfigAsync_AnApprovedItemTheFileListsUnderItsWin10Id_IsApplied()
     {
         var listedUnderTheOldId = new ConfigurationItem { Id = "explorer-customization-thispc-folder-desktop-win10", Name = "Desktop" };
-        var config = ConfigFile.Customize(false, false, "Explorer", 
+        var config = ConfigFile.Customize(false, false, "Explorer",
             listedUnderTheOldId,
                                         new ConfigurationItem { Id = "not-approved", Name = "Other" }
         );

@@ -233,7 +233,7 @@ internal class SettingApplicationService(
 
     // Null when the label cannot be derived (non-index selection value, no WindowsDefault state), so the caller
     // skips relationship resolution rather than guessing.
-    private static LocKey? ResolveTargetLabel(Setting setting, bool enable, object? value, bool resetToDefault, WinBuild build)
+    private LocKey? ResolveTargetLabel(Setting setting, bool enable, object? value, bool resetToDefault, WinBuild build)
     {
         if (resetToDefault)
             // Build-aware so a merged setting's OS-divergent WindowsDefault resolves for the live OS (see ApplyRequestResolver).
@@ -244,7 +244,8 @@ internal class SettingApplicationService(
 
         if (setting.Control == ControlKind.Selection && setting.Contexts.Contains(PowerContext.DC)
             && ApplyRequestResolver.TryReadAcDcIndices(value) is { } pair)
-            return SettingDependencyService.ResolveAcDcLabel(setting, pair.Ac, pair.Dc, includeNested: true);
+            return SettingDependencyService.ResolveAcDcLabel(setting, pair.Ac,
+                hardwareDetectionService.HasBattery() == false ? -1 : pair.Dc, includeNested: true);
 
         // Option index maps directly to States order; non-index selection values return null.
         if (value is int idx && idx >= 0 && idx < setting.States.Count)
@@ -283,11 +284,23 @@ internal class SettingApplicationService(
         logService.Log(LogLevel.Debug,
             $"Relationship scope for '{setting.Id}': {scope.Count} related settings, detected in {detectStopwatch.ElapsedMilliseconds}ms");
 
-        LocKey? currentStateOf(string id) =>
-            detected != null && detected.TryGetValue(id, out var r) && r.StateLabel is { } label
-                ? SettingCatalog.Find(id)?.States.FirstOrDefault(st => st.Label.Value == label)?.Label
-                : null;
-        foreach (var action in plan.Resolve(currentStateOf, CurrentBuild()))
+        LocKey? CurrentStateOf(string id)
+        {
+            if (detected is null || !detected.TryGetValue(id, out var result)
+                || result.StateLabel is not { } label || SettingCatalog.Find(id) is not { } other)
+                return null;
+
+            // StateLabel describes AC. Hybrid sleep may be on only when running on battery.
+            if (other.Control == ControlKind.Selection && other.Contexts.Contains(PowerContext.DC)
+                && result.AcValue is not null && result.Outcome == SettingDetectionOutcome.Resolved)
+                return SettingDependencyService.ResolveAcDcLabel(other, PowerCfgValues.OptionIndex(other, result.AcValue) ?? -1,
+                    hardwareDetectionService.HasBattery() == false ? -1 : PowerCfgValues.OptionIndex(other, result.DcValue) ?? -1,
+                    includeNested: true);
+
+            return other.States.FirstOrDefault(st => st.Label.Value == label)?.Label;
+        }
+
+        foreach (var action in plan.Resolve(CurrentStateOf, CurrentBuild()))
         {
             var request = ToRequest(action.SettingId, action.StateLabel, action.IsReset);
             if (request is null)

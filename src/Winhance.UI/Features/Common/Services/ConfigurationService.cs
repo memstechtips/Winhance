@@ -26,6 +26,7 @@ public class ConfigurationService : IConfigurationService
     private readonly IUserPreferencesService _preferences;
     private readonly IWindowsVersionService _windows;
     private readonly ICatalogSettingStateProvider _stateProvider;
+    private readonly IHardwareDetectionService _hardware;
 
     private const string ConfigReviewIntroDontShowKey = "ConfigReviewModeIntroDontShow";
 
@@ -44,7 +45,8 @@ public class ConfigurationService : IConfigurationService
         IApplicationModeService mode,
         IUserPreferencesService preferences,
         IWindowsVersionService windows,
-        ICatalogSettingStateProvider stateProvider)
+        ICatalogSettingStateProvider stateProvider,
+        IHardwareDetectionService hardware)
     {
         _logService = logService;
         _catalogSettingsRegistry = catalogSettingsRegistry;
@@ -61,6 +63,7 @@ public class ConfigurationService : IConfigurationService
         _preferences = preferences;
         _windows = windows;
         _stateProvider = stateProvider;
+        _hardware = hardware;
     }
 
     // Idempotent catalog-registry init on the entry points that read the catalog. Closes the import path's
@@ -165,7 +168,7 @@ public class ConfigurationService : IConfigurationService
 
     public Task<bool> PrepareRequirementsAsync(WinhanceConfigFile config) =>
         ConfigRequirements.PrepareImportAsync(config, _catalogSettingsRegistry,
-            new WinBuild(_windows.GetWindowsBuildNumber(), _windows.GetWindowsBuildRevision()), _stateProvider);
+            new WinBuild(_windows.GetWindowsBuildNumber(), _windows.GetWindowsBuildRevision()), _stateProvider, _hardware.HasBattery() == true);
 
     // The import dialog's defaults with review skipped, so a scripted run applies what Import would.
     private static readonly ImportOptions CommandLineImportOptions = new()

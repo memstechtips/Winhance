@@ -58,6 +58,12 @@ internal class ConfigMigrationService : IConfigMigrationService
                 MigrateSection(kvp.Value, kvp.Key);
         }
 
+        // Review claims the first occurrence in Optimize then Customize order. Apply that same
+        // value even if an older file also lists a retired alias or the setting's previous feature.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (_, _, section, items) in config.SettingSections())
+            section.Items = items.Where(item => seen.Add(item.Id)).ToList();
+
         MigrateSection(config.WindowsApps, "WindowsApps");
 
         MigrateSection(config.ExternalApps, "ExternalApps");
@@ -203,7 +209,8 @@ internal class ConfigMigrationService : IConfigMigrationService
         if (item.InputType != InputType.Toggle)
             return;
 
-        item.SelectedIndex = item.IsSelected == true ? whenTrue : whenFalse;
+        // A missing choice keeps the Windows default, even when false means Force Deny.
+        item.SelectedIndex = item.IsSelected switch { true => whenTrue, false => whenFalse, null => 0 };
         item.InputType = InputType.Selection;
         item.IsSelected = null;
 

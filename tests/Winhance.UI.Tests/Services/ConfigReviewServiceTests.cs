@@ -374,15 +374,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["privacy-setting"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = ConfigFile.Optimize("Privacy", 
+        var config = ConfigFile.Optimize("Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "privacy-setting",
-                                            Name = "Privacy Setting",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "privacy-setting",
+                Name = "Privacy Setting",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -419,15 +418,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["privacy-setting"] = new SettingStateResult { Success = true, IsEnabled = true }
             });
 
-        var config = ConfigFile.Optimize("Privacy", 
+        var config = ConfigFile.Optimize("Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "privacy-setting",
-                                            Name = "Privacy Setting",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "privacy-setting",
+                Name = "Privacy Setting",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -462,15 +460,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["taskbar-clean"] = new SettingStateResult { Success = true, IsEnabled = true }
             });
 
-        var config = ConfigFile.Customize("Taskbar", 
+        var config = ConfigFile.Customize("Taskbar",
             new ConfigurationItem
-                                        {
-                                            Id = "taskbar-clean",
-                                            Name = "Clean Taskbar",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "taskbar-clean",
+                Name = "Clean Taskbar",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -502,15 +499,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["album-setting"] = new SettingStateResult { Success = true, CurrentValue = seeded },
             });
 
-        return ConfigFile.Customize("WindowsTheme", 
+        return ConfigFile.Customize("WindowsTheme",
             new ConfigurationItem
-                                        {
-                                            Id = "album-setting",
-                                            Name = "Album",
-                                            Text = folder,
-                                            InputType = InputType.TextBox,
-                                        }
-        );
+            {
+                Id = "album-setting",
+                Name = "Album",
+                Text = folder,
+                InputType = InputType.TextBox,
+            });
     }
 
     [Fact]
@@ -632,7 +628,7 @@ public class ConfigReviewServiceTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Review_HybridSleepApprovesHibernationForABatteryOnlyDifferenceOnLaptops(bool battery)
+    public async Task SetSettingApproval_HybridSleepBatteryOnlyDifference_ApprovesHibernationOnlyOnLaptops(bool battery)
     {
         var child = SettingCatalog.Find("power-hybrid-sleep")!;
         var parent = SettingCatalog.Find("power-hibernation-enable")!;
@@ -662,7 +658,7 @@ public class ConfigReviewServiceTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Review_DisablingDiagnosticsDependsOnDisablingLiveInking(bool included)
+    public async Task SetSettingApproval_DisablingDiagnostics_RequiresDisablingLiveInking(bool included)
     {
         const string diagnostics = "privacy-diagnostics";
         const string inking = "privacy-improve-inking-typing";
@@ -679,7 +675,7 @@ public class ConfigReviewServiceTests : IDisposable
             items.Add(new ConfigurationItem { Id = inking, IsSelected = false });
         var config = ConfigFile.Optimize(FeatureIds.Privacy, items.ToArray());
         var changed = await Winhance.Core.Features.Common.Services.ConfigRequirements.PrepareImportAsync(
-            config, _mockCatalogSettingsRegistry.Object, new WinBuild(26200), _mockSettingStateProvider.Object);
+            config, _mockCatalogSettingsRegistry.Object, new WinBuild(26200), _mockSettingStateProvider.Object, hasBattery: false);
         changed.Should().Be(!included);
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -696,7 +692,7 @@ public class ConfigReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Review_CrossFeatureApprovalIncludesThePrerequisiteAndItsRejectionStands()
+    public async Task SetSettingApproval_CrossFeatureDependency_IncludesPrerequisiteAndHonorsRejection()
     {
         var service = CreateService();
         await service.EnterReviewModeAsync(new WinhanceConfigFile());
@@ -1068,15 +1064,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["s1"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = ConfigFile.Optimize("Privacy", 
+        var config = ConfigFile.Optimize("Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "s1",
-                                            Name = "S1",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "s1",
+                Name = "S1",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1116,15 +1111,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["s1"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = ConfigFile.Optimize("Privacy", 
+        var config = ConfigFile.Optimize("Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "s1",
-                                            Name = "S1",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "s1",
+                Name = "S1",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1162,15 +1156,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["s1"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = ConfigFile.Optimize("Privacy", 
+        var config = ConfigFile.Optimize("Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "s1",
-                                            Name = "S1",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "s1",
+                Name = "S1",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1225,15 +1218,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["s1"] = new SettingStateResult { Success = true, IsEnabled = false }
             });
 
-        var config = ConfigFile.Optimize("Privacy", 
+        var config = ConfigFile.Optimize("Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "s1",
-                                            Name = "Setting 1",
-                                            IsSelected = true,
-                                            InputType = InputType.Toggle
-                                        }
-        );
+            {
+                Id = "s1",
+                Name = "Setting 1",
+                IsSelected = true,
+                InputType = InputType.Toggle
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1283,18 +1275,17 @@ public class ConfigReviewServiceTests : IDisposable
                 ["numeric-setting"] = new SettingStateResult { Success = true, CurrentValue = 30 }
             });
 
-        var config = ConfigFile.Optimize("Power", 
+        var config = ConfigFile.Optimize("Power",
             new ConfigurationItem
-                                        {
-                                            Id = "numeric-setting",
-                                            Name = "Numeric Setting",
-                                            InputType = InputType.NumericRange,
-                                            PowerSettings = new Dictionary<string, object>
-                                            {
-                                                ["ACValue"] = 60
-                                            }
-                                        }
-        );
+            {
+                Id = "numeric-setting",
+                Name = "Numeric Setting",
+                InputType = InputType.NumericRange,
+                PowerSettings = new Dictionary<string, object>
+                {
+                    ["ACValue"] = 60
+                }
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1330,15 +1321,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["selection-setting"] = new SettingStateResult { Success = true, CurrentValue = 0 }
             });
 
-        var config = ConfigFile.Optimize("Privacy", 
+        var config = ConfigFile.Optimize("Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "selection-setting",
-                                            Name = "Selection Setting",
-                                            InputType = InputType.Selection,
-                                            SelectedIndex = 1
-                                        }
-        );
+            {
+                Id = "selection-setting",
+                Name = "Selection Setting",
+                InputType = InputType.Selection,
+                SelectedIndex = 1
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1372,15 +1362,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["theme-mode-windows"] = new SettingStateResult { Success = true, CurrentValue = 0 }
             });
 
-        var config = ConfigFile.Customize("WindowsTheme", 
+        var config = ConfigFile.Customize("WindowsTheme",
             new ConfigurationItem
-                                        {
-                                            Id = "theme-mode-windows",
-                                            Name = "Theme",
-                                            InputType = InputType.Selection,
-                                            SelectedIndex = 1
-                                        }
-        );
+            {
+                Id = "theme-mode-windows",
+                Name = "Theme",
+                InputType = InputType.Selection,
+                SelectedIndex = 1
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1458,18 +1447,17 @@ public class ConfigReviewServiceTests : IDisposable
                 ["nr-same"] = new SettingStateResult { Success = true, CurrentValue = 30 }
             });
 
-        var config = ConfigFile.Optimize("Power", 
+        var config = ConfigFile.Optimize("Power",
             new ConfigurationItem
-                                        {
-                                            Id = "nr-same",
-                                            Name = "Numeric Same",
-                                            InputType = InputType.NumericRange,
-                                            PowerSettings = new Dictionary<string, object>
-                                            {
-                                                ["ACValue"] = 30
-                                            }
-                                        }
-        );
+            {
+                Id = "nr-same",
+                Name = "Numeric Same",
+                InputType = InputType.NumericRange,
+                PowerSettings = new Dictionary<string, object>
+                {
+                    ["ACValue"] = 30
+                }
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1498,15 +1486,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["nr-nopower"] = new SettingStateResult { Success = true, CurrentValue = 50 }
             });
 
-        var config = ConfigFile.Optimize("Power", 
+        var config = ConfigFile.Optimize("Power",
             new ConfigurationItem
-                                        {
-                                            Id = "nr-nopower",
-                                            Name = "No Power Settings",
-                                            InputType = InputType.NumericRange,
-                                            PowerSettings = null
-                                        }
-        );
+            {
+                Id = "nr-nopower",
+                Name = "No Power Settings",
+                InputType = InputType.NumericRange,
+                PowerSettings = null
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1535,18 +1522,17 @@ public class ConfigReviewServiceTests : IDisposable
                 ["nr-dconly"] = new SettingStateResult { Success = true, CurrentValue = 30 }
             });
 
-        var config = ConfigFile.Optimize("Power", 
+        var config = ConfigFile.Optimize("Power",
             new ConfigurationItem
-                                        {
-                                            Id = "nr-dconly",
-                                            Name = "DC Only NumericRange",
-                                            InputType = InputType.NumericRange,
-                                            PowerSettings = new Dictionary<string, object>
-                                            {
-                                                ["DCValue"] = 60
-                                            }
-                                        }
-        );
+            {
+                Id = "nr-dconly",
+                Name = "DC Only NumericRange",
+                InputType = InputType.NumericRange,
+                PowerSettings = new Dictionary<string, object>
+                {
+                    ["DCValue"] = 60
+                }
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1682,15 +1668,14 @@ public class ConfigReviewServiceTests : IDisposable
                 ["sel-null"] = new SettingStateResult { Success = true, CurrentValue = 0 }
             });
 
-        var config = ConfigFile.Optimize("Privacy", 
+        var config = ConfigFile.Optimize("Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "sel-null",
-                                            Name = "Selection Null Index",
-                                            InputType = InputType.Selection,
-                                            SelectedIndex = null
-                                        }
-        );
+            {
+                Id = "sel-null",
+                Name = "Selection Null Index",
+                InputType = InputType.Selection,
+                SelectedIndex = null
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);
@@ -1730,15 +1715,14 @@ public class ConfigReviewServiceTests : IDisposable
                 }
             });
 
-        var config = ConfigFile.Optimize("Privacy", 
+        var config = ConfigFile.Optimize("Privacy",
             new ConfigurationItem
-                                        {
-                                            Id = "dns",
-                                            Name = "DNS",
-                                            InputType = InputType.Selection,
-                                            CustomStateValues = new Dictionary<string, object> { ["Preferred"] = "192.168.10.1" }
-                                        }
-        );
+            {
+                Id = "dns",
+                Name = "DNS",
+                InputType = InputType.Selection,
+                CustomStateValues = new Dictionary<string, object> { ["Preferred"] = "192.168.10.1" }
+            });
 
         var service = CreateService();
         await service.EnterReviewModeAsync(config);

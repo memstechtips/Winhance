@@ -46,7 +46,7 @@ public class SettingDependencyServiceTests
     [InlineData("privacy-improve-inking-typing", "privacy-diagnostics")]
     [InlineData("theme-signin-acrylic-blur", "theme-transparency")]
     [InlineData(DependentId, PrerequisiteId)]
-    public async Task Builder_RecordsPrerequisiteAndReversesItsDependent(string dependent, string prerequisite)
+    public async Task WriteAsync_BuilderDependency_RecordsPrerequisiteAndReversesDependent(string dependent, string prerequisite)
     {
         var draft = Draft(new SettingChoice(prerequisite, new ChoiceValue.Toggle(false)));
         var strategy = new BuilderSettingWriteStrategy(_modeService.Object, Mock.Of<ILogService>(), CreateSut());
@@ -149,6 +149,59 @@ public class SettingDependencyServiceTests
     }
 
     [Fact]
+    public async Task Builder_HidingRecommendationsAfterAllowingAds_ChangesTheMasterToCustom()
+    {
+        const string master = "privacy-ads-promotional-master";
+        const string recommendations = "start-recommended-section";
+        var allow = new SettingChoice(master, new ChoiceValue.Option(0));
+        var draft = Draft(allow);
+        var service = CreateSut();
+        var build = new WinBuild(26300);
+        await service.RecordRelatedEditsAsync(allow, default, build);
+        draft[recommendations].Value.Should().Be(new ChoiceValue.Option(0));
+
+        var hide = new SettingChoice(recommendations, new ChoiceValue.Option(1));
+        draft[recommendations] = hide;
+        await service.RecordRelatedEditsAsync(hide, default, build);
+
+        draft["privacy-rotating-lock-screen"].Value.Should().Be(new ChoiceValue.Toggle(false));
+        draft["privacy-settings-content"].Value.Should().Be(new ChoiceValue.Toggle(false));
+        draft["privacy-subscribed-content"].Value.Should().Be(new ChoiceValue.Toggle(true));
+        draft[master].Value.Should().Be(new ChoiceValue.Option(2));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task PrepareImportAsync_PartialLockScreenFile_RespectsLiveNotificationGate(bool forward, bool pushEnabled)
+    {
+        const string push = "windows-pushnotifications";
+        const string toast = "notifications-toast-above-lock";
+        const string screen = "privacy-lock-screen";
+        var requested = new SettingChoice(forward ? toast : screen, new ChoiceValue.Toggle(forward));
+        var file = ConfigFileMapper.ToFile(new SelectionSet([requested], [], []), SettingCatalog.ByFeature);
+        _catalogRegistry.Setup(r => r.GetFeatureIdForSetting(It.IsAny<string>()))
+            .Returns((string id) => SettingCatalog.FeatureById[id]);
+        _stateProvider.Setup(p => p.GetStatesAsync(It.IsAny<IReadOnlyList<Setting>>()))
+            .ReturnsAsync((IReadOnlyList<Setting> settings) => settings.ToDictionary(s => s.Id, s => new SettingStateResult
+            {
+                Success = true,
+                IsEnabled = s.Id switch { push => pushEnabled, toast => true, screen => !forward, _ => false },
+            }));
+
+        var changed = await ConfigRequirements.PrepareImportAsync(file, _catalogRegistry.Object,
+            new WinBuild(26300), _stateProvider.Object, hasBattery: false);
+
+        changed.Should().Be(pushEnabled);
+        var items = file.SettingSections().SelectMany(s => s.Items).ToList();
+        items.Should().HaveCount(pushEnabled ? 2 : 1);
+        if (pushEnabled)
+            items.Single(i => i.Id == (forward ? screen : toast)).IsSelected.Should().Be(forward);
+    }
+
+    [Fact]
     public async Task Builder_ExcludedPromotionalChildren_DoNotChangeStartRecommendations()
     {
         var edit = new SettingChoice("privacy-ads-promotional-master", new ChoiceValue.Option(0));
@@ -162,7 +215,7 @@ public class SettingDependencyServiceTests
     }
 
     [Fact]
-    public async Task Builder_IncludesAnExcludedPrerequisiteEvenWhenItsValueWasAlreadyCorrect()
+    public async Task RecordRelatedEditsAsync_ExcludedPrerequisiteWithCorrectValue_IncludesPrerequisite()
     {
         var edit = new SettingChoice(DependentId, new ChoiceValue.Toggle(true));
         var draft = Draft(edit, new SettingChoice(PrerequisiteId, new ChoiceValue.Toggle(true)));
@@ -177,7 +230,7 @@ public class SettingDependencyServiceTests
     }
 
     [Fact]
-    public async Task Builder_RespectsTargetScopeAndSkipsUnavailablePrerequisites()
+    public async Task RecordRelatedEditsAsync_PrerequisiteOutsideTargetScope_SkipsPrerequisite()
     {
         var scope = new CatalogScope(false, true, TargetBuild: new WinBuild(19045));
         var edit = new SettingChoice(DependentId, new ChoiceValue.Toggle(true));
@@ -190,7 +243,7 @@ public class SettingDependencyServiceTests
     }
 
     [Fact]
-    public async Task Builder_UsesLiveSeedForUneditedDependentsButIgnoresALateResultAfterExit()
+    public async Task RecordRelatedEditsAsync_BuilderExitedBeforeLiveSeedArrives_IgnoresLateResult()
     {
         var edit = new SettingChoice(PrerequisiteId, new ChoiceValue.Toggle(false));
         var draft = Draft(edit);
@@ -207,7 +260,7 @@ public class SettingDependencyServiceTests
     }
 
     [Fact]
-    public async Task Review_PendingChoicesTakePrecedenceOverLiveStateForBothBanners()
+    public async Task GetConflictAsync_PendingReviewChoices_OverrideLiveStateForBothBanners()
     {
         _modeService.SetupGet(m => m.CurrentMode).Returns(WinhanceMode.ConfigReview);
         _modeService.Setup(m => m.PendingReviewItem(DependentId)).Returns(new ConfigurationItem { Id = DependentId, IsSelected = true });
@@ -223,7 +276,7 @@ public class SettingDependencyServiceTests
     [InlineData("privacy-improve-inking-typing", "privacy-diagnostics", true)]
     [InlineData("theme-signin-acrylic-blur", "theme-transparency", true)]
     [InlineData("power-fast-startup", "power-hibernation-enable", false)]
-    public void Import_ExplicitOffWinsButDormantChildValuesArePreserved(string dependent, string prerequisite, bool active)
+    public void Reconcile_ExplicitlyDisabledPrerequisite_DisablesActiveDependentsAndPreservesDormantValues(string dependent, string prerequisite, bool active)
     {
         var requested = new ConfigurationItem { Id = dependent, IsSelected = true };
         var off = new ConfigurationItem { Id = prerequisite, IsSelected = false };
@@ -243,7 +296,7 @@ public class SettingDependencyServiceTests
     }
 
     [Fact]
-    public async Task Builder_ChangingOneThemeFacetReplacesTheStaleMasterPresetWithMixedState()
+    public async Task RecordRelatedEditsAsync_OneThemeFacetChanged_SetsMasterPresetToMixed()
     {
         var edit = new SettingChoice("theme-mode-apps", new ChoiceValue.Toggle(true));
         var draft = Draft(edit, new SettingChoice("theme-mode-system", new ChoiceValue.Toggle(false)),

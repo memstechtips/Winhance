@@ -67,17 +67,10 @@ public sealed class SettingItemTestHarness
     public Mock<ILocalizationService> LocalizationService { get; } = new();
     public Mock<IApplicationModeService> ModeService { get; } = new();
     public Mock<IFilePickerService> FilePicker { get; } = new();
-    public Mock<ISettingDependencyService> DependencyService { get; } = new();
     public Mock<IEventBus> EventBus { get; } = new();
     public Dictionary<string, SettingChoice> Authored { get; } = new();
 
-    public SettingItemTestHarness(bool passThroughLocalization = true, bool inlineDispatcher = false)
-    {
-        if (passThroughLocalization)
-            LocalizationService.PassThrough();
-        if (inlineDispatcher)
-            DispatcherService.Inline(withEnqueue: false);
-    }
+    public SettingItemTestHarness() => LocalizationService.PassThrough();
 
     public SettingItemTestHarness UseBuilderMode(BuilderTarget target = BuilderTarget.Config, bool recordGetEdits = true)
     {
@@ -97,8 +90,6 @@ public sealed class SettingItemTestHarness
         SettingItemViewModelConfig config,
         bool withMode = true,
         bool withFilePicker = false,
-        bool withDependency = false,
-        bool withEventBus = false,
         IFilePickerService? customPicker = null) =>
         new(
             config,
@@ -113,14 +104,11 @@ public sealed class SettingItemTestHarness
             null,
             null,
             withMode ? ModeService.Object : null,
-            customPicker ?? (withFilePicker ? FilePicker.Object : null),
-            dependencyService: withDependency ? DependencyService.Object : null,
-            eventBus: withEventBus ? EventBus.Object : null);
+            customPicker ?? (withFilePicker ? FilePicker.Object : null));
 
     public SettingItemViewModel Create(
         Setting setting,
         InputType inputType,
-        bool isSelected = false,
         bool withMode = true,
         bool withFilePicker = false,
         IFilePickerService? customPicker = null) =>
@@ -131,6 +119,5 @@ public sealed class SettingItemTestHarness
             Name = setting.Display.Name.Value,
             Description = setting.Display.Description.Value,
             InputType = inputType,
-            IsSelected = isSelected,
         }, withMode: withMode, withFilePicker: withFilePicker, customPicker: customPicker);
 }

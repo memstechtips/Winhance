@@ -71,7 +71,7 @@ public class ConfigLoadServiceTests
     {
         HiddenOnThisMachine("privacy-timeline-suggestions");
 
-        var config = ConfigFile.Optimize(false, false, "Privacy", 
+        var config = ConfigFile.Optimize(false, false, "Privacy",
             new ConfigurationItem { Id = "privacy-timeline-suggestions", Name = "Timeline Suggestions" }
         );
 
@@ -88,7 +88,7 @@ public class ConfigLoadServiceTests
     {
         HiddenOnThisMachine("start-recommended-section");
 
-        var config = ConfigFile.Customize(false, false, "Explorer", 
+        var config = ConfigFile.Customize(false, false, "Explorer",
             new ConfigurationItem { Id = "start-recommended-section", Name = "Recommended section" }
         );
 
@@ -364,7 +364,7 @@ public class ConfigLoadServiceTests
     }
 
     [Fact]
-    public async Task PersonalAndRecommendedConfigsKeepTheirOwnUacSettings()
+    public async Task LoadPersonalConfigurationAsync_ComparedWithRecommended_KeepsDistinctUacLevels()
     {
         var service = CreateService();
         var personal = await service.LoadPersonalConfigurationAsync();
@@ -482,7 +482,7 @@ public class ConfigLoadServiceTests
     public void ParseConfiguration_OfAProfileWithAWallpaper_AllocatesLittleBeyondTheCarriedString()
     {
         var wallpaper = new CarriedFileItem { Destination = @"C:\Windows\Web\Wallpaper\Winhance\big.jpg", Base64 = new string('A', 3_000_000) };
-        var config = ConfigFile.Customize(false, false, "Windows Theme", 
+        var config = ConfigFile.Customize(false, false, "Windows Theme",
             new ConfigurationItem { Id = "theme-wallpaper-picture", File = wallpaper }
         );
         var bytes = System.Text.Encoding.UTF8.GetBytes(Json(config));

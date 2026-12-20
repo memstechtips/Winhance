@@ -601,7 +601,7 @@ public class ConfigAppSelectionServiceTests
     }
 
     [Fact]
-    public async Task ProcessExternalAppsFromUserSelectionAsync_OnePackageDoesNotSelectTwoUninstallTargets()
+    public async Task ProcessExternalAppsFromUserSelectionAsync_SinglePackage_DoesNotSelectTwoUninstallTargets()
     {
         var machine = new InstalledApp("reg:machine:ff", "FFmpeg", InstalledAppKind.Program) { WinGetId = "Gyan.FFmpeg" };
         var rows = new ObservableCollection<AppItemViewModel>

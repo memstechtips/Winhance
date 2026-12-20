@@ -229,13 +229,14 @@ public sealed class SettingDependencyService(
         return null;
     }
 
-    internal static LocKey? ResolveChoiceLabel(Setting setting, ChoiceValue value) => value switch
+    // Builder can target another PC. Live imports and review pass the machine's battery capability.
+    internal static LocKey? ResolveChoiceLabel(Setting setting, ChoiceValue value, bool hasBattery = true) => value switch
     {
         ChoiceValue.Toggle toggle => TwoState.Label(ControlKind.Toggle, toggle.On),
         ChoiceValue.CheckBox box => TwoState.Label(ControlKind.CheckBox, box.Checked),
         ChoiceValue.Option option when option.Index >= 0 && option.Index < setting.States.Count
             => setting.States[option.Index].Label,
-        ChoiceValue.AcDcOption acDc => ResolveAcDcLabel(setting, acDc.AcIndex, acDc.DcIndex, includeNested: true),
+        ChoiceValue.AcDcOption acDc => ResolveAcDcLabel(setting, acDc.AcIndex, hasBattery ? acDc.DcIndex : -1, includeNested: true),
         _ => null,
     };
 
@@ -248,14 +249,14 @@ public sealed class SettingDependencyService(
         return acIndex >= 0 && acIndex < setting.States.Count ? setting.States[acIndex].Label : null;
     }
 
-    public static LocKey? ResolveDetectedLabel(Setting setting, SettingStateResult result)
+    public static LocKey? ResolveDetectedLabel(Setting setting, SettingStateResult result, bool hasBattery = true)
     {
         if (!result.Success || result.Outcome != SettingDetectionOutcome.Resolved)
             return null;
 
         if (setting.Control == ControlKind.Selection && result.AcValue is not null && setting.Contexts.Contains(PowerContext.DC))
             return ResolveAcDcLabel(setting, PowerCfgValues.OptionIndex(setting, result.AcValue) ?? -1,
-                PowerCfgValues.OptionIndex(setting, result.DcValue) ?? -1, includeNested: true);
+                hasBattery ? PowerCfgValues.OptionIndex(setting, result.DcValue) ?? -1 : -1, includeNested: true);
 
         return setting.Control switch
         {

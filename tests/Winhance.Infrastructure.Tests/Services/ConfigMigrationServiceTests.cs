@@ -27,11 +27,41 @@ public class ConfigMigrationServiceTests
     }
 
     [Fact]
+    public void MigrateConfig_AliasRepeatedInAnotherGroup_KeepsOnlyFirstReviewedValue()
+    {
+        const string id = "explorer-customization-thispc-folder-videos";
+        var first = new ConfigurationItem { Id = id + "-win10", IsSelected = false };
+        var config = ConfigFile.Optimize("FormerFeature", first);
+        config.Customize = ConfigFile.Customize("Explorer",
+            new ConfigurationItem { Id = id, IsSelected = true }).Customize;
+
+        _sut.MigrateConfig(config);
+
+        config.SettingSections().SelectMany(s => s.Items).Should().ContainSingle().Which.Should().BeSameAs(first);
+        first.Id.Should().Be(id);
+        first.IsSelected.Should().BeFalse();
+    }
+
+    [Fact]
     public void MigrateConfig_NullConfig_DoesNotThrow()
     {
         var action = () => _sut.MigrateConfig(null!);
 
         action.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 2)]
+    [InlineData(null, 0)]
+    public void MigrateConfig_BackgroundAppsToggle_BlocksOnlyAnExplicitOptOut(bool? selected, int expected)
+    {
+        var item = new ConfigurationItem { Id = "gaming-background-apps", InputType = InputType.Toggle, IsSelected = selected };
+
+        _sut.MigrateConfig(ConfigFile.Optimize("Gaming", item));
+
+        item.SelectedIndex.Should().Be(expected);
+        item.IsSelected.Should().BeNull();
     }
 
     [Theory]
