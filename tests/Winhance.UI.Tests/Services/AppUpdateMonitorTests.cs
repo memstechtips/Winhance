@@ -362,6 +362,23 @@ public class AppUpdateMonitorTests
         _notices.Should().ContainSingle().Which.Kind.Should().Be(AppUpdateNoticeKind.UpToDate);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CheckAsync_OfferUnchangedAfterInstall_OnlyImmediateUpdatesNeedAttention(bool verify)
+    {
+        var sut = CreateSut(App("WebView2", "159.0.4402.72") with { Version = "159.0.4402.55" });
+        _service.Setup(s => s.UpdateAsync(It.IsAny<InstalledApp>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OperationResult<bool>.Succeeded(verify));
+        AppUpdateOutcome? outcome = null;
+        sut.Finished += (_, result) => outcome = result;
+
+        await sut.CheckAsync(manual: true, install: true);
+
+        outcome.Should().Be(new AppUpdateOutcome(1, verify));
+        _notices.Should().NotContain(n => n.Kind == AppUpdateNoticeKind.Installed);
+    }
+
     [Fact]
     public async Task CheckAsync_AutomaticInstallScheduledCheck_UpdatesEveryAppAndReportsIt()
     {

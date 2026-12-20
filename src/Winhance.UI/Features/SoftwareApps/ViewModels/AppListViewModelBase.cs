@@ -39,7 +39,7 @@ public record AppCategory(string GroupName, string DisplayName, Icon SectionIcon
 }
 
 // How an update run ended. UpdatesKnown is the scan after it: only then does a row without an update mean it updated.
-public readonly record struct AppUpdateRun(bool Started, bool Cancelled, bool UpdatesKnown);
+public readonly record struct AppUpdateRun(bool Started, bool Cancelled, bool UpdatesKnown, int Updated, bool Failed);
 
 public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSource
 {
@@ -409,18 +409,15 @@ public abstract partial class AppListViewModelBase : BaseViewModel, ISelectAllSo
             return default;
 
         IsTaskRunning = true;
-        bool cancelled;
         try
         {
-            cancelled = await AppUpdateRunner.RunAsync(apps, _installedAppsService, _progressService, _localizationService, _logService,
-                askToCloseOpenApps ? _dialogService : null);
+            return await AppUpdateRunner.RunAsync(apps, _installedAppsService, _progressService, _localizationService, _logService,
+                async () => await RefreshAfterUpdateAsync() ? Items : null, askToCloseOpenApps ? _dialogService : null);
         }
         finally
         {
             IsTaskRunning = false;
         }
-
-        return new AppUpdateRun(Started: true, cancelled, await RefreshAfterUpdateAsync());
     }
 
     private async Task LoadCoreAsync()

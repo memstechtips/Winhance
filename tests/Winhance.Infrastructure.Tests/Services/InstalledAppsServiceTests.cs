@@ -229,7 +229,7 @@ public class InstalledAppsServiceTests
     }
 
     [Fact]
-    public async Task GetInstalledAppsAsync_AfterAnUpdateThatChangedNothing_WarnsWithEverySourcesVersion()
+    public async Task UpdateAsync_StoreReportsSuccess_LeavesTheOfferForTheNextScanToVerify()
     {
         GivenOneProgramAndNoPackages();
         const string family = "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
@@ -244,10 +244,11 @@ public class InstalledAppsServiceTests
         var sut = CreateSut();
         var calculator = (await sut.GetInstalledAppsAsync(NoDefinitions, StatusRules.External)).Apps.Single(a => a.Kind == InstalledAppKind.StoreApp);
 
-        await sut.UpdateAsync(calculator);
-        await sut.GetInstalledAppsAsync(NoDefinitions, StatusRules.External);
+        var result = await sut.UpdateAsync(calculator);
+        var scan = await sut.GetInstalledAppsAsync(NoDefinitions, StatusRules.External);
 
-        _log.Verify(l => l.LogWarning(It.Is<string>(m => m.StartsWith("Calculator still has an update after MsStore") && m.Contains("installed 2021.2502.2.0")), It.IsAny<string>()), Times.Once);
+        result.Result.Should().BeTrue();
+        scan.Apps.Should().Contain(a => a.Key == calculator.Key && a.HasUpdate && a.Version == "2021.2502.2.0");
         _log.Verify(l => l.LogDebug(It.Is<string>(m => m.StartsWith("Update sources: Calculator: AppX 11.2502.2.0")), It.IsAny<string>()), Times.Exactly(2));
     }
 
@@ -537,7 +538,7 @@ public class InstalledAppsServiceTests
     }
 
     [Fact]
-    public async Task GetInstalledAppsAsync_AfterAnUpdateWindowsHeldUntilTheAppRestarts_DoesNotWarn()
+    public async Task UpdateAsync_RegistrationDeferred_DoesNotRequestImmediateVerification()
     {
         GivenOneProgramAndNoPackages();
         const string family = "Microsoft.WindowsCalculator_8wekyb3d8bbwe";
@@ -553,10 +554,9 @@ public class InstalledAppsServiceTests
         var calculator = (await sut.GetInstalledAppsAsync(NoDefinitions, StatusRules.External)).Apps.Single(a => a.Kind == InstalledAppKind.StoreApp);
 
         var result = await sut.UpdateAsync(calculator);
-        await sut.GetInstalledAppsAsync(NoDefinitions, StatusRules.External);
 
         result.Success.Should().BeTrue();
-        _log.Verify(l => l.LogWarning(It.Is<string>(m => m.Contains("still has an update")), It.IsAny<string>()), Times.Never);
+        result.Result.Should().BeFalse();
     }
 
     [Fact]

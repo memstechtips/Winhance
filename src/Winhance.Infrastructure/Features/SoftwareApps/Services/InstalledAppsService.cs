@@ -20,7 +20,6 @@ internal sealed class InstalledAppsService(
     private readonly object _scanGate = new();
     private Task<ScanResult>? _appsScan;
     private Task<ScanResult>? _componentsScan;
-    private InstalledApp? _lastUpdated;
 
     // What one read of the PC found, shared by every caller of that read: the apps are the same for everyone, the status
     // is worked out per caller from the sources.
@@ -77,8 +76,6 @@ internal sealed class InstalledAppsService(
 
     private async Task<ScanResult> ScanAsync(bool withComponents, CancellationToken cancellationToken)
     {
-        // Taken before reading, so a scan already running when the update finished never judges it.
-        var updated = Interlocked.Exchange(ref _lastUpdated, null);
         var registryRead = Task.Run(() => (
             Uninstall: UninstallRegistryReader.ReadBoth(registry),
             OneDrivePinnedInExplorer: InstalledStatus.IsOneDrivePinnedInExplorer(registry)), cancellationToken);
@@ -99,7 +96,6 @@ internal sealed class InstalledAppsService(
             chocoOutdated.Result ?? new Dictionary<string, string>(), catalog, storeUpdates.Result.Updates, line => logService.LogDebug($"Update sources: {line}"));
         logService.LogInformation($"Installed apps: {apps.Count} ({programs.Count} programs, {storePackages.Result.Count} Store packages, "
             + $"{winGetPackages?.Count.ToString() ?? "no"} winget matches, {apps.Count(a => a.HasUpdate)} updates)");
-        WarnIfStillOffered(updated, apps);
 
         // The PackageManager list is empty when it failed; WMI and Get-AppxPackage can still name the packages.
         var appxNames = storePackages.Result.Count > 0
@@ -191,27 +187,13 @@ internal sealed class InstalledAppsService(
             };
             if (!success)
                 return OperationResult<bool>.Failed(error ?? $"Updating {app.Name} failed");
-            if (!deferred)
-                _lastUpdated = app;
-            return OperationResult<bool>.Succeeded(true);
+            return OperationResult<bool>.Succeeded(!deferred);
         }
         finally
         {
             // A cancelled update may have changed the app before it stopped.
             Invalidate();
         }
-    }
-
-    // A package manager can report success while the installed version stays where it was, so the scan after an update
-    // says so instead of leaving only a badge that never clears.
-    private void WarnIfStillOffered(InstalledApp? updated, IReadOnlyList<InstalledApp> apps)
-    {
-        if (updated is null
-            || apps.FirstOrDefault(a => a.Key == updated.Key) is not { HasUpdate: true } still)
-            return;
-
-        logService.LogWarning($"{still.Name} still has an update after {updated.UpdateVia} reported updating it to {updated.AvailableVersion ?? "unknown"}: "
-            + $"installed {still.Version}, offered {still.AvailableVersion ?? "unknown"} via {still.UpdateVia}");
     }
 
     private static (bool, string?, bool) FromInstall(PackageInstallResult result) => (result.Success, result.ErrorMessage, result.RegistrationDeferred);

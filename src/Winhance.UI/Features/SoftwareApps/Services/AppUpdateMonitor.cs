@@ -19,7 +19,7 @@ public enum AppUpdateNoticeKind
 
 public sealed record AppUpdateNotice(AppUpdateNoticeKind Kind, string Title, string Message);
 
-// Pending is what still has an update after a finished check; InstallFailed when installing left some of them.
+// An update deferred until the app restarts is pending but has not failed.
 public sealed record AppUpdateOutcome(int Pending, bool InstallFailed);
 
 // Checks for app updates on the user's schedule while Winhance runs, shown or in the tray, then tells the user or
@@ -224,12 +224,17 @@ public sealed class AppUpdateMonitor : IDisposable
             var updates = UpdatableRows().ToList();
             var installs = updates.Count > 0
                 && (install || !manual && _preferences.GetPreference(UserPreferenceKeys.AppUpdateAction, AppUpdateAction.Notify) == AppUpdateAction.Install);
-            if (installs && !await UpdateAllAsync(updates))
+            var run = installs ? await UpdateAllAsync(updates) : default;
+            if (installs && !run.UpdatesKnown)
+            {
+                if (manual && run.Started && !run.Cancelled)
+                    ReportRows(finished: false);
                 return false;
+            }
 
             await _preferences.SetPreferenceAsync(UserPreferenceKeys.LastAppUpdateCheck, _time.GetUtcNow().UtcDateTime.ToString("o", CultureInfo.InvariantCulture));
             var pending = installs ? UpdatableRows().Count() : updates.Count;
-            Finished?.Invoke(this, new AppUpdateOutcome(pending, installs && pending > 0));
+            Finished?.Invoke(this, new AppUpdateOutcome(pending, run.Failed));
             if (pending == 0)
                 await ClearReportedUpdatesAsync();
 
@@ -242,9 +247,8 @@ public sealed class AppUpdateMonitor : IDisposable
 
             if (installs)
             {
-                var updated = updates.Count - pending;
-                if (updated > 0)
-                    Raise(AppUpdateNoticeKind.Installed, "Notify_UpdatesInstalled_Title", "Notify_UpdatesInstalled_Message", updated);
+                if (run.Updated > 0)
+                    Raise(AppUpdateNoticeKind.Installed, "Notify_UpdatesInstalled_Title", "Notify_UpdatesInstalled_Message", run.Updated);
                 return true;
             }
 
@@ -286,13 +290,24 @@ public sealed class AppUpdateMonitor : IDisposable
         Finished?.Invoke(this, new AppUpdateOutcome(UpdatableRows().Count(), false));
     }
 
-    // False when an update run could not start behind another task.
-    private async Task<bool> UpdateAllAsync(IReadOnlyList<AppItemViewModel> updates)
+    private async Task<AppUpdateRun> UpdateAllAsync(IReadOnlyList<AppItemViewModel> updates)
     {
         var external = updates.Where(_externalApps.Items.Contains).ToList();
         var windows = updates.Except(external).ToList();
-        return (external.Count == 0 || (await _externalApps.UpdateAppsAsync(external)).Started)
-            && (windows.Count == 0 || (await _windowsApps.UpdateAppsAsync(windows)).Started);
+        if (external.Count == 0)
+            return await _windowsApps.UpdateAppsAsync(windows);
+
+        var first = await _externalApps.UpdateAppsAsync(external);
+        if (windows.Count == 0 || !first.Started || first.Cancelled)
+            return first;
+
+        var second = await _windowsApps.UpdateAppsAsync(windows);
+        return second with
+        {
+            UpdatesKnown = first.UpdatesKnown && second.UpdatesKnown,
+            Updated = first.Updated + second.Updated,
+            Failed = first.Failed || second.Failed,
+        };
     }
 
     private void ReportRows(bool finished)

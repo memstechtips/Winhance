@@ -606,7 +606,7 @@ internal class ChocolateyService(
                 return false;
             }
 
-            taskProgressService?.UpdateProgress(100, localization.GetString("Progress_UpdatedSuccess", displayName));
+            taskProgressService?.UpdateProgress(95, localization.GetString("Progress_VerifyingUpdate", displayName));
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

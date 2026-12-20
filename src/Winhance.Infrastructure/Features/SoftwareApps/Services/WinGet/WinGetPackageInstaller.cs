@@ -238,7 +238,7 @@ internal class WinGetPackageInstaller(
 
             if (WinGetExitCodes.IsSuccess(result.ExitCode))
             {
-                taskProgressService?.UpdateProgress(100, localization.GetString(isUpgrade ? "Progress_UpdatedSuccess" : "Progress_WinGet_InstalledSuccess", displayName));
+                taskProgressService?.UpdateProgress(isUpgrade ? 95 : 100, localization.GetString(isUpgrade ? "Progress_VerifyingUpdate" : "Progress_WinGet_InstalledSuccess", displayName));
                 return PackageInstallResult.Succeeded();
             }
 

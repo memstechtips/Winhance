@@ -1506,6 +1506,55 @@ public class ExternalAppsViewModelTests
     }
 
     [Fact]
+    public async Task InstallOrUpdateSelectedAsync_SameOfferAfterSuccess_WarnsAndKeepsOnlyThatAppSelected()
+    {
+        var webView = Scanned("reg:machine:EdgeWebView", "WebView2", availableVersion: "159.0.4402.72") with
+        {
+            Version = "159.0.4402.55",
+            WinGetId = "Microsoft.EdgeWebView2Runtime",
+        };
+        var sut = await CreateScannedSut(webView, FirefoxScan("2.0"));
+        GivenUpdatesRun();
+        GivenScan(webView, FirefoxScan() with { Version = "2.0" });
+        var rows = sut.Items.Where(i => i.HasUpdate).ToList();
+        rows.Should().HaveCount(2);
+        foreach (var row in rows)
+            row.IsSelected = true;
+
+        await sut.InstallOrUpdateSelectedAsync();
+
+        sut.Items.Where(i => i.IsSelected).Should().ContainSingle().Which.Installed.Should().Be(webView);
+        _progressService.Verify(p => p.FailTask(), Times.Once);
+        _progressService.Verify(p => p.CompleteTask(), Times.Never);
+        _progressService.Verify(p => p.UpdateProgress(100, "Progress_UpdatedSuccess: WebView2"), Times.Never);
+        _dialogService.Verify(d => d.ShowWarningAsync(
+            It.Is<string>(m => m.Contains("WebView2") && m.Contains("159.0.4402.55") && m.Contains("159.0.4402.72") && !m.Contains("Firefox")),
+            "Notify_UpdatesAvailable_Title", It.IsAny<string>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("1.1", "2.0", PackageSources.WinGet, "Firefox", true)]
+    [InlineData("1.0", "2.1", PackageSources.WinGet, "Firefox", true)]
+    [InlineData("1.0", "2.0", PackageSources.Chocolatey, "Firefox", true)]
+    [InlineData("1.0", "2.0", PackageSources.WinGet, "Other.Firefox", true)]
+    [InlineData("1.0", "2.0", PackageSources.WinGet, "Firefox", false)]
+    public async Task UpdateAppsAsync_ChangedOfferOrDeferredRegistration_DoesNotWarn(
+        string version, string offered, PackageSources source, string id, bool verify)
+    {
+        var sut = await CreateScannedSut(FirefoxScan("2.0"));
+        GivenUpdatesRun();
+        _installedAppsService.Setup(s => s.UpdateAsync(It.IsAny<InstalledApp>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(OperationResult<bool>.Succeeded(verify));
+        GivenScan(FirefoxScan(offered) with { Version = version, UpdateVia = source, WinGetId = id });
+
+        var run = await sut.UpdateAppsAsync([sut.Items.Single(i => i.Id == "app1")], askToCloseOpenApps: true);
+
+        run.Updated.Should().Be(0);
+        _progressService.Verify(p => p.FailTask(), Times.Never);
+        _dialogService.Verify(d => d.ShowWarningAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
     public async Task UpdateAppsAsync_Always_PassesTheTaskTokenAndLeavesTheTicksAlone()
     {
         var sut = await CreateScannedSut(FirefoxScan("2.0"));
@@ -1649,6 +1698,8 @@ public class ExternalAppsViewModelTests
         await sut.InstallOrUpdateSelectedAsync();
 
         firefox.IsSelected.Should().BeTrue();
+        _progressService.Verify(p => p.UpdateProgress(100, It.IsAny<string>()), Times.Never);
+        _dialogService.Verify(d => d.ShowWarningAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
     private static readonly InstallOptions MachineX86 = new() { Scope = InstallScope.Machine, Architecture = InstallArchitecture.X86 };
